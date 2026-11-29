@@ -27,7 +27,7 @@ import { errorText } from '../lib/errors';
 import { formatRelative } from '../lib/format';
 import { tm } from '../lib/i18n';
 
-type View = 'open' | 'muted' | 'resolved';
+type View = 'open' | 'notes' | 'muted' | 'resolved';
 
 const SEVERITY_TONE: Record<string, Tone> = { critical: 'critical', warning: 'warning', info: 'info' };
 const SEVERITY_BAR: Record<string, string> = {
@@ -47,9 +47,11 @@ export function useIssues() {
   return useQuery({ queryKey: ['issues', 'all'], queryFn: () => api<IssueView[]>('/api/issues?status=all') });
 }
 
+/** "To do" holds what needs the person (the count on the sidebar); notes wait apart. */
 function viewOf(i: IssueView): View {
   if (i.status === 'resolved') return 'resolved';
-  return i.muted ? 'muted' : 'open';
+  if (i.muted) return 'muted';
+  return i.group.severity === 'info' ? 'notes' : 'open';
 }
 
 function useIssueMutations(fp: string) {
@@ -475,7 +477,7 @@ function IssuesHero({ issues }: { issues: IssueView[] }) {
     queryKey: ['issues', 'timeline'],
     queryFn: () => api<{ days: TimelineDay[] }>(`/api/issues/timeline?days=14&tz=${tzOffset()}`),
   });
-  const open = issues.filter((i) => viewOf(i) === 'open');
+  const open = issues.filter((i) => viewOf(i) === 'open' || viewOf(i) === 'notes');
   const counts = { critical: 0, warning: 0, info: 0 };
   for (const i of open) counts[i.group.severity]++;
   const [fortnight] = useState(() => Date.now() - 14 * 86_400_000);
@@ -507,7 +509,7 @@ function IssuesHero({ issues }: { issues: IssueView[] }) {
         <div className="flex flex-col gap-3">
           <span className="text-sm font-medium text-muted">{t('ui.issues.open')}</span>
           <span className="text-6xl leading-none font-bold tracking-tight">
-            <Odometer text={String(open.length)} />
+            <Odometer text={String(counts.critical + counts.warning)} />
           </span>
           <p className="font-medium text-balance">{sentence}</p>
           <div className="mt-auto pt-2">
@@ -576,7 +578,7 @@ export function IssuesPage() {
   const all = issues.data ?? [];
   const focusIssue = search.focus ? all.find((i) => i.fingerprint === search.focus) : undefined;
   const view: View = search.view ?? (focusIssue ? viewOf(focusIssue) : 'open');
-  const counts = { open: 0, muted: 0, resolved: 0 };
+  const counts = { open: 0, notes: 0, muted: 0, resolved: 0 };
   for (const i of all) counts[viewOf(i)]++;
   const shown = all
     .filter((i) => viewOf(i) === view)
@@ -588,19 +590,22 @@ export function IssuesPage() {
   const services = shown.filter((i) => i.group.origin === 'service');
   const wardarr = shown.filter((i) => i.group.origin === 'wardarr');
 
-  const tabs: View[] = ['open', 'muted', 'resolved'];
+  const tabs: View[] = ['open', 'notes', 'muted', 'resolved'];
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title={t('ui.issues.title')}
+        intro={t('ui.issues.intro')}
         actions={
           <Choice
             hideLabel
             label={t('ui.issues.show')}
             value={view}
             options={tabs.map((id) => [id, `${t(`ui.issues.${id}`)} ${counts[id]}`])}
-            onChange={(id) => void navigate({ search: { view: id === 'open' ? undefined : id } })}
+            onChange={(id) =>
+              void navigate({ search: { view: id === 'open' ? undefined : id }, replace: true })
+            }
           />
         }
       />

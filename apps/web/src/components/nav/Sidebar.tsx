@@ -4,7 +4,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { motion } from 'motion/react';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type AnchorHTMLAttributes, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
 import { useSession } from '../../lib/session';
@@ -37,6 +37,37 @@ export function HomeLink({ className, children }: { className?: string; children
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
         e.preventDefault();
         void navigate({ to: '/' });
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+/**
+ * A link that never claims to be the current page. TanStack's Link marks
+ * itself aria-current when its address is open, which is wrong for a
+ * shortcut such as the issue count.
+ */
+function PlainLink({
+  to,
+  className,
+  children,
+  ...rest
+}: { to: string; className?: string; children: ReactNode } & Omit<
+  AnchorHTMLAttributes<HTMLAnchorElement>,
+  'href'
+>) {
+  const navigate = useNavigate();
+  return (
+    <a
+      {...rest}
+      href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}${to}`}
+      className={className}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        void navigate({ to });
       }}
     >
       {children}
@@ -79,6 +110,7 @@ function NavItem({
     <li className="relative">
       <Link
         to={hubPath(hub)}
+        activeOptions={{ exact: hub.id !== 'settings' }}
         aria-current={active ? 'page' : undefined}
         aria-describedby={badge ? descId : undefined}
         className={`group relative flex h-10 items-center gap-3 rounded-lg text-sm font-medium transition-colors ${rail ? 'justify-center px-0' : 'px-3'} ${active ? 'text-text' : 'text-muted hover:bg-surface-2/40 hover:text-text'}`}
@@ -95,7 +127,7 @@ function NavItem({
           {rail && badge ? (
             <span
               aria-hidden
-              className={`absolute -top-2 left-[calc(50%+5px)] min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-semibold tabular-nums ring-2 ring-bg ${COUNT_TONE[badge.tone]}`}
+              className={`absolute -top-2 left-[calc(50%+5px)] min-w-[18px] rounded-full px-1 text-center text-[11px] leading-[18px] font-semibold tabular-nums ring-2 ring-bg ${COUNT_TONE[badge.tone]}`}
             >
               {badge.count}
             </span>
@@ -106,7 +138,7 @@ function NavItem({
       </Link>
       {/* The count is its own small link: it opens the list it counts. */}
       {!rail && badge ? (
-        <Link
+        <PlainLink
           to={pathOf(badgeTab)}
           aria-label={badgeText}
           className="absolute top-1/2 right-2 flex h-7 min-w-7 -translate-y-1/2 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
@@ -116,7 +148,7 @@ function NavItem({
           >
             {badge.count}
           </span>
-        </Link>
+        </PlainLink>
       ) : null}
       {badge ? (
         <span id={descId} className="sr-only">
@@ -166,14 +198,14 @@ export function AccountMenu({ rail = false, side = 'top' }: { rail?: boolean; si
             <Link
               to="/settings"
               search={{ section: 'appearance' }}
-              className="block rounded-lg px-3 py-2 text-sm outline-none data-[highlighted]:bg-surface-2"
+              className="flex items-center rounded-lg px-3 py-2 text-sm outline-none pointer-coarse:min-h-11 data-[highlighted]:bg-surface-2"
             >
               {t('ui.settings.appearance')}
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item
             onSelect={() => void logout()}
-            className="cursor-pointer rounded-lg px-3 py-2 text-sm outline-none data-[highlighted]:bg-surface-2"
+            className="flex cursor-pointer items-center rounded-lg px-3 py-2 text-sm pointer-coarse:min-h-11 outline-none data-[highlighted]:bg-surface-2"
           >
             {t('ui.nav.logout')}
           </DropdownMenu.Item>
@@ -244,7 +276,7 @@ export function Sidebar({
 
   return (
     <aside
-      className={`group/side fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-border bg-bg/80 backdrop-blur transition-[width] duration-200 ease-out lg:flex ${rail ? 'w-[4.5rem]' : 'w-60'}`}
+      className={`group/side fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-border bg-bg/80 backdrop-blur lg:flex ${rail ? 'w-[4.5rem]' : 'w-60'}`}
     >
       <div
         className={`flex h-16 shrink-0 items-center ${rail ? 'justify-center' : 'justify-between pr-3 pl-5'}`}
@@ -273,7 +305,8 @@ export function Sidebar({
         ) : null}
       </nav>
 
-      {/* The fold button stays on the same spot in both states (16 px from the edge) and keeps focus. */}
+      {/* The account, then the fold control as the last row: it reads like a
+          nav item, and its icon stays on the same spot in both states. */}
       <div className={`flex shrink-0 flex-col gap-1 px-3 pt-1 pb-3 ${rail ? 'items-center' : ''}`}>
         <AccountMenu rail={rail} />
         <button
@@ -283,11 +316,11 @@ export function Sidebar({
             refocus.current = true;
             onRail(!rail);
           }}
-          className={`group relative flex size-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${rail ? '' : 'ml-1'}`}
-          aria-label={rail ? t('ui.nav.expand') : t('ui.nav.collapse')}
+          className={`group relative flex h-10 shrink-0 items-center gap-3 rounded-lg text-sm text-muted hover:bg-surface-2/40 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${rail ? 'w-10 justify-center' : 'px-3'}`}
+          aria-label={rail ? t('ui.nav.expand') : undefined}
         >
-          <NavIcon id={rail ? 'expand' : 'collapse'} className="size-[18px]" />
-          <RailTip>{rail ? t('ui.nav.expand') : t('ui.nav.collapse')}</RailTip>
+          <NavIcon id={rail ? 'expand' : 'collapse'} className="size-5" />
+          {rail ? <RailTip>{t('ui.nav.expand')}</RailTip> : <span>{t('ui.nav.collapse')}</span>}
         </button>
       </div>
     </aside>

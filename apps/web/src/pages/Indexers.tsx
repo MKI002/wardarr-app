@@ -1,7 +1,6 @@
 // Indexers: Prowlarr status, statistics, tests, and which apps lose search
 // coverage when an indexer fails.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { ActionMenu } from '../components/ActionMenu';

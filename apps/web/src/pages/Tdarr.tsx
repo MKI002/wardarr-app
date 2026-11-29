@@ -605,7 +605,7 @@ function HistoryCard({ history }: { history: Day[] }) {
   }));
   return (
     <Card className="lg:col-span-3">
-      <h2 className="mb-1 text-sm font-semibold">{t('ui.tdarr.history')}</h2>
+      <h2 className="mb-1 text-base font-semibold">{t('ui.tdarr.history')}</h2>
       <p className="mb-3 text-xs text-muted">{t('ui.tdarr.historyHint')}</p>
       <Columns
         data={data}
@@ -634,7 +634,7 @@ function LibrariesCard({ view }: { view: TdarrView }) {
   const max = Math.max(1, ...libs.map((l) => l.savedBytes ?? 0));
   return (
     <Card className="lg:col-span-2">
-      <h2 className="mb-3 text-sm font-semibold">{t('ui.tdarr.libraries')}</h2>
+      <h2 className="mb-3 text-base font-semibold">{t('ui.tdarr.libraries')}</h2>
       {view.libraries === null ? (
         view.detailError ? (
           <p className="text-sm text-muted">

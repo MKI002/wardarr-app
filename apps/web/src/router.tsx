@@ -26,8 +26,10 @@ const overviewRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', 
 const issuesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/issues',
-  validateSearch: (s: Record<string, unknown>): { view?: 'open' | 'muted' | 'resolved'; focus?: string } => ({
-    view: s.view === 'muted' || s.view === 'resolved' ? s.view : undefined,
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { view?: 'open' | 'notes' | 'muted' | 'resolved'; focus?: string } => ({
+    view: s.view === 'notes' || s.view === 'muted' || s.view === 'resolved' ? s.view : undefined,
     focus: typeof s.focus === 'string' ? s.focus : undefined,
   }),
   component: IssuesPage,

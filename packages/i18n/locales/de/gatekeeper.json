@@ -3,8 +3,8 @@
   "title": "Gesperrte Dateien",
   "intro": "Dateitypen, die in keinem Release etwas zu suchen haben, halten deine Download-Clients und *arr-Apps draußen. Jeder blockierte Download zählt gegen den Indexer, der ihn geliefert hat.",
   "range": "Zeitraum",
-  "days_one": "Letzter Tag",
-  "days_other": "Letzte {{count}} Tage",
+  "days_one": "1 Tag",
+  "days_other": "{{count}} Tage",
   "check": "Jetzt prüfen",
   "hero": {
     "label": "Gesperrte Dateien",

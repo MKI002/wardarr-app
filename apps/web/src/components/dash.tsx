@@ -2,7 +2,6 @@
 // numbers, key-figure cards and the "worth a look" rows.
 import { motion } from 'motion/react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { BG_TONE, tint, toneColor, useCalm, type ChartTone } from './charts';
 import { usePlaceState } from './nav/HubTabs';
 import { ServiceLogo } from './ServiceLogo';
@@ -10,62 +9,57 @@ import { Card, spring } from './ui';
 
 /**
  * The top of a page. Inside a place the shell already shows the place's name
- * and tabs, so this adds the page's actions beside the title and at most one
- * plain sentence under the tabs. Elsewhere it draws the title itself.
+ * and tabs; this adds one bar under them: the page's sentence on the left,
+ * facts about the data and the page's actions on the right. Every page of a
+ * place has the same bar, so nothing above the content moves between tabs.
+ * Pages outside a place (Settings, an unknown address) draw the title, and
+ * their own tab row, the same way.
  */
 export function PageHeader({
   eyebrow,
   title,
   intro,
   actions,
+  tabs,
 }: {
   /** Facts about the data shown (date, "62 files checked"), never a slogan. */
   eyebrow?: ReactNode;
   /** Used where the page has no place (settings, an unknown address). */
   title: string;
+  /** One plain sentence about the page. */
   intro?: ReactNode;
   actions?: ReactNode;
+  /** A page-navigation row, for a page outside a place (Settings). */
+  tabs?: ReactNode;
 }) {
   const state = usePlaceState();
-  const facts =
-    eyebrow || intro ? (
-      <div className="flex flex-col gap-1">
-        {eyebrow ? <div className="text-sm text-muted">{eyebrow}</div> : null}
-        {intro ? <p className="max-w-prose text-sm text-muted">{intro}</p> : null}
+  const right =
+    eyebrow || actions ? (
+      <div className="-mx-4 flex shrink-0 items-center gap-3 overflow-x-auto px-4 whitespace-nowrap sm:mx-0 sm:overflow-visible sm:px-0">
+        {eyebrow ? <span className="text-xs text-muted tabular-nums">{eyebrow}</span> : null}
+        {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
       </div>
     ) : null;
-  // On a phone the actions sit under the tabs instead of pushing them down.
-  const phoneActions = actions ? (
-    <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 sm:hidden">{actions}</div>
-  ) : null;
-  if (state?.place) {
-    // The place header (title and tabs) is drawn by the shell; this page adds
-    // its actions beside the title and its sentence under the tabs.
-    return (
-      <>
-        {actions && state.slot ? createPortal(actions, state.slot) : null}
-        {facts || phoneActions ? (
-          <div className="flex flex-col gap-4">
-            {facts}
-            {phoneActions}
-          </div>
-        ) : null}
-      </>
-    );
-  }
+  const bar =
+    intro || right ? (
+      <div className="flex min-h-10 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+        {intro ? <p className="max-w-prose text-sm text-muted">{intro}</p> : <span />}
+        {right}
+      </div>
+    ) : null;
+  if (state?.place) return bar;
   return (
     <header className="flex flex-col gap-4">
-      <div className="flex min-h-11 items-center justify-between gap-6">
+      <div className="flex min-h-11 items-center">
         <h1
           tabIndex={-1}
           className="min-w-0 truncate text-2xl font-semibold tracking-tight outline-none sm:text-3xl"
         >
           {title}
         </h1>
-        {actions ? <div className="hidden shrink-0 items-center gap-2 sm:flex">{actions}</div> : null}
       </div>
-      {facts}
-      {phoneActions}
+      {tabs}
+      {bar ? <div className="mt-2">{bar}</div> : null}
     </header>
   );
 }

@@ -1,28 +1,39 @@
-// An address that leads nowhere: say so plainly and offer the way home.
+// An address that leads nowhere: say which one, why that happens, and the two
+// ways on (the palette and Home). Left-aligned like every other page.
 import { Link, useRouterState } from '@tanstack/react-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/dash';
 import { useLostPage } from '../components/nav/HubTabs';
-import { EmptyState } from '../components/ui';
+import { isApple } from '../components/nav/state';
 
 export function NotFoundPage() {
   const { t } = useTranslation();
-  useLostPage(useRouterState({ select: (s) => s.location.pathname }));
+  // The address that failed, fixed at mount: while leaving, the router already
+  // reports the next address, which must not be marked as lost.
+  const current = useRouterState({ select: (s) => s.location.pathname });
+  const [pathname] = useState(current);
+  useLostPage(pathname);
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t('ui.notFound.title')} />
-      <EmptyState
-        title={t('ui.notFound.body')}
-        body={t('ui.notFound.next')}
-        action={
-          <Link
-            to="/"
-            className="inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast hover:brightness-110 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none"
-          >
-            {t('ui.notFound.home')}
-          </Link>
-        }
-      />
+      <div className="flex max-w-prose flex-col items-start gap-3">
+        <p className="font-medium">
+          <code className="rounded-md bg-surface-2 px-1.5 py-0.5 font-mono text-sm break-all">
+            {pathname}
+          </code>
+        </p>
+        <p className="text-sm text-muted">{t('ui.notFound.body')}</p>
+        <p className="text-sm text-muted">
+          {t('ui.notFound.next', { keys: isApple() ? '⌘K' : t('ui.nav.ctrlK') })}
+        </p>
+        <Link
+          to="/"
+          className="mt-2 inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast hover:brightness-110 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg focus-visible:outline-none"
+        >
+          {t('ui.notFound.home')}
+        </Link>
+      </div>
     </div>
   );
 }

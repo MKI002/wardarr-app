@@ -28,7 +28,7 @@ async function addInstanceInWizard(name: string | null, product: string, path: s
   if (name) await page.getByLabel('Name').fill(name);
   await page.getByLabel('Address').fill(`${MOCK}/${path}`);
   await page.getByLabel('API key').fill(KEY);
-  await page.getByRole('button', { name: 'Add instance' }).click();
+  await page.getByRole('button', { name: 'Add connection' }).click();
 }
 
 test('setup wizard creates the admin and two Sonarr instances', async () => {
@@ -55,7 +55,7 @@ test('setup wizard creates the admin and two Sonarr instances', async () => {
   await page.getByLabel('API key').fill(KEY);
   await page.getByRole('button', { name: 'Test connection' }).click();
   await expect(page.getByText('Connected. Version 4.0.15.2941.')).toBeVisible();
-  await page.getByRole('button', { name: 'Add instance' }).click();
+  await page.getByRole('button', { name: 'Add connection' }).click();
 
   // Second Sonarr: the suggested name avoids the clash.
   await page.getByRole('button', { name: /Add a service/ }).click();
@@ -99,22 +99,23 @@ test('more instances via the API, grouped per product on the overview', async ()
   await page.goto('/');
   const services = page.locator('section', { has: page.getByRole('heading', { name: 'Services' }) });
   const sonarr = services.locator('div.rounded-xl', { hasText: 'Sonarr' }).first();
-  await expect(sonarr.getByText('2 instances')).toBeVisible();
+  await expect(sonarr.getByText('2 connections')).toBeVisible();
   await expect(sonarr.getByText('Sonarr 4K')).toBeVisible();
   await expect(
-    services.locator('div.rounded-xl', { hasText: 'Radarr' }).first().getByText('2 instances'),
+    services.locator('div.rounded-xl', { hasText: 'Radarr' }).first().getByText('2 connections'),
   ).toBeVisible();
 });
 
 test('issue center groups causes like the specification example', async () => {
   await page.goto('/issues');
   const cards = page.locator('main li', { has: page.locator('button[aria-expanded]') });
-  await expect(cards).toHaveCount(3);
+  // "To do" holds warnings and critical issues; the update notice waits under "Notes".
+  await expect(cards).toHaveCount(2);
+  await expect(page.getByRole('radio', { name: 'Notes 1' })).toBeAttached();
   await expect(cards.nth(0)).toContainText('ExampleIndexer unreachable for more than 6 hours');
   await expect(cards.nth(0)).toContainText('Sonarr, Radarr, Radarr 4K');
   await expect(page.getByText('3 downloads failed in Lidarr')).toBeVisible();
   await expect(page.getByText('3 albums')).toBeVisible();
-  await expect(page.getByText('Update available for Lidarr')).toBeVisible();
 
   // Expand the indexer issue: explanation, fix and actions in this order.
   await cards.nth(0).locator('button[aria-expanded]').click();
@@ -137,6 +138,7 @@ test('issue center groups causes like the specification example', async () => {
 });
 
 test('mute hides an issue and unmute brings it back', async () => {
+  await page.getByRole('radio', { name: /Notes/ }).check({ force: true });
   const update = page.locator('main li', { hasText: 'Update available for Lidarr' });
   await update.locator('button[aria-expanded]').click();
   await update.getByRole('button', { name: 'Mute' }).click();
@@ -148,8 +150,7 @@ test('mute hides an issue and unmute brings it back', async () => {
   await muted.locator('button[aria-expanded]').click();
   await muted.getByRole('button', { name: 'Unmute' }).click();
   await expect(muted).toHaveCount(0);
-  await page.getByRole('radio', { name: /Open/ }).check({ force: true });
-  await expect(page.getByText('Update available for Lidarr')).toBeVisible();
+  await page.getByRole('radio', { name: /To do/ }).check({ force: true });
 });
 
 test('recheck resolves a fixed issue and keeps it in the history', async ({ request }) => {

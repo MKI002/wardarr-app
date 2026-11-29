@@ -30,28 +30,28 @@
     "logout": "Abmelden",
     "more": "Mehr",
     "menu": "Menü",
-    "search": "Suchen",
+    "search": "Springen zu",
     "searchHint": "Zu Seite, Einstellung oder Dienst springen",
     "ctrlK": "Strg K",
     "collapse": "Seitenleiste einklappen",
     "expand": "Seitenleiste ausklappen",
     "badge": {
-      "issues_one": "{{count}} Problem braucht einen Blick",
-      "issues_other": "{{count}} Probleme brauchen einen Blick"
+      "issues_one": "{{count}} Problem zu erledigen",
+      "issues_other": "{{count}} Probleme zu erledigen"
     },
     "sections": "Seiten in {{place}}",
     "morePlaces": "Weitere Bereiche"
   },
   "palette": {
     "title": "Springen zu",
-    "placeholder": "Seiten, Einstellungen und Dienste durchsuchen",
+    "placeholder": "Seiten, Einstellungen, Verbindungen",
     "empty": "Nichts passt zu „{{query}}“.",
     "move": "wählen",
     "open": "öffnen",
     "groups": {
       "pages": "Seiten",
       "settings": "Einstellungen",
-      "services": "Dienste"
+      "services": "Verbindungen"
     }
   },
   "tabs": {
@@ -62,7 +62,7 @@
     "hunting": "Auto-Suche",
     "discover": "Stöbern",
     "requests": "Anfragen",
-    "library": "Statistik",
+    "library": "Wiedergaben",
     "quality": "Bewertung",
     "indexers": "Status",
     "indexerInsights": "Vergleich",
@@ -168,12 +168,12 @@
       "blockedHost": "Dieser Host ist nicht erlaubt.",
       "blockedAddress": "Diese Adresse ist nicht erlaubt. Link-local- und Cloud-Metadaten-Adressen sind gesperrt."
     },
-    "add": "Instanz hinzufügen",
+    "add": "Verbindung hinzufügen",
     "editTitle": "{{name}} bearbeiten",
     "addTitle": "{{product}} hinzufügen",
     "deleteConfirm": "{{name}} löschen? Offene Probleme werden geschlossen, der Verlauf bleibt.",
-    "instances_one": "{{count}} Instanz",
-    "instances_other": "{{count}} Instanzen",
+    "instances_one": "{{count}} Verbindung",
+    "instances_other": "{{count}} Verbindungen",
     "addAnother": "Weitere {{product}}-Instanz hinzufügen",
     "discontinued": "Wird nicht mehr weiterentwickelt. Funktioniert weiter, solange es läuft."
   },
@@ -239,11 +239,12 @@
       "critical": "offline",
       "neutral": "unbekannt oder aus"
     },
-    "playback": "Wie abgespielt wird"
+    "playback": "Wie abgespielt wird",
+    "intro": "Was gerade läuft und was dich braucht."
   },
   "issues": {
     "title": "Probleme",
-    "open": "Offen",
+    "open": "Zu erledigen",
     "muted": "Stumm",
     "resolved": "Behoben",
     "allClear": "Alles in Ordnung",
@@ -268,7 +269,7 @@
       "hour": "Für 1 Stunde",
       "day": "Für 1 Tag",
       "week": "Für 1 Woche",
-      "forever": "Bis ich es wieder einschalte"
+      "forever": "Bis ich die Stummschaltung aufhebe"
     },
     "rechecking": "Wird geprüft…",
     "recheckResolved": "Behoben. Das Problem ist erledigt.",
@@ -284,7 +285,6 @@
     "expand": "Details zeigen",
     "collapse": "Details ausblenden",
     "bySeverity": "Offene Probleme nach Schweregrad",
-    "eyebrow": "Problemzentrale",
     "heroClear": "Nichts offen. Wardarr passt weiter auf.",
     "heroCritical_one": "{{count}} kritisches Problem braucht dich jetzt.",
     "heroCritical_other": "{{count}} kritische Probleme brauchen dich jetzt.",
@@ -295,7 +295,9 @@
     "noneNew": "Keine neuen Probleme",
     "byService": "Am stärksten betroffen",
     "noneAffected": "Kein Dienst betroffen",
-    "show": "Anzeigen"
+    "show": "Anzeigen",
+    "notes": "Hinweise",
+    "intro": "Was Wardarr in deinen Diensten gefunden hat, das Dringendste zuerst, jeweils mit dem, was zu tun ist."
   },
   "queue": {
     "unmatched": "Keiner Bibliothek zugeordnet",
@@ -314,7 +316,7 @@
   "settings": {
     "title": "Einstellungen",
     "instances": "Verbindungen",
-    "instancesIntro": "Jeder Dienst lässt sich mehrfach verbinden. Instanzen sind nach Produkt gruppiert.",
+    "instancesIntro": "Jeder Dienst lässt sich mehrfach verbinden. Verbindungen sind nach Produkt gruppiert.",
     "users": "Benutzer",
     "appearance": "Darstellung",
     "theme": "Farbschema",
@@ -339,7 +341,9 @@
     "deleteUserConfirm": "Das Konto {{name}} löschen?",
     "displayName": "Anzeigename",
     "notifications": "Benachrichtigungen",
-    "eyebrow": "Deine Einrichtung"
+    "eyebrow": "Deine Einrichtung",
+    "instanceMissing": "Diese Verbindung gibt es nicht (mehr).",
+    "instanceMissingNext": "Vielleicht wurde sie gelöscht. Alle Verbindungen stehen unten."
   },
   "languages": {
     "en": "English",
@@ -1167,7 +1171,7 @@
   "notFound": {
     "title": "Seite nicht gefunden",
     "body": "Der Link ist vielleicht alt, oder die Seite ist umgezogen.",
-    "next": "Von Start aus ist alles in Wardarr einen Klick entfernt.",
-    "home": "Zu Start"
+    "next": "Mit {{keys}} springst du zu jeder Seite, oder du beginnst bei Start.",
+    "home": "Start öffnen"
   }
 }

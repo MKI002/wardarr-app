@@ -33,7 +33,8 @@ const SYNONYMS: Record<string, string> = {
   map: 'stack map topology graph services stack-karte dienste',
   discover: 'tmdb trending popular entdecken',
   requests: 'seerr overseerr jellyseerr anfragen wünsche',
-  library: 'plex jellyfin emby streams watching plays overview bibliothek wiedergabe',
+  library:
+    'plex jellyfin emby streams watching plays history statistics overview bibliothek wiedergabe statistik verlauf',
   quality:
     'quality score custom formats perfect file codec audio hdr language subtitles qualität punkte sprache untertitel',
   calendar: 'ical upcoming releases kalender termine',
@@ -49,7 +50,7 @@ const SYNONYMS: Record<string, string> = {
   storage: 'storage disk free speicher platz festplatte',
   backups: 'backup restore retention sicherung wiederherstellen',
   settings: 'preferences options einstellungen',
-  instances: 'services connections dienste verbindungen',
+  instances: 'services connections instances dienste verbindungen instanzen',
   users: 'accounts roles benutzer konten',
   notifications: 'discord ntfy gotify telegram email webhook benachrichtigungen',
   appearance: 'theme dark light language motion design sprache',
@@ -193,7 +194,6 @@ function PaletteBody({ tabs, close, onJump }: { tabs: string[]; close: () => voi
       key: `settings:${s}`,
       kind: 'settings',
       label: s === 'backups' ? t('backups.title') : t(`ui.settings.${s}`),
-      hint: t('ui.tabs.settings'),
       icon: { tab: s === 'instances' ? 'service' : s },
       words: `settings ${SYNONYMS[s] ?? ''}`,
       go: go(() => navigate({ to: '/settings', search: { section: s } })),
@@ -203,7 +203,6 @@ function PaletteBody({ tabs, close, onJump }: { tabs: string[]; close: () => voi
           key: `service:${i.id}`,
           kind: 'services',
           label: i.name,
-          hint: i.adapter,
           icon: { adapter: i.adapter, name: i.name },
           words: `${i.adapter} ${i.baseUrl}`,
           go: go(() => navigate({ to: '/settings/instances/$id', params: { id: i.id } })),
@@ -286,6 +285,22 @@ function PaletteBody({ tabs, close, onJump }: { tabs: string[]; close: () => voi
         <kbd className="rounded-md border border-border px-1.5 font-sans text-[11px] leading-5 text-muted pointer-coarse:hidden">
           Esc
         </kbd>
+        <RadixDialog.Close
+          className="-mr-2 hidden size-11 items-center justify-center rounded-lg text-muted hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:flex"
+          aria-label={t('ui.common.close')}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="size-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden
+          >
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </RadixDialog.Close>
       </div>
       <ul id={listId} role="listbox" aria-label={t('ui.palette.title')} className="overflow-y-auto p-2">
         {flat.length === 0 ? (
@@ -315,7 +330,7 @@ function PaletteBody({ tabs, close, onJump }: { tabs: string[]; close: () => voi
                     className={`relative flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm ${selected ? 'bg-surface-2 text-text' : 'text-text'}`}
                   >
                     <span
-                      className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${selected ? 'bg-surface text-accent' : 'bg-surface-2 text-muted'}`}
+                      className={`flex size-6 shrink-0 items-center justify-center ${selected ? 'text-accent' : 'text-muted'}`}
                     >
                       {'tab' in e.icon ? (
                         <NavIcon id={e.icon.tab} className="size-[18px]" />
