@@ -9,10 +9,10 @@
     "manual": "Von Hand gesucht"
   },
   "notice": {
-    "indexer": "Einige Indexer fallen aus, Hunting sucht mit den anderen weiter: {{name}}"
+    "indexer": "Einige Indexer fallen aus, die Auto-Suche sucht mit den anderen weiter: {{name}}"
   },
   "pause": {
-    "off": "Hunting ist aus",
+    "off": "Die Auto-Suche ist aus",
     "indexer": "Pausiert: {{name}}",
     "queueFull": "Pausiert: {{size}} Downloads in der Warteschlange (Grenze {{limit}})",
     "budget": "Pausiert: Die Grenze von {{limit}} API-Aufrufen pro Stunde ist erreicht"

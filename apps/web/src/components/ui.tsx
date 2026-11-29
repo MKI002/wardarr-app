@@ -1,6 +1,13 @@
 // Basic building blocks. Animations stay short (150-300 ms) and follow
 // the user's reduced-motion setting through MotionConfig.
-import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
+import {
+  animate,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useReducedMotionConfig,
+  useTransform,
+} from 'motion/react';
 import {
   forwardRef,
   useEffect,
@@ -8,6 +15,7 @@ import {
   useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
+  type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
 } from 'react';
@@ -32,10 +40,11 @@ export function ViewTransition({
   from?: 'below' | 'side';
   children: ReactNode;
 }) {
+  const calm = useReducedMotionConfig() === true;
   return (
     <motion.div
       key={view}
-      initial={from === 'side' ? { opacity: 0, x: 16 } : { opacity: 0, y: 6 }}
+      initial={calm ? false : from === 'side' ? { opacity: 0, x: 16 } : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, x: 0, y: 0 }}
       transition={{ duration: 0.18, ease: 'easeOut' }}
     >
@@ -104,7 +113,7 @@ export function Card({
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className="text-sm font-semibold">{children}</h2>
+      <h2 className="text-base font-semibold">{children}</h2>
       {action}
     </div>
   );
@@ -363,7 +372,7 @@ export function Choice<T extends string>({
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className={hideLabel ? 'sr-only' : 'mb-2 text-sm font-medium'}>{label}</legend>
-      <div className="flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-surface-2 p-1">
+      <div className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1">
         {options.map(([id, text]) => {
           const active = shown === id;
           return (
@@ -541,7 +550,11 @@ export function StrikeMeter({
   );
 }
 
-/** Sub-navigation inside a page. */
+/**
+ * Views inside a page (Preview, History, Settings). Same pill track as
+ * `Choice`, so only the place's pages use the underlined tab row. Arrow keys
+ * move between the views.
+ */
 export function Tabs<T extends string>({
   value,
   options,
@@ -554,30 +567,56 @@ export function Tabs<T extends string>({
   label: string;
 }) {
   const layoutId = useId();
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const keys: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+    if (!(e.key in keys) && e.key !== 'Home' && e.key !== 'End') return;
+    e.preventDefault();
+    const at = options.findIndex(([id]) => id === value);
+    const next =
+      e.key === 'Home'
+        ? 0
+        : e.key === 'End'
+          ? options.length - 1
+          : (at + keys[e.key]! + options.length) % options.length;
+    onChange(options[next]![0]);
+    requestAnimationFrame(() => e.currentTarget?.querySelectorAll<HTMLElement>('[role=tab]')[next]?.focus());
+  };
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-border">
-      {options.map(([id, text, count]) => (
-        <button
-          key={id}
-          type="button"
-          role="tab"
-          aria-selected={value === id}
-          onClick={() => onChange(id)}
-          className={`relative min-h-10 shrink-0 px-3 text-sm font-medium ${value === id ? 'text-text' : 'text-muted hover:text-text'}`}
-        >
-          {text}
-          {count ? (
-            <span className="ml-1.5 rounded-full bg-surface-2 px-1.5 text-xs tabular-nums">{count}</span>
-          ) : null}
-          {value === id ? (
-            <motion.span
-              layoutId={layoutId}
-              className="absolute inset-x-2 -bottom-px h-0.5 rounded bg-accent"
-              transition={spring}
-            />
-          ) : null}
-        </button>
-      ))}
+    <div className="max-w-full overflow-x-auto">
+      <div
+        role="tablist"
+        aria-label={label}
+        onKeyDown={onKey}
+        className="flex w-max gap-1 rounded-xl bg-surface-2 p-1"
+      >
+        {options.map(([id, text, count]) => {
+          const active = value === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              tabIndex={active ? 0 : -1}
+              onClick={() => onChange(id)}
+              className={`relative flex h-8 shrink-0 items-center rounded-lg px-3 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-2 focus-visible:outline-none pointer-coarse:h-10 ${active ? 'font-medium text-text' : 'text-muted hover:text-text'}`}
+            >
+              {active ? (
+                <motion.span
+                  layoutId={layoutId}
+                  className="absolute inset-0 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.25),0_0_0_1px_var(--border)]"
+                  transition={spring}
+                  aria-hidden
+                />
+              ) : null}
+              <span className="relative">{text}</span>
+              {count ? (
+                <span className="relative ml-1.5 text-xs text-muted tabular-nums">{count}</span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

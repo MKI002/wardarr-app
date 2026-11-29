@@ -30,7 +30,7 @@ screens long, and words nobody outside the project understands.
    neutral colours. Green, amber and red appear only where something needs
    attention or just recovered. A problem shows its severity once (an icon
    and a word), not as a stripe, a tile and a pill.
-5. **Plain words.** Name things by what they do ("Find upgrades", not
+5. **Plain words.** Name things by what they do ("Auto search", not
    "Hunting"). A term that needs explaining gets a one-line explanation where
    it appears, and the same word in every place (see _Words_).
 6. **Status apart from settings.** What happened and what is wrong come
@@ -48,15 +48,15 @@ screens long, and words nobody outside the project understands.
 Wardarr has seven places, one per question a person opens it with. A place
 can hold several pages. Settings sits apart at the bottom of the sidebar.
 
-| Place     | Question                                         | Pages                                 |
-| --------- | ------------------------------------------------ | ------------------------------------- |
-| Home      | Is everything fine, and what do I need to do?    | Overview, Issues, Stack map           |
-| Discover  | What can I ask for?                              | Browse, Requests                      |
-| Library   | What do I have, and is there room?               | Statistics, Storage, Transcoding      |
-| Calendar  | What comes next?                                 | Calendar                              |
-| Quality   | How good are my files, and what does Wardarr do? | Score, Missing and upgrades, Profiles |
-| Downloads | What is stuck, and what was kept out?            | Stuck downloads, Blocked files        |
-| Indexers  | Which indexers are worth it?                     | Overview, Compare, Priorities         |
+| Place     | Question                                         | Pages                            |
+| --------- | ------------------------------------------------ | -------------------------------- |
+| Home      | Is everything fine, and what do I need to do?    | Overview, Issues, Service map    |
+| Discover  | What can I ask for?                              | Browse, Requests                 |
+| Library   | What do I have, and is there room?               | Statistics, Storage, Transcoding |
+| Calendar  | What comes next?                                 | Calendar                         |
+| Quality   | How good are my files, and what does Wardarr do? | Score, Auto search, Profiles     |
+| Downloads | What is stuck, and what was kept out?            | Stuck downloads, Blocked files   |
+| Indexers  | Which indexers are worth it?                     | Status, Compare, Priorities      |
 
 **One name per page.** A page is called by its `ui.tabs.<id>` name in the
 tab row, the palette, the browser title and in running text, in both
@@ -68,8 +68,10 @@ The sidebar lists the places without section headings; it folds to an icon
 rail, remembered per browser. Phones get a bottom bar with the four most used
 places and "Menu", a sheet with the other places and their pages. `Ctrl K`,
 `⌘K` or `/` opens the command palette for pages (in sidebar order),
-settings sections and services. A count badge sits on the place and is
-quiet grey unless something is critical.
+settings sections and services. A count badge sits on the place: it counts
+warnings and critical issues (notes wait on the Issues page), is quiet grey
+unless something is critical, and in the full sidebar is its own link to the
+list it counts.
 
 Adding a page:
 
@@ -89,12 +91,15 @@ question none of the seven answers.
 
 From top to bottom:
 
-1. **Header** (`PageHeader`): the place's name as the title with the page's
-   actions beside it (range, refresh, one primary action), then the place's
-   pages as an underlined tab row when there is more than one, then at most
-   one plain sentence about this page. The title sits at the same height on
-   every page. A quiet line under the title is only for facts about the data
-   (a date, "62 files checked"), never a slogan.
+1. **Header**: the shell (`PlaceHeader` in `nav/HubTabs.tsx`) draws the
+   place's name as the title and its pages as an underlined tab row. It sits
+   outside the page transition, so it never moves, fades or loses focus while
+   the pages of a place change. The page's `PageHeader` adds its actions
+   beside the title (range, refresh, one primary action; under the tabs on a
+   phone) and at most one plain sentence under the tabs. A quiet line there
+   is only for facts about the data (a date, "62 files checked"), never a
+   slogan. Pages outside a place (Settings, an unknown address) draw their own
+   title with the same look, and Settings its sections with the same tab row.
 2. **The answer**: one block that answers the page's question in a sentence,
    with up to three supporting facts or one chart. It is the only emphasised
    block on the page.
@@ -102,7 +107,7 @@ From top to bottom:
    its one action. Empty when nothing does, and then it says so in one line.
 4. **Everything else**, in sections with a sentence-case heading
    (`SectionRule`, 18 px), shortest and most used first. Card titles are one
-   step below (`text-sm font-semibold`); muted text is only for captions.
+   step below (`SectionTitle`, 16 px); muted text is only for captions.
 5. **Details** open in a side panel (`Drawer`) or a "Show all" list, not by
    making the page longer.
 
@@ -143,8 +148,10 @@ themes. Never use a literal colour in a component.
 - Page title: `text-2xl` / `sm:text-3xl`, semibold.
 - The answer sentence: `text-lg` / `sm:text-xl`, medium. A big number beside
   it may use `text-4xl`; one per page.
-- Section headings: `text-base` semibold, sentence case. No uppercase
-  labels with letter spacing anywhere, except keyboard keys.
+- Section headings between groups: `text-lg` semibold (`SectionRule`).
+  Card titles: `text-base` semibold (`SectionTitle`). Nothing else is a
+  heading. Sentence case; no uppercase labels with letter spacing anywhere,
+  except keyboard keys.
 - Body `text-sm`, secondary `text-sm text-muted`, captions `text-xs`.
 - Columns of numbers use `tabular-nums`. Numbers carry their unit and time
   frame ("12 grabs in 7 days").
@@ -217,29 +224,33 @@ More than six parts fold into "Other".
 - Name features by what they do. The same thing has the same name in every
   place, in both languages:
 
-| Say (en)                | Sagen (de)             | Not                       |
-| ----------------------- | ---------------------- | ------------------------- |
-| Stuck downloads         | Hängende Downloads     | Queue Cleaner, Queue      |
-| Missing and upgrades    | Fehlende und Upgrades  | Hunting, Find upgrades    |
-| Blocked files           | Gesperrte Dateien      | Gatekeeper, Torwache      |
-| Profiles                | Profile                | TRaSH Guides (as a title) |
-| Transcoding             | Transkodierung         | Tdarr (as a title)        |
-| Stack map               | Stack-Karte            | Map, Services             |
-| Connections (settings)  | Verbindungen           | Services, Instances       |
-| Issues                  | Probleme               | Issue Center              |
-| failed attempt          | Fehlversuch            | strike                    |
-| Watch only              | Nur beobachten         | Dry run                   |
-| Act                     | Eingreifen             | Arm                       |
-| Downloads without a job | Downloads ohne Auftrag | Orphaned                  |
+| Say (en)                        | Sagen (de)             | Not                       |
+| ------------------------------- | ---------------------- | ------------------------- |
+| Stuck downloads                 | Hängende Downloads     | Queue Cleaner, Queue      |
+| download cleanup (what it does) | Download-Bereinigung   | Queue Cleaner             |
+| Auto search                     | Auto-Suche             | Hunting, Find upgrades    |
+| Blocked files                   | Gesperrte Dateien      | Gatekeeper, Torwache      |
+| file blocking (what it does)    | Dateisperre            | the gatekeeper            |
+| Profiles                        | Profile                | TRaSH Guides (as a title) |
+| Transcoding                     | Transkodierung         | Tdarr (as a title)        |
+| Service map                     | Dienstekarte           | Stack map, Map            |
+| Connections (settings)          | Verbindungen           | Services, Instances       |
+| Issues                          | Probleme               | Issue Center              |
+| failed attempt                  | Fehlversuch            | strike                    |
+| Watch only                      | Nur beobachten         | Dry run                   |
+| Act                             | Eingreifen             | Arm                       |
+| Downloads without a job         | Downloads ohne Auftrag | Orphaned                  |
 
 Product names (Sonarr, Prowlarr, TRaSH Guides, Tdarr) stay where they name
 the product itself.
 
+- One action, one word: re-reading a service is "Check now" / "Jetzt
+  prüfen" everywhere; a range picker is "Time range" / "Zeitraum".
 - Numbers come with their unit and a time frame.
 - Empty states show the guardian and say what will appear and how to get
   there. Errors say what failed and what to try.
 - Every string goes through i18n, in English and German. German reads like
-  German ("Fehlende und Upgrades", not "Hunting").
+  German ("Auto-Suche", not "Hunting").
 
 ## Motion
 
@@ -261,7 +272,8 @@ Implemented with `motion/react`; CSS keyframes only for live loops.
 - **No content may rest below full opacity.** Animate opacity only on the way
   in. The e2e tab test fails when an element inside `<main>` keeps an inline
   opacity below 1.
-- View and tab switches use `ViewTransition` from `ui.tsx` (enter only).
+- View and tab switches use `ViewTransition` from `ui.tsx` (enter only,
+  instant when calm). Only the page body moves; the place header stays put.
   Never wrap keyed views in `AnimatePresence mode="wait"`.
 - Canvas animations pause off screen and in background tabs.
 
@@ -271,7 +283,11 @@ Implemented with `motion/react`; CSS keyframes only for live loops.
   ring; chart marks with tooltips are focusable. Escape closes panels and
   dialogs, and focus returns to what opened them. A dialog starts in its
   first field. After an action removes the focused item, focus moves to the
-  item that takes its place; after a jump from the palette, to the page title.
+  item that takes its place.
+- Focus after navigation: a control that stays on screen (sidebar, tab row)
+  keeps focus. A jump from an overlay that closes (palette, phone menu)
+  puts focus on the page title (`focusPageTitle`), which shows no ring
+  because it is not something to press.
 - Colour is never the only signal: status comes with an icon or a word.
 - Contrast: text 4.5:1, marks 3:1, in both themes.
 - Touch targets are at least 44 × 44 px on touch screens (`pointer-coarse:`).

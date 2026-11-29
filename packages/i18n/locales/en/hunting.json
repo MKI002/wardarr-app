@@ -9,10 +9,10 @@
     "manual": "Searched by hand"
   },
   "notice": {
-    "indexer": "Some indexers are failing, Hunting keeps searching with the others: {{name}}"
+    "indexer": "Some indexers are failing, auto search keeps going with the others: {{name}}"
   },
   "pause": {
-    "off": "Hunting is off",
+    "off": "Auto search is off",
     "indexer": "Paused: {{name}}",
     "queueFull": "Paused: {{size}} downloads in the queue (limit {{limit}})",
     "budget": "Paused: the limit of {{limit}} API calls per hour is reached"

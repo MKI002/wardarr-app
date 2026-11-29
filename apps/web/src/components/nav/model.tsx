@@ -42,9 +42,13 @@ export const TAB_PATHS: Record<string, string> = {
 
 export const pathOf = (id: string) => TAB_PATHS[id] ?? `/${id}`;
 
+/** Pages with addresses below their own (a connection's detail page). */
+const NESTED = new Set(['settings']);
+
 export function isActive(id: string, pathname: string): boolean {
   const path = pathOf(id);
-  return path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`);
+  const here = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  return here === path || (NESTED.has(id) && here.startsWith(`${path}/`));
 }
 
 export interface NavHub {

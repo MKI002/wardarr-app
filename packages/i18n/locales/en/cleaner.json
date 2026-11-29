@@ -70,7 +70,7 @@
     "manualImport_one": "Imported 1 file after confirmation",
     "manualImport_other": "Imported {{count}} files after confirmation",
     "orphanDeleted": "Deleted after confirmation",
-    "armed": "The Queue Cleaner now acts on the service",
-    "disarmed": "The Queue Cleaner only records what it would do"
+    "armed": "Download cleanup now acts on the service",
+    "disarmed": "Download cleanup only records what it would do"
   }
 }

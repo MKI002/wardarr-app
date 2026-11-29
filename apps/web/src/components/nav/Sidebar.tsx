@@ -9,22 +9,16 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { Guardian, spring, type Tone } from '../ui';
-import { NavIcon, hubBadge, hubLabelKey, hubPath, hubsFor, isHubActive, type NavHub } from './model';
+import { NavIcon, hubBadge, hubLabelKey, hubPath, hubsFor, isHubActive, pathOf, type NavHub } from './model';
 import { isApple, type NavBadge } from './state';
 
-const BADGE_TONE: Record<Tone, string> = {
-  critical: 'bg-critical-bg text-critical',
-  warning: 'bg-warning-bg text-warning',
-  info: 'bg-info-bg text-info',
-  ok: 'bg-ok-bg text-ok',
-  neutral: 'bg-bg text-text ring-1 ring-border',
-};
-const DOT_TONE: Record<Tone, string> = {
-  critical: 'bg-critical',
-  warning: 'bg-warning-mark',
-  info: 'bg-info',
-  ok: 'bg-ok',
-  neutral: 'bg-muted',
+/** The same count pill in the rail and on the phone. */
+export const COUNT_TONE: Record<Tone, string> = {
+  critical: 'bg-critical text-white',
+  warning: 'bg-warning-mark text-black',
+  info: 'bg-info text-white',
+  ok: 'bg-ok text-white',
+  neutral: 'bg-border text-text',
 };
 
 /**
@@ -78,18 +72,21 @@ function NavItem({
   const active = isHubActive(hub, pathname);
   const label = t(hubLabelKey(hub.id));
   const badgeTab = hub.tabs.find((id) => id === 'issues') ?? hub.tabs[0]!;
+  const badgeText = badge
+    ? t(`ui.nav.badge.${badgeTab}`, { count: badge.count, defaultValue: String(badge.count) })
+    : '';
   return (
     <li className="relative">
       <Link
         to={hubPath(hub)}
         aria-current={active ? 'page' : undefined}
         aria-describedby={badge ? descId : undefined}
-        className={`group relative flex h-10 items-center gap-3 rounded-lg text-sm font-medium transition-colors ${rail ? 'justify-center px-0' : 'px-3'} ${active ? 'text-text' : 'text-muted hover:bg-surface-2/60 hover:text-text'}`}
+        className={`group relative flex h-10 items-center gap-3 rounded-lg text-sm font-medium transition-colors ${rail ? 'justify-center px-0' : 'px-3'} ${active ? 'text-text' : 'text-muted hover:bg-surface-2/40 hover:text-text'}`}
       >
         {active ? (
           <motion.span
             layoutId="nav-pill"
-            className="absolute inset-0 rounded-lg bg-surface-2"
+            className="absolute inset-0 rounded-lg bg-surface-2 shadow-[inset_0_0_0_1px_var(--border)]"
             transition={spring}
           />
         ) : null}
@@ -98,30 +95,32 @@ function NavItem({
           {rail && badge ? (
             <span
               aria-hidden
-              className={`absolute -top-1.5 -right-2 size-2 rounded-full ring-2 ring-bg ${DOT_TONE[badge.tone]}`}
-            />
+              className={`absolute -top-2 left-[calc(50%+5px)] min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-semibold tabular-nums ring-2 ring-bg ${COUNT_TONE[badge.tone]}`}
+            >
+              {badge.count}
+            </span>
           ) : null}
         </span>
         <span className={rail ? 'sr-only' : 'relative truncate'}>{label}</span>
-        {!rail && badge ? (
+        {rail ? <RailTip>{badge ? `${label} · ${badgeText}` : label}</RailTip> : null}
+      </Link>
+      {/* The count is its own small link: it opens the list it counts. */}
+      {!rail && badge ? (
+        <Link
+          to={pathOf(badgeTab)}
+          aria-label={badgeText}
+          className="absolute top-1/2 right-2 flex h-7 min-w-7 -translate-y-1/2 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+        >
           <span
-            aria-hidden
-            className={`relative ml-auto min-w-6 rounded-full px-1.5 text-center text-xs leading-5 font-semibold tabular-nums ${BADGE_TONE[badge.tone]}`}
+            className={`min-w-6 rounded-full px-1.5 text-center text-xs leading-5 font-semibold tabular-nums transition-[filter] hover:brightness-125 ${COUNT_TONE[badge.tone]}`}
           >
             {badge.count}
           </span>
-        ) : null}
-        {rail ? (
-          <RailTip>
-            {badge
-              ? `${label} · ${t(`ui.nav.badge.${badgeTab}`, { count: badge.count, defaultValue: String(badge.count) })}`
-              : label}
-          </RailTip>
-        ) : null}
-      </Link>
+        </Link>
+      ) : null}
       {badge ? (
         <span id={descId} className="sr-only">
-          {t(`ui.nav.badge.${badgeTab}`, { count: badge.count, defaultValue: String(badge.count) })}
+          {badgeText}
         </span>
       ) : null}
     </li>
@@ -160,7 +159,7 @@ export function AccountMenu({ rail = false, side = 'top' }: { rail?: boolean; si
           side={side}
           align={side === 'top' ? 'start' : 'end'}
           sideOffset={6}
-          className="z-50 min-w-48 rounded-xl border border-border bg-surface p-1 shadow-lg"
+          className="menu-pop z-50 min-w-48 rounded-xl border border-border bg-surface p-1 shadow-lg"
         >
           <div className="px-3 py-2 text-xs text-muted">{name}</div>
           <DropdownMenu.Item asChild>
@@ -274,13 +273,9 @@ export function Sidebar({
         ) : null}
       </nav>
 
-      {/* The fold button stays in this corner in both states and keeps focus when used. */}
-      <div
-        className={`flex shrink-0 gap-1 px-3 pt-1 pb-3 ${rail ? 'flex-col items-center' : 'items-center'}`}
-      >
-        <div className={rail ? '' : 'min-w-0 flex-1'}>
-          <AccountMenu rail={rail} />
-        </div>
+      {/* The fold button stays on the same spot in both states (16 px from the edge) and keeps focus. */}
+      <div className={`flex shrink-0 flex-col gap-1 px-3 pt-1 pb-3 ${rail ? 'items-center' : ''}`}>
+        <AccountMenu rail={rail} />
         <button
           ref={toggle}
           type="button"
@@ -288,7 +283,7 @@ export function Sidebar({
             refocus.current = true;
             onRail(!rail);
           }}
-          className="group relative flex size-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          className={`group relative flex size-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${rail ? '' : 'ml-1'}`}
           aria-label={rail ? t('ui.nav.expand') : t('ui.nav.collapse')}
         >
           <NavIcon id={rail ? 'expand' : 'collapse'} className="size-[18px]" />

@@ -36,8 +36,8 @@
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
     "badge": {
-      "issues_one": "{{count}} open issue",
-      "issues_other": "{{count}} open issues"
+      "issues_one": "{{count}} issue needs a look",
+      "issues_other": "{{count}} issues need a look"
     },
     "sections": "Pages in {{place}}",
     "morePlaces": "More places"
@@ -59,16 +59,16 @@
     "issues": "Issues",
     "settings": "Settings",
     "cleaner": "Stuck downloads",
-    "hunting": "Missing and upgrades",
+    "hunting": "Auto search",
     "discover": "Browse",
     "requests": "Requests",
     "library": "Statistics",
     "quality": "Score",
-    "indexers": "Overview",
+    "indexers": "Status",
     "indexerInsights": "Compare",
     "indexerPriorities": "Priorities",
     "trash": "Profiles",
-    "map": "Stack map",
+    "map": "Service map",
     "calendar": "Calendar",
     "storage": "Storage",
     "tdarr": "Transcoding",
@@ -354,11 +354,11 @@
     "days": "days"
   },
   "cleaner": {
-    "title": "Queue Cleaner",
+    "title": "Stuck downloads",
     "subtitle": "Removes stuck downloads step by step, and only for a good reason.",
     "instance": "Instance",
     "noInstances": "No instance with a queue yet",
-    "noInstancesBody": "Connect Sonarr, Radarr or another *arr app in the settings. The Queue Cleaner starts in dry run.",
+    "noInstancesBody": "Connect Sonarr, Radarr or another *arr app in the settings. Download cleanup starts in dry run.",
     "tabs": {
       "downloads": "Downloads",
       "preview": "Preview",
@@ -375,10 +375,10 @@
     "runNow": "Run now",
     "arm": "Arm",
     "disarm": "Back to dry run",
-    "dryRunHint": "Dry run: the Queue Cleaner records what it would do, but changes nothing in your services. Check the preview and the history, then arm it.",
-    "armedHint": "Armed: the Queue Cleaner removes downloads and searches again according to its rules.",
-    "armTitle": "Arm the Queue Cleaner for {{name}}?",
-    "armBody": "From now on, Wardarr removes stuck downloads in this instance, blocklists bad releases and searches again. Switch off other queue cleaners for this instance first, so two tools do not act on the same download. You can go back to dry run at any time.",
+    "dryRunHint": "Dry run: download cleanup records what it would do, but changes nothing in your services. Check the preview and the history, then arm it.",
+    "armedHint": "Armed: download cleanup removes stuck downloads and searches again according to its rules.",
+    "armTitle": "Arm download cleanup for {{name}}?",
+    "armBody": "From now on, Wardarr removes stuck downloads in this instance, blocklists bad releases and searches again. Switch off other cleanup tools for this instance first, so two tools do not act on the same download. You can go back to dry run at any time.",
     "armConfirm": "Arm now",
     "lastRun": "Last run",
     "nextRun": "Next run",
@@ -447,7 +447,7 @@
     "deleteFiles": "Also delete the files",
     "deleteOrphanConfirm": "Delete",
     "s": {
-      "enabled": "Queue Cleaner on",
+      "enabled": "Download cleanup on",
       "enabledHelp": "Off: Wardarr does not evaluate the queue of this instance.",
       "maxStrikes": "Strikes before removal",
       "maxStrikesHelp": "A download with a problem collects one strike per interval.",
@@ -491,7 +491,7 @@
     "lastRunWhen": "Last run {{when}}",
     "countdown": "Time until the next run",
     "activity": "Last 14 days",
-    "activityLabel": "What the Queue Cleaner did per day",
+    "activityLabel": "What download cleanup did per day",
     "activityNone": "Nothing to do in the last 14 days",
     "activityDryRun": "Dry-run decisions count too.",
     "series": {
@@ -502,7 +502,7 @@
     "instances": "Instances"
   },
   "hunting": {
-    "title": "Hunting",
+    "title": "Auto search",
     "subtitle": "Searches missing titles and upgrades at a calm pace.",
     "noInstances": "No instance that can search yet",
     "noInstancesBody": "Connect Sonarr, Radarr or another *arr app in the settings.",
@@ -534,9 +534,9 @@
       "count": "{{list}}: titles per run",
       "every": "Run every",
       "apiCalls": "API calls per hour",
-      "apiCallsHelp": "All calls of Hunting on this instance count.",
+      "apiCallsHelp": "Every call auto search makes to this instance counts.",
       "pauseQueue": "Pause at queue size",
-      "pauseQueueHelp": "Hunting waits while the queue is this full.",
+      "pauseQueueHelp": "Auto search waits while the queue is this full.",
       "researchAfter": "Search a title again after",
       "monitoredOnly": "Monitored titles only",
       "seasonPacks": "Prefer season packs",
@@ -721,7 +721,7 @@
   "indexers": {
     "title": "Indexers",
     "intro": "How your indexers are doing and which apps depend on them.",
-    "reload": "Check again",
+    "reload": "Check now",
     "none": "No indexer manager connected",
     "noneBody": "Add Prowlarr in Settings to see your indexers here.",
     "noIndexers": "No indexers set up",
@@ -870,13 +870,13 @@
     }
   },
   "map": {
-    "title": "Stack map",
+    "title": "Service map",
     "eyebrowServices_one": "{{count}} service",
     "eyebrowServices_other": "{{count}} services",
     "eyebrowLinks_one": "{{count}} connection",
     "eyebrowLinks_other": "{{count}} connections",
     "intro": "How your services connect, drawn from what they report about each other.",
-    "reload": "Read again",
+    "reload": "Check now",
     "readAt": "Connections read {{when}}",
     "views": "Views",
     "viewMap": "Map",
@@ -985,7 +985,7 @@
     "eyebrow": "Disks of your apps",
     "title": "Storage",
     "intro": "Every disk your apps store media on, counted once even when several apps share it, and when it will be full at the current pace.",
-    "range": "History",
+    "range": "Time range",
     "days_one": "1 day",
     "days_other": "{{count}} days",
     "refresh": "Check now",
@@ -1076,7 +1076,7 @@
     "title": "Tdarr",
     "intro": "What your transcode servers do right now, how much space they saved and which files need a look.",
     "open": "Open Tdarr",
-    "reload": "Check again",
+    "reload": "Check now",
     "instances": "Tdarr servers",
     "none": "No Tdarr connected",
     "noneBody": "Add Tdarr in Settings to see its nodes, workers, queue and the space it saves here.",
@@ -1166,8 +1166,8 @@
   },
   "notFound": {
     "title": "Page not found",
-    "body": "Nothing lives at this address.",
-    "next": "The link may be old, or the page moved in a recent update.",
-    "home": "Go to Overview"
+    "body": "This link may be old, or the page has moved.",
+    "next": "Everything in Wardarr is one click away from Home.",
+    "home": "Go to Home"
   }
 }

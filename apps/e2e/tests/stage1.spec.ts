@@ -157,7 +157,7 @@ test('recheck resolves a fixed issue and keeps it in the history', async ({ requ
   const indexer = page.locator('main li', { hasText: 'ExampleIndexer unreachable' });
   const toggle = indexer.locator('button[aria-expanded]');
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-  await indexer.getByRole('button', { name: 'Recheck' }).click();
+  await indexer.getByRole('button', { name: 'Check now' }).click();
   await expect(indexer).toHaveCount(0);
   await page.getByRole('radio', { name: /Resolved/ }).check({ force: true });
   await expect(page.locator('main li', { hasText: 'ExampleIndexer unreachable' })).toContainText('Resolved');

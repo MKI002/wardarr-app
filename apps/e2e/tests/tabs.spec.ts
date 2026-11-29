@@ -110,12 +110,12 @@ test('switching Discover lists brings every list in the same way', async () => {
 test('the indexer insights tab shows sources, numbers and what needs a look', async () => {
   // The Indexers page links to the analysis.
   await page.goto('/indexers');
-  await page.getByRole('link', { name: /Analysis and history/ }).click();
+  await page.getByRole('link', { name: 'Compare', exact: true }).click();
   await expect(page).toHaveURL(/\/indexer-insights/);
   await expect(page.getByRole('heading', { level: 1, name: 'Indexers' })).toBeVisible();
 
   // Read everything now instead of waiting for the next collection run.
-  await page.getByRole('button', { name: 'Update now' }).click();
+  await page.getByRole('button', { name: 'Check now' }).click();
   const main = page.locator('main');
 
   // Radarr takes its indexer from Prowlarr; Radarr 4K also has one added by hand.
@@ -205,7 +205,7 @@ test('the gatekeeper page offers presets, suggests the download clients and swit
   await expect(page).toHaveURL(/\/gatekeeper/);
   await expect(page.getByRole('heading', { name: 'Downloads', level: 1 })).toBeVisible();
   await expect(page.getByText('Decide which files never get through')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Switch the gatekeeper on' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Switch file blocking on' })).toBeVisible();
 
   const images = page.getByRole('button', { name: 'Add Disc images' });
   await expect(images).toHaveAttribute('aria-pressed', 'false');
@@ -221,10 +221,10 @@ test('the gatekeeper page offers presets, suggests the download clients and swit
   await expect(page.getByRole('button', { name: 'Remove .xyz' })).toBeVisible();
 
   // Switching it on saves the list; the page then shows what was blocked.
-  await page.getByRole('button', { name: 'Switch the gatekeeper on' }).click();
+  await page.getByRole('button', { name: 'Switch file blocking on' }).click();
   await expect(page.getByText('Decide which files never get through')).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(page.getByText('Blocked downloads', { exact: true })).toBeVisible();
+  await expect(page.locator('main span', { hasText: /^Blocked files$/ })).toBeVisible();
   await settled(page);
 });
 
@@ -283,7 +283,7 @@ test('the command palette jumps to pages, settings and services', async () => {
   await expect(input).toBeFocused();
   await input.fill('hunt');
   // Old names still find the page under its new name.
-  await expect(page.getByRole('option').first()).toContainText('Missing and upgrades');
+  await expect(page.getByRole('option').first()).toContainText('Auto search');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/hunting/);
   await expect(page.getByRole('heading', { level: 1, name: 'Quality' })).toBeVisible();

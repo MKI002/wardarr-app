@@ -1,10 +1,10 @@
 {
-  "title": "Indexer insights",
+  "title": "Compare indexers",
   "intro": "Where each app gets its indexers from, and how every indexer performs over time.",
   "eyebrow": "Indexers · {{range}}",
   "since": "Data since {{date}}",
   "collecting": "Collecting",
-  "refresh": "Update now",
+  "refresh": "Check now",
   "range": {
     "label": "Time range",
     "24h": "24 h",
@@ -155,7 +155,7 @@
     "uptime": "Uptime",
     "imports": "Imported",
     "noData": "–",
-    "scoreHelp": "Score 0–100 from successful searches (35 %), answer time (20 %), uptime (25 %) and imported grabs (20 %). Once the gatekeeper is on, blocked downloads count as well (15 %). Missing parts are left out.",
+    "scoreHelp": "Score 0–100 from successful searches (35 %), answer time (20 %), uptime (25 %) and imported grabs (20 %). Once file blocking is on, blocked files count too (15 %). Missing parts are left out.",
     "details": "Details for {{name}}",
     "protocol": {
       "usenet": "Usenet",
@@ -207,7 +207,7 @@
   "errors": {
     "collect": "Some data could not be read: {{list}}"
   },
-  "fromIndexers": "Analysis and history",
+  "fromIndexers": "Compare",
   "sourcesPending": "Reading which app gets which indexer…",
   "priorities": {
     "title": "Priority watchdog",

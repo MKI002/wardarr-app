@@ -3,7 +3,7 @@
   "eyebrowEmpty": "Medien · Sonarr und Radarr",
   "title": "Qualitäts-Score",
   "intro": "Wie nah jede Datei an das beste Release kommt, das deine Qualitätsprofile erlauben, und was auf dem Weg dorthin fehlt.",
-  "rescan": "Neu prüfen",
+  "rescan": "Jetzt prüfen",
   "all": "Alle",
   "instances": "Sonarr und Radarr",
   "checkedAt": "Geprüft {{when}}",
@@ -28,7 +28,7 @@
     "unsupported": "diese Version wird nicht unterstützt"
   },
   "hero": {
-    "label": "Bibliotheks-Score",
+    "label": "Bibliotheksbewertung",
     "sentence": "Deine Bibliothek erreicht {{percent}} % der perfekten Punktzahl. {{perfect}} von {{files}} Dateien sind perfekt.",
     "sentenceAllPerfect": "Alle {{files}} Dateien sind perfekt. Es gibt nichts mehr zu verbessern.",
     "gap": "Im Schnitt hat eine Datei {{score}} von {{perfect}} Punkten, es fehlen {{gap}}.",

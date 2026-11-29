@@ -88,12 +88,6 @@ export function IndexersPage() {
         intro={t('ui.indexers.intro')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Link
-              to="/indexer-insights"
-              className="rounded-lg px-3 py-1.5 text-sm font-medium text-accent hover:bg-surface-2"
-            >
-              {t('insights.fromIndexers')} →
-            </Link>
             <Button busy={refreshing} onClick={() => reload.mutate()}>
               {t('ui.indexers.reload')}
             </Button>
