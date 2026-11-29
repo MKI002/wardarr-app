@@ -67,7 +67,7 @@ function InstancesSection({ editId }: { editId?: string }) {
   const statusOf = (id: string) => overview.data?.instances.find((i) => i.id === id)?.status ?? 'unknown';
   const editing = editId ? list.find((i) => i.id === editId) : undefined;
   const editingAdapter = editing ? adapterOf(editing.adapter) : undefined;
-  const closeEdit = () => void navigate({ to: '/settings', search: { section: 'instances' } });
+  const closeEdit = () => void navigate({ to: '/settings', search: { section: 'instances' }, replace: true });
   const takenNames = list.map((i) => i.name);
 
   if (instances.isError || adapters.isError)
@@ -356,6 +356,9 @@ function UsersSection() {
               <option value="user">{t('ui.settings.roleUser')}</option>
               <option value="admin">{t('ui.settings.roleAdmin')}</option>
             </select>
+            <span className="text-xs font-normal text-muted">
+              {t(form.role === 'admin' ? 'ui.settings.roleAdminHelp' : 'ui.settings.roleUserHelp')}
+            </span>
           </label>
           {create.error ? <InlineError message={errorText(t, create.error).message} /> : null}
           <div className="flex justify-end gap-2">

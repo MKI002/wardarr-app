@@ -30,7 +30,7 @@
     "logout": "Abmelden",
     "more": "Mehr",
     "menu": "Menü",
-    "search": "Springen zu",
+    "search": "Wohin?",
     "searchHint": "Zu Seite, Einstellung oder Dienst springen",
     "ctrlK": "Strg K",
     "collapse": "Seitenleiste einklappen",
@@ -42,13 +42,13 @@
     "sections": "Seiten in {{place}}"
   },
   "palette": {
-    "title": "Springen zu",
+    "title": "Wohin?",
     "placeholder": "Wohin möchtest du?",
     "empty": "Nichts passt zu „{{query}}“.",
     "move": "wählen",
     "open": "öffnen",
     "groups": {
-      "services": "Verbindungen"
+      "services": "Verbundene Dienste"
     },
     "connection": "Verbindung",
     "here": "Du bist hier"
@@ -343,7 +343,9 @@
     "eyebrow": "Deine Einrichtung",
     "instanceMissing": "Diese Verbindung gibt es nicht (mehr).",
     "instanceMissingNext": "Vielleicht wurde sie gelöscht. Alle Verbindungen stehen unten.",
-    "usersIntro": "Alle, die sich bei Wardarr anmelden können, und was sie dürfen."
+    "usersIntro": "Alle, die sich bei Wardarr anmelden können, und was sie dürfen.",
+    "roleUserHelp": "Sieht jede Seite und stellt die eigene Darstellung ein.",
+    "roleAdminHelp": "Verwaltet zusätzlich Verbindungen, Benutzer, Benachrichtigungen und Backups."
   },
   "languages": {
     "en": "English",

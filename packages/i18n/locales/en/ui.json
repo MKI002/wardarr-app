@@ -30,7 +30,7 @@
     "logout": "Sign out",
     "more": "More",
     "menu": "Menu",
-    "search": "Go to",
+    "search": "Where to?",
     "searchHint": "Jump to a page, setting or service",
     "ctrlK": "Ctrl K",
     "collapse": "Collapse sidebar",
@@ -42,13 +42,13 @@
     "sections": "Pages in {{place}}"
   },
   "palette": {
-    "title": "Go to",
+    "title": "Where to?",
     "placeholder": "Where to?",
     "empty": "Nothing matches “{{query}}”.",
     "move": "move",
     "open": "open",
     "groups": {
-      "services": "Connections"
+      "services": "Connected services"
     },
     "connection": "Connection",
     "here": "You are here"
@@ -343,7 +343,9 @@
     "eyebrow": "Your setup",
     "instanceMissing": "This connection does not exist (any more).",
     "instanceMissingNext": "It may have been deleted. All connections are listed below.",
-    "usersIntro": "Everyone who can sign in to Wardarr, and what they may do."
+    "usersIntro": "Everyone who can sign in to Wardarr, and what they may do.",
+    "roleUserHelp": "Sees every page and sets their own appearance.",
+    "roleAdminHelp": "Also manages connections, users, notifications and backups."
   },
   "languages": {
     "en": "English",

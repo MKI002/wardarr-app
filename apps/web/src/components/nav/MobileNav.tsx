@@ -42,11 +42,25 @@ function IconPill({ active, children }: { active: boolean; children: ReactNode }
 function Dot({ badge }: { badge?: NavBadge }) {
   if (!badge) return null;
   return (
-    <span
-      aria-hidden
-      className={`absolute -top-1.5 left-[calc(50%+8px)] min-w-[18px] rounded-full px-1 text-center text-[11px] leading-[18px] font-semibold tabular-nums ring-2 ring-bg ${COUNT_TONE[badge.tone]}`}
-    >
-      {badge.count}
+    <>
+      <span
+        aria-hidden
+        className={`absolute -top-2 left-[calc(50%+10px)] min-w-[18px] rounded-full px-1 text-center text-[11px] leading-[18px] font-semibold tabular-nums ring-2 ring-bg ${COUNT_TONE[badge.tone]}`}
+      >
+        {badge.count}
+      </span>
+    </>
+  );
+}
+
+/** The count in words for screen readers, read after the place's name. */
+function DotText({ badge }: { badge?: NavBadge }) {
+  const { t } = useTranslation();
+  if (!badge) return null;
+  return (
+    <span className="sr-only">
+      {', '}
+      {t('ui.nav.badge.issues', { count: badge.count, defaultValue: String(badge.count) })}
     </span>
   );
 }
@@ -135,6 +149,7 @@ export function BottomBar({
                     <Dot badge={hubBadge(hub, badges)} />
                   </IconPill>
                   {t(hubLabelKey(hub.id))}
+                  <DotText badge={hubBadge(hub, badges)} />
                 </Link>
               </li>
             );
@@ -154,6 +169,7 @@ export function BottomBar({
                   <Dot badge={restBadge} />
                 </IconPill>
                 {t('ui.nav.menu')}
+                <DotText badge={restBadge} />
               </button>
             </li>
           ) : null}
@@ -219,6 +235,16 @@ function MenuSheet({
               asChild
               forceMount
               aria-describedby={undefined}
+              onOpenAutoFocus={(e) => {
+                // Start on the first place, not on Close: a first Enter should go somewhere.
+                const first = (e.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>(
+                  'nav a, ul a',
+                );
+                if (first) {
+                  e.preventDefault();
+                  first.focus();
+                }
+              }}
               onCloseAutoFocus={(e) => {
                 if (jumped.current) {
                   jumped.current = false;
@@ -275,16 +301,25 @@ function MenuSheet({
                       const badge = hubBadge(hub, badges);
                       // A place with one page is one link; a place with several
                       // is a heading over its pages, so no target appears twice.
+                      const icon = (
+                        <NavIcon
+                          id={hub.id}
+                          className={`size-5 shrink-0 ${active ? 'text-accent' : 'text-muted'}`}
+                        />
+                      );
+                      // Settings stands apart, as in the sidebar.
+                      const apart = hub.id === 'settings' ? 'mt-1 border-t border-border pt-1' : '';
                       if (hub.tabs.length < 2)
                         return (
-                          <li key={hub.id}>
+                          <li key={hub.id} className={apart}>
                             <Link
                               to={hubPath(hub)}
                               activeOptions={{ exact: true }}
                               onClick={jump}
                               aria-current={active ? 'page' : undefined}
-                              className={`${SHEET_ROW} font-medium ${active ? 'bg-surface-2 text-accent' : 'text-text'}`}
+                              className={`${SHEET_ROW} gap-3 font-medium ${active ? 'bg-surface-2 text-accent' : 'text-text'}`}
                             >
+                              {icon}
                               {t(hubLabelKey(hub.id))}
                             </Link>
                           </li>
@@ -292,7 +327,8 @@ function MenuSheet({
                       return (
                         <li key={hub.id} className="flex flex-col">
                           {/* A label, not a row: it looks quieter than the links under it. */}
-                          <h3 className="flex h-9 items-end gap-2 px-3 pb-1 text-xs font-medium text-muted">
+                          <h3 className="flex h-9 items-center gap-3 px-3 text-xs font-medium text-muted">
+                            {icon}
                             {t(hubLabelKey(hub.id))}
                             {badge ? <span className="sr-only">{badge.count}</span> : null}
                           </h3>
@@ -306,7 +342,7 @@ function MenuSheet({
                                     activeOptions={{ exact: true }}
                                     onClick={jump}
                                     aria-current={here ? 'page' : undefined}
-                                    className={`${SHEET_ROW} font-medium ${here ? 'bg-surface-2 text-accent' : 'text-text'}`}
+                                    className={`${SHEET_ROW} pl-11 font-medium ${here ? 'bg-surface-2 text-accent' : 'text-text'}`}
                                   >
                                     {t(`ui.tabs.${id}`)}
                                   </Link>

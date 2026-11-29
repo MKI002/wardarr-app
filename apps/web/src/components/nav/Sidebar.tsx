@@ -4,7 +4,8 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { motion } from 'motion/react';
-import { useEffect, useId, useRef, type AnchorHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type AnchorHTMLAttributes, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
 import { useSession } from '../../lib/session';
@@ -72,14 +73,63 @@ function PlainLink({
   );
 }
 
-/** Shown beside an icon in the rail, where the label is hidden. */
+/**
+ * Shown beside an icon in the rail, where the label is hidden. It is drawn in
+ * a layer of its own on the page, so a short window that scrolls the rail
+ * never clips it.
+ */
 function RailTip({ children }: { children: string }) {
+  const marker = useRef<HTMLSpanElement>(null);
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    const host = marker.current?.parentElement;
+    if (!host) return;
+    let timer = 0;
+    const place = () => {
+      const r = host.getBoundingClientRect();
+      setAt({ x: r.right + 16, y: r.top + r.height / 2 });
+    };
+    const enter = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(place, 200);
+    };
+    const focus = () => {
+      if (host.matches(':focus-visible')) place();
+    };
+    const leave = () => {
+      window.clearTimeout(timer);
+      setAt(null);
+    };
+    host.addEventListener('pointerenter', enter);
+    host.addEventListener('pointerleave', leave);
+    host.addEventListener('focus', focus);
+    host.addEventListener('blur', leave);
+    host.addEventListener('click', leave);
+    window.addEventListener('scroll', leave, true);
+    return () => {
+      window.clearTimeout(timer);
+      host.removeEventListener('pointerenter', enter);
+      host.removeEventListener('pointerleave', leave);
+      host.removeEventListener('focus', focus);
+      host.removeEventListener('blur', leave);
+      host.removeEventListener('click', leave);
+      window.removeEventListener('scroll', leave, true);
+    };
+  }, []);
   return (
-    <span
-      aria-hidden
-      className="pointer-events-none invisible absolute top-1/2 left-full z-50 ml-4 -translate-y-1/2 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-medium whitespace-nowrap text-text opacity-0 shadow-lg transition-opacity duration-100 group-hover:visible group-hover:opacity-100 group-hover:delay-200 group-focus-visible:visible group-focus-visible:opacity-100"
-    >
-      {children}
+    <span ref={marker} hidden>
+      {at
+        ? createPortal(
+            <span
+              aria-hidden
+              style={{ left: at.x, top: at.y }}
+              className="pointer-events-none fixed z-50 -translate-y-1/2 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-medium whitespace-nowrap text-text shadow-lg"
+            >
+              {children}
+            </span>,
+            document.body,
+          )
+        : null}
     </span>
   );
 }
@@ -124,7 +174,7 @@ function NavItem({
           {rail && badge ? (
             <span
               aria-hidden
-              className={`absolute -top-2 left-[calc(50%+7px)] min-w-[18px] rounded-full px-1 text-center text-[11px] leading-[18px] font-semibold tabular-nums ring-2 ring-bg ${COUNT_TONE[badge.tone]}`}
+              className={`absolute -top-2.5 left-[calc(50%+9px)] min-w-[18px] rounded-full px-1 text-center text-[11px] leading-[18px] font-semibold tabular-nums ring-2 ring-bg ${COUNT_TONE[badge.tone]}`}
             >
               {badge.count}
             </span>
@@ -232,7 +282,7 @@ export function SearchButton({ rail, onClick }: { rail: boolean; onClick: () => 
       type="button"
       onClick={onClick}
       aria-keyshortcuts="Meta+K Control+K"
-      className={`group relative flex h-9 items-center gap-3 rounded-lg border border-border bg-surface/70 text-sm text-muted transition-colors hover:border-accent/40 hover:text-text ${rail ? 'w-9 justify-center' : 'w-full px-3'}`}
+      className={`group relative flex h-9 items-center gap-3 rounded-lg text-sm text-muted transition-colors hover:text-text ${rail ? 'w-10 justify-center hover:bg-surface-2/40' : 'w-full border border-border bg-surface/70 px-3 hover:border-accent/40'}`}
     >
       <NavIcon id="search" className="size-4" />
       <span className={rail ? 'sr-only' : ''}>{t('ui.nav.search')}</span>
@@ -275,7 +325,7 @@ export function Sidebar({
 
   return (
     <aside
-      className={`group/side fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-border bg-bg/80 backdrop-blur lg:flex ${rail ? 'w-[4.5rem]' : 'w-60'}`}
+      className={`group/side fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-border bg-bg/80 backdrop-blur transition-[width] duration-150 ease-out lg:flex ${rail ? 'w-[4.5rem]' : 'w-60 overflow-x-clip'}`}
     >
       <div
         className={`flex h-16 shrink-0 items-center ${rail ? 'justify-center' : 'justify-between pr-3 pl-5'}`}
@@ -291,11 +341,9 @@ export function Sidebar({
       </div>
 
       <nav aria-label={t('ui.nav.main')} className="flex min-h-0 flex-1 flex-col">
-        {/* The rail keeps overflow visible so its tooltips are not clipped; only
-            in a very short window does it scroll, so no item ever hides another. */}
-        <ul
-          className={`flex min-h-0 flex-1 flex-col gap-1 px-3 pb-3 ${rail ? '[@media(max-height:560px)]:overflow-y-auto' : 'overflow-y-auto'}`}
-        >
+        {/* Scrolls only in a short window; the top padding keeps the first
+            item's focus ring visible, the fade shows there is more below. */}
+        <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 pt-0.5 pb-3 [scrollbar-width:thin] [@media(max-height:680px)]:[mask-image:linear-gradient(to_bottom,black_calc(100%-24px),transparent)]">
           {hubs.map((hub) => (
             <NavItem key={hub.id} hub={hub} pathname={pathname} rail={rail} badge={hubBadge(hub, badges)} />
           ))}

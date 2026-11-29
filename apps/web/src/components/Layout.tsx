@@ -52,7 +52,9 @@ export function Layout() {
           <MobileHeader onSearch={openPalette} />
 
           {/* A page that is too wide must not push the phone's bottom bar off screen. */}
-          <div className={`overflow-x-clip ${rail ? 'lg:pl-[4.5rem]' : 'lg:pl-60'}`}>
+          <div
+            className={`overflow-x-clip transition-[padding] duration-150 ease-out ${rail ? 'lg:pl-[4.5rem]' : 'lg:pl-60'}`}
+          >
             <main id="main" className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
               <PlaceHeader />
               <ViewTransition view={pathname.split('/')[1] ?? ''}>
