@@ -43,7 +43,7 @@ export interface NavBadge {
   tone: Tone;
 }
 
-/** Open, unmuted issues next to "Issues", tinted by the worst one. */
+/** Open, unmuted issues next to the place that holds "Issues", red only when one is critical. */
 export function useNavBadges(tabs: string[]): Record<string, NavBadge | undefined> {
   const issues = useQuery({
     queryKey: ['issues', 'all'],
@@ -51,11 +51,8 @@ export function useNavBadges(tabs: string[]): Record<string, NavBadge | undefine
     enabled: tabs.includes('issues'),
   });
   const open = (issues.data ?? []).filter((i) => i.status !== 'resolved' && !i.muted);
-  const tone: Tone = open.some((i) => i.group.severity === 'critical')
-    ? 'critical'
-    : open.some((i) => i.group.severity === 'warning')
-      ? 'warning'
-      : 'info';
+  // Only something critical earns colour; otherwise the count stays quiet.
+  const tone: Tone = open.some((i) => i.group.severity === 'critical') ? 'critical' : 'neutral';
   return { issues: open.length ? { count: open.length, tone } : undefined };
 }
 

@@ -178,11 +178,7 @@ function Ladder({
             <Scale config={v.config} />
             {groups.map((g) => (
               <div key={g.id} className="flex flex-col gap-2">
-                {groups.length > 1 ? (
-                  <span className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
-                    {g.name}
-                  </span>
-                ) : null}
+                {groups.length > 1 ? <span className="text-sm font-medium text-muted">{g.name}</span> : null}
                 <ul className="flex flex-col gap-1.5">
                   {g.items.map((item, idx) => (
                     <LadderRow

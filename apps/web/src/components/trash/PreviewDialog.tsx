@@ -196,9 +196,7 @@ export function PreviewDialog({
               if (!list.length) return null;
               return (
                 <section key={kind} className="flex flex-col gap-2">
-                  <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">
-                    {t(`trash.kindPlural.${kind}`)}
-                  </h3>
+                  <h3 className="text-sm font-medium text-muted">{t(`trash.kindPlural.${kind}`)}</h3>
                   <ul className="flex flex-col gap-1.5">
                     {list.map((o) => (
                       <ObjectRow key={o.key} o={o} />

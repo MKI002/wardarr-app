@@ -51,7 +51,6 @@ export function RequestsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={t('ui.requests.eyebrow')}
         title={t('ui.requests.title')}
         intro={t(isAdmin ? 'ui.requests.introAdmin' : 'ui.requests.intro')}
       />
@@ -124,9 +123,7 @@ function Pipeline({
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
-          {t('ui.requests.offPath')}
-        </span>
+        <span className="text-sm font-medium text-muted">{t('ui.requests.offPath')}</span>
         {OFF.map((f) => (
           <Step key={f} mine={mine} status={f} active={value === f} onPick={onChange} compact />
         ))}

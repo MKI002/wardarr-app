@@ -3,41 +3,51 @@
 import { motion } from 'motion/react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { BG_TONE, tint, toneColor, useCalm, type ChartTone } from './charts';
+import { usePlace } from './nav/HubTabs';
 import { ServiceLogo } from './ServiceLogo';
 import { Card, spring } from './ui';
 
-/** Page title with a small eyebrow above it and actions on the right. */
+/**
+ * The place's name as the title with the page's actions beside it, the
+ * place's tabs under it, then at most one plain sentence about this page.
+ * Every page in a place shares the title, so it never jumps between tabs.
+ */
 export function PageHeader({
   eyebrow,
   title,
   intro,
   actions,
 }: {
+  /** Facts about the data shown (date, "62 files checked"), never a slogan. */
   eyebrow?: ReactNode;
+  /** Used where the page has no place (sign-in, setup, settings). */
   title: string;
   intro?: ReactNode;
   actions?: ReactNode;
 }) {
+  const place = usePlace();
   return (
-    <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div className="flex min-w-0 flex-col gap-1">
-        {eyebrow ? (
-          <span className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">{eyebrow}</span>
-        ) : null}
-        <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">{title}</h1>
-        {intro ? <p className="max-w-prose text-sm text-muted">{intro}</p> : null}
+    <header className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
+            {place?.title ?? title}
+          </h1>
+          {eyebrow ? <div className="text-sm text-muted">{eyebrow}</div> : null}
+        </div>
+        {actions ? <div className="flex flex-wrap items-center gap-2 sm:pt-1">{actions}</div> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {place?.tabs}
+      {intro ? <p className="max-w-prose text-sm text-muted">{intro}</p> : null}
     </header>
   );
 }
 
-/** A small uppercase label followed by a hairline, between groups of cards. */
+/** A sentence-case heading between groups of content, with an optional action. */
 export function SectionRule({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-center gap-3">
-      <h2 className="shrink-0 text-xs font-semibold tracking-[0.14em] text-muted uppercase">{children}</h2>
-      <span className="h-px flex-1 bg-border" aria-hidden />
+    <div className="flex items-center justify-between gap-3 pt-4">
+      <h2 className="text-lg font-semibold tracking-tight">{children}</h2>
       {action}
     </div>
   );
@@ -155,7 +165,7 @@ export function KpiCard({
     >
       <Card as="div" className="flex h-full items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1.5">
-          <span className="flex items-center gap-2 text-xs font-semibold tracking-[0.12em] text-muted uppercase">
+          <span className="flex items-center gap-2 text-sm font-medium text-muted">
             <span className={`size-2 rounded-full ${BG_TONE[tone]}`} aria-hidden />
             {label}
           </span>

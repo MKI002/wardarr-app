@@ -5,6 +5,7 @@ import {
   forwardRef,
   useEffect,
   useId,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type PointerEvent,
@@ -103,7 +104,7 @@ export function Card({
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className="text-sm font-semibold tracking-wide text-muted uppercase">{children}</h2>
+      <h2 className="text-sm font-semibold">{children}</h2>
       {action}
     </div>
   );
@@ -356,26 +357,40 @@ export function Choice<T extends string>({
   hideLabel?: boolean;
 }) {
   const group = useId();
+  // Show a pick at once, even while the page saves it; a new value from outside wins.
+  const [picked, setPicked] = useState<{ value: T; from: T } | null>(null);
+  const shown = picked && picked.from === value ? picked.value : value;
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className={hideLabel ? 'sr-only' : 'mb-2 text-sm font-medium'}>{label}</legend>
       <div className="flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-surface-2 p-1">
         {options.map(([id, text]) => {
-          const active = value === id;
+          const active = shown === id;
           return (
             <label
               key={id}
-              className={`relative cursor-pointer rounded-lg px-3 py-1.5 text-sm transition-colors focus-within:ring-2 focus-within:ring-accent ${active ? 'text-text' : 'text-muted hover:text-text'}`}
+              className={`relative flex h-8 cursor-pointer items-center rounded-lg px-3 text-sm whitespace-nowrap pointer-coarse:h-10 transition-colors has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-accent has-[input:focus-visible]:ring-offset-2 has-[input:focus-visible]:ring-offset-surface-2 ${active ? 'font-medium text-text' : 'text-muted hover:text-text'}`}
             >
               {active ? (
                 <motion.span
                   layoutId={`choice-${group}`}
-                  className="absolute inset-0 rounded-lg bg-surface shadow-sm ring-1 ring-accent"
+                  className="absolute inset-0 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.25),0_0_0_1px_var(--border)]"
                   transition={spring}
                   aria-hidden
                 />
               ) : null}
-              <input type="radio" className="sr-only" checked={active} onChange={() => onChange(id)} />
+              {/* One name per group: arrow keys move between options, Tab enters and leaves. */}
+              <input
+                type="radio"
+                name={group}
+                value={id}
+                className="sr-only"
+                checked={active}
+                onChange={() => {
+                  setPicked({ value: id, from: value });
+                  onChange(id);
+                }}
+              />
               <span className="relative">{text}</span>
             </label>
           );

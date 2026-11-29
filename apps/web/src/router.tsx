@@ -18,6 +18,7 @@ import { GatekeeperPage } from './pages/Gatekeeper';
 import { TrashPage, type TrashTab } from './pages/Trash';
 import { StackMapPage } from './pages/StackMap';
 import { TdarrPage } from './pages/Tdarr';
+import { NotFoundPage } from './pages/NotFound';
 
 const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: Root });
 
@@ -203,6 +204,7 @@ export const router = createRouter({
   routeTree,
   // Wardarr itself is served at `/`; the public demo lives under a sub-path.
   basepath: import.meta.env.BASE_URL,
+  defaultNotFoundComponent: NotFoundPage,
   context: { queryClient: undefined as unknown as QueryClient },
 });
 

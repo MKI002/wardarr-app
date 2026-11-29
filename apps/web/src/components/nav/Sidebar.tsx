@@ -1,24 +1,23 @@
-// The desktop navigation: a left sidebar with the pages in sections. It folds
-// to an icon rail, and each section folds on its own; both are remembered in
-// this browser.
+// The desktop navigation: a left sidebar with Wardarr's places, one per
+// question. It folds to an icon rail, remembered in this browser.
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { motion } from 'motion/react';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { Guardian, spring, type Tone } from '../ui';
-import { NavIcon, groupTabs, isActive, pathOf, type GroupId } from './model';
-import { isApple, useStored, type NavBadge } from './state';
+import { NavIcon, hubBadge, hubLabelKey, hubPath, hubsFor, isHubActive, type NavHub } from './model';
+import { isApple, type NavBadge } from './state';
 
 const BADGE_TONE: Record<Tone, string> = {
   critical: 'bg-critical-bg text-critical',
   warning: 'bg-warning-bg text-warning',
   info: 'bg-info-bg text-info',
   ok: 'bg-ok-bg text-ok',
-  neutral: 'bg-surface-2 text-muted',
+  neutral: 'bg-bg text-text ring-1 ring-border',
 };
 const DOT_TONE: Record<Tone, string> = {
   critical: 'bg-critical',
@@ -28,12 +27,35 @@ const DOT_TONE: Record<Tone, string> = {
   neutral: 'bg-muted',
 };
 
+/**
+ * The logo's way home. A plain link, so it is never announced as the current
+ * page next to "Home" in the list.
+ */
+export function HomeLink({ className, children }: { className?: string; children: ReactNode }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  return (
+    <a
+      href={import.meta.env.BASE_URL}
+      aria-label={t('ui.nav.home')}
+      className={className}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        void navigate({ to: '/' });
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
 /** Shown beside an icon in the rail, where the label is hidden. */
 function RailTip({ children }: { children: string }) {
   return (
     <span
       aria-hidden
-      className="pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-medium whitespace-nowrap text-text shadow-lg group-hover:block group-focus-visible:block"
+      className="pointer-events-none invisible absolute top-1/2 left-full z-50 ml-3 -translate-y-1/2 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-medium whitespace-nowrap text-text opacity-0 shadow-lg transition-opacity duration-100 group-hover:visible group-hover:opacity-100 group-hover:delay-200 group-focus-visible:visible group-focus-visible:opacity-100"
     >
       {children}
     </span>
@@ -41,48 +63,42 @@ function RailTip({ children }: { children: string }) {
 }
 
 function NavItem({
-  id,
+  hub,
   pathname,
   rail,
   badge,
 }: {
-  id: string;
+  hub: NavHub;
   pathname: string;
   rail: boolean;
   badge?: NavBadge;
 }) {
   const { t } = useTranslation();
   const descId = useId();
-  const active = isActive(id, pathname);
-  const label = t(`ui.tabs.${id}`);
-  const ref = useRef<HTMLLIElement>(null);
-  // On short screens the list scrolls: keep the current page in view.
-  useEffect(() => {
-    if (active) ref.current?.scrollIntoView({ block: 'nearest' });
-  }, [active]);
+  const active = isHubActive(hub, pathname);
+  const label = t(hubLabelKey(hub.id));
+  const badgeTab = hub.tabs.find((id) => id === 'issues') ?? hub.tabs[0]!;
   return (
-    <li ref={ref} className="relative">
+    <li className="relative">
       <Link
-        to={pathOf(id)}
+        to={hubPath(hub)}
         aria-current={active ? 'page' : undefined}
         aria-describedby={badge ? descId : undefined}
-        className={`group relative flex h-9 items-center [@media(max-height:820px)]:h-8 gap-3 rounded-lg text-sm font-medium transition-colors ${rail ? 'justify-center px-0' : 'px-3'} ${active ? 'text-text' : 'text-muted hover:bg-surface-2/60 hover:text-text'}`}
+        className={`group relative flex h-10 items-center gap-3 rounded-lg text-sm font-medium transition-colors ${rail ? 'justify-center px-0' : 'px-3'} ${active ? 'text-text' : 'text-muted hover:bg-surface-2/60 hover:text-text'}`}
       >
         {active ? (
           <motion.span
             layoutId="nav-pill"
             className="absolute inset-0 rounded-lg bg-surface-2"
             transition={spring}
-          >
-            <span className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-accent" />
-          </motion.span>
+          />
         ) : null}
         <span className="relative">
-          <NavIcon id={id} className={`size-5 ${active ? 'text-accent' : ''}`} />
+          <NavIcon id={hub.id} className={`size-5 ${active ? 'text-accent' : ''}`} />
           {rail && badge ? (
             <span
               aria-hidden
-              className={`absolute -top-1 -right-1 size-2.5 rounded-full ring-2 ring-bg ${DOT_TONE[badge.tone]}`}
+              className={`absolute -top-1.5 -right-2 size-2 rounded-full ring-2 ring-bg ${DOT_TONE[badge.tone]}`}
             />
           ) : null}
         </span>
@@ -95,15 +111,25 @@ function NavItem({
             {badge.count}
           </span>
         ) : null}
-        {rail ? <RailTip>{badge ? `${label} · ${badge.count}` : label}</RailTip> : null}
+        {rail ? (
+          <RailTip>
+            {badge
+              ? `${label} · ${t(`ui.nav.badge.${badgeTab}`, { count: badge.count, defaultValue: String(badge.count) })}`
+              : label}
+          </RailTip>
+        ) : null}
       </Link>
       {badge ? (
         <span id={descId} className="sr-only">
-          {t(`ui.nav.badge.${id}`, { count: badge.count, defaultValue: String(badge.count) })}
+          {t(`ui.nav.badge.${badgeTab}`, { count: badge.count, defaultValue: String(badge.count) })}
         </span>
       ) : null}
     </li>
   );
+}
+
+function SettingsItem({ pathname, rail }: { pathname: string; rail: boolean }) {
+  return <NavItem hub={{ id: 'settings', tabs: ['settings'] }} pathname={pathname} rail={rail} />;
 }
 
 export function AccountMenu({ rail = false, side = 'top' }: { rail?: boolean; side?: 'top' | 'bottom' }) {
@@ -113,9 +139,10 @@ export function AccountMenu({ rail = false, side = 'top' }: { rail?: boolean; si
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
-        className={`group relative flex items-center gap-3 rounded-lg text-left text-sm outline-none hover:bg-surface-2/60 focus-visible:ring-2 focus-visible:ring-accent ${rail ? 'size-9 justify-center' : side === 'top' ? 'h-11 w-full px-2' : ''}`}
+        className={`group relative flex items-center gap-3 rounded-lg text-left text-sm outline-none hover:bg-surface-2/60 focus-visible:ring-2 focus-visible:ring-accent ${rail ? 'size-10 justify-center' : side === 'top' ? 'h-11 w-full px-2' : 'size-11 justify-center'}`}
         aria-label={t('ui.nav.account')}
       >
+        {rail ? <RailTip>{`${name} · ${t('ui.nav.account')}`}</RailTip> : null}
         <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-sm font-semibold uppercase">
           {name.slice(0, 1)}
         </span>
@@ -207,37 +234,26 @@ export function Sidebar({
   badges: Record<string, NavBadge | undefined>;
 }) {
   const { t } = useTranslation();
-  const groups = groupTabs(tabs);
-  const [folded, setFolded] = useStored<GroupId[]>('wardarr.nav.folded', []);
-  const toggleGroup = (id: GroupId) =>
-    setFolded(folded.includes(id) ? folded.filter((g) => g !== id) : [...folded, id]);
+  const hubs = hubsFor(tabs);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    toggle.current?.focus();
+  }, [rail]);
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-border bg-bg/80 backdrop-blur transition-[width] duration-200 ease-out lg:flex ${rail ? 'w-[4.5rem]' : 'w-60'}`}
+      className={`group/side fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-border bg-bg/80 backdrop-blur transition-[width] duration-200 ease-out lg:flex ${rail ? 'w-[4.5rem]' : 'w-60'}`}
     >
       <div
         className={`flex h-16 shrink-0 items-center ${rail ? 'justify-center' : 'justify-between pr-3 pl-5'}`}
       >
-        <Link
-          to="/"
-          aria-label={t('ui.nav.home')}
-          className="inline-flex items-center gap-2 font-semibold tracking-tight"
-        >
+        <HomeLink className="inline-flex items-center gap-2 font-semibold tracking-tight">
           <Guardian size={28} />
           {!rail ? <span className="text-lg">Wardarr</span> : null}
-        </Link>
-        {!rail ? (
-          <button
-            type="button"
-            onClick={() => onRail(true)}
-            className="flex size-8 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-text"
-            aria-label={t('ui.nav.collapse')}
-            title={t('ui.nav.collapse')}
-          >
-            <NavIcon id="rail" className="size-[18px]" />
-          </button>
-        ) : null}
+        </HomeLink>
       </div>
 
       <div className={`shrink-0 pb-3 ${rail ? 'flex justify-center' : 'px-3'}`}>
@@ -246,60 +262,38 @@ export function Sidebar({
 
       <nav aria-label={t('ui.nav.main')} className="flex min-h-0 flex-1 flex-col">
         {/* The rail keeps overflow visible so its tooltips are not clipped. */}
-        <div className={`min-h-0 flex-1 px-3 pb-3 ${rail ? '' : 'overflow-y-auto'}`}>
-          {groups.map((g, i) => {
-            const isFolded = !rail && folded.includes(g.id);
-            const visible = isFolded ? g.tabs.filter((id) => isActive(id, pathname)) : g.tabs;
-            return (
-              <div key={g.id} className={i ? 'mt-4 [@media(max-height:820px)]:mt-2.5' : ''}>
-                {rail ? (
-                  i ? (
-                    <div className="mx-2 mb-3 h-px bg-border" aria-hidden />
-                  ) : null
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup(g.id)}
-                    aria-expanded={!isFolded}
-                    className="group flex w-full items-center gap-1 px-3 pb-1.5 text-[11px] font-semibold tracking-wider text-muted uppercase hover:text-text"
-                  >
-                    <span>{t(`ui.nav.groups.${g.id}`)}</span>
-                    <span
-                      className={`ml-auto opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100 ${isFolded ? '' : 'rotate-90'}`}
-                    >
-                      <NavIcon id="chevron" className="size-3.5" />
-                    </span>
-                  </button>
-                )}
-                <ul className="flex flex-col gap-0.5">
-                  {visible.map((id) => (
-                    <NavItem key={id} id={id} pathname={pathname} rail={rail} badge={badges[id]} />
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-        </div>
+        <ul className={`flex min-h-0 flex-1 flex-col gap-1 px-3 pb-3 ${rail ? '' : 'overflow-y-auto'}`}>
+          {hubs.map((hub) => (
+            <NavItem key={hub.id} hub={hub} pathname={pathname} rail={rail} badge={hubBadge(hub, badges)} />
+          ))}
+        </ul>
         {tabs.includes('settings') ? (
           <ul className="shrink-0 border-t border-border px-3 pt-3">
-            <NavItem id="settings" pathname={pathname} rail={rail} />
+            <SettingsItem pathname={pathname} rail={rail} />
           </ul>
         ) : null}
       </nav>
 
-      <div className={`flex shrink-0 flex-col gap-1 px-3 pt-1 pb-3 ${rail ? 'items-center' : ''}`}>
-        <AccountMenu rail={rail} />
-        {rail ? (
-          <button
-            type="button"
-            onClick={() => onRail(false)}
-            className="group relative flex size-9 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-text"
-            aria-label={t('ui.nav.expand')}
-          >
-            <NavIcon id="rail" className="size-[18px]" />
-            <RailTip>{t('ui.nav.expand')}</RailTip>
-          </button>
-        ) : null}
+      {/* The fold button stays in this corner in both states and keeps focus when used. */}
+      <div
+        className={`flex shrink-0 gap-1 px-3 pt-1 pb-3 ${rail ? 'flex-col items-center' : 'items-center'}`}
+      >
+        <div className={rail ? '' : 'min-w-0 flex-1'}>
+          <AccountMenu rail={rail} />
+        </div>
+        <button
+          ref={toggle}
+          type="button"
+          onClick={() => {
+            refocus.current = true;
+            onRail(!rail);
+          }}
+          className="group relative flex size-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          aria-label={rail ? t('ui.nav.expand') : t('ui.nav.collapse')}
+        >
+          <NavIcon id={rail ? 'expand' : 'collapse'} className="size-[18px]" />
+          <RailTip>{rail ? t('ui.nav.expand') : t('ui.nav.collapse')}</RailTip>
+        </button>
       </div>
     </aside>
   );

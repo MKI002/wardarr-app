@@ -376,7 +376,7 @@ function RetentionCard({ data }: { data: BackupOverview }) {
           <dl className="grid grid-cols-3 gap-3">
             {stats.map(([label, value]) => (
               <div key={label} className="flex flex-col gap-0.5">
-                <dt className="text-[11px] font-semibold tracking-[0.12em] text-muted uppercase">{label}</dt>
+                <dt className="text-xs text-muted">{label}</dt>
                 <dd className="text-lg font-semibold tabular-nums">{value}</dd>
               </div>
             ))}
@@ -438,9 +438,7 @@ function Hero({ data, onUpload }: { data: BackupOverview; onUpload: () => void }
       <div className="flex min-w-0 items-center gap-5">
         <Guardian size={64} happy={!failed} glance />
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
-            {t('backups.hero.eyebrow')}
-          </span>
+          <span className="text-sm font-medium text-muted">{t('backups.hero.eyebrow')}</span>
           <p className="flex items-baseline gap-2">
             <Odometer text={String(data.backups.length)} className="text-6xl font-bold tracking-tight" />
             <span className="text-lg font-semibold text-muted">

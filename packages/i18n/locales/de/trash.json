@@ -63,7 +63,7 @@
   },
   "guardHelp": {
     "off": "Wardarr prüft diese Instanz nicht.",
-    "notify": "Wardarr prüft regelmäßig und meldet Abweichungen im Issue Center. Ohne dich ändert sich nichts.",
+    "notify": "Wardarr prüft regelmäßig und meldet Abweichungen unter Probleme. Ohne dich ändert sich nichts.",
     "auto": "Änderungen aus Guide und Vorlage werden selbst übernommen, jeweils mit Backup. Änderungen in der Instanz werden nur gemeldet.",
     "strict": "Wie Auto-Sync, und Änderungen in der Instanz werden ebenfalls auf die Vorlage zurückgesetzt."
   },

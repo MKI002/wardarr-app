@@ -19,7 +19,8 @@
     "optional": "optional",
     "advanced": "Erweitert",
     "saved": "Gespeichert",
-    "moreActions": "Weitere Aktionen"
+    "moreActions": "Weitere Aktionen",
+    "undo": "Rückgängig"
   },
   "nav": {
     "main": "Hauptnavigation",
@@ -34,17 +35,12 @@
     "ctrlK": "Strg K",
     "collapse": "Seitenleiste einklappen",
     "expand": "Seitenleiste ausklappen",
-    "groups": {
-      "status": "Lage",
-      "media": "Medien",
-      "automation": "Automatik",
-      "system": "System",
-      "more": "Wardarr"
-    },
     "badge": {
       "issues_one": "{{count}} offenes Problem",
       "issues_other": "{{count}} offene Probleme"
-    }
+    },
+    "sections": "Seiten in {{place}}",
+    "morePlaces": "Weitere Bereiche"
   },
   "palette": {
     "title": "Springen zu",
@@ -62,20 +58,30 @@
     "overview": "Übersicht",
     "issues": "Probleme",
     "settings": "Einstellungen",
-    "cleaner": "Queue Cleaner",
-    "hunting": "Hunting",
-    "discover": "Entdecken",
+    "cleaner": "Hängende Downloads",
+    "hunting": "Fehlende und Upgrades",
+    "discover": "Stöbern",
     "requests": "Anfragen",
-    "library": "Bibliothek",
-    "quality": "Qualitäts-Score",
-    "indexers": "Indexer",
-    "indexerInsights": "Indexer-Analyse",
-    "trash": "TRaSH Guides",
-    "map": "Karte",
+    "library": "Statistik",
+    "quality": "Bewertung",
+    "indexers": "Übersicht",
+    "indexerInsights": "Vergleich",
+    "indexerPriorities": "Prioritäten",
+    "trash": "Profile",
+    "map": "Stack-Karte",
     "calendar": "Kalender",
     "storage": "Speicher",
-    "tdarr": "Tdarr",
-    "gatekeeper": "Torwache"
+    "tdarr": "Transkodierung",
+    "gatekeeper": "Gesperrte Dateien"
+  },
+  "hubs": {
+    "home": "Start",
+    "discover": "Entdecken",
+    "library": "Bibliothek",
+    "calendar": "Kalender",
+    "quality": "Qualität",
+    "downloads": "Downloads",
+    "indexers": "Indexer"
   },
   "errors": {
     "serverUnreachable": "Der Wardarr-Server antwortet nicht.",
@@ -288,7 +294,8 @@
     "resolvedRecently_other": "{{count}} gelöst",
     "noneNew": "Keine neuen Probleme",
     "byService": "Am stärksten betroffen",
-    "noneAffected": "Kein Dienst betroffen"
+    "noneAffected": "Kein Dienst betroffen",
+    "show": "Anzeigen"
   },
   "queue": {
     "unmatched": "Keiner Bibliothek zugeordnet",
@@ -306,7 +313,7 @@
   },
   "settings": {
     "title": "Einstellungen",
-    "instances": "Dienste",
+    "instances": "Verbindungen",
     "instancesIntro": "Jeder Dienst lässt sich mehrfach verbinden. Instanzen sind nach Produkt gruppiert.",
     "users": "Benutzer",
     "appearance": "Darstellung",
@@ -1156,5 +1163,11 @@
     },
     "moreFailures_one": "1 weitere in Tdarr",
     "moreFailures_other": "{{count}} weitere in Tdarr"
+  },
+  "notFound": {
+    "title": "Seite nicht gefunden",
+    "body": "Unter dieser Adresse gibt es nichts.",
+    "next": "Der Link ist vielleicht alt, oder die Seite ist mit einem Update umgezogen.",
+    "home": "Zur Übersicht"
   }
 }

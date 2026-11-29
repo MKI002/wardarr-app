@@ -84,7 +84,6 @@ export function IndexersPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={t('ui.indexers.eyebrow')}
         title={t('ui.indexers.title')}
         intro={t('ui.indexers.intro')}
         actions={
@@ -309,9 +308,7 @@ function Coverage({ inst }: { inst: ProwlarrView }) {
   if (inst.apps.length === 0) return null;
   return (
     <div className="flex flex-col gap-3">
-      <span className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
-        {t('ui.indexers.coverage')}
-      </span>
+      <span className="text-sm font-medium text-muted">{t('ui.indexers.coverage')}</span>
       <ul className="flex flex-col gap-2.5">
         {inst.apps.map((app, row) => {
           const tone = appTone(app);

@@ -192,11 +192,7 @@ export function CleanerPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        eyebrow={t('ui.cleaner.eyebrow')}
-        title={t('ui.cleaner.title')}
-        intro={t('ui.cleaner.subtitle')}
-      />
+      <PageHeader title={t('ui.cleaner.title')} intro={t('ui.cleaner.subtitle')} />
       {instances.length > 1 ? (
         <InstanceChips
           label={t('ui.cleaner.instances')}
@@ -374,9 +370,7 @@ function QueueFunnel({ inst }: { inst: CleanerInstance }) {
   const strikes = inst.downloads.filter((d) => d.strikes > 0).length;
   return (
     <div className="flex flex-col gap-3">
-      <span className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
-        {t('ui.cleaner.queueNow')}
-      </span>
+      <span className="text-sm font-medium text-muted">{t('ui.cleaner.queueNow')}</span>
       <Funnel
         label={t('ui.cleaner.queueNow')}
         stages={[

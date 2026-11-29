@@ -174,7 +174,6 @@ export function GatekeeperPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={t('gatekeeper.eyebrow')}
         title={t('gatekeeper.title')}
         intro={t('gatekeeper.intro')}
         actions={

@@ -2,14 +2,21 @@
 // icons. The server decides which pages a user may see (/api/capabilities);
 // this file only decides where they go.
 
-export type GroupId = 'status' | 'media' | 'automation' | 'system';
+export type HubId = 'home' | 'discover' | 'library' | 'calendar' | 'quality' | 'downloads' | 'indexers';
 
-/** Sections in the order they appear; Settings sits apart at the bottom. */
-export const GROUPS: Array<{ id: GroupId; tabs: string[] }> = [
-  { id: 'status', tabs: ['overview', 'issues', 'map'] },
-  { id: 'media', tabs: ['discover', 'requests', 'library', 'quality', 'calendar'] },
-  { id: 'automation', tabs: ['cleaner', 'hunting', 'gatekeeper', 'trash', 'tdarr'] },
-  { id: 'system', tabs: ['indexers', 'indexerInsights', 'storage'] },
+/**
+ * The places in the sidebar, in order. Each answers one question and holds
+ * the pages (tab ids) that belong to it; a place with several pages shows
+ * them as tabs at the top. Settings sits apart at the bottom.
+ */
+export const HUBS: Array<{ id: HubId; tabs: string[] }> = [
+  { id: 'home', tabs: ['overview', 'issues', 'map'] },
+  { id: 'discover', tabs: ['discover', 'requests'] },
+  { id: 'library', tabs: ['library', 'storage', 'tdarr'] },
+  { id: 'calendar', tabs: ['calendar'] },
+  { id: 'quality', tabs: ['quality', 'hunting', 'trash'] },
+  { id: 'downloads', tabs: ['cleaner', 'gatekeeper'] },
+  { id: 'indexers', tabs: ['indexers', 'indexerInsights', 'indexerPriorities'] },
 ];
 
 export const TAB_PATHS: Record<string, string> = {
@@ -28,6 +35,7 @@ export const TAB_PATHS: Record<string, string> = {
   gatekeeper: '/gatekeeper',
   indexers: '/indexers',
   indexerInsights: '/indexer-insights',
+  indexerPriorities: '/indexer-priorities',
   storage: '/storage',
   settings: '/settings',
 };
@@ -39,38 +47,62 @@ export function isActive(id: string, pathname: string): boolean {
   return path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`);
 }
 
-export interface NavGroup {
-  id: GroupId;
+export interface NavHub {
+  /** A known place, or a tab id for a page this file does not know yet. */
+  id: string;
+  /** The pages of this place the viewer may see, in order. */
   tabs: string[];
 }
 
 /**
- * The allowed tabs sorted into sections. A tab this file does not know yet
- * still shows up, at the end of "System", so a new page is never unreachable.
- * Empty sections are left out.
+ * The places the viewer may see, each with its allowed pages. A tab this file
+ * does not know yet becomes a place of its own at the end, so a new page is
+ * never unreachable. Places without an allowed page are left out.
  */
-export function groupTabs(allowed: string[]): NavGroup[] {
-  const known = new Set(GROUPS.flatMap((g) => g.tabs));
+export function hubsFor(allowed: string[]): NavHub[] {
+  const known = new Set(HUBS.flatMap((h) => h.tabs));
   const extra = allowed.filter((id) => id !== 'settings' && !known.has(id));
-  return GROUPS.map((g) => ({
-    id: g.id,
-    tabs: [...g.tabs.filter((id) => allowed.includes(id)), ...(g.id === 'system' ? extra : [])],
-  })).filter((g) => g.tabs.length > 0);
+  return [
+    ...HUBS.map((h) => ({ id: h.id as string, tabs: h.tabs.filter((id) => allowed.includes(id)) })),
+    ...extra.map((id) => ({ id, tabs: [id] })),
+  ].filter((h) => h.tabs.length > 0);
 }
 
-/** The tabs a phone shows in its bottom bar, most used first. */
-const PHONE_PRIORITY = ['overview', 'issues', 'discover', 'library', 'requests', 'cleaner', 'settings'];
+/** The place a page belongs to. */
+export function hubOf(tab: string): HubId | undefined {
+  return HUBS.find((h) => h.tabs.includes(tab))?.id;
+}
 
-export function phoneTabs(allowed: string[]): { primary: string[]; rest: boolean } {
-  if (allowed.length <= 5) return { primary: allowed, rest: false };
+/** The name of a place; an unknown one is named after its page. */
+export const hubLabelKey = (id: string) =>
+  HUBS.some((h) => h.id === id) ? `ui.hubs.${id}` : `ui.tabs.${id}`;
+
+/** The live badge of a place: the first badge among its pages. */
+export const hubBadge = <B,>(hub: NavHub, badges: Record<string, B | undefined>) =>
+  hub.tabs.map((id) => badges[id]).find(Boolean);
+
+/** Where a place opens: its first page the viewer may see. */
+export const hubPath = (hub: NavHub) => pathOf(hub.tabs[0]!);
+
+export const isHubActive = (hub: NavHub, pathname: string) => hub.tabs.some((id) => isActive(id, pathname));
+
+/** The places a phone shows in its bottom bar, most used first. */
+const PHONE_PRIORITY: string[] = ['home', 'discover', 'library', 'calendar', 'downloads', 'quality'];
+
+export function phoneHubs(hubs: NavHub[], settings: boolean): { primary: NavHub[]; rest: boolean } {
+  if (hubs.length <= (settings ? 4 : 5)) return { primary: hubs, rest: settings };
   const ranked = [
-    ...PHONE_PRIORITY.filter((id) => allowed.includes(id)),
-    ...allowed.filter((id) => !PHONE_PRIORITY.includes(id)),
+    ...PHONE_PRIORITY.flatMap((id) => hubs.filter((h) => h.id === id)),
+    ...hubs.filter((h) => !PHONE_PRIORITY.includes(h.id)),
   ];
   return { primary: ranked.slice(0, 4), rest: true };
 }
 
 const ICONS: Record<string, string> = {
+  home: 'M3 12h7V3H3zm0 9h7v-7H3zm11 0h7v-9h-7zm0-18v7h7V3z',
+  services:
+    'M3 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M10 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 6h10M6 7.7l5 8.6M18 7.7l-5 8.6',
+  downloads: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14',
   overview: 'M3 12h7V3H3zm0 9h7v-7H3zm11 0h7v-9h-7zm0-18v7h7V3z',
   issues: 'M12 3 2 20h20zm0 6v5m0 3h.01',
   map: 'M3 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M10 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 6h10M6 7.7l5 8.6M18 7.7l-5 8.6',
@@ -84,7 +116,8 @@ const ICONS: Record<string, string> = {
   tdarr: 'M4 9a8 8 0 0 1 14.5-3.5M20 4v4h-4M20 15a8 8 0 0 1-14.5 3.5M4 20v-4h4M10 9.5v5l4-2.5z',
   gatekeeper: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12l4 4M14 12l-4 4',
   trash: 'M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6zM8.5 12l2.5 2.5 4.5-5',
-  indexers: 'M4 6h16M4 12h16M4 18h10M18 16l2 2-2 2',
+  indexers:
+    'M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8',
   indexerInsights: 'M4 20V10M10 20V4M16 20v-7M21 20H3',
   storage:
     'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
@@ -94,6 +127,8 @@ const ICONS: Record<string, string> = {
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4-4',
   menu: 'M4 7h16M4 12h16M4 17h16',
   rail: 'M4 4h16v16H4zM9 4v16',
+  collapse: 'M4 4h16v16H4zM9 4v16M16 9.5 13.5 12l2.5 2.5',
+  expand: 'M4 4h16v16H4zM9 4v16M13.5 9.5 16 12l-2.5 2.5',
   chevron: 'm9 6 6 6-6 6',
   service: 'M4 6h16v5H4zM4 13h16v5H4zM8 8.5h.01M8 15.5h.01',
   appearance:

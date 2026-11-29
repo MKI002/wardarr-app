@@ -291,9 +291,7 @@ function NextUp({ items, now, today }: { items: CalendarItem[]; now: number; tod
       transition={{ ...spring, delay: 0.05 }}
     >
       <Card as="div" className="flex h-full flex-col gap-4">
-        <span className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
-          {t('calendar.next.title')}
-        </span>
+        <span className="text-sm font-medium text-muted">{t('calendar.next.title')}</span>
         {next ? (
           <div className="flex gap-4">
             <Thumb item={next} size="lg" />
@@ -312,9 +310,7 @@ function NextUp({ items, now, today }: { items: CalendarItem[]; now: number; tod
         )}
         {after.length ? (
           <div className="mt-auto flex flex-col gap-2 border-t border-border pt-3">
-            <span className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
-              {t('calendar.next.after')}
-            </span>
+            <span className="text-sm font-medium text-muted">{t('calendar.next.after')}</span>
             <ul className="flex flex-col gap-1.5">
               {after.map((i) => (
                 <li key={i.key} className="flex items-center gap-2 text-sm">
@@ -392,9 +388,7 @@ function DayStrip({
                   isToday ? 'bg-surface-2 ring-2 ring-accent' : ''
                 }`}
               >
-                <span
-                  className={`text-[10px] font-semibold tracking-wider uppercase ${weekend ? 'text-text' : 'text-muted'}`}
-                >
+                <span className={`text-xs font-medium ${weekend ? 'text-text' : 'text-muted'}`}>
                   {weekday.format(date)}
                 </span>
                 <span className="flex items-center gap-1 text-lg leading-none font-semibold tabular-nums">
@@ -847,7 +841,7 @@ function MonthView({
             </Button>
           </div>
         </div>
-        <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold tracking-wider text-muted uppercase">
+        <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-muted">
           {Array.from({ length: 7 }, (_, i) => (
             <span key={i}>{weekday.format(addDays(gridStart, i))}</span>
           ))}

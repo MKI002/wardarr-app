@@ -299,9 +299,7 @@ function Hero({ view, totals }: { view: TdarrView; totals: Totals }) {
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
       <Card as="div" className="flex flex-col gap-6 sm:flex-row sm:items-center sm:p-7">
         <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <span className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
-            {t('ui.tdarr.saved')}
-          </span>
+          <span className="text-sm font-medium text-muted">{t('ui.tdarr.saved')}</span>
           <span className="text-6xl leading-none font-bold tracking-tight">
             <Odometer text={formatBytes(Math.max(0, totals.savedBytes))} />
           </span>
@@ -607,9 +605,7 @@ function HistoryCard({ history }: { history: Day[] }) {
   }));
   return (
     <Card className="lg:col-span-3">
-      <h2 className="mb-1 text-sm font-semibold tracking-wide text-muted uppercase">
-        {t('ui.tdarr.history')}
-      </h2>
+      <h2 className="mb-1 text-sm font-semibold">{t('ui.tdarr.history')}</h2>
       <p className="mb-3 text-xs text-muted">{t('ui.tdarr.historyHint')}</p>
       <Columns
         data={data}
@@ -638,9 +634,7 @@ function LibrariesCard({ view }: { view: TdarrView }) {
   const max = Math.max(1, ...libs.map((l) => l.savedBytes ?? 0));
   return (
     <Card className="lg:col-span-2">
-      <h2 className="mb-3 text-sm font-semibold tracking-wide text-muted uppercase">
-        {t('ui.tdarr.libraries')}
-      </h2>
+      <h2 className="mb-3 text-sm font-semibold">{t('ui.tdarr.libraries')}</h2>
       {view.libraries === null ? (
         view.detailError ? (
           <p className="text-sm text-muted">

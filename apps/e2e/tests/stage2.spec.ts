@@ -30,7 +30,7 @@ test.beforeAll(async ({ browser, request }) => {
   await page.getByLabel('User name').fill(ADMIN.username);
   await page.getByLabel('Password').fill(ADMIN.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('link', { name: 'Queue Cleaner' }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Downloads' }).first()).toBeVisible();
   const list = (await (await page.request.get('/api/instances')).json()) as Array<{
     id: string;
     name: string;

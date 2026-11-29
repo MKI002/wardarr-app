@@ -335,9 +335,7 @@ function Hero({ report, onTier }: { report: MergedReport; onTier: (tier: Tier) =
     >
       <Card as="div" className="flex h-full flex-col justify-between gap-6">
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
-            {t('quality.hero.label')}
-          </span>
+          <span className="text-sm font-medium text-muted">{t('quality.hero.label')}</span>
           <Odometer text={`${percent} %`} className="text-6xl font-bold tracking-tight" />
           <p className="max-w-prose text-base">
             {report.tiers.perfect === report.files
@@ -463,9 +461,7 @@ function Points({ report }: { report: MergedReport }) {
         )}
         {penalties.length > 0 ? (
           <div className="flex flex-col gap-2 border-t border-border pt-4">
-            <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">
-              {t('quality.points.penalties')}
-            </h3>
+            <h3 className="text-sm font-medium text-muted">{t('quality.points.penalties')}</h3>
             <ul className="flex flex-col gap-1.5 text-sm">
               {penalties.map((f) => (
                 <li key={f.name} className="flex items-center justify-between gap-3">

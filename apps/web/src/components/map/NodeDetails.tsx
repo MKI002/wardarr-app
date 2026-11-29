@@ -245,9 +245,7 @@ export function NodeDetails({
 
         {links.length && node.type !== 'storage' ? (
           <div className="flex flex-col gap-2">
-            <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">
-              {t('ui.map.connections')}
-            </h3>
+            <h3 className="text-sm font-medium text-muted">{t('ui.map.connections')}</h3>
             <ul className="flex flex-col gap-2.5 text-sm">
               {links.map((e: MapEdge) => {
                 const peer = byId.get(e.from === node.id ? e.to : e.from);

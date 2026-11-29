@@ -30,7 +30,7 @@ test('the map shows every connected service and opens details on click', async (
   expect(instances.length).toBeGreaterThan(0);
 
   await page.goto('/map');
-  await expect(page.getByRole('heading', { name: 'Stack map' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
   const map = page.getByRole('group', { name: /Map of the connected services/ });
   await expect(map).toBeVisible();
   const first = instances[0]!;
@@ -92,9 +92,13 @@ test('the Tdarr view shows space saved, nodes, workers and failed files', async 
   await page
     .getByRole('navigation', { name: 'Main navigation' })
     .first()
-    .getByRole('link', { name: 'Tdarr' })
+    .getByRole('link', { name: 'Library', exact: true })
     .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Tdarr' })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Pages in Library' })
+    .getByRole('link', { name: 'Transcoding', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
   await expect(page.getByText('Space saved', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Server node' })).toBeVisible();
   await expect(page.getByText('Nosferatu (1922) Remux-1080p.mkv')).toBeVisible();
