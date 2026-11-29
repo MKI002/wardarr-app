@@ -7,7 +7,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionMenu } from '../components/ActionMenu';
 import { PageHeader } from '../components/dash';
-import { placeTab } from '../components/nav/HubTabs';
+import { PageTabRow, placeTab } from '../components/nav/HubTabs';
 import { ConfirmDialog, Dialog } from '../components/Dialog';
 import {
   CATEGORY_ORDER,
@@ -88,6 +88,9 @@ function InstancesSection({ editId }: { editId?: string }) {
           + {t('ui.instance.add')}
         </Button>
       </div>
+      {editId && !editing ? (
+        <InlineError message={t('ui.settings.instanceMissing')} next={t('ui.settings.instanceMissingNext')} />
+      ) : null}
       {categories.length === 0 ? (
         <Card>
           <ProductPicker instances={list} onPick={(a) => setAdding(a)} />
@@ -498,25 +501,27 @@ export function SettingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={t('ui.settings.title')} />
-      {sections.length > 1 ? (
-        <nav aria-label={t('ui.settings.title')} className="-mx-1 overflow-x-auto px-1">
-          <ul className="flex w-max min-w-full gap-1 border-b border-border">
-            {sections.map((s) => (
-              <li key={s}>
-                <Link
-                  to="/settings"
-                  search={{ section: s }}
-                  aria-current={active === s ? 'page' : undefined}
-                  className={placeTab(active === s)}
-                >
-                  {labels[s]}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      ) : null}
+      <PageHeader
+        title={t('ui.settings.title')}
+        tabs={
+          sections.length > 1 ? (
+            <PageTabRow label={t('ui.settings.title')} active={active}>
+              {sections.map((s) => (
+                <li key={s}>
+                  <Link
+                    to="/settings"
+                    search={{ section: s }}
+                    aria-current={active === s ? 'page' : undefined}
+                    className={placeTab(active === s)}
+                  >
+                    {labels[s]}
+                  </Link>
+                </li>
+              ))}
+            </PageTabRow>
+          ) : null
+        }
+      />
       <ViewTransition view={active}>{content[active]}</ViewTransition>
     </div>
   );

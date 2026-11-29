@@ -43,7 +43,7 @@ export interface NavBadge {
   tone: Tone;
 }
 
-/** Open, unmuted warnings and critical issues next to the place that holds "Issues", red only when one is critical. */
+/** Open, unmuted warnings and critical issues next to the place that holds "Issues", red when one is critical, amber otherwise. */
 export function useNavBadges(tabs: string[]): Record<string, NavBadge | undefined> {
   const issues = useQuery({
     queryKey: ['issues', 'all'],
@@ -54,8 +54,8 @@ export function useNavBadges(tabs: string[]): Record<string, NavBadge | undefine
   const open = (issues.data ?? []).filter(
     (i) => i.status !== 'resolved' && !i.muted && i.group.severity !== 'info',
   );
-  // Only something critical earns colour; otherwise the count stays quiet.
-  const tone: Tone = open.some((i) => i.group.severity === 'critical') ? 'critical' : 'neutral';
+  // Red when something is critical, amber for warnings.
+  const tone: Tone = open.some((i) => i.group.severity === 'critical') ? 'critical' : 'warning';
   return { issues: open.length ? { count: open.length, tone } : undefined };
 }
 
@@ -70,7 +70,10 @@ export function usePaletteShortcut(open: () => void) {
     const onKey = (e: KeyboardEvent) => {
       const typing =
         e.target instanceof HTMLElement &&
-        (e.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName));
+        (e.target.isContentEditable ||
+          ['TEXTAREA', 'SELECT'].includes(e.target.tagName) ||
+          (e.target instanceof HTMLInputElement &&
+            !['radio', 'checkbox', 'button', 'range'].includes(e.target.type)));
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         open();

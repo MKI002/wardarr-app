@@ -367,8 +367,14 @@ export function Choice<T extends string>({
 }) {
   const group = useId();
   // Show a pick at once, even while the page saves it; a new value from outside wins.
-  const [picked, setPicked] = useState<{ value: T; from: T } | null>(null);
-  const shown = picked && picked.from === value ? picked.value : value;
+  // Any change of the value (the save landed, Back, another tab) clears the pick.
+  const [picked, setPicked] = useState<T | null>(null);
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    setPicked(null);
+  }
+  const shown = picked ?? value;
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className={hideLabel ? 'sr-only' : 'mb-2 text-sm font-medium'}>{label}</legend>
@@ -378,7 +384,7 @@ export function Choice<T extends string>({
           return (
             <label
               key={id}
-              className={`relative flex h-8 cursor-pointer items-center rounded-lg px-3 text-sm whitespace-nowrap pointer-coarse:h-10 transition-colors has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-accent has-[input:focus-visible]:ring-offset-2 has-[input:focus-visible]:ring-offset-surface-2 ${active ? 'font-medium text-text' : 'text-muted hover:text-text'}`}
+              className={`relative flex h-8 cursor-pointer items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap pointer-coarse:h-11 transition-colors has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-accent has-[input:focus-visible]:ring-offset-2 has-[input:focus-visible]:ring-offset-surface-2 ${active ? 'text-text' : 'text-muted hover:text-text'}`}
             >
               {active ? (
                 <motion.span
@@ -396,7 +402,7 @@ export function Choice<T extends string>({
                 className="sr-only"
                 checked={active}
                 onChange={() => {
-                  setPicked({ value: id, from: value });
+                  setPicked(id);
                   onChange(id);
                 }}
               />
@@ -599,7 +605,7 @@ export function Tabs<T extends string>({
               aria-selected={active}
               tabIndex={active ? 0 : -1}
               onClick={() => onChange(id)}
-              className={`relative flex h-8 shrink-0 items-center rounded-lg px-3 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-2 focus-visible:outline-none pointer-coarse:h-10 ${active ? 'font-medium text-text' : 'text-muted hover:text-text'}`}
+              className={`relative flex h-8 shrink-0 items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-2 focus-visible:outline-none pointer-coarse:h-11 ${active ? 'text-text' : 'text-muted hover:text-text'}`}
             >
               {active ? (
                 <motion.span

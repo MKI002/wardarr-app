@@ -147,7 +147,7 @@ function Dashboard({ data }: { data: Data }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow={today} title={t('ui.overview.title')} />
+      <PageHeader eyebrow={today} title={t('ui.overview.title')} intro={t('ui.overview.intro')} />
 
       <div className="grid gap-4 lg:grid-cols-5">
         <HealthHero data={data} />

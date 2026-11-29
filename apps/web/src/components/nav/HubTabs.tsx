@@ -2,13 +2,14 @@
 // title, and for places with several pages (Library: statistics, storage,
 // transcoding) an underlined tab row under that title. Filters inside a page
 // use pill tracks, so the two never look alike.
-import { Link } from '@tanstack/react-router';
+import { Link, useRouterState } from '@tanstack/react-router';
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -25,16 +26,13 @@ interface Place {
 interface PlaceState {
   /** Null on a page outside every place (settings, an unknown address). */
   place: Place | null;
-  /** Where the page's own actions go: beside the place title. */
-  slot: HTMLElement | null;
-  setSlot: (el: HTMLElement | null) => void;
   /** An unknown address calls this, so no place claims it. */
   markLost: (pathname: string) => void;
 }
 
 const PlaceContext = createContext<PlaceState | null>(null);
 
-/** The current place and the slot for page actions. Null outside the app shell (sign-in, setup). */
+/** The current place. Null outside the app shell (sign-in, setup). */
 export const usePlaceState = () => useContext(PlaceContext);
 
 /** Marks the current address as unknown: no place, no tab, "Page not found" as the browser title. */
@@ -56,10 +54,16 @@ export function PlaceProvider({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [lost, setLost] = useState<string | null>(null);
   const markLost = useCallback((path: string) => setLost(path), []);
   const isLost = lost === pathname;
+  // Settings names its section in the browser title too: "Backups · Settings".
+  const section = useRouterState({ select: (s) => (s.location.search as { section?: unknown }).section });
+  const settingsSection =
+    typeof section === 'string' &&
+    ['instances', 'users', 'notifications', 'backups', 'appearance'].includes(section)
+      ? section
+      : null;
   const hub = isLost ? undefined : hubsFor(tabs).find((h) => isHubActive(h, pathname));
   const place = hub
     ? {
@@ -73,7 +77,9 @@ export function PlaceProvider({
     ? t('ui.notFound.title')
     : !hub
       ? isActive('settings', pathname)
-        ? t('ui.tabs.settings')
+        ? settingsSection
+          ? `${t(settingsSection === 'backups' ? 'backups.title' : `ui.settings.${settingsSection}`)} · ${t('ui.tabs.settings')}`
+          : t('ui.tabs.settings')
         : null
       : hub.tabs.length > 1 && page
         ? `${t(`ui.tabs.${page}`)} · ${place!.title}`
@@ -81,7 +87,7 @@ export function PlaceProvider({
   useEffect(() => {
     document.title = name ? `${name} – Wardarr` : 'Wardarr';
   }, [name]);
-  return <PlaceContext.Provider value={{ place, slot, setSlot, markLost }}>{children}</PlaceContext.Provider>;
+  return <PlaceContext.Provider value={{ place, markLost }}>{children}</PlaceContext.Provider>;
 }
 
 /**
@@ -92,18 +98,16 @@ export function PlaceProvider({
 export function PlaceHeader() {
   const state = useContext(PlaceContext);
   const place = state?.place;
-  const setSlot = state?.setSlot;
   if (!place) return null;
   return (
-    <header className="mb-6 flex flex-col gap-4">
-      <div className="flex min-h-11 items-center justify-between gap-6">
+    <header className="mb-4 flex flex-col gap-4">
+      <div className="flex min-h-11 items-center">
         <h1
           tabIndex={-1}
           className="min-w-0 truncate text-2xl font-semibold tracking-tight outline-none sm:text-3xl"
         >
           {place.title}
         </h1>
-        <div ref={setSlot} className="hidden shrink-0 items-center gap-2 sm:flex" />
       </div>
       {place.tabs}
     </header>
@@ -117,22 +121,78 @@ export const placeTab = (active: boolean) =>
 function HubTabs({ hub, pathname }: { hub: NavHub; pathname: string }) {
   const { t } = useTranslation();
   return (
+    <PageTabRow label={t('ui.nav.sections', { place: t(hubLabelKey(hub.id)) })} active={pathname}>
+      {hub.tabs.map((id) => {
+        const active = isActive(id, pathname);
+        return (
+          <li key={id}>
+            <Link
+              to={pathOf(id)}
+              activeOptions={{ exact: true }}
+              aria-current={active ? 'page' : undefined}
+              className={placeTab(active)}
+            >
+              {t(`ui.tabs.${id}`)}
+            </Link>
+          </li>
+        );
+      })}
+    </PageTabRow>
+  );
+}
+
+/**
+ * An underlined row of page links. When it is wider than the screen it
+ * scrolls sideways, fades at the edge that has more, and keeps the current
+ * page in view.
+ */
+export function PageTabRow({
+  label,
+  active,
+  children,
+}: {
+  label: string;
+  active: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  const [edge, setEdge] = useState({ start: false, end: false });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () =>
+      setEdge({
+        start: el.scrollLeft > 1,
+        end: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
+      });
+    const current = el.querySelector<HTMLElement>('[aria-current="page"]');
+    if (current && el.scrollWidth > el.clientWidth) {
+      const left = current.offsetLeft - 24;
+      const right = current.offsetLeft + current.offsetWidth + 24 - el.clientWidth;
+      if (el.scrollLeft > left) el.scrollLeft = left;
+      else if (el.scrollLeft < right) el.scrollLeft = right;
+    }
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener('scroll', update);
+      observer.disconnect();
+    };
+  }, [active]);
+  const mask =
+    edge.start || edge.end
+      ? `linear-gradient(to right, ${edge.start ? 'transparent, black 32px' : 'black'}, ${edge.end ? 'black calc(100% - 32px), transparent' : 'black'})`
+      : undefined;
+  return (
     <nav
-      aria-label={t('ui.nav.sections', { place: t(hubLabelKey(hub.id)) })}
-      className="-mx-1 overflow-x-auto px-1"
+      ref={ref}
+      aria-label={label}
+      className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      style={{ maskImage: mask, WebkitMaskImage: mask }}
     >
-      <ul className="flex w-max min-w-full gap-1 border-b border-border">
-        {hub.tabs.map((id) => {
-          const active = isActive(id, pathname);
-          return (
-            <li key={id}>
-              <Link to={pathOf(id)} aria-current={active ? 'page' : undefined} className={placeTab(active)}>
-                {t(`ui.tabs.${id}`)}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <ul className="flex w-max min-w-full gap-1 border-b border-border">{children}</ul>
     </nav>
   );
 }

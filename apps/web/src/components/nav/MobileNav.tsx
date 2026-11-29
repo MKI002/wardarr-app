@@ -8,7 +8,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCalm } from '../charts';
 import { useReturnFocus } from '../Dialog';
-import { Logo, spring } from '../ui';
+import { Logo } from '../ui';
 import {
   NavIcon,
   hubBadge,
@@ -44,7 +44,7 @@ function Dot({ badge }: { badge?: NavBadge }) {
   return (
     <span
       aria-hidden
-      className={`absolute -top-1.5 left-[calc(50%+6px)] min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-semibold tabular-nums ring-2 ring-bg ${COUNT_TONE[badge.tone]}`}
+      className={`absolute -top-1.5 left-[calc(50%+6px)] min-w-[18px] rounded-full px-1 text-center text-[11px] leading-[18px] font-semibold tabular-nums ring-2 ring-bg ${COUNT_TONE[badge.tone]}`}
     >
       {badge.count}
     </span>
@@ -112,6 +112,7 @@ export function BottomBar({
               <li key={hub.id} className="relative">
                 <Link
                   to={hubPath(hub)}
+                  activeOptions={{ exact: true }}
                   className={`${ITEM} ${active ? 'text-text' : 'text-muted'}`}
                   aria-current={active ? 'page' : undefined}
                 >
@@ -218,7 +219,9 @@ function MenuSheet({
                     ? { opacity: 0, transition: { duration: 0 } }
                     : { y: '100%', transition: { type: 'tween', duration: 0.16, ease: 'easeIn' } }
                 }
-                transition={calm ? { duration: 0 } : spring}
+                transition={
+                  calm ? { duration: 0 } : { type: 'tween', duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }
+                }
                 drag="y"
                 dragConstraints={{ top: 0, bottom: 0 }}
                 dragElastic={{ top: 0, bottom: 0.6 }}
@@ -257,6 +260,7 @@ function MenuSheet({
                         <li key={hub.id} className="flex flex-col">
                           <Link
                             to={hubPath(hub)}
+                            activeOptions={{ exact: true }}
                             onClick={jump}
                             aria-current={active && hub.tabs.length < 2 ? 'page' : undefined}
                             className={`flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium [-webkit-tap-highlight-color:transparent] ${active ? 'bg-surface-2 text-text' : 'text-text'}`}
@@ -278,6 +282,7 @@ function MenuSheet({
                                   <li key={id}>
                                     <Link
                                       to={pathOf(id)}
+                                      activeOptions={{ exact: true }}
                                       onClick={jump}
                                       aria-current={here ? 'page' : undefined}
                                       className={`flex h-11 items-center rounded-md px-2.5 text-sm [-webkit-tap-highlight-color:transparent] ${here ? 'font-medium text-accent' : 'text-muted'}`}

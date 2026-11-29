@@ -3,8 +3,8 @@
   "title": "Blocked files",
   "intro": "File types that never belong in a release, kept out by your download clients and *arr apps. Every blocked download counts against the indexer that sent it.",
   "range": "Time range",
-  "days_one": "Last day",
-  "days_other": "Last {{count}} days",
+  "days_one": "1 day",
+  "days_other": "{{count}} days",
   "check": "Check now",
   "hero": {
     "label": "Blocked files",

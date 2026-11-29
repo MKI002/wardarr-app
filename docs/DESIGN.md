@@ -69,9 +69,9 @@ rail, remembered per browser. Phones get a bottom bar with the four most used
 places and "Menu", a sheet with the other places and their pages. `Ctrl K`,
 `⌘K` or `/` opens the command palette for pages (in sidebar order),
 settings sections and services. A count badge sits on the place: it counts
-warnings and critical issues (notes wait on the Issues page), is quiet grey
-unless something is critical, and in the full sidebar is its own link to the
-list it counts.
+warnings and critical issues (the "To do" view of Issues; notes wait under
+"Notes"), is amber for warnings and red when something is critical, and in
+the full sidebar is its own link to the list it counts.
 
 Adding a page:
 

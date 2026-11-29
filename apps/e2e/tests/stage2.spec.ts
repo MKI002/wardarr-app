@@ -62,7 +62,7 @@ test('the preview and the history explain each decision', async () => {
 });
 
 test('a clean import waits for "Review import" and imports only after confirmation', async () => {
-  await page.goto('/issues');
+  await page.goto('/issues?view=notes');
   const issue = page.locator('main li', { hasText: 'ready to import' });
   await expect(issue).toContainText('1 download in Radarr 4K is ready to import');
   const toggle = issue.locator('button[aria-expanded]');
