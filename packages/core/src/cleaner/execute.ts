@@ -1,14 +1,17 @@
 // Carries out a plan. In a dry run nothing is sent to any service; the
 // result lists what would have happened.
 import type { SearchTarget } from '../adapter/types.js';
+import type { NextReleaseOutcome, ReleaseResult } from './releases.js';
 import type { CleanerPlan, CleanerRule } from './types.js';
 
 export interface CleanerOps {
   removeQueueItem(queueId: number, opts: { removeFromClient: boolean; blocklist: boolean }): Promise<void>;
-  search(target: SearchTarget): Promise<void>;
+  /** Tries the next release of the title, see `tryNextRelease`. */
+  nextRelease(target: SearchTarget): Promise<NextReleaseOutcome>;
 }
 
-export type ExecutedKind = 'strike' | 'remove' | 'removeBlocklist' | 'search' | 'deferred';
+export type ExecutedKind =
+  'strike' | 'remove' | 'removeBlocklist' | 'search' | 'grab' | 'noReleases' | 'deferred';
 
 export interface ExecutedAction {
   key: string;
@@ -19,6 +22,27 @@ export interface ExecutedAction {
   dryRun: boolean;
   ok: boolean;
   error?: string;
+  /** Set on the try of the next release. */
+  titleKey?: string;
+  outcome?: NextReleaseOutcome;
+}
+
+/** The lookups of a run, for `applyReleaseResults`. */
+export function releaseResults(executed: readonly ExecutedAction[]): ReleaseResult[] {
+  return executed.flatMap((e) =>
+    e.titleKey && e.outcome ? [{ titleKey: e.titleKey, outcome: e.outcome }] : [],
+  );
+}
+
+/** The history entry of a try of the next release. */
+export function outcomeKind(o: NextReleaseOutcome): ExecutedKind {
+  return o.kind === 'grab' ? 'grab' : o.kind === 'none' ? 'noReleases' : 'search';
+}
+
+export function outcomeReason(o: NextReleaseOutcome): ExecutedAction['reason'] {
+  if (o.kind === 'grab') return { key: 'cleaner.reason.grabbedNext', params: { release: o.release } };
+  if (o.kind === 'none') return { key: 'cleaner.reason.noReleasesLeft', params: { count: o.rejected } };
+  return { key: 'cleaner.reason.searchedNext' };
 }
 
 export async function executePlan(
@@ -49,8 +73,15 @@ export async function executePlan(
     }
     if (a.search) {
       try {
-        await ops.search(a.search);
-        out.push({ ...base, kind: 'search', ok: true });
+        const outcome = await ops.nextRelease(a.search);
+        out.push({
+          ...base,
+          kind: outcomeKind(outcome),
+          reason: outcomeReason(outcome),
+          ok: true,
+          ...(a.titleKey ? { titleKey: a.titleKey } : {}),
+          outcome,
+        });
       } catch (err) {
         out.push({
           ...base,

@@ -143,6 +143,20 @@ export type SearchTarget =
   | { kind: 'albums'; ids: number[] }
   | { kind: 'books'; ids: number[] };
 
+/** One release an indexer search offered, as the *arr app judged it. */
+export interface ReleaseCandidate {
+  guid: string;
+  indexerId: number;
+  title: string;
+  indexer: string;
+  /** The app would grab it: not blocklisted, allowed by the quality profile. */
+  approved: boolean;
+  /** Held back only for now, for example by a delay profile. */
+  temporarilyRejected: boolean;
+  downloadAllowed: boolean;
+  rejections: string[];
+}
+
 export interface WantedOptions {
   monitoredOnly: boolean;
   max: number;
@@ -687,6 +701,13 @@ export interface AdapterInstance {
    */
   wanted?(list: 'missing' | 'cutoff', opts: WantedOptions): Promise<WantedItem[]>;
   search?(target: SearchTarget): Promise<void>;
+  /**
+   * Asks the indexers for the releases of one title (an interactive search),
+   * in the order the app prefers them. Only single-title targets and seasons.
+   */
+  releases?(target: SearchTarget): Promise<ReleaseCandidate[]>;
+  /** Grabs a release from the last `releases` call of the same title. */
+  grabRelease?(release: Pick<ReleaseCandidate, 'guid' | 'indexerId'>): Promise<void>;
   historySince?(since: string): Promise<HistoryEvent[]>;
   /** Releases between two ISO times, monitored titles only (capability `calendar`). */
   calendar?(start: string, end: string): Promise<CalendarEntry[]>;

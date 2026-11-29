@@ -4,14 +4,20 @@ import {
   AdapterError,
   CLEANER_CHANNEL,
   DEFAULT_CLEANER_CONFIG,
+  applyReleaseResults,
   buildDownloads,
   cleanerSignals,
   detectInfrastructure,
   executePlan,
   findOrphans,
+  noReleasesLeft,
   orphanSignals,
+  outcomeKind,
+  outcomeReason,
   planCleanerRun,
+  releaseResults,
   sourceKey,
+  tryNextRelease,
   type CleanerConfig,
   type CleanerDownload,
   type CleanerPlan,
@@ -20,6 +26,8 @@ import {
   type ImportPreviewFile,
   type InstanceRef,
   type Msg,
+  type NextReleaseOps,
+  type NextReleaseOutcome,
   type Signal,
   type TitleAttempts,
 } from '@wardarr/core';
@@ -269,7 +277,7 @@ export class CleanerService {
     const infra = detectInfrastructure(downloads, health);
     const previews = infra ? new Map() : await this.previews(instanceId, downloads, live);
     const stored = this.state(instanceId);
-    const plan = planCleanerRun({
+    const planned = planCleanerRun({
       config,
       downloads,
       previews,
@@ -281,14 +289,18 @@ export class CleanerService {
     });
 
     const results = await executePlan(
-      plan,
+      planned,
       { dryRun: config.dryRun },
       {
         removeQueueItem: (queueId, opts) =>
           entry.gate.run(() => entry.adapter.removeQueueItem!(queueId, opts)),
-        search: (target) => entry.gate.run(() => entry.adapter.search!(target)),
+        nextRelease: (target) => tryNextRelease(target, this.releaseOps(entry)),
       },
     );
+    // What the lookups after the removals found decides which titles have
+    // no release left to try.
+    const nextAttempts = applyReleaseResults(planned.nextAttempts, releaseResults(results), now);
+    const plan: CleanerPlan = { ...planned, nextAttempts, exhausted: noReleasesLeft(nextAttempts) };
     // In a dry run a download at the maximum shows up in every run; note it once.
     const atMax = new Set(stored.downloads.filter((s) => s.strikes >= config.maxStrikes).map((s) => s.key));
     for (const r of results) {
@@ -370,7 +382,7 @@ export class CleanerService {
         error: live?.error ?? null,
         paused: live?.plan?.paused ?? null,
         downloads: live?.plan?.downloads ?? [],
-        exhausted: stored.attempts.filter((a) => a.attempts >= config.attemptsPerTitle),
+        exhausted: noReleasesLeft(stored.attempts),
         ignored: stored.downloads.filter((d) => d.ignored).map((d) => d.key),
       };
     });
@@ -515,25 +527,41 @@ export class CleanerService {
       actorUserId,
     });
     if (opts.search && d.searchTarget && entry.adapter.search) {
-      const ok = await entry.gate
-        .run(() => entry.adapter.search!(d.searchTarget!))
-        .then(
-          () => true,
-          () => false,
-        );
+      const outcome = await tryNextRelease(d.searchTarget, this.releaseOps(entry)).catch(() => null);
       this.record(instanceId, {
         key,
         title: d.title,
-        kind: 'search',
+        kind: outcome ? outcomeKind(outcome) : 'search',
         rule: 'manual',
-        reason,
+        reason: outcome ? outcomeReason(outcome) : reason,
         dryRun: false,
-        ok,
+        ok: !!outcome,
         actorUserId,
       });
+      if (outcome && d.titleKey) this.countManualTry(instanceId, d, outcome);
     }
     await this.runtime.poll(instanceId);
     await this.run(instanceId);
+  }
+
+  /** A "Remove now" with search counts as a try of the next release, like the cleaner's own. */
+  private countManualTry(instanceId: string, d: CleanerDownload, outcome: NextReleaseOutcome): void {
+    const stored = this.state(instanceId);
+    const nowIso = this.now().toISOString();
+    const prev = stored.attempts.find((a) => a.titleKey === d.titleKey);
+    const counted: TitleAttempts = {
+      titleKey: d.titleKey!,
+      title: d.title,
+      attempts: (prev?.attempts ?? 0) + 1,
+      lastAttemptAt: nowIso,
+      target: d.searchTarget,
+      noReleasesAt: prev?.noReleasesAt ?? null,
+    };
+    const list = [...stored.attempts.filter((a) => a.titleKey !== d.titleKey), counted];
+    this.features.saveState(instanceId, FEATURE, {
+      ...stored,
+      attempts: applyReleaseResults(list, [{ titleKey: d.titleKey!, outcome }], this.now()),
+    });
   }
 
   setIgnored(instanceId: string, key: string, ignored: boolean, actorUserId: string): void {
@@ -593,14 +621,57 @@ export class CleanerService {
     void this.run(instanceId);
   }
 
-  /** Titles whose attempts are used up, for Hunting. */
-  exhaustedKeys(instanceId: string): Set<string> {
-    const config = this.config(instanceId);
-    return new Set(
-      this.state(instanceId)
-        .attempts.filter((a) => a.attempts >= config.attemptsPerTitle)
-        .map((a) => a.titleKey),
-    );
+  /**
+   * "Search again" for a title without releases left: looks up the releases
+   * now and grabs the next one. A deliberate action, carried out even in a dry run.
+   */
+  async retryTitle(
+    instanceId: string,
+    titleKey: string,
+    actorUserId: string,
+  ): Promise<{ outcome: NextReleaseOutcome['kind'] }> {
+    const entry = this.adapterOf(instanceId);
+    const a = this.state(instanceId).attempts.find((x) => x.titleKey === titleKey);
+    if (!a) throw new HttpError(404, 'notFound');
+    if (!a.target || !entry.adapter.search) throw new HttpError(400, 'unsupported');
+    const base = { key: titleKey, title: a.title, rule: 'manual', dryRun: false, actorUserId };
+    let outcome: NextReleaseOutcome;
+    try {
+      outcome = await tryNextRelease(a.target, this.releaseOps(entry));
+    } catch (err) {
+      this.record(instanceId, {
+        ...base,
+        kind: 'search',
+        reason: { key: 'cleaner.reason.manualRetry' },
+        ok: false,
+        error: 'failed',
+      });
+      throw new HttpError(502, 'serviceError', { kind: errorText(err) });
+    }
+    const stored = this.state(instanceId);
+    this.features.saveState(instanceId, FEATURE, {
+      ...stored,
+      attempts: applyReleaseResults(stored.attempts, [{ titleKey, outcome }], this.now()),
+    });
+    this.record(instanceId, {
+      ...base,
+      kind: outcomeKind(outcome),
+      reason: outcomeReason(outcome),
+      ok: true,
+    });
+    if (outcome.kind !== 'none') void this.runtime.poll(instanceId);
+    void this.run(instanceId);
+    return { outcome: outcome.kind };
+  }
+
+  /** Interactive search and grab through the instance's gate. */
+  private releaseOps(entry: NonNullable<ReturnType<InstanceRuntime['adapter']>>): NextReleaseOps {
+    const { adapter, gate } = entry;
+    return {
+      ...(adapter.releases ? { releases: (t) => gate.run(() => adapter.releases!(t)) } : {}),
+      ...(adapter.grabRelease ? { grab: (r) => gate.run(() => adapter.grabRelease!(r)) } : {}),
+      search: (t) => gate.run(() => adapter.search!(t)),
+    };
   }
 
   /** Fresh import preview for "Review import". */

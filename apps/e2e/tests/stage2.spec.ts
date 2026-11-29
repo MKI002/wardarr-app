@@ -14,7 +14,7 @@ interface Call {
   service: string;
   method: string;
   path: string;
-  body: { name?: string } | null;
+  body: { name?: string; guid?: string } | null;
 }
 
 async function calls(page: Page): Promise<Call[]> {
@@ -78,7 +78,7 @@ test('a clean import waits for "Review import" and imports only after confirmati
   await dialog.getByRole('button', { name: 'Close' }).first().click();
 });
 
-test('arming is a deliberate step, then the cleaner removes and searches', async () => {
+test('arming is a deliberate step, then the cleaner removes and grabs the next release', async () => {
   await page.goto(`/cleaner?instance=${instanceId}&tab=settings`);
   await page.getByLabel('Strikes before removal').fill('1');
   await page.getByRole('button', { name: 'Save' }).click();
@@ -99,8 +99,14 @@ test('arming is a deliberate step, then the cleaner removes and searches', async
   await expect
     .poll(async () => (await changes(page)).filter((c) => c.method === 'DELETE').map((c) => c.path))
     .toEqual(['/queue/21']);
-  const searches = (await calls(page)).filter((c) => c.body?.name === 'MoviesSearch');
-  expect(searches.length).toBeGreaterThan(0);
+  // The blocklisted release is skipped and the next one grabbed.
+  await expect
+    .poll(async () =>
+      (await calls(page))
+        .filter((c) => c.method === 'POST' && c.path === '/release')
+        .map((c) => c.body?.guid),
+    )
+    .toEqual(['e2e-next']);
   await page.getByRole('button', { name: 'Back to dry run' }).click();
   await expect(page.getByText('Dry run', { exact: true }).first()).toBeVisible();
 });

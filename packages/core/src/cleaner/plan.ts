@@ -8,8 +8,9 @@
 // 6. slow       - collects strikes only when enabled
 //
 // Strikes are added at most once per strikeIntervalMinutes and reset when the
-// problem disappears. After the last strike the download is removed; titles
-// that are missing are blocklisted and searched again, up to attemptsPerTitle.
+// problem disappears. After the last strike the download is removed; for
+// titles that are missing the release is blocklisted and the next one tried,
+// with no limit, until the indexers offer none that the app would take.
 import type { Msg } from '../issues/types.js';
 import { importHint, isCleanPreview, isTba } from './classify.js';
 import {
@@ -26,6 +27,9 @@ import {
 
 const HOUR = 3_600_000;
 const MINUTE = 60_000;
+const DAY = 24 * HOUR;
+/** Attempt counters of titles that are fine again are forgotten after this. */
+const ATTEMPTS_KEEP_DAYS = 90;
 
 const iso = (ms: number) => new Date(ms).toISOString();
 const ms = (s: string | null | undefined) => (s ? new Date(s).getTime() : NaN);
@@ -101,12 +105,16 @@ export function planCleanerRun(input: CleanerInput): CleanerPlan {
   const now = input.now.getTime();
   const nowIso = iso(now);
   const attempts = new Map(input.attempts);
-  const exhausted = new Map<string, TitleAttempts>();
   const nextState: DownloadState[] = [];
   const planned: PlannedDownload[] = [];
   let removals = 0;
 
   for (const d of input.downloads) {
+    // A new download of a title without releases left means a new release
+    // turned up (Hunting, RSS or by hand): the title is being tried again.
+    const known = d.titleKey ? attempts.get(d.titleKey) : undefined;
+    if (known?.noReleasesAt && !input.dryRun) attempts.set(known.titleKey, { ...known, noReleasesAt: null });
+
     const prev = input.state.get(d.key);
     // Progress tracking for stalled detection.
     const progressed =
@@ -229,11 +237,11 @@ export function planCleanerRun(input: CleanerInput): CleanerPlan {
       const queueId = d.queueIds[0]!;
       if (d.inLibrary === true) {
         // Already in the library: remove only, no blocklist, no new search.
-        action = { type: 'remove', queueId, blocklist: false, search: null, exhausted: false };
+        action = { type: 'remove', queueId, blocklist: false, search: null, titleKey: null };
         planned.push(entry(rule, action, reasonFor('removeInLibrary', { strikes: st.strikes }), null, st));
       } else if (!d.titleKey || !d.searchTarget) {
         // Unmatched: nothing to search for.
-        action = { type: 'remove', queueId, blocklist: true, search: null, exhausted: false };
+        action = { type: 'remove', queueId, blocklist: true, search: null, titleKey: null };
         planned.push(entry(rule, action, reasonFor('removeUnmatched', { strikes: st.strikes }), null, st));
       } else {
         const a = attempts.get(d.titleKey) ?? {
@@ -242,25 +250,17 @@ export function planCleanerRun(input: CleanerInput): CleanerPlan {
           attempts: 0,
           lastAttemptAt: null,
         };
-        if (a.attempts >= config.attemptsPerTitle) {
-          action = { type: 'remove', queueId, blocklist: true, search: null, exhausted: true };
-          exhausted.set(a.titleKey, a);
-          planned.push(entry(rule, action, reasonFor('removeExhausted', { attempts: a.attempts }), null, st));
-        } else {
-          const next = { ...a, title: d.title, attempts: a.attempts + 1, lastAttemptAt: nowIso };
-          // A dry run never uses up attempts.
-          if (!input.dryRun) attempts.set(d.titleKey, next);
-          action = { type: 'remove', queueId, blocklist: true, search: d.searchTarget, exhausted: false };
-          planned.push(
-            entry(
-              rule,
-              action,
-              reasonFor('removeSearch', { attempt: next.attempts, max: config.attemptsPerTitle }),
-              null,
-              st,
-            ),
-          );
-        }
+        const next: TitleAttempts = {
+          ...a,
+          title: d.title,
+          attempts: a.attempts + 1,
+          lastAttemptAt: nowIso,
+          target: d.searchTarget,
+        };
+        // A dry run never counts attempts.
+        if (!input.dryRun) attempts.set(d.titleKey, next);
+        action = { type: 'remove', queueId, blocklist: true, search: d.searchTarget, titleKey: d.titleKey };
+        planned.push(entry(rule, action, reasonFor('removeSearch', { attempt: next.attempts }), null, st));
       }
       // Removed downloads leave the queue; their state is dropped. In a dry
       // run the download stays, so its state is kept at the maximum.
@@ -274,15 +274,24 @@ export function planCleanerRun(input: CleanerInput): CleanerPlan {
     );
   }
 
-  // Titles that already used up their attempts stay exhausted until reset.
-  for (const a of attempts.values()) if (a.attempts >= config.attemptsPerTitle) exhausted.set(a.titleKey, a);
-
+  const nextAttempts = pruneAttempts([...attempts.values()], now);
   return {
     paused: input.infra,
     downloads: planned,
     nextState,
-    nextAttempts: [...attempts.values()],
-    exhausted: [...exhausted.values()],
+    nextAttempts,
+    exhausted: noReleasesLeft(nextAttempts),
     removals,
   };
+}
+
+/** Titles whose last lookup found no release left to try. */
+export function noReleasesLeft(attempts: readonly TitleAttempts[]): TitleAttempts[] {
+  return attempts.filter((a) => !!a.noReleasesAt);
+}
+
+/** Drops counters of titles that are fine again and saw no removal for a long time. */
+function pruneAttempts(list: TitleAttempts[], now: number): TitleAttempts[] {
+  const cutoff = now - ATTEMPTS_KEEP_DAYS * DAY;
+  return list.filter((a) => a.noReleasesAt || !a.lastAttemptAt || ms(a.lastAttemptAt) >= cutoff);
 }

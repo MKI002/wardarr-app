@@ -17,6 +17,7 @@
     "openCleaner": "Open Queue Cleaner",
     "reviewImport": "Review import",
     "openAttempts": "Show titles",
+    "openNoReleases": "Show titles",
     "reviewOrphans": "Review downloads",
     "openTrash": "Open TRaSH Guides",
     "previewSync": "Preview sync",
@@ -186,6 +187,14 @@
     "affected_other": "{{count}} titles",
     "explanation": "The Queue Cleaner removed a bad download for each of these titles {{attempts}} times. To protect your indexers, it no longer searches them and Hunting skips them.",
     "fix": "Check the quality profile or the release, then reset the attempts in the Queue Cleaner"
+  },
+  "noReleasesLeft": {
+    "title_one": "1 title in {{instance}} has no releases left to try",
+    "title_other": "{{count}} titles in {{instance}} have no releases left to try",
+    "affected_one": "1 title",
+    "affected_other": "{{count}} titles",
+    "explanation": "After each bad download the Queue Cleaner blocklisted the release and tried the next one. The indexers now offer no release for these titles that is not blocklisted or rejected. Hunting keeps searching them in its normal rotation and picks up a new release when one appears.",
+    "fix": "Check the quality profile and the rejected releases in {{instance}}, or use \"Search again\" in the Queue Cleaner"
   },
   "orphans": {
     "title_one": "1 download in {{instance}} belongs to no *arr instance",

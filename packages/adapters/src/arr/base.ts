@@ -22,6 +22,7 @@ import {
   type MediaKind,
   type QueueItem,
   type QueueItemState,
+  type ReleaseCandidate,
   type ServiceLink,
   type SettingsSection,
   type Signal,
@@ -214,6 +215,29 @@ function hostLink(kind: ServiceLink['kind'], r: ProviderResource, enabled: boole
     }),
     enabled,
   );
+}
+
+/** A release of `GET /release`. Rejections are strings, or objects with a reason in newer versions. */
+export function normalizeRelease(r: Record<string, unknown>): ReleaseCandidate {
+  const list = Array.isArray(r.rejections) ? r.rejections : [];
+  const rejections = list
+    .map((x) => {
+      if (typeof x === 'string') return x;
+      const o = x && typeof x === 'object' ? (x as Record<string, unknown>) : {};
+      return typeof o.reason === 'string' ? o.reason : typeof o.message === 'string' ? o.message : '';
+    })
+    .filter((x) => x.length > 0);
+  const rejected = r.rejected === true || rejections.length > 0;
+  return {
+    guid: typeof r.guid === 'string' ? r.guid : '',
+    indexerId: typeof r.indexerId === 'number' ? r.indexerId : 0,
+    title: typeof r.title === 'string' ? r.title : '',
+    indexer: typeof r.indexer === 'string' ? r.indexer : '',
+    approved: r.approved === true && !rejected,
+    temporarilyRejected: r.temporarilyRejected === true,
+    downloadAllowed: r.downloadAllowed !== false,
+    rejections,
+  };
 }
 
 const PAGE_SIZE = 250;
@@ -579,6 +603,19 @@ export function createArrInstance(
     async search(target) {
       const f = await flavor();
       await send('POST', '/command', FAMILIES[f.family].searchCommand(target));
+    },
+
+    async releases(target) {
+      const f = await flavor();
+      const query = FAMILIES[f.family].releaseQuery(target);
+      if (!query) throw new AdapterError('unsupported', 'No single title to look up');
+      // An interactive search asks every indexer and can take a while.
+      const list = await slowGet<Array<Record<string, unknown>>>('/release', query);
+      return list.map(normalizeRelease);
+    },
+
+    async grabRelease(release) {
+      await send('POST', '/release', { guid: release.guid, indexerId: release.indexerId });
     },
 
     async arrIndexers() {

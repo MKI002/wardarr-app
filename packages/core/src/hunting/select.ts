@@ -12,8 +12,6 @@ export interface SelectInput {
   lastSearched: ReadonlyMap<string, string>;
   /** Item or search keys excluded by the user. */
   excluded: ReadonlySet<string>;
-  /** Item or season keys whose cleaner attempts are used up. */
-  exhausted: ReadonlySet<string>;
   now: Date;
 }
 
@@ -47,10 +45,12 @@ export function selectCandidates(input: SelectInput): HuntCandidate[] {
 
   const eligible = input.wanted.filter((w) => {
     if (!passesFilters(w, c, now)) return false;
-    if (input.excluded.has(w.key) || input.exhausted.has(w.key)) return false;
+    // Titles the Queue Cleaner found no releases left for stay in the
+    // rotation: a new release can turn up, and the rotation paces the searches.
+    if (input.excluded.has(w.key)) return false;
     if (w.mediaKind === 'episode' && w.parentId !== undefined && w.seasonNumber !== undefined) {
       const sk = seasonKey(w);
-      if (input.excluded.has(sk) || input.exhausted.has(sk)) return false;
+      if (input.excluded.has(sk)) return false;
     }
     const last = input.lastSearched.get(w.key);
     return !last || Date.parse(last) <= deadline;

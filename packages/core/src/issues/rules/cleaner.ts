@@ -88,7 +88,11 @@ export const importReady: IssueRule<{ downloadKey: string; title: string }> = {
   },
 };
 
-/** Titles that used up their search attempts get no more searches. */
+/**
+ * Titles for which the Queue Cleaner tried every release the indexers offer.
+ * The rule id stays from the time of a fixed attempt limit, so dismissed
+ * issues keep matching.
+ */
 export const attemptsExhausted: IssueRule<{ titleKey: string; title: string; attempts: number }> = {
   id: 'cleaner-attempts-exhausted',
   detect(signal) {
@@ -111,22 +115,19 @@ export const attemptsExhausted: IssueRule<{ titleKey: string; title: string; att
     return {
       severity: 'warning',
       title: {
-        key: 'issues.attemptsExhausted.title',
+        key: 'issues.noReleasesLeft.title',
         params: { count: unique.size, instance: instance.name },
       },
-      affected: { key: 'issues.attemptsExhausted.affected', params: { count: unique.size } },
-      explanation: {
-        key: 'issues.attemptsExhausted.explanation',
-        params: { attempts: Math.max(...matches.map((m) => m.params.attempts)) },
-      },
-      fix: { key: 'issues.attemptsExhausted.fix' },
+      affected: { key: 'issues.noReleasesLeft.affected', params: { count: unique.size } },
+      explanation: { key: 'issues.noReleasesLeft.explanation' },
+      fix: { key: 'issues.noReleasesLeft.fix', params: { instance: instance.name } },
       items: [...unique.values()].map((p) => ({ label: p.title, instanceId: instance.id })),
       actions: [
         {
           id: 'open-cleaner',
           kind: 'openWardarr',
           class: 'safe',
-          label: { key: 'issues.action.openAttempts' },
+          label: { key: 'issues.action.openNoReleases' },
           href: cleanerHref(instance.id, '&tab=attempts'),
         },
       ],

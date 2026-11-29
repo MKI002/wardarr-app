@@ -17,7 +17,12 @@ Status: accepted
   removed with one call through its first queue record, so no second call
   runs into a 404.
 - Attempts are counted per title key (`episode:<id>`, `movie:<id>`,
-  `season:<series>:<season>` and so on). A dry run never uses up attempts and
+  `season:<series>:<season>` and so on). There is no attempt limit (it was 3
+  up to v0.1.10): after each removal the next release is tried through
+  `GET /release` and `POST /release`, and a title is only marked as having no
+  releases left when that lookup finds none the app would take
+  (`packages/core/src/cleaner/releases.ts`). Hunting no longer skips such
+  titles; its rotation paces them like any other. A dry run never counts attempts and
   keeps the download at its maximum strikes, so the preview stays visible
   and the history notes the decision once.
 - Arming is its own endpoint with an explicit confirmation. A settings save

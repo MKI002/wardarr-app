@@ -45,7 +45,6 @@ export interface CleanerConfig {
   tbaMaxWaitHours: number;
   waitForImportClick: boolean;
   importClickMaxHours: number;
-  attemptsPerTitle: number;
   stalledAfterHours: number;
   failedEnabled: boolean;
   slowEnabled: boolean;
@@ -68,7 +67,7 @@ interface PlannedDownload {
   waitUntil: string | null;
   action:
     | { type: 'none' | 'strike' | 'deferred' }
-    | { type: 'remove'; blocklist: boolean; search: unknown; exhausted: boolean };
+    | { type: 'remove'; blocklist: boolean; search: unknown; titleKey: string | null };
   reason: Msg;
   /** The *arr app's own status messages. */
   messages?: string[];
@@ -89,7 +88,16 @@ interface CleanerInstance {
   error: string | null;
   paused: { kind: string; message: string } | null;
   downloads: PlannedDownload[];
-  exhausted: Array<{ titleKey: string; title: string; attempts: number; lastAttemptAt: string | null }>;
+  /** Titles with no release left to try. */
+  exhausted: Array<{
+    titleKey: string;
+    title: string;
+    attempts: number;
+    lastAttemptAt: string | null;
+    noReleasesAt?: string | null;
+    rejected?: number;
+    target?: unknown;
+  }>;
 }
 
 interface Orphan {
@@ -957,29 +965,68 @@ function Activity({ instanceId }: { instanceId: string }) {
 // -------------------------------------------------------------- attempts
 
 function Attempts({ inst }: { inst: CleanerInstance }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const retry = useCleanerAction<{ titleKey: string }>(inst.instanceId, '/attempts/retry');
   const reset = useCleanerAction<{ titleKey: string }>(inst.instanceId, '/attempts/reset');
+  const [outcome, setOutcome] = useState<string | null>(null);
+  const searchAgain = (titleKey: string, title: string) => {
+    setOutcome(null);
+    retry.mutate(
+      { titleKey },
+      {
+        onSuccess: (res) =>
+          setOutcome(t(`ui.cleaner.retryOutcome.${(res as { outcome: string }).outcome}`, { title })),
+      },
+    );
+  };
   return (
     <Card className="flex flex-col gap-3">
-      <p className="text-sm text-muted">
-        {t('ui.cleaner.attemptsIntro', { count: inst.config.attemptsPerTitle })}
-      </p>
-      {inst.exhausted.length === 0 ? <EmptyState title={t('ui.cleaner.attemptsEmpty')} /> : null}
+      <p className="text-sm text-muted">{t('ui.cleaner.noReleasesIntro')}</p>
+      {inst.exhausted.length === 0 ? (
+        <EmptyState title={t('ui.cleaner.noReleasesEmpty')} body={t('ui.cleaner.noReleasesEmptyBody')} />
+      ) : null}
+      {retry.isError ? <InlineError {...errorText(t, retry.error)} /> : null}
+      {outcome && !retry.isPending ? (
+        <p role="status" className="text-sm">
+          {outcome}
+        </p>
+      ) : null}
       <ul className="flex flex-col divide-y divide-border">
-        {inst.exhausted.map((a) => (
-          <li key={a.titleKey} className="flex flex-wrap items-center gap-3 py-2.5">
-            <span className="min-w-0 flex-1 truncate text-sm font-medium" title={a.title}>
-              {a.title}
-            </span>
-            <Badge tone="warning">{t('ui.cleaner.attemptsUsed', { count: a.attempts })}</Badge>
-            <Button
-              busy={reset.isPending && reset.variables?.titleKey === a.titleKey}
-              onClick={() => reset.mutate({ titleKey: a.titleKey })}
-            >
-              {t('ui.cleaner.resetAttempts')}
-            </Button>
-          </li>
-        ))}
+        {inst.exhausted.map((a) => {
+          const busy = retry.isPending && retry.variables?.titleKey === a.titleKey;
+          return (
+            <li key={a.titleKey} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5">
+              <div className="flex min-w-0 flex-[1_1_16rem] flex-col">
+                <span className="truncate text-sm font-medium" title={a.title}>
+                  {a.title}
+                </span>
+                <span className="text-xs text-muted">
+                  {t('ui.cleaner.noReleasesRow', {
+                    count: a.attempts,
+                    rejected: a.rejected ?? 0,
+                    when: formatRelative(a.noReleasesAt ?? a.lastAttemptAt ?? '', i18n.language),
+                  })}
+                </span>
+              </div>
+              <div className="ms-auto flex items-center gap-2">
+                <Badge tone="warning">{t('ui.cleaner.noReleasesBadge')}</Badge>
+                <Button busy={busy} disabled={!a.target} onClick={() => searchAgain(a.titleKey, a.title)}>
+                  {t('ui.cleaner.searchAgain')}
+                </Button>
+                <ActionMenu
+                  label={t('ui.common.moreActions')}
+                  actions={[
+                    {
+                      label: t('ui.cleaner.resetAttempts'),
+                      disabled: reset.isPending,
+                      onSelect: () => reset.mutate({ titleKey: a.titleKey }),
+                    },
+                  ]}
+                />
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </Card>
   );
@@ -1139,13 +1186,6 @@ function Settings({ inst }: { inst: CleanerInstance }) {
               unit={m}
               value={form.checkIntervalMinutes}
               onChange={(v) => set('checkIntervalMinutes', v)}
-            />
-            <NumberField
-              label={t('ui.cleaner.s.attempts')}
-              help={t('ui.cleaner.s.attemptsHelp')}
-              min={1}
-              value={form.attemptsPerTitle}
-              onChange={(v) => set('attemptsPerTitle', v)}
             />
             <NumberField
               label={t('ui.cleaner.s.tbaMaxWait')}

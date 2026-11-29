@@ -294,6 +294,31 @@ async function stage2(prefix, p, url, req, res) {
   }
   if (p === '/command' && req.method === 'POST')
     return json(res, { id: 1, name: 'Command', status: 'queued' }, 201);
+  // Interactive search after a removal: one blocklisted release, one to grab.
+  if (p === '/release' && req.method === 'GET')
+    return json(res, [
+      {
+        guid: 'e2e-blocked',
+        indexerId: 1,
+        title: 'Example.Film.2021.2160p.BLOCKED',
+        indexer: 'Example Indexer',
+        approved: false,
+        rejected: true,
+        rejections: ['Release is blocklisted'],
+        downloadAllowed: true,
+      },
+      {
+        guid: 'e2e-next',
+        indexerId: 1,
+        title: 'Example.Film.2021.2160p.NEXT',
+        indexer: 'Example Indexer',
+        approved: true,
+        rejected: false,
+        rejections: [],
+        downloadAllowed: true,
+      },
+    ]);
+  if (p === '/release' && req.method === 'POST') return json(res, {});
   if (p.startsWith('/queue/') && req.method === 'DELETE') return json(res, {});
   return notFound(res);
 }

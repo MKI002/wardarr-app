@@ -17,6 +17,7 @@
     "openCleaner": "Queue Cleaner öffnen",
     "reviewImport": "Import prüfen",
     "openAttempts": "Titel zeigen",
+    "openNoReleases": "Titel zeigen",
     "reviewOrphans": "Downloads prüfen",
     "openTrash": "TRaSH Guides öffnen",
     "previewSync": "Vorschau ansehen",
@@ -186,6 +187,14 @@
     "affected_other": "{{count}} Titel",
     "explanation": "Der Queue Cleaner hat für jeden dieser Titel {{attempts}}-mal einen schlechten Download entfernt. Um deine Indexer zu schonen, sucht er sie nicht mehr, und Hunting überspringt sie.",
     "fix": "Prüfe das Qualitätsprofil oder das Release, und setze dann die Versuche im Queue Cleaner zurück"
+  },
+  "noReleasesLeft": {
+    "title_one": "1 Titel in {{instance}} hat keine Releases mehr zum Ausprobieren",
+    "title_other": "{{count}} Titel in {{instance}} haben keine Releases mehr zum Ausprobieren",
+    "affected_one": "1 Titel",
+    "affected_other": "{{count}} Titel",
+    "explanation": "Nach jedem schlechten Download hat der Queue Cleaner das Release gesperrt und das nächste ausprobiert. Die Indexer bieten für diese Titel kein Release mehr an, das nicht gesperrt oder abgelehnt ist. Hunting sucht sie in seiner normalen Runde weiter und nimmt ein neues Release, sobald eines erscheint.",
+    "fix": "Prüfe das Qualitätsprofil und die abgelehnten Releases in {{instance}}, oder nutze „Neu suchen“ im Queue Cleaner"
   },
   "orphans": {
     "title_one": "1 Download in {{instance}} gehört zu keiner *arr-Instanz",

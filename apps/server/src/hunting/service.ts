@@ -35,7 +35,6 @@ import type { EventBus } from '../events/bus.js';
 import type { FeatureStore } from '../features/store.js';
 import { HttpError } from '../http/validate.js';
 import type { InstanceRuntime } from '../instances/runtime.js';
-import type { CleanerService } from '../cleaner/service.js';
 
 const FEATURE = 'hunting';
 const TICK_MS = 5 * 60_000;
@@ -76,7 +75,6 @@ export class HuntingService {
     private readonly db: Db,
     private readonly features: FeatureStore,
     private readonly runtime: InstanceRuntime,
-    private readonly cleaner: CleanerService,
     private readonly bus: EventBus,
     private readonly now: () => Date = () => new Date(),
   ) {
@@ -246,7 +244,6 @@ export class HuntingService {
       config,
       lastSearched: this.lastSearched(instanceId),
       excluded: this.excluded(instanceId),
-      exhausted: this.cleaner.exhaustedKeys(instanceId),
       now: this.now(),
     });
     const allowed = searchesAllowed(rateFor(config, list), this.budget(instanceId, config), 0);

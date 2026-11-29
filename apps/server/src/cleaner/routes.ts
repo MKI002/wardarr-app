@@ -15,6 +15,7 @@ const settingsSchema = z
     tbaMaxWaitHours: int(1, 24 * 60),
     waitForImportClick: z.boolean(),
     importClickMaxHours: int(1, 24 * 60),
+    /** Ignored. Older versions stopped after this many attempts; there is no limit now. */
     attemptsPerTitle: int(1, 50),
     stalledAfterHours: int(1, 24 * 30),
     failedEnabled: z.boolean(),
@@ -68,7 +69,8 @@ export function registerCleanerRoutes(app: FastifyInstance, deps: { cleaner: Cle
 
   app.put<{ Params: { id: string } }>('/api/cleaner/:id/settings', async (req) => {
     const body = parse(settingsSchema, req.body ?? {});
-    return { config: cleaner.saveConfig(known(req.params.id), body) };
+    const { attemptsPerTitle: _old, ...patch } = body;
+    return { config: cleaner.saveConfig(known(req.params.id), patch) };
   });
 
   /** Arming is a deliberate action: the request must confirm it. */
@@ -118,6 +120,11 @@ export function registerCleanerRoutes(app: FastifyInstance, deps: { cleaner: Cle
     const body = parse(z.object({ titleKey: z.string().min(1).max(200) }), req.body ?? {});
     cleaner.resetAttempts(known(req.params.id), body.titleKey, req.user!.id);
     return { ok: true };
+  });
+
+  app.post<{ Params: { id: string } }>('/api/cleaner/:id/attempts/retry', async (req) => {
+    const body = parse(z.object({ titleKey: z.string().min(1).max(200) }), req.body ?? {});
+    return cleaner.retryTitle(known(req.params.id), body.titleKey, req.user!.id);
   });
 
   app.post('/api/cleaner/orphans/delete', async (req) => {
