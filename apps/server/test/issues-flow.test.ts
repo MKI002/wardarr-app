@@ -91,6 +91,34 @@ describe('issue flow', () => {
     expect(overview.json().issues.needsAttention).toHaveLength(0);
   });
 
+  it('runs a risky action only after confirmation, then rechecks', async () => {
+    fakeState.signals = [
+      {
+        origin: 'service',
+        instance: { id: '', name: '', adapter: 'fake' },
+        kind: 'health',
+        source: 'Warnings',
+        level: 'warning',
+        message: 'Server news.example.test reported: 502 Too many connections.',
+        data: { clearable: true },
+      },
+    ];
+    fakeState.cleared = 0;
+    await t.runtime.poll(instanceId);
+    const fp = `usenet-connections:${instanceId}:news.example.test`;
+    expect((await openIssues()).map((i) => i.fingerprint)).toContain(fp);
+    const url = `/api/issues/${encodeURIComponent(fp)}/actions/clear-warnings`;
+
+    const unconfirmed = await t.app.inject({ method: 'POST', url, headers, payload: {} });
+    expect(unconfirmed.statusCode).toBe(400);
+    expect(fakeState.cleared).toBe(0);
+
+    const res = await t.app.inject({ method: 'POST', url, headers, payload: { confirmed: true } });
+    expect(res.json()).toEqual({ ok: true, message: null });
+    expect(fakeState.cleared).toBe(1);
+    expect((await openIssues()).map((i) => i.fingerprint)).not.toContain(fp);
+  });
+
   it('resolves issues of a deleted instance', async () => {
     await t.app.inject({ method: 'DELETE', url: `/api/instances/${instanceId}`, headers });
     expect(await openIssues()).toHaveLength(0);

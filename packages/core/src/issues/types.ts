@@ -50,7 +50,7 @@ export interface Msg {
 export type ActionClass = 'safe' | 'risky' | 'guide';
 
 export type ActionKind =
-  'recheck' | 'mute' | 'testIndexer' | 'reloadCache' | 'openLink' | 'openWardarr' | 'guide';
+  'recheck' | 'mute' | 'testIndexer' | 'reloadCache' | 'clearWarnings' | 'openLink' | 'openWardarr' | 'guide';
 
 export interface IssueAction {
   id: string;

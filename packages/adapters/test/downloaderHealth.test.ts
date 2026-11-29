@@ -242,4 +242,48 @@ describe('SABnzbd health', () => {
     expect(await client({ paused: true, pause_int: '4:59' }).adapter.health()).toEqual([]);
     expect(await client({ paused: false, pause_int: '0' }).adapter.health()).toEqual([]);
   });
+
+  it('sends each warning with its text, origin and the clearable flag', async () => {
+    const { adapter } = make(sabnzbd, { apiKey: KEY }, [
+      {
+        path: '/api',
+        query: { mode: 'warnings' },
+        json: {
+          warnings: [
+            {
+              text: 'Server news.example.test reported: 502 Too many connections.',
+              type: 'WARNING',
+              time: 1767268800,
+              origin: 'downloader.py:1',
+            },
+            '2026-01-01 10:00:00,000\nERROR\nSomething failed',
+          ],
+        },
+      },
+      { path: '/api', query: { mode: 'queue' }, json: { queue: { slots: [] } } },
+    ]);
+    const signals = (await adapter.health()) as Array<{ level: string; message?: string; data?: unknown }>;
+    expect(signals.map((s) => ({ level: s.level, message: s.message, data: s.data }))).toEqual([
+      {
+        level: 'warning',
+        message: 'Server news.example.test reported: 502 Too many connections.',
+        data: { clearable: true, origin: 'downloader.py:1' },
+      },
+      { level: 'error', message: 'Something failed', data: { clearable: true } },
+    ]);
+  });
+
+  it('clears the warnings list and links to the server settings', async () => {
+    const { adapter, http } = make(sabnzbd, { apiKey: KEY }, [
+      { path: '/api', query: { mode: 'warnings', name: 'clear' }, json: { warnings: [] } },
+    ]);
+    const a = adapter as unknown as {
+      clearWarnings(): Promise<void>;
+      webUrl(t?: { kind: string; id?: string }): string;
+    };
+    await a.clearWarnings();
+    expect(http.calls.some((c) => c.query?.mode === 'warnings' && c.query?.name === 'clear')).toBe(true);
+    expect(a.webUrl({ kind: 'settings', id: 'servers' })).toBe('http://client.example.test/config/server/');
+    expect(a.webUrl()).toBe('http://client.example.test/');
+  });
 });

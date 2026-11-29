@@ -66,10 +66,10 @@ function useIssueMutations(fp: string) {
       onSettled: refresh,
     }),
     action: useMutation({
-      mutationFn: (id: string) =>
+      mutationFn: ({ id, confirmed }: { id: string; confirmed?: boolean }) =>
         api<{ ok: boolean; message: string | null }>(
           `/api/issues/${encodeURIComponent(fp)}/actions/${encodeURIComponent(id)}`,
-          { method: 'POST' },
+          { method: 'POST', body: confirmed ? { confirmed: true } : {} },
         ),
       onSettled: refresh,
     }),
@@ -154,17 +154,23 @@ function IssueActions({ issue }: { issue: IssueView }) {
   };
 
   const runServer = (a: IssueAction) =>
-    m.action.mutate(a.id, {
-      onSuccess: (r) =>
-        setFeedback(
-          r.ok
-            ? { ok: true, text: t('ui.issues.actionOk') }
-            : { ok: false, text: t('ui.issues.actionFailed', { reason: r.message ?? '' }) },
-        ),
-      onError: (err) =>
-        setFeedback({ ok: false, text: t('ui.issues.actionFailed', { reason: errorText(t, err).message }) }),
-      onSettled: () => setConfirm(null),
-    });
+    m.action.mutate(
+      { id: a.id, confirmed: a.class === 'risky' },
+      {
+        onSuccess: (r) =>
+          setFeedback(
+            r.ok
+              ? { ok: true, text: t('ui.issues.actionOk') }
+              : { ok: false, text: t('ui.issues.actionFailed', { reason: r.message ?? '' }) },
+          ),
+        onError: (err) =>
+          setFeedback({
+            ok: false,
+            text: t('ui.issues.actionFailed', { reason: errorText(t, err).message }),
+          }),
+        onSettled: () => setConfirm(null),
+      },
+    );
 
   if (issue.status === 'resolved') return null;
 
@@ -206,7 +212,7 @@ function IssueActions({ issue }: { issue: IssueView }) {
           }
           const busy =
             (a.kind === 'recheck' && m.recheck.isPending) ||
-            (m.action.isPending && m.action.variables === a.id);
+            (m.action.isPending && m.action.variables?.id === a.id);
           return (
             <Button
               key={a.id}

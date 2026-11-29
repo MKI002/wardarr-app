@@ -14,7 +14,11 @@ import { createSecretBox } from '../src/security/crypto.js';
 export const FAKE_KEY = '00000000000000000000000000000042';
 
 /** Behaviour of the fake adapter, switchable per test. */
-export const fakeState: { down: boolean; signals: Signal[] } = { down: false, signals: [] };
+export const fakeState: { down: boolean; signals: Signal[]; cleared: number } = {
+  down: false,
+  signals: [],
+  cleared: 0,
+};
 
 export const fakeAdapter = defineAdapter({
   id: 'fake',
@@ -37,6 +41,10 @@ export const fakeAdapter = defineAdapter({
           ...s,
           instance: { id: ctx.instanceId, name: ctx.instanceName, adapter: 'fake' },
         }));
+      },
+      async clearWarnings() {
+        fakeState.cleared++;
+        fakeState.signals = [];
       },
       webUrl: () => 'https://fake.example.test/',
     };

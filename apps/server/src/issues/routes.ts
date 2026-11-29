@@ -58,12 +58,29 @@ export function registerIssueRoutes(
     return deps.issues.unmute(req.params.fp, req.user!.id);
   });
 
-  /** Runs a harmless action of the issue, identified by its action id. */
+  /**
+   * Runs an action of the issue, identified by its action id. A risky action
+   * (it changes something on a service) runs only with `confirmed: true`.
+   */
   app.post<{ Params: { fp: string; actionId: string } }>('/api/issues/:fp/actions/:actionId', async (req) => {
     const issue = deps.issues.get(req.params.fp);
     const action = (issue.group as IssueGroup).actions.find((a) => a.id === req.params.actionId);
     if (!action) throw new HttpError(404, 'notFound');
-    if (action.class !== 'safe') throw new HttpError(400, 'needsConfirmation');
+    const body = parse(z.object({ confirmed: z.boolean().optional() }), req.body ?? {});
+    if (action.class === 'guide') throw new HttpError(400, 'unsupported');
+    if (action.class === 'risky' && body.confirmed !== true) throw new HttpError(400, 'needsConfirmation');
+    if (action.kind === 'clearWarnings' && action.instanceId) {
+      const entry = deps.runtime.adapter(action.instanceId);
+      if (!entry?.adapter.clearWarnings) throw new HttpError(400, 'unsupported');
+      try {
+        await entry.gate.run(() => entry.adapter.clearWarnings!());
+      } catch (err) {
+        return { ok: false, message: err instanceof AdapterError ? err.kind : 'badResponse' };
+      }
+      // Poll again right away so the cleared warnings resolve their issues.
+      await deps.runtime.recheck([action.instanceId]);
+      return { ok: true, message: null };
+    }
     if (action.kind === 'testIndexer' && action.instanceId) {
       const entry = deps.runtime.adapter(action.instanceId);
       if (!entry?.adapter.testIndexer) throw new HttpError(400, 'unsupported');

@@ -23,7 +23,11 @@
     "previewSync": "Preview sync",
     "openTrashHistory": "Open history",
     "openStorage": "Open storage",
-    "openTdarr": "Open Tdarr view"
+    "openTdarr": "Open Tdarr view",
+    "openGatekeeper": "Open Gatekeeper",
+    "openServers": "Open server settings",
+    "clearWarnings": "Clear warnings in {{name}}",
+    "clearWarningsConfirm": "This empties the whole warnings list of {{name}}, including warnings that belong to other issues. Issues that only came from these warnings close after the next check. Nothing else changes in {{name}}."
   },
   "indexerUnavailable": {
     "title": "{{indexer}} is unreachable",
@@ -157,9 +161,37 @@
     "fix": "Check the reachability and response time of {{instance}}, then reload"
   },
   "unknown": {
-    "title": "Unrecognized message from {{instances}}",
-    "explanation": "Wardarr has no rule for this message yet. The original text is shown in the details.",
+    "title_one": "Unrecognized message from {{instances}}",
+    "title_other": "{{count}} unrecognized messages from {{instances}}",
+    "explanation_one": "Wardarr has no rule for this message yet. The original text is shown in the details.",
+    "explanation_other": "Wardarr has no rule for these messages yet. Each original text is shown in the details.",
     "fix": "Open the instance and follow its documentation for this message"
+  },
+  "usenetEncrypted": {
+    "title_one": "1 download in {{instance}} was password-protected",
+    "title_other": "{{count}} downloads in {{instance}} were password-protected",
+    "affected_one": "1 download",
+    "affected_other": "{{count}} downloads",
+    "explanation": "{{instance}} stopped these downloads because their RAR archive is encrypted and no password worked. Releases like this are almost always fakes or bait for malware. The *arr app that sent them marks them as failed, puts the release on its blocklist and searches for another one, as long as \"Redownload Failed\" is on there.",
+    "explanationPaused": "{{instance}} paused these downloads because their RAR archive is encrypted and no password worked. Releases like this are almost always fakes or bait for malware. While they sit paused, the *arr app does not notice the failure and does not search for another release.",
+    "fix": "Nothing to do per download. Check in Gatekeeper that \"Search again after a block\" is on for every app. If one indexer keeps sending these, lower its priority.",
+    "fixPaused": "Delete the paused downloads in {{instance}}, or set Config → Switches → \"Action when encrypted RAR is downloaded\" to Abort so the *arr app blocklists them and searches again.",
+    "itemAborted": "Aborted",
+    "itemPaused": "Paused"
+  },
+  "usenetConnections": {
+    "title": "{{server}} refuses extra connections",
+    "titleUnknown": "The Usenet server of {{instance}} refuses extra connections",
+    "explanation": "Your Usenet account allows only a fixed number of connections at the same time. {{instance}} opened more than that, or another downloader or device uses the same account. The server turns the extra connections away; downloads keep going but get slower, and some providers lock the account for a while.",
+    "fix": "In {{instance}} under Config → Servers, set \"Connections\" for {{server}} to the number your plan allows, or a few below it. Make sure no other client uses the same account at the same time.",
+    "fixUnknown": "In {{instance}} under Config → Servers, set \"Connections\" to the number your plan allows, or a few below it. Make sure no other client uses the same account at the same time."
+  },
+  "usenetUnwanted": {
+    "title_one": "1 download in {{instance}} contained a blocked file type",
+    "title_other": "{{count}} downloads in {{instance}} contained a blocked file type",
+    "explanation": "{{instance}} found a file type from its unwanted list inside these downloads and stopped them. That is the block doing its job.",
+    "fix": "Nothing to do. Gatekeeper lists every case and shows how it affects the indexer score.",
+    "item": "Blocked file: {{file}}"
   },
   "cleanerPaused": {
     "title": "Queue Cleaner paused for {{instance}}",
