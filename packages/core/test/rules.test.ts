@@ -87,6 +87,22 @@ describe('catalog rules', () => {
     expect(g!.actions.map((a) => a.id)).toEqual(['open-instance', 'open-wiki', 'recheck', 'mute']);
   });
 
+  it('puts all unrecognized messages of one check into one card', () => {
+    const groups = groupSignals(
+      [
+        health(sonarr, 'BrandNewCheck', 'Value 12 is odd'),
+        health(sonarr, 'BrandNewCheck', 'Something else broke'),
+        health(sonarr, 'OtherNewCheck', 'A third thing'),
+      ],
+      RULE_CATALOG,
+    );
+    expect(groups).toHaveLength(2);
+    const g = groups.find((x) => x.fingerprint === 'unknown:sonarr:BrandNewCheck')!;
+    expect(g.details.map((d) => d.message)).toEqual(['Value 12 is odd', 'Something else broke']);
+    expect(t(g.title)).toBe('2 unrecognized messages from Sonarr');
+    expect(t(g.explanation)).toContain('these messages');
+  });
+
   it('groups the same unknown message across instances of one service type', () => {
     const groups = groupSignals(
       [
@@ -235,6 +251,125 @@ describe('download client rules', () => {
     expect(byRule['downloader-quota']!.severity).toBe('warning');
   });
 
+  // Texts exactly as SABnzbd writes them into its warnings list.
+  const sabWarning = (message: string, data: Record<string, unknown> = { clearable: true }): Signal => ({
+    origin: 'service',
+    instance: sab,
+    kind: 'health',
+    source: 'Warnings',
+    level: 'warning',
+    message,
+    data,
+  });
+  const encrypted = (job: string) =>
+    sabWarning(`Aborted job "${job}" because of encrypted RAR file (if supplied, all passwords were tried)`);
+
+  it('collects password-protected downloads into one calm issue per client', () => {
+    const groups = groupSignals(
+      [
+        encrypted('Example.Artist-Some.Album-16BIT-WEB-FLAC-2022-GROUP-xpost'),
+        encrypted('Example.Artist-Some.Album-16BIT-WEB-FLAC-2022-GROUP'),
+        encrypted('Other.Artist-Live.Set-16BIT-WEB-FLAC-2022-GROUP'),
+        encrypted('Other.Artist-Live.Set-16BIT-WEB-FLAC-2022-GROUP'),
+      ],
+      RULE_CATALOG,
+      { webUrl: () => 'http://sab.example.test/', findIndexer: () => undefined },
+    );
+    expect(groups).toHaveLength(1);
+    const g = groups[0]!;
+    expect(g.fingerprint).toBe('usenet-encrypted:n1');
+    expect(g.severity).toBe('info');
+    expect(t(g.title)).toBe('3 downloads in SABnzbd were password-protected');
+    expect(g.items.map((i) => i.label)).toEqual([
+      'Example.Artist-Some.Album-16BIT-WEB-FLAC-2022-GROUP-xpost',
+      'Example.Artist-Some.Album-16BIT-WEB-FLAC-2022-GROUP',
+      'Other.Artist-Live.Set-16BIT-WEB-FLAC-2022-GROUP',
+    ]);
+    expect(g.actions.map((a) => a.id)).toEqual([
+      'open-gatekeeper',
+      'open-instance',
+      'clear-warnings',
+      'recheck',
+      'mute',
+    ]);
+    const clear = g.actions.find((a) => a.id === 'clear-warnings')!;
+    expect(clear.class).toBe('risky');
+    expect(clear.instanceId).toBe('n1');
+    expect(t(clear.confirm!)).toContain('whole warnings list of SABnzbd');
+  });
+
+  it('raises a paused password-protected download to a warning', () => {
+    const [g] = groupSignals(
+      [
+        sabWarning(
+          'Paused job "Some.Release" because of encrypted RAR file (if supplied, all passwords were tried)',
+        ),
+      ],
+      RULE_CATALOG,
+    );
+    expect(g!.ruleId).toBe('usenet-encrypted');
+    expect(g!.severity).toBe('warning');
+    expect(g!.explanation.key).toBe('issues.usenetEncrypted.explanationPaused');
+  });
+
+  it('names the Usenet server that refuses extra connections', () => {
+    const groups = groupSignals(
+      [
+        sabWarning('Server news.example.test reported: 502 Too many connections.'),
+        sabWarning('Too many connections to server news.example.test [502 Too many connections]'),
+        sabWarning('Server backup.example.test reported: 502 Too many connections.'),
+      ],
+      RULE_CATALOG,
+      {
+        webUrl: (_id, target) =>
+          target?.kind === 'settings' ? 'http://sab.example.test/config/server/' : 'http://sab.example.test/',
+        findIndexer: () => undefined,
+      },
+    );
+    expect(groups.map((g) => g.fingerprint).sort()).toEqual([
+      'usenet-connections:n1:backup.example.test',
+      'usenet-connections:n1:news.example.test',
+    ]);
+    const g = groups.find((x) => x.fingerprint.endsWith('news.example.test'))!;
+    expect(g.severity).toBe('warning');
+    expect(g.details).toHaveLength(2);
+    expect(t(g.title)).toBe('news.example.test refuses extra connections');
+    expect(t(g.fix)).toContain('Config → Servers');
+    expect(g.actions[0]!.href).toBe('http://sab.example.test/config/server/');
+  });
+
+  it('recognizes a blocked file type as the block working', () => {
+    const [g] = groupSignals(
+      [
+        sabWarning('In "Some.Release" unwanted extension in RAR file. Unwanted file is setup.exe', {
+          clearable: true,
+          origin: 'assembler.py:123',
+        }),
+      ],
+      RULE_CATALOG,
+    );
+    expect(g!.ruleId).toBe('usenet-unwanted-extension');
+    expect(g!.severity).toBe('info');
+    expect(t(g!.items[0]!.info!)).toBe('Blocked file: setup.exe');
+  });
+
+  it('puts every other SABnzbd warning into one card that can be cleared', () => {
+    const groups = groupSignals(
+      [
+        sabWarning('Something new happened to job "A"'),
+        sabWarning('Something new happened to job "B"'),
+        sabWarning('A completely different warning'),
+      ],
+      RULE_CATALOG,
+    );
+    expect(groups).toHaveLength(1);
+    const g = groups[0]!;
+    expect(g.fingerprint).toBe('unknown:sabnzbd:Warnings');
+    expect(g.details).toHaveLength(3);
+    expect(t(g.title)).toBe('2 unrecognized messages from SABnzbd');
+    expect(g.actions.some((a) => a.kind === 'clearWarnings')).toBe(true);
+  });
+
   it('every download client rule has translations', () => {
     const signals = [
       dl(qbit, 'Downloader.connection', 'error', { status: 'disconnected' }),
@@ -242,10 +377,22 @@ describe('download client rules', () => {
       dl(tr, 'Downloader.trackerError', 'warning', { name: 'A', reason: 'x' }),
       dl(sab, 'Downloader.paused', 'info'),
       dl(sab, 'Downloader.quota', 'warning'),
+      encrypted('X'),
+      sabWarning('Paused job "Y" because of encrypted RAR file'),
+      sabWarning('Server news.example.test reported: 502 Too many connections.'),
+      sabWarning('Too many connections'),
+      sabWarning('In "Z" unwanted extension in RAR file. Unwanted file is a.exe'),
     ];
     for (const g of groupSignals(signals, RULE_CATALOG)) {
       expect(g.ruleId).not.toBe('unknown');
-      for (const m of [g.title, g.affected, g.explanation, g.fix, ...g.actions.map((a) => a.label)])
+      for (const m of [
+        g.title,
+        g.affected,
+        g.explanation,
+        g.fix,
+        ...g.actions.flatMap((a) => [a.label, ...(a.confirm ? [a.confirm] : [])]),
+        ...g.items.flatMap((i) => (i.info ? [i.info] : [])),
+      ])
         expect(() => t(m)).not.toThrow();
     }
   });

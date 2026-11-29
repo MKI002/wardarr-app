@@ -22,7 +22,11 @@
     "previewSync": "Vorschau ansehen",
     "openTrashHistory": "Verlauf öffnen",
     "openStorage": "Speicher öffnen",
-    "openTdarr": "Tdarr-Ansicht öffnen"
+    "openTdarr": "Tdarr-Ansicht öffnen",
+    "openGatekeeper": "Torwache öffnen",
+    "openServers": "Server-Einstellungen öffnen",
+    "clearWarnings": "Warnungen in {{name}} leeren",
+    "clearWarningsConfirm": "Das leert die ganze Warnungsliste von {{name}}, auch Warnungen, die zu anderen Meldungen gehören. Meldungen, die nur aus diesen Warnungen kamen, schließen sich nach der nächsten Prüfung. Sonst ändert sich nichts in {{name}}."
   },
   "indexerUnavailable": {
     "title": "{{indexer}} ist nicht erreichbar",
@@ -156,9 +160,37 @@
     "fix": "Prüfe Erreichbarkeit und Antwortzeit von {{instance}}, und lade dann neu"
   },
   "unknown": {
-    "title": "Unbekannte Meldung von {{instances}}",
-    "explanation": "Wardarr hat für diese Meldung noch keine Regel. Der Originaltext steht in den Details.",
+    "title_one": "Unbekannte Meldung von {{instances}}",
+    "title_other": "{{count}} unbekannte Meldungen von {{instances}}",
+    "explanation_one": "Wardarr hat für diese Meldung noch keine Regel. Der Originaltext steht in den Details.",
+    "explanation_other": "Wardarr hat für diese Meldungen noch keine Regel. Jeder Originaltext steht in den Details.",
     "fix": "Öffne die Instanz und folge ihrer Dokumentation zu dieser Meldung"
+  },
+  "usenetEncrypted": {
+    "title_one": "1 Download in {{instance}} war passwortgeschützt",
+    "title_other": "{{count}} Downloads in {{instance}} waren passwortgeschützt",
+    "affected_one": "1 Download",
+    "affected_other": "{{count}} Downloads",
+    "explanation": "{{instance}} hat diese Downloads gestoppt, weil ihr RAR-Archiv verschlüsselt ist und kein Passwort gepasst hat. Solche Releases sind fast immer Fakes oder Köder für Schadsoftware. Die *arr-App, die sie geschickt hat, markiert sie als fehlgeschlagen, setzt das Release auf ihre Blocklist und sucht ein anderes, solange dort „Redownload Failed“ an ist.",
+    "explanationPaused": "{{instance}} hat diese Downloads pausiert, weil ihr RAR-Archiv verschlüsselt ist und kein Passwort gepasst hat. Solche Releases sind fast immer Fakes oder Köder für Schadsoftware. Solange sie pausiert sind, bemerkt die *arr-App den Fehlschlag nicht und sucht kein anderes Release.",
+    "fix": "Pro Download ist nichts zu tun. Prüfe in der Torwache, ob „Nach einer Sperre neu suchen“ für jede App an ist. Schickt ein Indexer solche Releases immer wieder, senke seine Priorität.",
+    "fixPaused": "Lösche die pausierten Downloads in {{instance}}, oder stelle unter Config → Switches „Action when encrypted RAR is downloaded“ auf Abort, damit die *arr-App sie sperrt und neu sucht.",
+    "itemAborted": "Abgebrochen",
+    "itemPaused": "Pausiert"
+  },
+  "usenetConnections": {
+    "title": "{{server}} lehnt weitere Verbindungen ab",
+    "titleUnknown": "Der Usenet-Server von {{instance}} lehnt weitere Verbindungen ab",
+    "explanation": "Dein Usenet-Zugang erlaubt nur eine feste Zahl gleichzeitiger Verbindungen. {{instance}} hat mehr geöffnet, oder ein anderer Downloader oder ein anderes Gerät nutzt denselben Zugang. Der Server weist die zusätzlichen Verbindungen ab; Downloads laufen weiter, werden aber langsamer, und manche Anbieter sperren den Zugang eine Weile.",
+    "fix": "Stelle in {{instance}} unter Config → Servers bei {{server}} „Connections“ auf die Zahl, die dein Tarif erlaubt, oder ein paar darunter. Achte darauf, dass kein anderer Client denselben Zugang gleichzeitig nutzt.",
+    "fixUnknown": "Stelle in {{instance}} unter Config → Servers „Connections“ auf die Zahl, die dein Tarif erlaubt, oder ein paar darunter. Achte darauf, dass kein anderer Client denselben Zugang gleichzeitig nutzt."
+  },
+  "usenetUnwanted": {
+    "title_one": "1 Download in {{instance}} enthielt einen gesperrten Dateityp",
+    "title_other": "{{count}} Downloads in {{instance}} enthielten einen gesperrten Dateityp",
+    "explanation": "{{instance}} hat in diesen Downloads einen Dateityp von seiner Sperrliste gefunden und sie gestoppt. Die Sperre hat also gewirkt.",
+    "fix": "Nichts zu tun. Die Torwache listet jeden Fall und zeigt, wie er die Wertung des Indexers beeinflusst.",
+    "item": "Gesperrte Datei: {{file}}"
   },
   "cleanerPaused": {
     "title": "Queue Cleaner für {{instance}} pausiert",

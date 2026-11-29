@@ -754,6 +754,8 @@ export interface AdapterInstance {
    * them apart from the download (SABnzbd only names them in its short warnings list).
    */
   blockedFiles?(): Promise<BlockedFileHint[]>;
+  /** Empties the client's own warnings list (SABnzbd keeps it until a restart). */
+  clearWarnings?(): Promise<void>;
   /** Whether an *arr app blocklists a failed download and searches again. */
   failedDownloadHandling?(): Promise<FailedDownloadHandling>;
   setFailedDownloadHandling?(redownload: boolean): Promise<FailedDownloadHandling>;

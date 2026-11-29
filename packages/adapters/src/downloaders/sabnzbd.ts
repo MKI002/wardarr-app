@@ -81,6 +81,19 @@ export function sabBlockedFiles(warnings: SabWarning[] | undefined): BlockedFile
   return out;
 }
 
+/**
+ * One entry of SABnzbd's warnings list. Newer versions send objects, older
+ * ones "time\nLEVEL\ntext" strings.
+ */
+export function sabWarning(w: SabWarning): { text: string; type: string; origin?: string } {
+  if (typeof w !== 'string')
+    return { text: (w.text ?? '').trim(), type: w.type ?? 'WARNING', origin: w.origin };
+  const parts = w.split('\n');
+  if (parts.length >= 3 && /^(WARNING|ERROR|INFO)$/i.test(parts[1]!.trim()))
+    return { text: parts.slice(2).join('\n').trim(), type: parts[1]!.trim() };
+  return { text: w.trim(), type: 'WARNING' };
+}
+
 /** SABnzbd's list comes as an array or as "exe, com" depending on the version. */
 export function sabList(v: unknown): string[] {
   if (Array.isArray(v)) return uniqueExtensions(v.map(String));
@@ -172,7 +185,7 @@ export const sabnzbd = defineAdapter({
       },
       async health() {
         const [res, queue] = await Promise.all([
-          call<{ warnings?: Array<{ text?: string; type?: string } | string> }>('warnings'),
+          call<{ warnings?: SabWarning[] }>('warnings'),
           call<QueueResponse>('queue', { limit: '1' }),
         ]);
         const signals: Signal[] = [];
@@ -185,8 +198,7 @@ export const sabnzbd = defineAdapter({
         return [
           ...signals,
           ...(res.warnings ?? []).map((w): Signal => {
-            const text = typeof w === 'string' ? w : (w.text ?? '');
-            const type = typeof w === 'string' ? 'WARNING' : (w.type ?? 'WARNING');
+            const { text, type, origin } = sabWarning(w);
             return {
               origin: 'service',
               instance: { id: ctx.instanceId, name: ctx.instanceName, adapter: 'sabnzbd' },
@@ -194,6 +206,8 @@ export const sabnzbd = defineAdapter({
               source: 'Warnings',
               level: type.toUpperCase() === 'ERROR' ? 'error' : 'warning',
               message: text,
+              // SABnzbd keeps these until a restart; Wardarr can empty the list.
+              data: { clearable: true, ...(origin ? { origin } : {}) },
             };
           }),
         ];
@@ -304,7 +318,13 @@ export const sabnzbd = defineAdapter({
         const res = await call<{ warnings?: SabWarning[] }>('warnings');
         return sabBlockedFiles(res.warnings);
       },
-      webUrl: () => `${ctx.baseUrl}/`,
+      async clearWarnings() {
+        await call('warnings', { name: 'clear' });
+      },
+      webUrl: (target) =>
+        target?.kind === 'settings' && target.id === 'servers'
+          ? `${ctx.baseUrl}/config/server/`
+          : `${ctx.baseUrl}/`,
     };
   },
 });

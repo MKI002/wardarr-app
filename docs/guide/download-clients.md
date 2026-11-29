@@ -11,7 +11,10 @@ issue in the Issue Center, grouped per client.
 | Tracker errors         | Transmission, Deluge | warning  | A tracker answers a torrent with an error. "Unregistered" torrents get their own explanation. |
 | Downloads paused       | SABnzbd, NZBGet      | info     | The client is paused without a resume timer. Timed pauses end on their own and stay quiet.    |
 | Download quota reached | NZBGet               | warning  | The quota for the current period is used up.                                                  |
-| Warnings               | SABnzbd              | as sent  | Everything SABnzbd lists under its own warnings.                                              |
+| Password-protected     | SABnzbd              | info     | A job was aborted because its RAR archive is encrypted. Warning when SABnzbd only paused it.  |
+| Too many connections   | SABnzbd              | warning  | The Usenet server turned connections away. One issue per server.                              |
+| Blocked file type      | SABnzbd              | info     | The unwanted-extensions list stopped a job (see Gatekeeper).                                  |
+| Other warnings         | SABnzbd              | as sent  | Every other entry of SABnzbd's warnings list, together in one issue.                          |
 | Unreachable, login     | all                  | critical | Wardarr cannot reach the client or the login is rejected.                                     |
 
 ## Why some checks wait
@@ -25,6 +28,22 @@ active.
 A pause with no timer is shown as info, so it does not trigger a notification
 with the default threshold. If a schedule pauses a client on purpose, mute the
 issue.
+
+## SABnzbd's warnings list
+
+SABnzbd keeps its warnings in memory until it restarts, so a warning that was
+dealt with weeks ago still shows up. Issues that come from this list offer
+**Clear warnings in SABnzbd**. After a confirmation Wardarr empties the list and
+checks again, so the issues close. It clears the whole list, not only the
+warnings of that one issue.
+
+Password-protected releases are almost always fakes or bait for malware. With
+"Abort" as SABnzbd's action for encrypted RAR files, the *arr app marks the
+download as failed, puts it on its blocklist and searches again, as long as
+Redownload Failed is on. Gatekeeper shows and switches that setting per app.
+
+Messages that no rule recognizes are grouped per service type and check, and
+the details list every original text.
 
 ## What is not checked
 

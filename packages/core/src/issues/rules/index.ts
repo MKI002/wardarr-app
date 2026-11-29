@@ -24,6 +24,7 @@ import {
 } from './trash.js';
 import { transcodeFailures, transcodeNodeOffline, transcodeNoNodes, transcodeStuck } from './transcoding.js';
 import { unknownMessage } from './unknown.js';
+import { usenetEncrypted, usenetTooManyConnections, usenetUnwantedExtension } from './usenet.js';
 import { updateAvailable } from './updates.js';
 import { apiCompatibility, mediaCacheRefresh } from './wardarr.js';
 
@@ -39,6 +40,9 @@ export const RULE_CATALOG: readonly IssueRule[] = [
   trackerErrors,
   downloaderQuota,
   downloaderPaused,
+  usenetEncrypted,
+  usenetUnwantedExtension,
+  usenetTooManyConnections,
   rootFolderMissing,
   remotePathMapping,
   diskFillingUp,
