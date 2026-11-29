@@ -38,7 +38,7 @@ describe('Issue Center example', () => {
       severity: 'warning',
       affected: 'Sonarr, Radarr, Radarr 4K',
       fix: "Test the indexer in Prowlarr and check the provider's status",
-      actions: ['Test indexer', 'Open in Prowlarr', 'Recheck', 'Mute'],
+      actions: ['Test indexer', 'Open in Prowlarr', 'Check now', 'Mute'],
       origin: 'service',
     });
   });
@@ -49,7 +49,7 @@ describe('Issue Center example', () => {
       severity: 'warning',
       affected: '2 libraries, cache stale for 21 days',
       fix: 'Check the reachability and response time of Jellyfin, then reload',
-      actions: ['Reload', 'Open settings', 'Recheck', 'Mute'],
+      actions: ['Reload', 'Open settings', 'Check now', 'Mute'],
       origin: 'wardarr',
     });
   });
@@ -59,8 +59,8 @@ describe('Issue Center example', () => {
       title: '3 downloads failed in Lidarr',
       severity: 'warning',
       affected: '3 albums',
-      fix: 'The Queue Cleaner takes care of this, or you act now',
-      actions: ['Go to queue', 'Recheck', 'Mute'],
+      fix: 'Wardarr cleans this up on its own, or you act now',
+      actions: ['Open stuck downloads', 'Check now', 'Mute'],
       origin: 'service',
     });
   });
@@ -71,7 +71,7 @@ describe('Issue Center example', () => {
       severity: 'info',
       affected: 'Lidarr',
       fix: 'Install the update when it suits you',
-      actions: ['Open release notes', 'Recheck', 'Mute'],
+      actions: ['Open release notes', 'Check now', 'Mute'],
       origin: 'service',
     });
     expect(needsAttention(groups).map((g) => g.ruleId)).not.toContain('update-available');
