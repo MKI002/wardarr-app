@@ -52,7 +52,9 @@
       "pages": "Seiten",
       "settings": "Einstellungen",
       "services": "Verbindungen"
-    }
+    },
+    "connection": "Verbindung",
+    "here": "Du bist hier"
   },
   "tabs": {
     "overview": "Übersicht",
@@ -62,12 +64,12 @@
     "hunting": "Auto-Suche",
     "discover": "Stöbern",
     "requests": "Anfragen",
-    "library": "Wiedergaben",
-    "quality": "Bewertung",
+    "library": "Statistik",
+    "quality": "Dateibewertung",
     "indexers": "Status",
     "indexerInsights": "Vergleich",
     "indexerPriorities": "Prioritäten",
-    "trash": "Profile",
+    "trash": "Profilabgleich",
     "map": "Dienstekarte",
     "calendar": "Kalender",
     "storage": "Speicher",
@@ -245,7 +247,7 @@
   "issues": {
     "title": "Probleme",
     "open": "Zu erledigen",
-    "muted": "Stumm",
+    "muted": "Stummgeschaltet",
     "resolved": "Behoben",
     "allClear": "Alles in Ordnung",
     "allClearBody": "Kein verbundener Dienst meldet ein Problem.",
@@ -260,10 +262,10 @@
     "reportedBy": "Gemeldet von",
     "original": "Originalmeldungen",
     "items": "Einträge",
-    "since": "Seit {{when}}",
+    "since": "Aufgetreten {{when}}",
     "resolvedAt": "Behoben {{when}}",
-    "mutedUntil": "Stumm bis {{when}}",
-    "mutedForever": "Stumm",
+    "mutedUntil": "Stummgeschaltet bis {{when}}",
+    "mutedForever": "Stummgeschaltet",
     "unmute": "Wieder melden",
     "muteFor": {
       "hour": "Für 1 Stunde",
@@ -343,7 +345,8 @@
     "notifications": "Benachrichtigungen",
     "eyebrow": "Deine Einrichtung",
     "instanceMissing": "Diese Verbindung gibt es nicht (mehr).",
-    "instanceMissingNext": "Vielleicht wurde sie gelöscht. Alle Verbindungen stehen unten."
+    "instanceMissingNext": "Vielleicht wurde sie gelöscht. Alle Verbindungen stehen unten.",
+    "usersIntro": "Alle, die sich bei Wardarr anmelden können, und was sie dürfen."
   },
   "languages": {
     "en": "English",
@@ -1172,6 +1175,7 @@
     "title": "Seite nicht gefunden",
     "body": "Der Link ist vielleicht alt, oder die Seite ist umgezogen.",
     "next": "Mit {{keys}} springst du zu jeder Seite, oder du beginnst bei Start.",
-    "home": "Start öffnen"
+    "home": "Start öffnen",
+    "nextTouch": "Über die Suche oben springst du zu jeder Seite, oder du beginnst bei Start."
   }
 }

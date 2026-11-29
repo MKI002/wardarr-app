@@ -310,12 +310,9 @@ test('on a phone the bottom bar opens a menu with the other places and their pag
   await expect(bar).toBeVisible();
   await bar.getByRole('button', { name: 'Menu' }).click();
   const menu = page.getByRole('dialog', { name: 'More places' });
-  await menu.getByRole('link', { name: 'Quality', exact: true }).click();
+  // A place with several pages is a heading over its pages in the sheet.
+  await menu.getByRole('link', { name: 'Profile sync', exact: true }).click();
   await expect(menu).toHaveCount(0);
-  await page
-    .getByRole('navigation', { name: 'Pages in Quality' })
-    .getByRole('link', { name: 'Profiles', exact: true })
-    .click();
   await expect(page).toHaveURL(/\/trash/);
   await expect(page.getByRole('heading', { level: 1, name: 'Quality' })).toBeVisible();
   // The page is behind "Menu", so Menu is the highlighted entry.

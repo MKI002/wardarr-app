@@ -118,7 +118,7 @@ export const Button = forwardRef<
       type="button"
       disabled={disabled || busy}
       aria-busy={busy || undefined}
-      className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-medium transition-colors pointer-coarse:min-h-11 disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
       {...rest}
     >
       {busy ? (
@@ -428,6 +428,16 @@ export function Choice<T extends string>({
       <div
         ref={track}
         style={fade}
+        // Home and End jump to the first and last option, like the tab rows.
+        onKeyDown={(e) => {
+          if (e.key !== 'Home' && e.key !== 'End') return;
+          const inputs = e.currentTarget.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+          const target = e.key === 'Home' ? inputs[0] : inputs[inputs.length - 1];
+          if (!target) return;
+          e.preventDefault();
+          target.focus();
+          target.click();
+        }}
         className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {options.map(([id, text]) => {

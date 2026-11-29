@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/dash';
 import { useLostPage } from '../components/nav/HubTabs';
 import { isApple } from '../components/nav/state';
+import { focusPageTitle } from '../components/nav/HubTabs';
 
 export function NotFoundPage() {
   const { t } = useTranslation();
@@ -13,7 +14,7 @@ export function NotFoundPage() {
   // reports the next address, which must not be marked as lost.
   const current = useRouterState({ select: (s) => s.location.pathname });
   const [pathname] = useState(current);
-  useLostPage(pathname);
+  useLostPage();
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t('ui.notFound.title')} />
@@ -25,10 +26,14 @@ export function NotFoundPage() {
         </p>
         <p className="text-sm text-muted">{t('ui.notFound.body')}</p>
         <p className="text-sm text-muted">
-          {t('ui.notFound.next', { keys: isApple() ? '⌘K' : t('ui.nav.ctrlK') })}
+          <span className="pointer-coarse:hidden">
+            {t('ui.notFound.next', { keys: isApple() ? '⌘K' : t('ui.nav.ctrlK') })}
+          </span>
+          <span className="hidden pointer-coarse:inline">{t('ui.notFound.nextTouch')}</span>
         </p>
         <Link
           to="/"
+          onClick={focusPageTitle}
           className="mt-2 inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast hover:brightness-110 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg focus-visible:outline-none"
         >
           {t('ui.notFound.home')}

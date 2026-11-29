@@ -98,7 +98,7 @@ function InstancesSection({ editId }: { editId?: string }) {
       ) : null}
       {categories.map(({ cat, groups }) => (
         <section key={cat} className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold tracking-tight">{t(`adapters.category.${cat}`)}</h2>
+          <h2 className="text-xl font-semibold tracking-tight">{t(`adapters.category.${cat}`)}</h2>
           <div className="grid gap-3 md:grid-cols-2">
             {groups.map((g) => {
               const adapter = adapterOf(g.adapter);
@@ -267,8 +267,9 @@ function UsersSection() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex justify-end">
-        <Button variant="primary" onClick={() => setAdding(true)}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
+        <p className="max-w-3xl text-sm text-pretty text-muted">{t('ui.settings.usersIntro')}</p>
+        <Button variant="primary" className="self-start" onClick={() => setAdding(true)}>
           + {t('ui.settings.addUser')}
         </Button>
       </div>

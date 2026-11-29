@@ -4,7 +4,7 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { Link } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCalm } from '../charts';
 import { useReturnFocus } from '../Dialog';
@@ -21,7 +21,7 @@ import {
   phoneHubs,
   type NavHub,
 } from './model';
-import { focusPageTitle } from './HubTabs';
+import { focusPageTitle, useNavPath } from './HubTabs';
 import { AccountMenu, COUNT_TONE, HomeLink } from './Sidebar';
 import type { NavBadge } from './state';
 
@@ -44,7 +44,7 @@ function Dot({ badge }: { badge?: NavBadge }) {
   return (
     <span
       aria-hidden
-      className={`absolute -top-1.5 left-[calc(50%+6px)] min-w-[18px] rounded-full px-1 text-center text-[11px] leading-[18px] font-semibold tabular-nums ring-2 ring-bg ${COUNT_TONE[badge.tone]}`}
+      className={`absolute -top-1.5 left-[calc(50%+8px)] min-w-[18px] rounded-full px-1 text-center text-[11px] leading-[18px] font-semibold tabular-nums ring-2 ring-bg ${COUNT_TONE[badge.tone]}`}
     >
       {badge.count}
     </span>
@@ -56,7 +56,7 @@ export function MobileHeader({ onSearch }: { onSearch: () => void }) {
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-bg/85 backdrop-blur lg:hidden">
       <div className="flex h-14 items-center gap-2 px-4">
-        <HomeLink>
+        <HomeLink className="flex min-h-11 items-center rounded-lg">
           <Logo />
         </HomeLink>
         <button
@@ -75,7 +75,7 @@ export function MobileHeader({ onSearch }: { onSearch: () => void }) {
 
 export function BottomBar({
   tabs,
-  pathname,
+  pathname: address,
   badges,
 }: {
   tabs: string[];
@@ -83,7 +83,21 @@ export function BottomBar({
   badges: Record<string, NavBadge | undefined>;
 }) {
   const { t } = useTranslation();
+  const pathname = useNavPath(address);
   const [menu, setMenu] = useState(false);
+  // Back, Forward or a wider window (a tablet turned sideways) closes the sheet,
+  // so it never stays open over another page or as an invisible layer.
+  const [seen, setSeen] = useState(address);
+  if (seen !== address) {
+    setSeen(address);
+    setMenu(false);
+  }
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const onChange = () => wide.matches && setMenu(false);
+    wide.addEventListener('change', onChange);
+    return () => wide.removeEventListener('change', onChange);
+  }, []);
   const hubs = hubsFor(tabs);
   const { primary, rest } = phoneHubs(hubs, tabs.includes('settings'));
   // Menu is marked only when one of its places is open (not on an unknown address).
@@ -159,6 +173,9 @@ export function BottomBar({
   );
 }
 
+const SHEET_ROW =
+  'flex h-11 items-center rounded-lg px-3 text-sm [-webkit-tap-highlight-color:transparent] hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset';
+
 function MenuSheet({
   open,
   onOpenChange,
@@ -231,7 +248,7 @@ function MenuSheet({
               >
                 <div className="mx-auto mb-1 h-1 w-10 rounded-full bg-border" aria-hidden />
                 <div className="mb-1 flex items-center justify-between pl-3">
-                  <RadixDialog.Title className="text-sm font-semibold text-muted">
+                  <RadixDialog.Title className="text-base font-semibold">
                     {t('ui.nav.morePlaces')}
                   </RadixDialog.Title>
                   <RadixDialog.Close
@@ -256,44 +273,56 @@ function MenuSheet({
                     {hubs.map((hub) => {
                       const active = isHubActive(hub, pathname);
                       const badge = hubBadge(hub, badges);
+                      const icon = (
+                        <span className="relative">
+                          <NavIcon
+                            id={hub.id}
+                            className={`size-5 ${active ? 'text-accent' : 'text-muted'}`}
+                          />
+                          <Dot badge={badge} />
+                        </span>
+                      );
+                      // A place with one page is one link; a place with several
+                      // is a heading over its pages, so no target appears twice.
+                      if (hub.tabs.length < 2)
+                        return (
+                          <li key={hub.id}>
+                            <Link
+                              to={hubPath(hub)}
+                              activeOptions={{ exact: true }}
+                              onClick={jump}
+                              aria-current={active ? 'page' : undefined}
+                              className={`${SHEET_ROW} gap-3 font-medium ${active ? 'bg-surface-2 text-accent' : 'text-text'}`}
+                            >
+                              {icon}
+                              {t(hubLabelKey(hub.id))}
+                            </Link>
+                          </li>
+                        );
                       return (
                         <li key={hub.id} className="flex flex-col">
-                          <Link
-                            to={hubPath(hub)}
-                            activeOptions={{ exact: true }}
-                            onClick={jump}
-                            aria-current={active && hub.tabs.length < 2 ? 'page' : undefined}
-                            className={`flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium [-webkit-tap-highlight-color:transparent] ${active ? 'bg-surface-2 text-text' : 'text-text'}`}
-                          >
-                            <span className="relative">
-                              <NavIcon
-                                id={hub.id}
-                                className={`size-5 ${active ? 'text-accent' : 'text-muted'}`}
-                              />
-                              <Dot badge={badge} />
-                            </span>
+                          <h3 className="flex h-10 items-center gap-3 px-3 text-sm font-semibold">
+                            {icon}
                             {t(hubLabelKey(hub.id))}
-                          </Link>
-                          {hub.tabs.length > 1 ? (
-                            <ul className="mb-1 ml-11 flex flex-wrap gap-x-1 gap-y-0.5">
-                              {hub.tabs.map((id) => {
-                                const here = isActive(id, pathname);
-                                return (
-                                  <li key={id}>
-                                    <Link
-                                      to={pathOf(id)}
-                                      activeOptions={{ exact: true }}
-                                      onClick={jump}
-                                      aria-current={here ? 'page' : undefined}
-                                      className={`flex h-11 items-center rounded-md px-2.5 text-sm [-webkit-tap-highlight-color:transparent] ${here ? 'font-medium text-accent' : 'text-muted'}`}
-                                    >
-                                      {t(`ui.tabs.${id}`)}
-                                    </Link>
-                                  </li>
-                                );
-                              })}
-                            </ul>
-                          ) : null}
+                          </h3>
+                          <ul className="mb-1 flex flex-col">
+                            {hub.tabs.map((id) => {
+                              const here = isActive(id, pathname);
+                              return (
+                                <li key={id}>
+                                  <Link
+                                    to={pathOf(id)}
+                                    activeOptions={{ exact: true }}
+                                    onClick={jump}
+                                    aria-current={here ? 'page' : undefined}
+                                    className={`${SHEET_ROW} pl-11 ${here ? 'bg-surface-2 font-medium text-accent' : 'text-text'}`}
+                                  >
+                                    {t(`ui.tabs.${id}`)}
+                                  </Link>
+                                </li>
+                              );
+                            })}
+                          </ul>
                         </li>
                       );
                     })}

@@ -48,15 +48,15 @@ screens long, and words nobody outside the project understands.
 Wardarr has seven places, one per question a person opens it with. A place
 can hold several pages. Settings sits apart at the bottom of the sidebar.
 
-| Place     | Question                                         | Pages                            |
-| --------- | ------------------------------------------------ | -------------------------------- |
-| Home      | Is everything fine, and what do I need to do?    | Overview, Issues, Service map    |
-| Discover  | What can I ask for?                              | Browse, Requests                 |
-| Library   | What do I have, and is there room?               | Statistics, Storage, Transcoding |
-| Calendar  | What comes next?                                 | Calendar                         |
-| Quality   | How good are my files, and what does Wardarr do? | Score, Auto search, Profiles     |
-| Downloads | What is stuck, and what was kept out?            | Stuck downloads, Blocked files   |
-| Indexers  | Which indexers are worth it?                     | Status, Compare, Priorities      |
+| Place     | Question                                         | Pages                                  |
+| --------- | ------------------------------------------------ | -------------------------------------- |
+| Home      | Is everything fine, and what do I need to do?    | Overview, Issues, Service map          |
+| Discover  | What can I ask for?                              | Browse, Requests                       |
+| Library   | What do I have, and is there room?               | Statistics, Storage, Transcoding       |
+| Calendar  | What comes next?                                 | Calendar                               |
+| Quality   | How good are my files, and what does Wardarr do? | File scores, Auto search, Profile sync |
+| Downloads | What is stuck, and what was kept out?            | Stuck downloads, Blocked files         |
+| Indexers  | Which indexers are worth it?                     | Status, Compare, Priorities            |
 
 **One name per page.** A page is called by its `ui.tabs.<id>` name in the
 tab row, the palette, the browser title and in running text, in both
@@ -224,22 +224,22 @@ More than six parts fold into "Other".
 - Name features by what they do. The same thing has the same name in every
   place, in both languages:
 
-| Say (en)                        | Sagen (de)             | Not                       |
-| ------------------------------- | ---------------------- | ------------------------- |
-| Stuck downloads                 | Hängende Downloads     | Queue Cleaner, Queue      |
-| download cleanup (what it does) | Download-Bereinigung   | Queue Cleaner             |
-| Auto search                     | Auto-Suche             | Hunting, Find upgrades    |
-| Blocked files                   | Gesperrte Dateien      | Gatekeeper, Torwache      |
-| file blocking (what it does)    | Dateisperre            | the gatekeeper            |
-| Profiles                        | Profile                | TRaSH Guides (as a title) |
-| Transcoding                     | Transkodierung         | Tdarr (as a title)        |
-| Service map                     | Dienstekarte           | Stack map, Map            |
-| Connections (settings)          | Verbindungen           | Services, Instances       |
-| Issues                          | Probleme               | Issue Center              |
-| failed attempt                  | Fehlversuch            | strike                    |
-| Watch only                      | Nur beobachten         | Dry run                   |
-| Act                             | Eingreifen             | Arm                       |
-| Downloads without a job         | Downloads ohne Auftrag | Orphaned                  |
+| Say (en)                        | Sagen (de)             | Not                                                    |
+| ------------------------------- | ---------------------- | ------------------------------------------------------ |
+| Stuck downloads                 | Hängende Downloads     | Queue Cleaner, Queue                                   |
+| download cleanup (what it does) | Download-Bereinigung   | Queue Cleaner                                          |
+| Auto search                     | Auto-Suche             | Hunting, Find upgrades                                 |
+| Blocked files                   | Gesperrte Dateien      | Gatekeeper, Torwache                                   |
+| file blocking (what it does)    | Dateisperre            | the gatekeeper                                         |
+| Profile sync                    | Profilabgleich         | TRaSH Guides, Profiles (clashes with quality profiles) |
+| Transcoding                     | Transkodierung         | Tdarr (as a title)                                     |
+| Service map                     | Dienstekarte           | Stack map, Map                                         |
+| Connections (settings)          | Verbindungen           | Services, Instances                                    |
+| Issues                          | Probleme               | Issue Center                                           |
+| failed attempt                  | Fehlversuch            | strike                                                 |
+| Watch only                      | Nur beobachten         | Dry run                                                |
+| Act                             | Eingreifen             | Arm                                                    |
+| Downloads without a job         | Downloads ohne Auftrag | Orphaned                                               |
 
 Product names (Sonarr, Prowlarr, TRaSH Guides, Tdarr) stay where they name
 the product itself.

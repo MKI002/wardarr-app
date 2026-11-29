@@ -147,6 +147,14 @@ const qualityRoute = createRoute({
   validateSearch: (s: Record<string, unknown>): { instance?: string } => ({ instance: str(s.instance) }),
   component: QualityPage,
 });
+/** Priorities are set on the Compare page. */
+const indexerPrioritiesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/indexer-priorities',
+  beforeLoad: () => {
+    throw redirect({ to: '/indexer-insights' });
+  },
+});
 /** The read-only queue of stage 1 became the Queue Cleaner. */
 const queueRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -186,6 +194,7 @@ const routeTree = rootRoute.addChildren([
   cleanerRoute,
   huntingRoute,
   queueRoute,
+  indexerPrioritiesRoute,
   discoverRoute,
   requestsRoute,
   libraryRoute,

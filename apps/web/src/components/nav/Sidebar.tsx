@@ -9,13 +9,14 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { Guardian, spring, type Tone } from '../ui';
+import { useNavPath } from './HubTabs';
 import { NavIcon, hubBadge, hubLabelKey, hubPath, hubsFor, isHubActive, pathOf, type NavHub } from './model';
 import { isApple, type NavBadge } from './state';
 
 /** The same count pill in the rail and on the phone. */
 export const COUNT_TONE: Record<Tone, string> = {
   critical: 'bg-critical text-white',
-  warning: 'bg-warning-mark text-black',
+  warning: 'bg-count-warning text-black',
   info: 'bg-info text-white',
   ok: 'bg-ok text-white',
   neutral: 'bg-border text-text',
@@ -110,7 +111,7 @@ function NavItem({
     <li className="relative">
       <Link
         to={hubPath(hub)}
-        activeOptions={{ exact: hub.id !== 'settings' }}
+        activeOptions={{ exact: true }}
         aria-current={active ? 'page' : undefined}
         aria-describedby={badge ? descId : undefined}
         className={`group relative flex h-10 items-center gap-3 rounded-lg text-sm font-medium transition-colors ${rail ? 'justify-center px-0' : 'px-3'} ${active ? 'text-text' : 'text-muted hover:bg-surface-2/40 hover:text-text'}`}
@@ -118,7 +119,7 @@ function NavItem({
         {active ? (
           <motion.span
             layoutId="nav-pill"
-            className="absolute inset-0 rounded-lg bg-surface-2 shadow-[inset_0_0_0_1px_var(--border)]"
+            className="absolute inset-0 rounded-lg bg-surface-2"
             transition={spring}
           />
         ) : null}
@@ -127,7 +128,7 @@ function NavItem({
           {rail && badge ? (
             <span
               aria-hidden
-              className={`absolute -top-2 left-[calc(50%+5px)] min-w-[18px] rounded-full px-1 text-center text-[11px] leading-[18px] font-semibold tabular-nums ring-2 ring-bg ${COUNT_TONE[badge.tone]}`}
+              className={`absolute -top-2 left-[calc(50%+7px)] min-w-[18px] rounded-full px-1 text-center text-[11px] leading-[18px] font-semibold tabular-nums ring-2 ring-bg ${COUNT_TONE[badge.tone]}`}
             >
               {badge.count}
             </span>
@@ -141,6 +142,7 @@ function NavItem({
         <PlainLink
           to={pathOf(badgeTab)}
           aria-label={badgeText}
+          title={badgeText}
           className="absolute top-1/2 right-2 flex h-7 min-w-7 -translate-y-1/2 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         >
           <span
@@ -251,7 +253,7 @@ export function SearchButton({ rail, onClick }: { rail: boolean; onClick: () => 
 
 export function Sidebar({
   tabs,
-  pathname,
+  pathname: address,
   rail,
   onRail,
   onSearch,
@@ -265,6 +267,7 @@ export function Sidebar({
   badges: Record<string, NavBadge | undefined>;
 }) {
   const { t } = useTranslation();
+  const pathname = useNavPath(address);
   const hubs = hubsFor(tabs);
   const toggle = useRef<HTMLButtonElement>(null);
   const refocus = useRef(false);
