@@ -50,12 +50,22 @@ jobs:
           fi
       - name: Wait for green CI on this commit
         run: |
+          rerun=false
           for i in $(seq 1 60); do
-            state=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --json status,conclusion \
-              --jq 'map(select(.status == "completed")) | (if length == 0 then "pending" elif all(.conclusion == "success") then "success" else "failure" end)')
+            runs=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --event push --json databaseId,status,conclusion)
+            state=$(jq -r 'if length == 0 then "pending"
+              elif any(.[]; .status != "completed") then "pending"
+              elif any(.[]; .conclusion == "success") then "success"
+              elif all(.[]; .conclusion == "cancelled") then "cancelled"
+              else "failure" end' <<<"$runs")
             case "$state" in
               success) exit 0 ;;
               failure) echo "::error::CI failed on $GITHUB_SHA"; exit 1 ;;
+              cancelled)
+                if [ "$rerun" = true ]; then echo "::error::CI on $GITHUB_SHA was cancelled again"; exit 1; fi
+                echo "CI on $GITHUB_SHA was cancelled, starting it again"
+                gh run rerun "$(jq -r '.[0].databaseId' <<<"$runs")"
+                rerun=true ;;
             esac
             sleep 30
           done
