@@ -10,9 +10,12 @@ on:
 permissions:
   contents: read
 
+# Pull requests cancel their older runs. Pushes to main and tags never do:
+# each commit on main keeps its own run, because the release workflow waits
+# for a green run on the exact commit it tags.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   privacy:
