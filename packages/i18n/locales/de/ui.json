@@ -39,18 +39,15 @@
       "issues_one": "{{count}} Problem zu erledigen",
       "issues_other": "{{count}} Probleme zu erledigen"
     },
-    "sections": "Seiten in {{place}}",
-    "morePlaces": "Weitere Bereiche"
+    "sections": "Seiten in {{place}}"
   },
   "palette": {
     "title": "Springen zu",
-    "placeholder": "Seiten, Einstellungen, Verbindungen",
+    "placeholder": "Wohin möchtest du?",
     "empty": "Nichts passt zu „{{query}}“.",
     "move": "wählen",
     "open": "öffnen",
     "groups": {
-      "pages": "Seiten",
-      "settings": "Einstellungen",
       "services": "Verbindungen"
     },
     "connection": "Verbindung",
@@ -1176,6 +1173,6 @@
     "body": "Der Link ist vielleicht alt, oder die Seite ist umgezogen.",
     "next": "Mit {{keys}} springst du zu jeder Seite, oder du beginnst bei Start.",
     "home": "Start öffnen",
-    "nextTouch": "Über die Suche oben springst du zu jeder Seite, oder du beginnst bei Start."
+    "nextTouch": "Tippe oben auf die Lupe, um zu jeder Seite zu springen, oder beginne bei Start."
   }
 }

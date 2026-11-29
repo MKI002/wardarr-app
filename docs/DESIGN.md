@@ -66,12 +66,17 @@ title on every page of the place.
 
 The sidebar lists the places without section headings; it folds to an icon
 rail, remembered per browser. Phones get a bottom bar with the four most used
-places and "Menu", a sheet with the other places and their pages. `Ctrl K`,
-`⌘K` or `/` opens the command palette for pages (in sidebar order),
-settings sections and services. A count badge sits on the place: it counts
-warnings and critical issues (the "To do" view of Issues; notes wait under
-"Notes"), is amber for warnings and red when something is critical, and in
-the full sidebar is its own link to the list it counts.
+places, in the sidebar's order, and "Menu", a sheet that lists single-page
+places as rows and the others as a quiet label over their pages, so no
+target appears twice. `Ctrl K`, `⌘K` or `/` opens the command palette (not on
+top of another dialog; pressed again it closes): grouped under places,
+Settings and Connections before anything is typed, and as "Place › Page"
+results when searching, with the current page marked. A count badge sits on
+the place and again on the tab of the page it counts: it counts warnings and
+critical issues (the "To do" view of Issues; notes wait under "Notes"), is a
+soft amber for warnings and solid red when something is critical, and in the
+full sidebar is its own link to the list it counts. The background glows
+stand still.
 
 Adding a page:
 

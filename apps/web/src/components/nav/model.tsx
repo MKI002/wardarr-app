@@ -91,7 +91,7 @@ export const hubPath = (hub: NavHub) => pathOf(hub.tabs[0]!);
 export const isHubActive = (hub: NavHub, pathname: string) => hub.tabs.some((id) => isActive(id, pathname));
 
 /** The places a phone shows in its bottom bar, most used first. */
-const PHONE_PRIORITY: string[] = ['home', 'downloads', 'library', 'discover', 'calendar', 'quality'];
+const PHONE_PRIORITY: string[] = ['home', 'library', 'downloads', 'discover', 'calendar', 'quality'];
 
 export function phoneHubs(hubs: NavHub[], settings: boolean): { primary: NavHub[]; rest: boolean } {
   if (hubs.length <= (settings ? 4 : 5)) return { primary: hubs, rest: settings };
@@ -99,7 +99,9 @@ export function phoneHubs(hubs: NavHub[], settings: boolean): { primary: NavHub[
     ...PHONE_PRIORITY.flatMap((id) => hubs.filter((h) => h.id === id)),
     ...hubs.filter((h) => !PHONE_PRIORITY.includes(h.id)),
   ];
-  return { primary: ranked.slice(0, 4), rest: true };
+  // The four most used, shown in the sidebar's order.
+  const chosen = new Set(ranked.slice(0, 4));
+  return { primary: hubs.filter((h) => chosen.has(h)), rest: true };
 }
 
 const ICONS: Record<string, string> = {

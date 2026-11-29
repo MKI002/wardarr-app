@@ -1,5 +1,6 @@
 // Settings → Notifications: where Wardarr sends news about issues and
 // requests. Secrets are write-only; a saved one shows as "Saved".
+import { PageBar } from './dash';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
@@ -71,12 +72,14 @@ export function NotificationsSection() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-xl text-sm text-muted">{t('ui.notifications.intro')}</p>
-        <Button variant="primary" onClick={() => setAdding(true)}>
-          {t('ui.notifications.add')}
-        </Button>
-      </div>
+      <PageBar
+        intro={t('ui.notifications.intro')}
+        actions={
+          <Button variant="primary" onClick={() => setAdding(true)}>
+            {t('ui.notifications.add')}
+          </Button>
+        }
+      />
       {data.data.channels.length === 0 ? (
         <Card>
           <EmptyState title={t('ui.notifications.empty')} body={t('ui.notifications.emptyBody')} />

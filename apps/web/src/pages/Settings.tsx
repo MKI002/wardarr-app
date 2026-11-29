@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionMenu } from '../components/ActionMenu';
-import { PageHeader } from '../components/dash';
+import { PageBar, PageHeader } from '../components/dash';
 import { PageTabRow, placeTab } from '../components/nav/HubTabs';
 import { ConfirmDialog, Dialog } from '../components/Dialog';
 import {
@@ -82,12 +82,14 @@ function InstancesSection({ editId }: { editId?: string }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-xl text-sm text-muted">{t('ui.settings.instancesIntro')}</p>
-        <Button variant="primary" onClick={() => setAdding('pick')}>
-          + {t('ui.instance.add')}
-        </Button>
-      </div>
+      <PageBar
+        intro={t('ui.settings.instancesIntro')}
+        actions={
+          <Button variant="primary" onClick={() => setAdding('pick')}>
+            + {t('ui.instance.add')}
+          </Button>
+        }
+      />
       {editId && !editing ? (
         <InlineError message={t('ui.settings.instanceMissing')} next={t('ui.settings.instanceMissingNext')} />
       ) : null}
@@ -267,12 +269,14 @@ function UsersSection() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
-        <p className="max-w-3xl text-sm text-pretty text-muted">{t('ui.settings.usersIntro')}</p>
-        <Button variant="primary" className="self-start" onClick={() => setAdding(true)}>
-          + {t('ui.settings.addUser')}
-        </Button>
-      </div>
+      <PageBar
+        intro={t('ui.settings.usersIntro')}
+        actions={
+          <Button variant="primary" onClick={() => setAdding(true)}>
+            + {t('ui.settings.addUser')}
+          </Button>
+        }
+      />
       {err ? <InlineError message={errorText(t, err).message} /> : null}
       {users.isError ? (
         <InlineError message={t('ui.errors.loadFailed')} onRetry={() => void users.refetch()} />

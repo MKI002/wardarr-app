@@ -22,7 +22,8 @@ export function Layout() {
   const [rail, setRail] = useStored('wardarr.nav.rail', false);
   const [palette, setPalette] = useState(false);
   const openPalette = useCallback(() => setPalette(true), []);
-  usePaletteShortcut(openPalette);
+  const togglePalette = useCallback(() => setPalette((open) => !open), []);
+  usePaletteShortcut(togglePalette);
   // Back or Forward while search is open closes it, so it never hangs over another page.
   const [seen, setSeen] = useState(pathname);
   if (seen !== pathname) {
@@ -32,7 +33,7 @@ export function Layout() {
 
   return (
     <ToastProvider>
-      <PlaceProvider tabs={tabs} pathname={pathname}>
+      <PlaceProvider tabs={tabs} pathname={pathname} badges={badges}>
         <div className="min-h-dvh pb-20 lg:pb-0">
           <a
             href="#main"

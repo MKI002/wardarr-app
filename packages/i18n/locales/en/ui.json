@@ -39,18 +39,15 @@
       "issues_one": "{{count}} issue to handle",
       "issues_other": "{{count}} issues to handle"
     },
-    "sections": "Pages in {{place}}",
-    "morePlaces": "More places"
+    "sections": "Pages in {{place}}"
   },
   "palette": {
     "title": "Go to",
-    "placeholder": "Pages, settings, connections",
+    "placeholder": "Where to?",
     "empty": "Nothing matches “{{query}}”.",
     "move": "move",
     "open": "open",
     "groups": {
-      "pages": "Pages",
-      "settings": "Settings",
       "services": "Connections"
     },
     "connection": "Connection",
@@ -1176,6 +1173,6 @@
     "body": "This link may be old, or the page has moved.",
     "next": "Use {{keys}} to jump to any page, or start from Home.",
     "home": "Go to Home",
-    "nextTouch": "Use Search at the top to jump to any page, or start from Home."
+    "nextTouch": "Tap the magnifier at the top to go to any page, or start from Home."
   }
 }

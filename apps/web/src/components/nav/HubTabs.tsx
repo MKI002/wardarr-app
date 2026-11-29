@@ -15,6 +15,8 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useEdgeFade } from '../ui';
 import { hubLabelKey, hubsFor, isActive, isHubActive, pathOf, type NavHub } from './model';
+import { COUNT_TONE } from './tone';
+import type { NavBadge } from './state';
 
 interface Place {
   /** The place's name, shown as the page title. */
@@ -60,10 +62,13 @@ export function useNavPath(pathname: string) {
 export function PlaceProvider({
   tabs,
   pathname,
+  badges,
   children,
 }: {
   tabs: string[];
   pathname: string;
+  /** Counts shown on a page's tab, next to the page they count. */
+  badges: Record<string, NavBadge | undefined>;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -82,7 +87,7 @@ export function PlaceProvider({
   const place = hub
     ? {
         title: t(hubLabelKey(hub.id)),
-        tabs: hub.tabs.length > 1 ? <HubTabs hub={hub} pathname={pathname} /> : null,
+        tabs: hub.tabs.length > 1 ? <HubTabs hub={hub} pathname={pathname} badges={badges} /> : null,
       }
     : null;
   // The browser tab and history name the page too: "Storage · Library – Wardarr".
@@ -132,7 +137,15 @@ export function PlaceHeader() {
 export const placeTab = (active: boolean) =>
   `relative -mb-px flex h-10 items-center border-b-2 px-2.5 text-sm font-medium whitespace-nowrap transition-colors pointer-coarse:h-11 focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset ${active ? 'border-accent text-text' : 'border-transparent text-muted hover:border-border hover:text-text'}`;
 
-function HubTabs({ hub, pathname }: { hub: NavHub; pathname: string }) {
+function HubTabs({
+  hub,
+  pathname,
+  badges,
+}: {
+  hub: NavHub;
+  pathname: string;
+  badges: Record<string, NavBadge | undefined>;
+}) {
   const { t } = useTranslation();
   return (
     <PageTabRow label={t('ui.nav.sections', { place: t(hubLabelKey(hub.id)) })} active={pathname}>
@@ -147,6 +160,19 @@ function HubTabs({ hub, pathname }: { hub: NavHub; pathname: string }) {
               className={placeTab(active)}
             >
               {t(`ui.tabs.${id}`)}
+              {badges[id] ? (
+                <span
+                  className={`ml-1.5 min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-semibold tabular-nums ${COUNT_TONE[badges[id].tone]}`}
+                >
+                  <span aria-hidden>{badges[id].count}</span>
+                  <span className="sr-only">
+                    {t(`ui.nav.badge.${id}`, {
+                      count: badges[id].count,
+                      defaultValue: String(badges[id].count),
+                    })}
+                  </span>
+                </span>
+              ) : null}
             </Link>
           </li>
         );
