@@ -8,19 +8,15 @@ import { useEffect, useId, useRef, type AnchorHTMLAttributes, type ReactNode } f
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
 import { useSession } from '../../lib/session';
-import { Guardian, spring, type Tone } from '../ui';
+import { Guardian } from '../ui';
+import { COUNT_TONE } from './tone';
+
+export { COUNT_TONE };
 import { useNavPath } from './HubTabs';
 import { NavIcon, hubBadge, hubLabelKey, hubPath, hubsFor, isHubActive, pathOf, type NavHub } from './model';
 import { isApple, type NavBadge } from './state';
 
 /** The same count pill in the rail and on the phone. */
-export const COUNT_TONE: Record<Tone, string> = {
-  critical: 'bg-critical text-white',
-  warning: 'bg-count-warning text-black',
-  info: 'bg-info text-white',
-  ok: 'bg-ok text-white',
-  neutral: 'bg-border text-text',
-};
 
 /**
  * The logo's way home. A plain link, so it is never announced as the current
@@ -81,7 +77,7 @@ function RailTip({ children }: { children: string }) {
   return (
     <span
       aria-hidden
-      className="pointer-events-none invisible absolute top-1/2 left-full z-50 ml-3 -translate-y-1/2 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-medium whitespace-nowrap text-text opacity-0 shadow-lg transition-opacity duration-100 group-hover:visible group-hover:opacity-100 group-hover:delay-200 group-focus-visible:visible group-focus-visible:opacity-100"
+      className="pointer-events-none invisible absolute top-1/2 left-full z-50 ml-4 -translate-y-1/2 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-medium whitespace-nowrap text-text opacity-0 shadow-lg transition-opacity duration-100 group-hover:visible group-hover:opacity-100 group-hover:delay-200 group-focus-visible:visible group-focus-visible:opacity-100"
     >
       {children}
     </span>
@@ -114,13 +110,13 @@ function NavItem({
         activeOptions={{ exact: true }}
         aria-current={active ? 'page' : undefined}
         aria-describedby={badge ? descId : undefined}
-        className={`group relative flex h-10 items-center gap-3 rounded-lg text-sm font-medium transition-colors ${rail ? 'justify-center px-0' : 'px-3'} ${active ? 'text-text' : 'text-muted hover:bg-surface-2/40 hover:text-text'}`}
+        className={`group relative flex h-10 items-center gap-3 rounded-lg text-sm font-medium transition-colors [@media(max-height:680px)]:h-8 ${rail ? 'justify-center px-0' : 'px-3'} ${active ? 'text-text' : 'text-muted hover:bg-surface-2/40 hover:text-text'}`}
       >
         {active ? (
           <motion.span
             layoutId="nav-pill"
             className="absolute inset-0 rounded-lg bg-surface-2"
-            transition={spring}
+            transition={{ type: 'tween', duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
           />
         ) : null}
         <span className="relative">
@@ -295,8 +291,11 @@ export function Sidebar({
       </div>
 
       <nav aria-label={t('ui.nav.main')} className="flex min-h-0 flex-1 flex-col">
-        {/* The rail keeps overflow visible so its tooltips are not clipped. */}
-        <ul className={`flex min-h-0 flex-1 flex-col gap-1 px-3 pb-3 ${rail ? '' : 'overflow-y-auto'}`}>
+        {/* The rail keeps overflow visible so its tooltips are not clipped; only
+            in a very short window does it scroll, so no item ever hides another. */}
+        <ul
+          className={`flex min-h-0 flex-1 flex-col gap-1 px-3 pb-3 ${rail ? '[@media(max-height:560px)]:overflow-y-auto' : 'overflow-y-auto'}`}
+        >
           {hubs.map((hub) => (
             <NavItem key={hub.id} hub={hub} pathname={pathname} rail={rail} badge={hubBadge(hub, badges)} />
           ))}

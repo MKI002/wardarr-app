@@ -309,7 +309,7 @@ test('on a phone the bottom bar opens a menu with the other places and their pag
   const bar = page.getByRole('navigation', { name: 'Main navigation' });
   await expect(bar).toBeVisible();
   await bar.getByRole('button', { name: 'Menu' }).click();
-  const menu = page.getByRole('dialog', { name: 'More places' });
+  const menu = page.getByRole('dialog', { name: 'Menu' });
   // A place with several pages is a heading over its pages in the sheet.
   await menu.getByRole('link', { name: 'Profile sync', exact: true }).click();
   await expect(menu).toHaveCount(0);

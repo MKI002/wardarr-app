@@ -18,13 +18,11 @@
   --warning-bg: #fff4dc;
   /* Warning as a mark (dots, bars, rings): brighter than the text colour, 3.4:1 on white. */
   --warning-mark: #c27c0e;
-  /* Count badges carry dark text, so they need a lighter amber than the marks. */
-  --count-warning: #f4b028;
   --info: #1f6fb2;
   --info-bg: #e7f1fb;
   --ok: #167044;
   --ok-bg: #e5f5ec;
-  --glow-opacity: 0.09;
+  --glow-opacity: 0.07;
 }
 
 [data-theme='dark'] {
@@ -41,12 +39,11 @@
   --warning: #f5c451;
   --warning-bg: #3a2f14;
   --warning-mark: #f5c451;
-  --count-warning: #f5c451;
   --info: #7cbcf0;
   --info-bg: #15283a;
   --ok: #5ad8a0;
   --ok-bg: #12301f;
-  --glow-opacity: 0.16;
+  --glow-opacity: 0.12;
 }
 
 @theme {
@@ -61,7 +58,6 @@
   --color-critical: var(--critical);
   --color-warning: var(--warning);
   --color-warning-mark: var(--warning-mark);
-  --color-count-warning: var(--count-warning);
   --color-info: var(--info);
   --color-ok: var(--ok);
   --color-critical-bg: var(--critical-bg);
@@ -82,8 +78,8 @@ body {
   color: var(--text);
 }
 
-/* Night watch: two soft violet glows behind every screen that drift very
-   slowly. Pure CSS transforms; still when motion is reduced. */
+/* Night watch: two soft, still violet glows behind every screen. They do not
+   move: the background is no place for motion. */
 body::before,
 body::after {
   content: '';
@@ -100,23 +96,11 @@ body::before {
   top: -38vmax;
   left: -18vmax;
   background: radial-gradient(closest-side, var(--accent), transparent);
-  animation: drift-a 38s ease-in-out infinite alternate;
 }
 body::after {
   bottom: -42vmax;
   right: -22vmax;
   background: radial-gradient(closest-side, var(--info), transparent);
-  animation: drift-b 46s ease-in-out infinite alternate;
-}
-@keyframes drift-a {
-  to {
-    transform: translate3d(9vw, 6vh, 0) scale(1.08);
-  }
-}
-@keyframes drift-b {
-  to {
-    transform: translate3d(-8vw, -7vh, 0) scale(0.94);
-  }
 }
 
 /* Cards light up softly where the pointer is (mouse and pen only). */

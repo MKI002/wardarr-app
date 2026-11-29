@@ -103,7 +103,7 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'bg-accent text-accent-contrast hover:opacity-90',
-  secondary: 'bg-surface-2 text-text hover:bg-border',
+  secondary: 'border border-border bg-surface text-text hover:bg-surface-2',
   ghost: 'text-muted hover:text-text hover:bg-surface-2',
   danger: 'bg-critical-bg text-critical hover:opacity-90',
 };
@@ -412,15 +412,17 @@ export function Choice<T extends string>({
   hideLabel?: boolean;
 }) {
   const group = useId();
-  // Show a pick at once, even while the page saves it; a new value from outside wins.
-  // Any change of the value (the save landed, Back, another tab) clears the pick.
-  const [picked, setPicked] = useState<T | null>(null);
+  // Show a pick at once, even while the page saves it. Picks wait in a queue
+  // until the value catches up, so quick arrow presses never fall a step behind;
+  // a value that was never picked here (Back, another tab) clears the queue.
+  const [picks, setPicks] = useState<T[]>([]);
   const [seen, setSeen] = useState(value);
   if (seen !== value) {
     setSeen(value);
-    setPicked(null);
+    const at = picks.indexOf(value);
+    setPicks(at === -1 ? [] : picks.slice(at + 1));
   }
-  const shown = picked ?? value;
+  const shown = picks.length ? picks[picks.length - 1]! : value;
   const [track, fade] = useEdgeFade<HTMLDivElement>(shown, 'label:has(input:checked)');
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
@@ -445,12 +447,12 @@ export function Choice<T extends string>({
           return (
             <label
               key={id}
-              className={`relative flex h-8 cursor-pointer items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap pointer-coarse:h-11 transition-colors has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-accent has-[input:focus-visible]:ring-offset-2 has-[input:focus-visible]:ring-offset-surface-2 ${active ? 'text-text' : 'text-muted hover:text-text'}`}
+              className={`relative flex h-7 cursor-pointer items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap pointer-coarse:h-11 transition-colors has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-accent has-[input:focus-visible]:ring-offset-2 has-[input:focus-visible]:ring-offset-surface-2 ${active ? 'text-text' : 'text-muted hover:text-text'}`}
             >
               {active ? (
                 <motion.span
                   layoutId={`choice-${group}`}
-                  className="absolute inset-0 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.25),0_0_0_1px_var(--border)]"
+                  className="absolute inset-0 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.25),0_0_0_1px_var(--border)] dark:bg-[color-mix(in_oklab,var(--surface-2),white_12%)]"
                   transition={spring}
                   aria-hidden
                 />
@@ -463,7 +465,7 @@ export function Choice<T extends string>({
                 className="sr-only"
                 checked={active}
                 onChange={() => {
-                  setPicked(id);
+                  setPicks([...picks, id]);
                   onChange(id);
                 }}
               />
@@ -671,7 +673,7 @@ export function Tabs<T extends string>({
               {active ? (
                 <motion.span
                   layoutId={layoutId}
-                  className="absolute inset-0 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.25),0_0_0_1px_var(--border)]"
+                  className="absolute inset-0 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.25),0_0_0_1px_var(--border)] dark:bg-[color-mix(in_oklab,var(--surface-2),white_12%)]"
                   transition={spring}
                   aria-hidden
                 />

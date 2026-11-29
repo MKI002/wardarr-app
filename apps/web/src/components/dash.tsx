@@ -33,23 +33,8 @@ export function PageHeader({
   tabs?: ReactNode;
 }) {
   const state = usePlaceState();
-  // The sentence and the facts on the left, the controls on the right. On a
-  // phone the controls go under the sentence and wrap, so none is cut off.
-  // The sentence's top edge sits at the same height on every page.
   const bar =
-    intro || eyebrow || actions ? (
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          {intro ? <p className="max-w-3xl text-sm text-pretty text-muted">{intro}</p> : null}
-          {eyebrow ? <p className="text-xs text-muted tabular-nums">{eyebrow}</p> : null}
-        </div>
-        {actions ? (
-          <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
-            {actions}
-          </div>
-        ) : null}
-      </div>
-    ) : null;
+    intro || eyebrow || actions ? <PageBar intro={intro} facts={eyebrow} actions={actions} /> : null;
   if (state?.place) return bar;
   return (
     <header className="flex flex-col gap-4">
@@ -64,6 +49,40 @@ export function PageHeader({
       {tabs}
       {bar ? <div className="mt-2">{bar}</div> : null}
     </header>
+  );
+}
+
+/**
+ * A page's sentence and facts on the left, its controls on the right. On a
+ * phone the controls go under the sentence and wrap, so none is cut off. The
+ * sentence is centred on the controls' line and starts at the same height on
+ * every page. Settings sections use it too.
+ */
+export function PageBar({
+  intro,
+  facts,
+  actions,
+}: {
+  intro?: ReactNode;
+  facts?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        {intro ? (
+          <p className="max-w-3xl text-sm text-pretty text-muted sm:flex sm:min-h-9 sm:items-center">
+            {intro}
+          </p>
+        ) : null}
+        {facts ? <p className="text-xs text-muted tabular-nums">{facts}</p> : null}
+      </div>
+      {actions ? (
+        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
+          {actions}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

@@ -25,18 +25,21 @@ interface Entry {
   words: string;
   /** The page that is open right now. */
   current?: boolean;
+  /** The heading it sits under before anything is typed, and its name there. */
+  group: string;
+  short: string;
   go: () => void;
 }
 
 /** Words people type for a page besides its name. */
 const SYNONYMS: Record<string, string> = {
   overview: 'home start dashboard übersicht',
-  issues: 'problems alerts health downloader sabnzbd qbittorrent probleme warnungen',
+  issues: 'problems alerts errors health downloader sabnzbd qbittorrent probleme warnungen fehler',
   map: 'stack map topology graph services stack-karte dienste',
   discover: 'tmdb trending popular entdecken',
   requests: 'seerr overseerr jellyseerr anfragen wünsche',
   library:
-    'plex jellyfin emby streams watching plays history statistics overview bibliothek wiedergabe statistik verlauf',
+    'plex jellyfin emby streams watching watched plays history statistics stats overview bibliothek wiedergabe gesehen statistik verlauf',
   quality:
     'quality score custom formats perfect file codec audio hdr language subtitles qualität punkte sprache untertitel',
   calendar: 'ical upcoming releases kalender termine',
@@ -48,15 +51,15 @@ const SYNONYMS: Record<string, string> = {
   trash: 'trash guides profiles custom formats profile',
   indexers: 'prowlarr jackett indexer',
   indexerInsights:
-    'indexer analysis analyse insights compare score history verlauf vergleich prowlarr priority priorities prioritäten',
+    'indexer analysis analyse insights compare score history verlauf vergleich prowlarr priority priorities prioritäten watchdog',
   indexerPriorities: 'priority watchdog order prioritäten reihenfolge prowlarr',
-  storage: 'storage disk free speicher platz festplatte',
+  storage: 'storage disk space free full speicher platz festplatte platte voll',
   backups: 'backup restore retention sicherung wiederherstellen',
   settings: 'preferences options einstellungen',
   instances: 'services connections instances dienste verbindungen instanzen',
   users: 'accounts roles benutzer konten',
   notifications: 'discord ntfy gotify telegram email webhook benachrichtigungen',
-  appearance: 'theme dark light language motion design sprache',
+  appearance: 'theme dark light language motion design sprache dunkel hell farbe animation',
 };
 
 const fold = (s: string) =>
@@ -134,6 +137,7 @@ export function CommandPalette({
             >
               <motion.div
                 key={round}
+                data-palette
                 className="fixed inset-x-3 top-[12dvh] z-50 mx-auto flex max-h-[70dvh] max-w-xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
                 initial={calm ? false : { opacity: 0, y: -6, scale: 0.985 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -197,6 +201,8 @@ function PaletteBody({
           key: `page:${id}`,
           kind: 'pages' as const,
           label: hub.tabs.length > 1 ? `${place} › ${page}` : place,
+          group: place,
+          short: hub.tabs.length > 1 ? page : place,
           icon: { tab: hub.tabs.length > 1 ? id : hub.id },
           words: `${id} ${page} ${SYNONYMS[id] ?? ''}`,
           current: pathOf(id) === pathname,
@@ -213,6 +219,8 @@ function PaletteBody({
       kind: 'settings',
       // Named with their place, like the pages: "Settings › Users".
       label: `${t('ui.tabs.settings')} › ${s === 'backups' ? t('backups.title') : t(`ui.settings.${s}`)}`,
+      group: t('ui.tabs.settings'),
+      short: s === 'backups' ? t('backups.title') : t(`ui.settings.${s}`),
       icon: { tab: s === 'instances' ? 'service' : s },
       words: `settings ${SYNONYMS[s] ?? ''}`,
       go: go(() => navigate({ to: '/settings', search: { section: s } })),
@@ -223,6 +231,8 @@ function PaletteBody({
           kind: 'services',
           label: i.name,
           hint: t('ui.palette.connection'),
+          group: t('ui.palette.groups.services'),
+          short: i.name,
           icon: { adapter: i.adapter, name: i.name },
           words: `${i.adapter} ${i.baseUrl}`,
           go: go(() => navigate({ to: '/settings/instances/$id', params: { id: i.id } })),
@@ -270,12 +280,15 @@ function PaletteBody({
     }
   };
 
-  // Group results by kind, keeping the ranking inside each group when searching.
-  const order: Kind[] = ['pages', 'settings', 'services'];
-  const grouped = order
-    .map((kind) => ({ kind, items: results.filter((r) => r.kind === kind) }))
-    .filter((g) => g.items.length);
-  const flat = query.trim() ? results : grouped.flatMap((g) => g.items);
+  // Before anything is typed, the list is grouped under its places, settings
+  // and connections, each named once; a search lists the best matches with
+  // their full names instead.
+  const searching = query.trim() !== '';
+  const grouped = [...new Set(results.map((r) => r.group))].map((group) => ({
+    kind: group,
+    items: results.filter((r) => r.group === group),
+  }));
+  const flat = searching ? results : grouped.flatMap((g) => g.items);
   // Keyboard order must follow what is on screen.
   const visualIndex = new Map(flat.map((e, i) => [e.key, i]));
 
@@ -328,14 +341,14 @@ function PaletteBody({
             {t('ui.palette.empty', { query })}
           </li>
         ) : null}
-        {(query.trim() ? [{ kind: null, items: flat }] : grouped).map((g) => (
+        {(searching ? [{ kind: null, items: flat }] : grouped).map((g) => (
           <li key={g.kind ?? 'results'} role="presentation">
             {g.kind ? (
               <div className="px-3 pt-2 pb-1 text-xs font-medium text-muted" aria-hidden>
-                {t(`ui.palette.groups.${g.kind}`)}
+                {g.kind}
               </div>
             ) : null}
-            <ul role="group" aria-label={g.kind ? t(`ui.palette.groups.${g.kind}`) : undefined}>
+            <ul role="group" aria-label={g.kind ?? undefined}>
               {g.items.map((e) => {
                 const index = visualIndex.get(e.key) ?? 0;
                 const selected = index === active;
@@ -359,10 +372,12 @@ function PaletteBody({
                         <ServiceLogo adapter={e.icon.adapter} name={e.icon.name} size={18} />
                       )}
                     </span>
-                    <span className="min-w-0 flex-1 truncate font-medium">{e.label}</span>
+                    <span className="min-w-0 flex-1 truncate font-medium">
+                      {searching ? e.label : e.short}
+                    </span>
                     {e.current ? (
                       <span className="shrink-0 text-xs text-muted">{t('ui.palette.here')}</span>
-                    ) : e.hint ? (
+                    ) : e.hint && searching ? (
                       <span className="shrink-0 text-xs text-muted">{e.hint}</span>
                     ) : null}
                   </li>

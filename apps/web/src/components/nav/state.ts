@@ -64,7 +64,7 @@ export function isApple(): boolean {
   return typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
 }
 
-/** Opens the command palette on ⌘K / Ctrl K, and on "/" outside text fields. */
+/** Opens the command palette on ⌘K / Ctrl K (pressed again, it closes it), and on "/" outside text fields. */
 export function usePaletteShortcut(open: () => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -74,10 +74,12 @@ export function usePaletteShortcut(open: () => void) {
           ['TEXTAREA', 'SELECT'].includes(e.target.tagName) ||
           (e.target instanceof HTMLInputElement &&
             !['radio', 'checkbox', 'button', 'range'].includes(e.target.type)));
+      // Another dialog (a form, the phone menu) keeps the keyboard; search does not open on top of it.
+      const otherModal = document.querySelector('[role="dialog"][data-state="open"]:not([data-palette])');
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        open();
-      } else if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (!otherModal) open();
+      } else if (e.key === '/' && !typing && !otherModal && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
         open();
       }

@@ -249,7 +249,7 @@ function MenuSheet({
                 <div className="mx-auto mb-1 h-1 w-10 rounded-full bg-border" aria-hidden />
                 <div className="mb-1 flex items-center justify-between pl-3">
                   <RadixDialog.Title className="text-base font-semibold">
-                    {t('ui.nav.morePlaces')}
+                    {t('ui.nav.menu')}
                   </RadixDialog.Title>
                   <RadixDialog.Close
                     className="flex size-11 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
@@ -273,15 +273,6 @@ function MenuSheet({
                     {hubs.map((hub) => {
                       const active = isHubActive(hub, pathname);
                       const badge = hubBadge(hub, badges);
-                      const icon = (
-                        <span className="relative">
-                          <NavIcon
-                            id={hub.id}
-                            className={`size-5 ${active ? 'text-accent' : 'text-muted'}`}
-                          />
-                          <Dot badge={badge} />
-                        </span>
-                      );
                       // A place with one page is one link; a place with several
                       // is a heading over its pages, so no target appears twice.
                       if (hub.tabs.length < 2)
@@ -292,18 +283,18 @@ function MenuSheet({
                               activeOptions={{ exact: true }}
                               onClick={jump}
                               aria-current={active ? 'page' : undefined}
-                              className={`${SHEET_ROW} gap-3 font-medium ${active ? 'bg-surface-2 text-accent' : 'text-text'}`}
+                              className={`${SHEET_ROW} font-medium ${active ? 'bg-surface-2 text-accent' : 'text-text'}`}
                             >
-                              {icon}
                               {t(hubLabelKey(hub.id))}
                             </Link>
                           </li>
                         );
                       return (
                         <li key={hub.id} className="flex flex-col">
-                          <h3 className="flex h-10 items-center gap-3 px-3 text-sm font-semibold">
-                            {icon}
+                          {/* A label, not a row: it looks quieter than the links under it. */}
+                          <h3 className="flex h-9 items-end gap-2 px-3 pb-1 text-xs font-medium text-muted">
                             {t(hubLabelKey(hub.id))}
+                            {badge ? <span className="sr-only">{badge.count}</span> : null}
                           </h3>
                           <ul className="mb-1 flex flex-col">
                             {hub.tabs.map((id) => {
@@ -315,7 +306,7 @@ function MenuSheet({
                                     activeOptions={{ exact: true }}
                                     onClick={jump}
                                     aria-current={here ? 'page' : undefined}
-                                    className={`${SHEET_ROW} pl-11 ${here ? 'bg-surface-2 font-medium text-accent' : 'text-text'}`}
+                                    className={`${SHEET_ROW} font-medium ${here ? 'bg-surface-2 text-accent' : 'text-text'}`}
                                   >
                                     {t(`ui.tabs.${id}`)}
                                   </Link>

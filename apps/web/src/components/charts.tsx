@@ -37,7 +37,10 @@ export function useCalm(): boolean {
   return useReducedMotionConfig() === true;
 }
 
-/** Width of an element, updated when it resizes. */
+/**
+ * Width of an element, updated when it resizes. The chart inside is placed
+ * absolutely, so it never props the element open and it can shrink again.
+ */
 export function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(0);
@@ -261,7 +264,13 @@ export function Sparkline({
       }}
     >
       {width > 0 && n > 0 ? (
-        <svg width={width} height={height} role="img" aria-label={label} className="overflow-visible">
+        <svg
+          width={width}
+          height={height}
+          role="img"
+          aria-label={label}
+          className="absolute top-0 left-0 overflow-visible"
+        >
           {area ? <path d={area} fill="var(--accent)" fillOpacity={0.1} /> : null}
           {n > 1 ? (
             <motion.path
@@ -387,7 +396,7 @@ function ColumnsChart({
   return (
     <div ref={ref} className="relative w-full" style={{ height }} onPointerLeave={() => setHover(null)}>
       {width > 0 ? (
-        <svg width={width} height={height} role="img" aria-label={label}>
+        <svg width={width} height={height} role="img" aria-label={label} className="absolute top-0 left-0">
           <text x={0} y={10} fontSize={10} fill="var(--muted)">
             {max}
           </text>
