@@ -279,7 +279,7 @@ test('the command palette jumps to pages, settings and services', async () => {
   // The shortcut listens once the app shell is up.
   await expect(sidebar()).toBeVisible();
   await page.keyboard.press('Control+k');
-  const input = page.getByRole('combobox', { name: 'Go to' });
+  const input = page.getByRole('combobox', { name: 'Where to?' });
   await expect(input).toBeFocused();
   await input.fill('hunt');
   // Old names still find the page under its new name.

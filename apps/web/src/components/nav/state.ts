@@ -75,7 +75,9 @@ export function usePaletteShortcut(open: () => void) {
           (e.target instanceof HTMLInputElement &&
             !['radio', 'checkbox', 'button', 'range'].includes(e.target.type)));
       // Another dialog (a form, the phone menu) keeps the keyboard; search does not open on top of it.
-      const otherModal = document.querySelector('[role="dialog"][data-state="open"]:not([data-palette])');
+      const otherModal = document.querySelector(
+        '[role="dialog"][data-state="open"]:not([data-palette]), [role="menu"][data-state="open"], [role="listbox"][data-state="open"]',
+      );
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         if (!otherModal) open();

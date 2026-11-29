@@ -343,7 +343,8 @@ function PaletteBody({
         ) : null}
         {(searching ? [{ kind: null, items: flat }] : grouped).map((g) => (
           <li key={g.kind ?? 'results'} role="presentation">
-            {g.kind ? (
+            {/* A place with one page needs no heading over itself ("Calendar › Calendar"). */}
+            {g.kind && !(g.items.length === 1 && g.items[0]!.short === g.kind) ? (
               <div className="px-3 pt-2 pb-1 text-xs font-medium text-muted" aria-hidden>
                 {g.kind}
               </div>
