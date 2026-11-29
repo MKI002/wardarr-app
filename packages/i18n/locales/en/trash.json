@@ -63,7 +63,7 @@
   },
   "guardHelp": {
     "off": "Wardarr does not check this instance.",
-    "notify": "Wardarr checks regularly and reports differences in the Issue Center. Nothing changes without you.",
+    "notify": "Wardarr checks regularly and reports differences under Issues. Nothing changes without you.",
     "auto": "Changes of the guide and template are applied on their own, each with a backup. Changes made in the instance are only reported.",
     "strict": "Like auto sync, and changes made in the instance are set back to the template too."
   },

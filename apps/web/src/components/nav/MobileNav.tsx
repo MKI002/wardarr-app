@@ -1,30 +1,60 @@
 // Phones and tablets: a slim top bar (logo, search, account), a bottom bar with
-// the four most used pages, and "Menu", a sheet with every page in its section.
+// the four most used places, and "Menu", a sheet with the other places and
+// their pages.
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { Link } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCalm } from '../charts';
+import { useReturnFocus } from '../Dialog';
 import { Logo, spring, type Tone } from '../ui';
-import { NavIcon, groupTabs, isActive, pathOf, phoneTabs } from './model';
-import { AccountMenu } from './Sidebar';
+import {
+  NavIcon,
+  hubBadge,
+  hubLabelKey,
+  hubPath,
+  hubsFor,
+  isActive,
+  isHubActive,
+  pathOf,
+  phoneHubs,
+  type NavHub,
+} from './model';
+import { AccountMenu, HomeLink } from './Sidebar';
 import type { NavBadge } from './state';
 
-const DOT_TONE: Record<Tone, string> = {
-  critical: 'bg-critical',
-  warning: 'bg-warning-mark',
-  info: 'bg-info',
-  ok: 'bg-ok',
-  neutral: 'bg-muted',
+const COUNT_TONE: Record<Tone, string> = {
+  critical: 'bg-critical text-white',
+  warning: 'bg-warning-mark text-black',
+  info: 'bg-info text-white',
+  ok: 'bg-ok text-white',
+  neutral: 'bg-surface-2 text-text',
 };
+
+const ITEM =
+  'flex min-w-16 flex-col items-center gap-0.5 px-2 pt-1.5 pb-1.5 text-[11px] font-medium [-webkit-tap-highlight-color:transparent]';
+
+/** The active place gets a soft pill behind its icon, like the sidebar's fill. */
+function IconPill({ active, children }: { active: boolean; children: ReactNode }) {
+  return (
+    <span
+      className={`relative flex h-7 w-12 items-center justify-center rounded-full ${active ? 'bg-surface-2' : ''}`}
+    >
+      {children}
+    </span>
+  );
+}
 
 function Dot({ badge }: { badge?: NavBadge }) {
   if (!badge) return null;
   return (
     <span
       aria-hidden
-      className={`absolute -top-0.5 -right-1 size-2.5 rounded-full ring-2 ring-bg ${DOT_TONE[badge.tone]}`}
-    />
+      className={`absolute -top-1.5 left-[calc(50%+6px)] min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-semibold tabular-nums ring-2 ring-bg ${COUNT_TONE[badge.tone]}`}
+    >
+      {badge.count}
+    </span>
   );
 }
 
@@ -33,13 +63,13 @@ export function MobileHeader({ onSearch }: { onSearch: () => void }) {
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-bg/85 backdrop-blur lg:hidden">
       <div className="flex h-14 items-center gap-2 px-4">
-        <Link to="/" aria-label={t('ui.nav.home')}>
+        <HomeLink>
           <Logo />
-        </Link>
+        </HomeLink>
         <button
           type="button"
           onClick={onSearch}
-          className="ml-auto flex size-9 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
+          className="ml-auto flex size-11 items-center justify-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
           aria-label={t('ui.nav.search')}
         >
           <NavIcon id="search" />
@@ -54,19 +84,21 @@ export function BottomBar({
   tabs,
   pathname,
   badges,
-  onSearch,
 }: {
   tabs: string[];
   pathname: string;
   badges: Record<string, NavBadge | undefined>;
-  onSearch: () => void;
 }) {
   const { t } = useTranslation();
   const [menu, setMenu] = useState(false);
-  const { primary, rest } = phoneTabs(tabs);
-  const elsewhere = rest && !primary.some((id) => isActive(id, pathname));
+  const hubs = hubsFor(tabs);
+  const { primary, rest } = phoneHubs(hubs, tabs.includes('settings'));
+  const elsewhere = rest && !primary.some((h) => isHubActive(h, pathname));
   const restBadge = rest
-    ? Object.entries(badges).find(([id, b]) => b && !primary.includes(id))?.[1]
+    ? hubs
+        .filter((h) => !primary.includes(h))
+        .map((h) => hubBadge(h, badges))
+        .find(Boolean)
     : undefined;
 
   return (
@@ -76,29 +108,21 @@ export function BottomBar({
         className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       >
         <ul className="mx-auto flex max-w-xl justify-around">
-          {primary.map((id) => {
-            const active = isActive(id, pathname);
+          {primary.map((hub) => {
+            const active = isHubActive(hub, pathname);
             return (
-              <li key={id} className="relative">
+              <li key={hub.id} className="relative">
                 <Link
-                  to={pathOf(id)}
-                  className={`flex min-w-16 flex-col items-center gap-0.5 px-2 pt-2 pb-1.5 text-[11px] font-medium ${active ? 'text-accent' : 'text-muted'}`}
+                  to={hubPath(hub)}
+                  className={`${ITEM} ${active ? 'text-text' : 'text-muted'}`}
                   aria-current={active ? 'page' : undefined}
                 >
-                  <span className="relative">
-                    <NavIcon id={id} />
-                    <Dot badge={badges[id]} />
-                  </span>
-                  {t(`ui.tabs.${id}`)}
+                  <IconPill active={active}>
+                    <NavIcon id={hub.id} className={`size-5 ${active ? 'text-accent' : ''}`} />
+                    <Dot badge={hubBadge(hub, badges)} />
+                  </IconPill>
+                  {t(hubLabelKey(hub.id))}
                 </Link>
-                {active ? (
-                  <motion.span
-                    layoutId="bottom-pill"
-                    aria-hidden
-                    className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-accent"
-                    transition={spring}
-                  />
-                ) : null}
               </li>
             );
           })}
@@ -109,22 +133,15 @@ export function BottomBar({
                 onClick={() => setMenu(true)}
                 aria-haspopup="dialog"
                 aria-expanded={menu}
-                className={`flex min-w-16 flex-col items-center gap-0.5 px-2 pt-2 pb-1.5 text-[11px] font-medium ${elsewhere ? 'text-accent' : 'text-muted'}`}
+                data-active={elsewhere || undefined}
+                className={`${ITEM} ${elsewhere ? 'text-text' : 'text-muted'}`}
               >
-                <span className="relative">
-                  <NavIcon id="menu" />
+                <IconPill active={elsewhere}>
+                  <NavIcon id="menu" className={`size-5 ${elsewhere ? 'text-accent' : ''}`} />
                   <Dot badge={restBadge} />
-                </span>
+                </IconPill>
                 {t('ui.nav.menu')}
               </button>
-              {elsewhere ? (
-                <motion.span
-                  layoutId="bottom-pill"
-                  aria-hidden
-                  className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-accent"
-                  transition={spring}
-                />
-              ) : null}
             </li>
           ) : null}
         </ul>
@@ -132,13 +149,12 @@ export function BottomBar({
       <MenuSheet
         open={menu}
         onOpenChange={setMenu}
-        tabs={tabs}
+        hubs={[
+          ...hubs.filter((h) => !primary.includes(h)),
+          ...(tabs.includes('settings') ? [{ id: 'settings', tabs: ['settings'] }] : []),
+        ]}
         pathname={pathname}
         badges={badges}
-        onSearch={() => {
-          setMenu(false);
-          onSearch();
-        }}
       />
     </>
   );
@@ -147,21 +163,21 @@ export function BottomBar({
 function MenuSheet({
   open,
   onOpenChange,
-  tabs,
+  hubs,
   pathname,
   badges,
-  onSearch,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  tabs: string[];
+  /** The places that are not in the bottom bar. */
+  hubs: NavHub[];
   pathname: string;
   badges: Record<string, NavBadge | undefined>;
-  onSearch: () => void;
 }) {
   const { t } = useTranslation();
-  const groups = groupTabs(tabs);
   const close = () => onOpenChange(false);
+  const returnFocus = useReturnFocus(open);
+  const calm = useCalm();
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <AnimatePresence>
@@ -169,20 +185,29 @@ function MenuSheet({
           <RadixDialog.Portal forceMount>
             <RadixDialog.Overlay asChild forceMount>
               <motion.div
-                className="fixed inset-0 z-40 bg-black/45 lg:hidden"
-                initial={{ opacity: 0 }}
+                className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px] lg:hidden"
+                initial={calm ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
+                exit={{ opacity: 0, transition: { duration: calm ? 0 : 0.12 } }}
                 transition={{ duration: 0.15 }}
               />
             </RadixDialog.Overlay>
-            <RadixDialog.Content asChild forceMount aria-describedby={undefined}>
+            <RadixDialog.Content
+              asChild
+              forceMount
+              aria-describedby={undefined}
+              onCloseAutoFocus={returnFocus}
+            >
               <motion.div
-                className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-2xl border border-border bg-surface px-4 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl lg:hidden"
-                initial={{ y: '100%' }}
+                className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-2xl border border-border bg-surface px-3 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-2xl lg:hidden"
+                initial={calm ? false : { y: '100%' }}
                 animate={{ y: 0 }}
-                exit={{ y: '100%' }}
-                transition={spring}
+                exit={
+                  calm
+                    ? { opacity: 0, transition: { duration: 0 } }
+                    : { y: '100%', transition: { type: 'tween', duration: 0.16, ease: 'easeIn' } }
+                }
+                transition={calm ? { duration: 0 } : spring}
                 drag="y"
                 dragConstraints={{ top: 0, bottom: 0 }}
                 dragElastic={{ top: 0, bottom: 0.6 }}
@@ -190,48 +215,73 @@ function MenuSheet({
                   if (info.offset.y > 80 || info.velocity.y > 500) close();
                 }}
               >
-                <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" aria-hidden />
-                <RadixDialog.Title className="sr-only">{t('ui.nav.menu')}</RadixDialog.Title>
-                <button
-                  type="button"
-                  onClick={onSearch}
-                  className="mb-4 flex h-11 w-full items-center gap-3 rounded-xl border border-border bg-bg px-3 text-sm text-muted"
-                >
-                  <NavIcon id="search" className="size-4" />
-                  {t('ui.nav.searchHint')}
-                </button>
-                <nav aria-label={t('ui.nav.menu')} className="flex flex-col gap-4">
-                  {[
-                    ...groups,
-                    ...(tabs.includes('settings') ? [{ id: 'more', tabs: ['settings'] }] : []),
-                  ].map((g) => (
-                    <section key={g.id}>
-                      <h2 className="px-1 pb-2 text-[11px] font-semibold tracking-wider text-muted uppercase">
-                        {g.id === 'more' ? t('ui.nav.groups.more') : t(`ui.nav.groups.${g.id}`)}
-                      </h2>
-                      <ul className="grid grid-cols-3 gap-2">
-                        {g.tabs.map((id) => {
-                          const active = isActive(id, pathname);
-                          return (
-                            <li key={id}>
-                              <Link
-                                to={pathOf(id)}
-                                onClick={close}
-                                aria-current={active ? 'page' : undefined}
-                                className={`flex h-20 flex-col items-center justify-center gap-1.5 rounded-xl px-1 text-center text-xs font-medium ${active ? 'bg-surface-2 text-accent ring-1 ring-accent/40' : 'bg-bg text-text'}`}
-                              >
-                                <span className="relative">
-                                  <NavIcon id={id} className={`size-6 ${active ? '' : 'text-muted'}`} />
-                                  <Dot badge={badges[id]} />
-                                </span>
-                                <span className="line-clamp-2 leading-tight">{t(`ui.tabs.${id}`)}</span>
-                              </Link>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </section>
-                  ))}
+                <div className="mx-auto mb-1 h-1 w-10 rounded-full bg-border" aria-hidden />
+                <div className="mb-1 flex items-center justify-between pl-3">
+                  <RadixDialog.Title className="text-sm font-semibold text-muted">
+                    {t('ui.nav.morePlaces')}
+                  </RadixDialog.Title>
+                  <RadixDialog.Close
+                    className="flex size-11 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                    aria-label={t('ui.common.close')}
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="size-5"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      aria-hidden
+                    >
+                      <path d="M6 6l12 12M18 6 6 18" />
+                    </svg>
+                  </RadixDialog.Close>
+                </div>
+                <nav aria-label={t('ui.nav.menu')}>
+                  <ul className="flex flex-col gap-0.5">
+                    {hubs.map((hub) => {
+                      const active = isHubActive(hub, pathname);
+                      const badge = hubBadge(hub, badges);
+                      return (
+                        <li key={hub.id} className="flex flex-col">
+                          <Link
+                            to={hubPath(hub)}
+                            onClick={close}
+                            aria-current={active && hub.tabs.length < 2 ? 'page' : undefined}
+                            className={`flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium [-webkit-tap-highlight-color:transparent] ${active ? 'bg-surface-2 text-text' : 'text-text'}`}
+                          >
+                            <span className="relative">
+                              <NavIcon
+                                id={hub.id}
+                                className={`size-5 ${active ? 'text-accent' : 'text-muted'}`}
+                              />
+                              <Dot badge={badge} />
+                            </span>
+                            {t(hubLabelKey(hub.id))}
+                          </Link>
+                          {hub.tabs.length > 1 ? (
+                            <ul className="mb-1 ml-11 flex flex-wrap gap-x-1 gap-y-0.5">
+                              {hub.tabs.map((id) => {
+                                const here = isActive(id, pathname);
+                                return (
+                                  <li key={id}>
+                                    <Link
+                                      to={pathOf(id)}
+                                      onClick={close}
+                                      aria-current={here ? 'page' : undefined}
+                                      className={`flex h-9 items-center rounded-md px-2 text-[13px] [-webkit-tap-highlight-color:transparent] ${here ? 'font-medium text-accent' : 'text-muted'}`}
+                                    >
+                                      {t(`ui.tabs.${id}`)}
+                                    </Link>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </nav>
               </motion.div>
             </RadixDialog.Content>

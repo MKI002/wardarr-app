@@ -1,0 +1,108 @@
+// Short confirmations after an action ("Request approved", "Muted for 7 days"),
+// with an optional Undo. One at a time, bottom centre, above the phone's
+// bottom bar; read out politely by screen readers. Errors that need a decision
+// stay on the page instead.
+import { AnimatePresence, motion } from 'motion/react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useCalm } from './charts';
+import { spring } from './ui';
+
+export interface ToastInput {
+  text: string;
+  tone?: 'neutral' | 'critical';
+  /** Shows an Undo button; the toast closes after it runs. */
+  undo?: () => void;
+}
+
+interface Shown extends ToastInput {
+  id: number;
+}
+
+const ToastContext = createContext<(t: ToastInput) => void>(() => {});
+
+/** `toast({ text, undo? })` from any page inside the app shell. */
+export const useToast = () => useContext(ToastContext);
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  const calm = useCalm();
+  const [shown, setShown] = useState<Shown | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const next = useRef(0);
+  const close = useCallback(() => setShown(null), []);
+  const show = useCallback((input: ToastInput) => setShown({ ...input, id: ++next.current }), []);
+
+  useEffect(() => {
+    if (!shown) return;
+    // Long enough to read and reach Undo; paused while hovered or focused.
+    timer.current = setTimeout(close, shown.undo ? 7000 : 4000);
+    return () => clearTimeout(timer.current);
+  }, [shown, close]);
+
+  const hold = () => clearTimeout(timer.current);
+  const resume = () => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(close, 2500);
+  };
+
+  return (
+    <ToastContext.Provider value={show}>
+      {children}
+      <div
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 lg:bottom-6"
+      >
+        <AnimatePresence>
+          {shown ? (
+            <motion.div
+              key={shown.id}
+              role="status"
+              initial={calm ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={spring}
+              onPointerEnter={hold}
+              onPointerLeave={resume}
+              onFocus={hold}
+              onBlur={resume}
+              className={`pointer-events-auto flex max-w-md items-center gap-3 rounded-xl border px-4 py-2.5 text-sm shadow-lg ${shown.tone === 'critical' ? 'border-critical/40 bg-critical-bg text-critical' : 'border-border bg-surface text-text'}`}
+            >
+              <span className="min-w-0">{shown.text}</span>
+              {shown.undo ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    shown.undo?.();
+                    close();
+                  }}
+                  className="-my-1 min-h-9 shrink-0 rounded-lg px-2.5 font-medium text-accent hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                >
+                  {t('ui.common.undo')}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={close}
+                aria-label={t('ui.common.close')}
+                className="-my-1 -mr-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-text"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="size-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden
+                >
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+      </div>
+    </ToastContext.Provider>
+  );
+}

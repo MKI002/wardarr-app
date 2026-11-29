@@ -142,13 +142,13 @@ test('mute hides an issue and unmute brings it back', async () => {
   await update.getByRole('button', { name: 'Mute' }).click();
   await page.getByRole('menuitem', { name: 'For 1 day' }).click();
   await expect(page.locator('main li', { hasText: 'Update available for Lidarr' })).toHaveCount(0);
-  await page.getByRole('tab', { name: /Muted/ }).click();
+  await page.getByRole('radio', { name: /Muted/ }).check({ force: true });
   const muted = page.locator('main li', { hasText: 'Update available for Lidarr' });
   await expect(muted).toContainText('Muted until');
   await muted.locator('button[aria-expanded]').click();
   await muted.getByRole('button', { name: 'Unmute' }).click();
   await expect(muted).toHaveCount(0);
-  await page.getByRole('tab', { name: /Open/ }).click();
+  await page.getByRole('radio', { name: /Open/ }).check({ force: true });
   await expect(page.getByText('Update available for Lidarr')).toBeVisible();
 });
 
@@ -159,7 +159,7 @@ test('recheck resolves a fixed issue and keeps it in the history', async ({ requ
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
   await indexer.getByRole('button', { name: 'Recheck' }).click();
   await expect(indexer).toHaveCount(0);
-  await page.getByRole('tab', { name: /Resolved/ }).click();
+  await page.getByRole('radio', { name: /Resolved/ }).check({ force: true });
   await expect(page.locator('main li', { hasText: 'ExampleIndexer unreachable' })).toContainText('Resolved');
 });
 

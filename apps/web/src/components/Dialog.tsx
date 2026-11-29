@@ -1,8 +1,29 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { AnimatePresence, motion } from 'motion/react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { spring } from './ui';
+import { useCalm } from './charts';
+
+/**
+ * Focus goes back to whatever opened a dialog, drawer or sheet when it
+ * closes. Radix does this for its own triggers; our dialogs open from state,
+ * so remember the element that had focus when `open` turned true.
+ */
+export function useReturnFocus(open: boolean) {
+  const opener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (open && document.activeElement instanceof HTMLElement && document.activeElement !== document.body)
+      opener.current = document.activeElement;
+  }, [open]);
+  return (e: Event) => {
+    const el = opener.current;
+    if (el && el.isConnected) {
+      e.preventDefault();
+      el.focus({ preventScroll: true });
+    }
+    opener.current = null;
+  };
+}
 
 export function Dialog({
   open,
@@ -20,6 +41,20 @@ export function Dialog({
   wide?: boolean;
 }) {
   const { t } = useTranslation();
+  const returnFocus = useReturnFocus(open);
+  const calm = useCalm();
+  const body = useRef<HTMLDivElement>(null);
+  // Start in the first field, or on the first button of the body, never on the close button.
+  const startFocus = (e: Event) => {
+    const target =
+      body.current?.querySelector<HTMLElement>(
+        'input:not([type=hidden]):not([disabled]), textarea:not([disabled]), select:not([disabled])',
+      ) ?? body.current?.querySelector<HTMLElement>('button:not([disabled]), a[href]');
+    if (target) {
+      e.preventDefault();
+      target.focus();
+    }
+  };
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <AnimatePresence>
@@ -27,19 +62,29 @@ export function Dialog({
           <RadixDialog.Portal forceMount>
             <RadixDialog.Overlay asChild forceMount>
               <motion.div
-                className="fixed inset-0 z-40 bg-black/50"
-                initial={{ opacity: 0 }}
+                className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]"
+                initial={calm ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
+                exit={{ opacity: 0, transition: { duration: calm ? 0 : 0.1 } }}
+                transition={{ duration: 0.12 }}
               />
             </RadixDialog.Overlay>
-            <RadixDialog.Content asChild forceMount>
+            <RadixDialog.Content
+              asChild
+              forceMount
+              onOpenAutoFocus={startFocus}
+              onCloseAutoFocus={returnFocus}
+            >
               <motion.div
                 className={`fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border border-border bg-surface p-5 shadow-xl sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2 sm:rounded-2xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'}`}
-                initial={{ opacity: 0, y: 24 }}
+                initial={calm ? false : { opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 24 }}
-                transition={spring}
+                exit={
+                  calm
+                    ? { opacity: 0, transition: { duration: 0 } }
+                    : { opacity: 0, y: 8, transition: { duration: 0.1, ease: 'easeIn' } }
+                }
+                transition={{ type: 'tween', duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
               >
                 <div className="mb-4 flex items-start justify-between gap-4">
                   <div>
@@ -53,7 +98,7 @@ export function Dialog({
                     )}
                   </div>
                   <RadixDialog.Close
-                    className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-text"
+                    className="-mt-1 -mr-1 flex size-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                     aria-label={t('ui.common.close')}
                   >
                     <svg
@@ -69,7 +114,7 @@ export function Dialog({
                     </svg>
                   </RadixDialog.Close>
                 </div>
-                {children}
+                <div ref={body}>{children}</div>
               </motion.div>
             </RadixDialog.Content>
           </RadixDialog.Portal>

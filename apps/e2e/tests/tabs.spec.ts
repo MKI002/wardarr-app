@@ -47,19 +47,26 @@ test('rapid switching between main tabs always ends on a visible page', async ()
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Main navigation' }).first();
   const tab = (name: string) => nav.getByRole('link', { name, exact: true });
+  // Each place opens its first page.
+  const heading: Record<string, string> = {
+    Settings: 'Settings',
+    Home: 'Home',
+    Library: 'Library',
+    Quality: 'Quality',
+  };
   const rounds = [
-    ['Settings', 'Overview', 'Settings'],
-    ['Issues', 'Settings', 'Issues', 'Settings'],
-    ['Overview', 'Settings', 'Overview'],
+    ['Settings', 'Home', 'Settings'],
+    ['Library', 'Settings', 'Library', 'Settings'],
+    ['Home', 'Settings', 'Home'],
     ['Settings', 'Library', 'Settings', 'Library', 'Settings'],
-    ['Quality score', 'Overview', 'Quality score'],
+    ['Quality', 'Home', 'Quality'],
   ];
   for (const [i, path] of rounds.entries()) {
     for (const name of path) {
       await tab(name).click();
       if (PAUSES[i]) await page.waitForTimeout(PAUSES[i]);
     }
-    await expect(page.getByRole('heading', { level: 1, name: path.at(-1) })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: heading[path.at(-1)!] })).toBeVisible();
     await settled(page);
   }
 });
@@ -69,7 +76,7 @@ test('rapid switching between settings sections always shows the section', async
   const sections = page.getByRole('navigation', { name: 'Settings', exact: true });
   const section = (name: string) => sections.getByRole('link', { name, exact: true });
   for (const pause of PAUSES) {
-    for (const name of ['Users', 'Services', 'Users', 'Appearance', 'Users']) {
+    for (const name of ['Users', 'Connections', 'Users', 'Appearance', 'Users']) {
       await section(name).click();
       if (pause) await page.waitForTimeout(pause);
     }
@@ -105,7 +112,7 @@ test('the indexer insights tab shows sources, numbers and what needs a look', as
   await page.goto('/indexers');
   await page.getByRole('link', { name: /Analysis and history/ }).click();
   await expect(page).toHaveURL(/\/indexer-insights/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Indexer insights' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Indexers' })).toBeVisible();
 
   // Read everything now instead of waiting for the next collection run.
   await page.getByRole('button', { name: 'Update now' }).click();
@@ -161,8 +168,13 @@ test('the indexer insights tab shows sources, numbers and what needs a look', as
 test('the storage page shows each disk once, with the apps that use it, and settles', async () => {
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Main navigation' }).first();
-  await nav.getByRole('link', { name: 'Storage', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Storage', level: 1 })).toBeVisible();
+  await nav.getByRole('link', { name: 'Library', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Pages in Library' })
+    .getByRole('link', { name: 'Storage', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/storage/);
+  await expect(page.getByRole('heading', { name: 'Library', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: 'Check now' }).click();
 
   // Every app sees the same disk under /data: it is listed once.
@@ -185,8 +197,13 @@ test('the storage page shows each disk once, with the apps that use it, and sett
 test('the gatekeeper page offers presets, suggests the download clients and switches on', async () => {
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Main navigation' }).first();
-  await nav.getByRole('link', { name: 'Gatekeeper', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Gatekeeper', level: 1 })).toBeVisible();
+  await nav.getByRole('link', { name: 'Downloads', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Pages in Downloads' })
+    .getByRole('link', { name: 'Blocked files', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/gatekeeper/);
+  await expect(page.getByRole('heading', { name: 'Downloads', level: 1 })).toBeVisible();
   await expect(page.getByText('Decide which files never get through')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Switch the gatekeeper on' })).toBeVisible();
 
@@ -215,33 +232,33 @@ test('the gatekeeper page offers presets, suggests the download clients and swit
 
 const sidebar = () => page.getByRole('navigation', { name: 'Main navigation' }).first();
 
-test('the sidebar groups pages into sections and marks the current one', async () => {
+test('the sidebar lists the places, and a place with several pages shows them as tabs', async () => {
   await page.goto('/');
-  for (const section of ['Status', 'Media', 'Automation', 'System']) {
-    await expect(sidebar().getByRole('button', { name: section })).toBeVisible();
-  }
-  await sidebar().getByRole('link', { name: 'Queue Cleaner', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Queue Cleaner' })).toBeVisible();
-  await expect(sidebar().getByRole('link', { name: 'Queue Cleaner', exact: true })).toHaveAttribute(
+  await sidebar().getByRole('link', { name: 'Downloads', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Downloads' })).toBeVisible();
+  await expect(sidebar().getByRole('link', { name: 'Downloads', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
   );
-});
-
-test('a folded section keeps the current page and stays folded after a reload', async () => {
-  await page.goto('/cleaner');
-  const automation = sidebar().getByRole('button', { name: 'Automation' });
-  await automation.click();
-  await expect(automation).toHaveAttribute('aria-expanded', 'false');
-  await expect(sidebar().getByRole('link', { name: 'Hunting', exact: true })).toHaveCount(0);
-  await expect(sidebar().getByRole('link', { name: 'Queue Cleaner', exact: true })).toBeVisible();
-  await page.reload();
-  await expect(sidebar().getByRole('button', { name: 'Automation' })).toHaveAttribute(
-    'aria-expanded',
-    'false',
+  const pages = page.getByRole('navigation', { name: 'Pages in Downloads' });
+  await expect(pages.getByRole('link', { name: 'Stuck downloads', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
   );
-  await sidebar().getByRole('button', { name: 'Automation' }).click();
-  await expect(sidebar().getByRole('link', { name: 'Hunting', exact: true })).toBeVisible();
+  await pages.getByRole('link', { name: 'Blocked files', exact: true }).click();
+  await expect(page).toHaveURL(/\/gatekeeper/);
+  await expect(pages.getByRole('link', { name: 'Blocked files', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  // The place stays marked while one of its other pages is open.
+  await expect(sidebar().getByRole('link', { name: 'Downloads', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  // A place with one page shows no tabs.
+  await sidebar().getByRole('link', { name: 'Calendar', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: /^Pages in/ })).toHaveCount(0);
 });
 
 test('the sidebar folds to an icon rail and back, remembered across reloads', async () => {
@@ -265,9 +282,11 @@ test('the command palette jumps to pages, settings and services', async () => {
   const input = page.getByRole('combobox', { name: 'Go to' });
   await expect(input).toBeFocused();
   await input.fill('hunt');
-  await expect(page.getByRole('option').first()).toContainText('Hunting');
+  // Old names still find the page under its new name.
+  await expect(page.getByRole('option').first()).toContainText('Missing and upgrades');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { level: 1, name: 'Hunting' })).toBeVisible();
+  await expect(page).toHaveURL(/\/hunting/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Quality' })).toBeVisible();
 
   // "/" opens it too; a German synonym finds the notifications settings.
   await page.locator('body').press('/');
@@ -283,17 +302,22 @@ test('the command palette jumps to pages, settings and services', async () => {
   await expect(input).toHaveCount(0);
 });
 
-test('on a phone the bottom bar opens a menu with every page', async () => {
+test('on a phone the bottom bar opens a menu with the other places and their pages', async () => {
   await page.setViewportSize({ width: 400, height: 860 });
   await page.goto('/');
   const bar = page.getByRole('navigation', { name: 'Main navigation' });
   await expect(bar).toBeVisible();
   await bar.getByRole('button', { name: 'Menu' }).click();
-  const menu = page.getByRole('dialog', { name: 'Menu' });
-  await menu.getByRole('link', { name: 'TRaSH Guides' }).click();
+  const menu = page.getByRole('dialog', { name: 'More places' });
+  await menu.getByRole('link', { name: 'Quality', exact: true }).click();
   await expect(menu).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 1, name: 'TRaSH Guides' })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Pages in Quality' })
+    .getByRole('link', { name: 'Profiles', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/trash/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Quality' })).toBeVisible();
   // The page is behind "Menu", so Menu is the highlighted entry.
-  await expect(bar.getByRole('button', { name: 'Menu' })).toHaveClass(/text-accent/);
+  await expect(bar.getByRole('button', { name: 'Menu' })).toHaveAttribute('data-active', 'true');
   await page.setViewportSize({ width: 1280, height: 720 });
 });

@@ -347,7 +347,7 @@ function Hero({ report }: { report: InsightsReport }) {
     >
       <Card as="div" className="flex h-full flex-col gap-6 overflow-hidden sm:flex-row sm:p-7">
         <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <span className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
+          <span className="text-sm font-medium text-muted">
             {hasStats ? t('insights.hero.label') : t('insights.hero.importLabel')}
           </span>
           <span className="text-6xl leading-none font-bold tracking-tight">
@@ -710,9 +710,7 @@ function WhoSearches({ report }: { report: InsightsReport }) {
     <Card className="flex flex-col gap-4">
       <h3 className="font-semibold">{t('insights.sections.who')}</h3>
       <div className="flex flex-col gap-3">
-        <span className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
-          {t('insights.who.callers')}
-        </span>
+        <span className="text-sm font-medium text-muted">{t('insights.who.callers')}</span>
         {report.callers.length === 0 ? (
           <p className="text-sm text-muted">{t('insights.who.none')}</p>
         ) : (
@@ -733,9 +731,7 @@ function WhoSearches({ report }: { report: InsightsReport }) {
       </div>
       {apps.length > 0 ? (
         <div className="flex flex-col gap-3">
-          <span className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
-            {t('insights.who.grabs')}
-          </span>
+          <span className="text-sm font-medium text-muted">{t('insights.who.grabs')}</span>
           {apps.map((a, i) => (
             <BarRow
               key={a.instanceId}

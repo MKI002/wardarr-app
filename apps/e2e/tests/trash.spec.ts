@@ -30,7 +30,7 @@ const radarrCalls = async (page: Page) =>
 test('a template is synced to Radarr, drift is found and the sync is rolled back', async ({ page }) => {
   await signIn(page);
   await page.goto('/trash');
-  await expect(page.getByRole('heading', { name: 'TRaSH Guides' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Quality' })).toBeVisible();
   // The guide is only fetched once someone uses it.
   await expect(page.getByText('No guide data yet')).toBeVisible();
 

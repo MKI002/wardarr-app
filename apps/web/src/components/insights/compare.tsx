@@ -386,9 +386,7 @@ function Details({ row, report, lang }: { row: TrackerRow; report: InsightsRepor
   return (
     <div className="grid gap-5 border-t border-border bg-[color-mix(in_oklab,var(--surface-2)_45%,var(--surface))] px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
       <div className="flex flex-col gap-1">
-        <span className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
-          {t('insights.table.trendSearches')}
-        </span>
+        <span className="text-sm font-medium text-muted">{t('insights.table.trendSearches')}</span>
         <Sparkline
           values={row.series.queries}
           height={48}
@@ -401,9 +399,7 @@ function Details({ row, report, lang }: { row: TrackerRow; report: InsightsRepor
         ) : null}
       </div>
       <div className="flex flex-col gap-1">
-        <span className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
-          {t('insights.table.trendResponse')}
-        </span>
+        <span className="text-sm font-medium text-muted">{t('insights.table.trendResponse')}</span>
         {responses.some((v) => v > 0) ? (
           <Sparkline
             values={responses}
@@ -417,9 +413,7 @@ function Details({ row, report, lang }: { row: TrackerRow; report: InsightsRepor
         )}
       </div>
       <div className="flex flex-col gap-2">
-        <span className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
-          {t('insights.sections.outages')}
-        </span>
+        <span className="text-sm font-medium text-muted">{t('insights.sections.outages')}</span>
         {m.uptime !== null ? (
           <>
             <OutageStrip row={row} report={report} lang={lang} />
@@ -444,9 +438,7 @@ function Details({ row, report, lang }: { row: TrackerRow; report: InsightsRepor
         ) : null}
       </div>
       <div className="flex flex-col gap-2">
-        <span className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
-          {t('insights.table.inApps')}
-        </span>
+        <span className="text-sm font-medium text-muted">{t('insights.table.inApps')}</span>
         {row.apps.length === 0 ? (
           <span className="text-sm text-muted">
             {row.present ? t('insights.matrix.none') : t('insights.matrix.gone')}

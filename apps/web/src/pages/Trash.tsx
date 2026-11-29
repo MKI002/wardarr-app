@@ -154,9 +154,7 @@ function GuideHeader({ data }: { data: TrashOverview }) {
       </div>
       {withTemplate > 0 ? (
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
-            {t('trash.hero.guards')}
-          </span>
+          <span className="text-sm font-medium text-muted">{t('trash.hero.guards')}</span>
           <SegmentBar
             tall
             label={t('trash.hero.guards')}
@@ -801,7 +799,7 @@ export function TrashPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow={t('trash.hero.eyebrow')} title={t('trash.title')} intro={t('trash.subtitle')} />
+      <PageHeader title={t('trash.title')} intro={t('trash.subtitle')} />
       {data.isError ? (
         <InlineError message={t('ui.errors.loadFailed')} onRetry={() => void data.refetch()} />
       ) : null}

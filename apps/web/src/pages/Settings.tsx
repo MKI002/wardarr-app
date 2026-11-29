@@ -94,9 +94,7 @@ function InstancesSection({ editId }: { editId?: string }) {
       ) : null}
       {categories.map(({ cat, groups }) => (
         <section key={cat} className="flex flex-col gap-3">
-          <h2 className="text-sm font-semibold tracking-wide text-muted uppercase">
-            {t(`adapters.category.${cat}`)}
-          </h2>
+          <h2 className="text-sm font-semibold">{t(`adapters.category.${cat}`)}</h2>
           <div className="grid gap-3 md:grid-cols-2">
             {groups.map((g) => {
               const adapter = adapterOf(g.adapter);
@@ -499,7 +497,7 @@ export function SettingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow={t('ui.settings.eyebrow')} title={t('ui.settings.title')} />
+      <PageHeader title={t('ui.settings.title')} />
       {sections.length > 1 ? (
         <nav
           aria-label={t('ui.settings.title')}

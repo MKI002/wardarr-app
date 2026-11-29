@@ -3,15 +3,14 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useNavigate } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { useId, useMemo, useState, type KeyboardEvent } from 'react';
+import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../lib/session';
 import { useInstances } from '../InstanceForm';
 import { ServiceLogo } from '../ServiceLogo';
-import { spring } from '../ui';
-import { GROUPS, NavIcon, pathOf } from './model';
-
-const groupOf = (tab: string) => GROUPS.find((g) => g.tabs.includes(tab))?.id;
+import { useReturnFocus } from '../Dialog';
+import { useCalm } from '../charts';
+import { NavIcon, hubLabelKey, hubsFor, pathOf } from './model';
 
 type Kind = 'pages' | 'settings' | 'services';
 
@@ -30,21 +29,22 @@ interface Entry {
 const SYNONYMS: Record<string, string> = {
   overview: 'home start dashboard übersicht',
   issues: 'problems alerts health downloader sabnzbd qbittorrent probleme warnungen',
-  map: 'stack map topology graph stack-karte',
+  map: 'stack map topology graph services stack-karte dienste',
   discover: 'tmdb trending popular entdecken',
   requests: 'seerr overseerr jellyseerr anfragen wünsche',
-  library: 'plex jellyfin emby streams bibliothek',
+  library: 'plex jellyfin emby streams watching plays overview bibliothek wiedergabe',
   quality:
     'quality score custom formats perfect file codec audio hdr language subtitles qualität punkte sprache untertitel',
   calendar: 'ical upcoming releases kalender termine',
-  cleaner: 'queue stuck stalled warteschlange hängend',
-  hunting: 'search missing upgrade suche fehlend',
-  tdarr: 'transcode transcoding encode hevc x265 nodes workers umwandeln',
+  cleaner: 'queue cleaner stuck stalled warteschlange hängend',
+  hunting: 'hunting search missing upgrades find suche fehlend',
+  tdarr: 'tdarr transcode transcoding encode hevc x265 nodes workers umwandeln',
   gatekeeper:
     'gatekeeper malware virus fake exe blocklist extensions file types torwache dateiendungen sperren schutz',
   trash: 'trash guides profiles custom formats profile',
   indexers: 'prowlarr jackett indexer',
-  indexerInsights: 'indexer analysis analyse insights history verlauf prowlarr',
+  indexerInsights: 'indexer analysis analyse insights compare score history verlauf vergleich prowlarr',
+  indexerPriorities: 'priority watchdog order prioritäten reihenfolge prowlarr',
   storage: 'storage disk free speicher platz festplatte',
   backups: 'backup restore retention sicherung wiederherstellen',
   settings: 'preferences options einstellungen',
@@ -65,13 +65,13 @@ function score(e: Entry, query: string): number {
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (!words.length) return 1;
   const label = fold(e.label);
-  const extra = fold(`${e.hint ?? ''} ${e.words}`);
+  const extra = fold(`${e.hint ?? ''} ${e.words}`).split(/[\s-]+/);
   let total = 0;
   for (const w of words) {
     if (label.startsWith(w)) total += 4;
     else if (label.split(/[\s-]+/).some((part) => part.startsWith(w))) total += 3;
     else if (label.includes(w)) total += 2;
-    else if (extra.includes(w)) total += 1;
+    else if (extra.some((part) => part.startsWith(w))) total += 1;
     else return 0;
   }
   return total;
@@ -87,6 +87,23 @@ export function CommandPalette({
   tabs: string[];
 }) {
   const { t } = useTranslation();
+  const calm = useCalm();
+  const returnFocus = useReturnFocus(open);
+  // A new key per opening, so a palette reopened while it closes starts empty.
+  const [round, setRound] = useState(0);
+  const [seen, setSeen] = useState(open);
+  if (open !== seen) {
+    setSeen(open);
+    if (open) setRound(round + 1);
+  }
+  // After jumping to a page, focus lands on its title instead of going back to the opener.
+  const jumped = useRef(false);
+  const closeFocus = (e: Event) => {
+    if (!jumped.current) return returnFocus(e);
+    jumped.current = false;
+    e.preventDefault();
+    focusPageTitle();
+  };
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <AnimatePresence>
@@ -94,23 +111,39 @@ export function CommandPalette({
           <RadixDialog.Portal forceMount>
             <RadixDialog.Overlay asChild forceMount>
               <motion.div
-                className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px]"
-                initial={{ opacity: 0 }}
+                className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]"
+                initial={calm ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.15 }}
+                exit={calm ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0 }}
+                transition={{ duration: 0.12 }}
               />
             </RadixDialog.Overlay>
-            <RadixDialog.Content asChild forceMount aria-describedby={undefined}>
+            <RadixDialog.Content
+              asChild
+              forceMount
+              aria-describedby={undefined}
+              onCloseAutoFocus={closeFocus}
+            >
               <motion.div
+                key={round}
                 className="fixed inset-x-3 top-[12dvh] z-50 mx-auto flex max-h-[70dvh] max-w-xl flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
-                initial={{ opacity: 0, y: -8, scale: 0.98 }}
+                initial={calm ? false : { opacity: 0, y: -6, scale: 0.985 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -8, scale: 0.98 }}
-                transition={spring}
+                exit={
+                  calm
+                    ? { opacity: 0, transition: { duration: 0 } }
+                    : { opacity: 0, scale: 0.985, transition: { duration: 0.1, ease: 'easeIn' } }
+                }
+                transition={{ type: 'tween', duration: 0.15, ease: [0.2, 0.8, 0.2, 1] }}
               >
                 <RadixDialog.Title className="sr-only">{t('ui.palette.title')}</RadixDialog.Title>
-                <PaletteBody tabs={tabs} close={() => onOpenChange(false)} />
+                <PaletteBody
+                  tabs={tabs}
+                  close={() => onOpenChange(false)}
+                  onJump={() => {
+                    jumped.current = true;
+                  }}
+                />
               </motion.div>
             </RadixDialog.Content>
           </RadixDialog.Portal>
@@ -120,7 +153,20 @@ export function CommandPalette({
   );
 }
 
-function PaletteBody({ tabs, close }: { tabs: string[]; close: () => void }) {
+/** Puts focus on the new page's title once it has rendered. */
+function focusPageTitle() {
+  let tries = 0;
+  const attempt = () => {
+    const title = document.querySelector<HTMLElement>('main h1');
+    if (title) {
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+    } else if (tries++ < 20) requestAnimationFrame(attempt);
+  };
+  requestAnimationFrame(attempt);
+}
+
+function PaletteBody({ tabs, close, onJump }: { tabs: string[]; close: () => void; onJump: () => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { me } = useSession();
@@ -132,18 +178,25 @@ function PaletteBody({ tabs, close }: { tabs: string[]; close: () => void }) {
 
   const entries = useMemo<Entry[]>(() => {
     const go = (fn: () => Promise<void>) => () => {
+      onJump();
       close();
       void fn();
     };
-    const pages: Entry[] = tabs.map((id) => ({
-      key: `page:${id}`,
-      kind: 'pages',
-      label: t(`ui.tabs.${id}`),
-      hint: groupOf(id) ? t(`ui.nav.groups.${groupOf(id)}`) : undefined,
-      icon: { tab: id },
-      words: `${id} ${SYNONYMS[id] ?? ''}`,
-      go: go(() => navigate({ to: pathOf(id) })),
-    }));
+    // In sidebar order; a page of a place with several pages carries the place's name.
+    const pages: Entry[] = hubsFor(tabs).flatMap((hub) =>
+      hub.tabs.map((id) => {
+        const page = t(`ui.tabs.${id}`);
+        const place = t(hubLabelKey(hub.id));
+        return {
+          key: `page:${id}`,
+          kind: 'pages' as const,
+          label: hub.tabs.length > 1 ? `${place} › ${page}` : place,
+          icon: { tab: hub.tabs.length > 1 ? id : hub.id },
+          words: `${id} ${page} ${SYNONYMS[id] ?? ''}`,
+          go: go(() => navigate({ to: pathOf(id) })),
+        };
+      }),
+    );
     const sections = (
       isAdmin
         ? (['instances', 'users', 'notifications', 'backups', 'appearance'] as const)
@@ -169,7 +222,7 @@ function PaletteBody({ tabs, close }: { tabs: string[]; close: () => void }) {
         }))
       : [];
     return [...pages, ...sections, ...services];
-  }, [tabs, isAdmin, instances.data, t, navigate, close]);
+  }, [tabs, isAdmin, instances.data, t, navigate, close, onJump]);
 
   const results = useMemo(() => {
     if (!query.trim()) return entries;
@@ -242,7 +295,7 @@ function PaletteBody({ tabs, close }: { tabs: string[]; close: () => void }) {
           // The open palette is the focus; a ring around its only field would just add noise.
           style={{ outline: 'none' }}
         />
-        <kbd className="rounded-md border border-border px-1.5 font-sans text-[11px] leading-5 text-muted">
+        <kbd className="rounded-md border border-border px-1.5 font-sans text-[11px] leading-5 text-muted pointer-coarse:hidden">
           Esc
         </kbd>
       </div>
@@ -255,10 +308,7 @@ function PaletteBody({ tabs, close }: { tabs: string[]; close: () => void }) {
         {(query.trim() ? [{ kind: null, items: flat }] : grouped).map((g) => (
           <li key={g.kind ?? 'results'} role="presentation">
             {g.kind ? (
-              <div
-                className="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wider text-muted uppercase"
-                aria-hidden
-              >
+              <div className="px-3 pt-2 pb-1 text-xs font-medium text-muted" aria-hidden>
                 {t(`ui.palette.groups.${g.kind}`)}
               </div>
             ) : null}
@@ -276,12 +326,6 @@ function PaletteBody({ tabs, close }: { tabs: string[]; close: () => void }) {
                     onClick={e.go}
                     className={`relative flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm ${selected ? 'bg-surface-2 text-text' : 'text-text'}`}
                   >
-                    {selected ? (
-                      <span
-                        aria-hidden
-                        className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-accent"
-                      />
-                    ) : null}
                     <span
                       className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${selected ? 'bg-surface text-accent' : 'bg-surface-2 text-muted'}`}
                     >
@@ -300,7 +344,7 @@ function PaletteBody({ tabs, close }: { tabs: string[]; close: () => void }) {
           </li>
         ))}
       </ul>
-      <div className="flex items-center gap-4 border-t border-border px-4 py-2 text-[11px] text-muted">
+      <div className="flex items-center gap-4 border-t border-border px-4 py-2 text-[11px] text-muted pointer-coarse:hidden">
         <span>
           <kbd className="font-sans">↑↓</kbd> {t('ui.palette.move')}
         </span>

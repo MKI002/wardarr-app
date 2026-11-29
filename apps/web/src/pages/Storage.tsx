@@ -102,7 +102,6 @@ export function StoragePage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={t('ui.storage.eyebrow')}
         title={t('ui.storage.title')}
         intro={t('ui.storage.intro')}
         actions={
@@ -295,7 +294,7 @@ function Hero({
       <Card as="div" className="flex h-full flex-col gap-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-3">
-            <span className="flex items-center gap-2 text-xs font-semibold tracking-[0.14em] text-muted uppercase">
+            <span className="flex items-center gap-2 text-sm font-medium text-muted">
               <StatusDot tone={tone} label={t(`ui.storage.level.${disk.level}`)} />
               {isWorst ? t('ui.storage.tightest') : t('ui.storage.selected')} · {disk.label}
             </span>
@@ -394,9 +393,7 @@ function Totals({ disks }: { disks: DiskView[] }) {
   const free = disks.reduce((s, d) => s + d.freeBytes, 0);
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
-        {t('ui.storage.together')}
-      </span>
+      <span className="text-sm font-medium text-muted">{t('ui.storage.together')}</span>
       <span className="text-3xl font-semibold tracking-tight">{f.bytes(free)}</span>
       <span className="text-xs text-muted">
         {t('ui.storage.togetherSub', { count: disks.length, total: f.bytes(total) })}
@@ -536,9 +533,7 @@ function DiskDetails({
       <SectionRule>{t('ui.storage.detailsTitle', { disk: disk.label })}</SectionRule>
       <div className="grid gap-4 md:grid-cols-3">
         <Card as="div" className="flex flex-col gap-1.5">
-          <span className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
-            {t('ui.storage.growth')}
-          </span>
+          <span className="text-sm font-medium text-muted">{t('ui.storage.growth')}</span>
           <span className="text-3xl font-semibold tracking-tight">
             {rate === null
               ? '–'
@@ -558,9 +553,7 @@ function DiskDetails({
           ) : null}
         </Card>
         <Card as="div" className="flex flex-col gap-1.5">
-          <span className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
-            {t('ui.storage.fullWhen')}
-          </span>
+          <span className="text-sm font-medium text-muted">{t('ui.storage.fullWhen')}</span>
           <span className="text-3xl font-semibold tracking-tight">
             {fc.status === 'filling' && fc.fullAt
               ? f.date(Date.parse(fc.fullAt))
@@ -580,9 +573,7 @@ function DiskDetails({
           </span>
         </Card>
         <Card as="div" className="flex flex-col gap-2">
-          <span className="text-xs font-semibold tracking-[0.12em] text-muted uppercase">
-            {t('ui.storage.usedBy')}
-          </span>
+          <span className="text-sm font-medium text-muted">{t('ui.storage.usedBy')}</span>
           <ul className="flex flex-col gap-2">
             {byApp(disk.members).map((m) => (
               <li key={m.instanceId} className="flex items-start gap-2 text-sm">

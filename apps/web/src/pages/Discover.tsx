@@ -99,7 +99,6 @@ export function DiscoverPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={t('ui.discover.eyebrow')}
         title={t('ui.discover.title')}
         intro={t('ui.discover.intro')}
         actions={

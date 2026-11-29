@@ -106,7 +106,6 @@ export function LibraryPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={t('ui.library.eyebrow')}
         title={t('ui.library.title')}
         intro={t(isAdmin ? 'ui.library.introAdmin' : 'ui.library.intro')}
         actions={
@@ -207,9 +206,7 @@ function Hero({ stats }: { stats: StreamStats }) {
         ) : null}
       </div>
       <div className="flex flex-col gap-2">
-        <span className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
-          {t('ui.library.playsPerDay')}
-        </span>
+        <span className="text-sm font-medium text-muted">{t('ui.library.playsPerDay')}</span>
         <Columns
           height={180}
           label={t('ui.library.playsPerDay')}

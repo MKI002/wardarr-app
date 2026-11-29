@@ -11,7 +11,17 @@ import { Odometer, PageHeader, SectionRule } from '../components/dash';
 import { ConfirmDialog } from '../components/Dialog';
 import { IssueIcon } from '../components/IssueIcon';
 import { ServiceLogo } from '../components/ServiceLogo';
-import { Badge, Button, Card, EmptyState, InlineError, Skeleton, spring, type Tone } from '../components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Choice,
+  EmptyState,
+  InlineError,
+  Skeleton,
+  spring,
+  type Tone,
+} from '../components/ui';
 import { api, type IssueView } from '../lib/api';
 import { errorText } from '../lib/errors';
 import { formatRelative } from '../lib/format';
@@ -300,6 +310,7 @@ function IssueCard({ issue, focused }: { issue: IssueView; focused: boolean }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: 40, transition: { duration: 0.25 } }}
       transition={spring}
+      data-issue={issue.fingerprint}
       className={`relative overflow-hidden rounded-[var(--radius-card)] border bg-surface ${focused ? 'border-accent' : 'border-border'}`}
     >
       <span
@@ -308,6 +319,7 @@ function IssueCard({ issue, focused }: { issue: IssueView; focused: boolean }) {
       />
       <button
         type="button"
+        data-issue-toggle
         className="flex w-full items-start gap-3 py-4 pr-4 pl-5 text-left"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
@@ -368,23 +380,17 @@ function IssueCard({ issue, focused }: { issue: IssueView; focused: boolean }) {
             <div className="flex flex-col gap-4 border-t border-border py-4 pr-4 pl-5">
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
-                  <h4 className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">
-                    {t('ui.issues.why')}
-                  </h4>
+                  <h4 className="mb-1 text-sm font-medium text-muted">{t('ui.issues.why')}</h4>
                   <p className="text-sm">{tm(t, g.explanation)}</p>
                 </div>
                 <div>
-                  <h4 className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">
-                    {t('ui.issues.fix')}
-                  </h4>
+                  <h4 className="mb-1 text-sm font-medium text-muted">{t('ui.issues.fix')}</h4>
                   <p className="text-sm">{tm(t, g.fix)}</p>
                 </div>
               </div>
               {g.items.length > 0 ? (
                 <div>
-                  <h4 className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">
-                    {t('ui.issues.items')}
-                  </h4>
+                  <h4 className="mb-1 text-sm font-medium text-muted">{t('ui.issues.items')}</h4>
                   <ul className="max-h-48 space-y-1 overflow-y-auto text-sm">
                     {g.items.map((item, i) => (
                       <li key={i} className="flex gap-2">
@@ -421,8 +427,26 @@ function IssueCard({ issue, focused }: { issue: IssueView; focused: boolean }) {
 }
 
 function IssueList({ issues, focus }: { issues: IssueView[]; focus?: string }) {
+  const list = useRef<HTMLUListElement>(null);
+  const before = useRef<string[]>([]);
+  // When muting or resolving takes a card away, focus moves to the card that
+  // takes its place instead of falling back to the page.
+  useEffect(() => {
+    const now = issues.map((i) => i.fingerprint);
+    const gone = before.current.findIndex((fp) => !now.includes(fp));
+    before.current = now;
+    const el = list.current;
+    if (gone < 0 || !el) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && !el.contains(active)) return;
+    const next = now[Math.min(gone, now.length - 1)];
+    const target = next
+      ? el.querySelector<HTMLElement>(`[data-issue="${CSS.escape(next)}"] [data-issue-toggle]`)
+      : null;
+    target?.focus();
+  }, [issues]);
   return (
-    <ul className="flex flex-col gap-3">
+    <ul ref={list} className="flex flex-col gap-3">
       <AnimatePresence initial={false} mode="popLayout">
         {issues.map((i) => (
           <IssueCard key={i.fingerprint} issue={i} focused={focus === i.fingerprint} />
@@ -481,9 +505,7 @@ function IssuesHero({ issues }: { issues: IssueView[] }) {
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
       <Card className="grid gap-8 lg:grid-cols-[1fr_1.6fr_1fr] lg:p-7">
         <div className="flex flex-col gap-3">
-          <span className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
-            {t('ui.issues.open')}
-          </span>
+          <span className="text-sm font-medium text-muted">{t('ui.issues.open')}</span>
           <span className="text-6xl leading-none font-bold tracking-tight">
             <Odometer text={String(open.length)} />
           </span>
@@ -503,9 +525,7 @@ function IssuesHero({ issues }: { issues: IssueView[] }) {
         </div>
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
-              {t('ui.issues.newPerDay')}
-            </span>
+            <span className="text-sm font-medium text-muted">{t('ui.issues.newPerDay')}</span>
             <span className="text-xs text-muted">{t('ui.issues.resolvedRecently', { count: resolved })}</span>
           </div>
           <Columns
@@ -520,9 +540,7 @@ function IssuesHero({ issues }: { issues: IssueView[] }) {
           />
         </div>
         <div className="flex flex-col gap-3">
-          <span className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
-            {t('ui.issues.byService')}
-          </span>
+          <span className="text-sm font-medium text-muted">{t('ui.issues.byService')}</span>
           {top.length === 0 ? (
             <p className="text-sm text-muted">{t('ui.issues.noneAffected')}</p>
           ) : (
@@ -575,32 +593,15 @@ export function IssuesPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={t('ui.issues.eyebrow')}
         title={t('ui.issues.title')}
         actions={
-          <div role="tablist" aria-label={t('ui.issues.title')} className="flex rounded-xl bg-surface-2 p-1">
-            {tabs.map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={view === id}
-                onClick={() => void navigate({ search: { view: id === 'open' ? undefined : id } })}
-                className={`relative rounded-lg px-3 py-1.5 text-sm font-medium ${view === id ? 'text-text' : 'text-muted hover:text-text'}`}
-              >
-                {view === id ? (
-                  <motion.span
-                    layoutId="issues-tab"
-                    className="absolute inset-0 rounded-lg bg-surface shadow-sm"
-                    transition={spring}
-                  />
-                ) : null}
-                <span className="relative">
-                  {t(`ui.issues.${id}`)} <span className="text-muted tabular-nums">{counts[id]}</span>
-                </span>
-              </button>
-            ))}
-          </div>
+          <Choice
+            hideLabel
+            label={t('ui.issues.show')}
+            value={view}
+            options={tabs.map((id) => [id, `${t(`ui.issues.${id}`)} ${counts[id]}`])}
+            onChange={(id) => void navigate({ search: { view: id === 'open' ? undefined : id } })}
+          />
         }
       />
 

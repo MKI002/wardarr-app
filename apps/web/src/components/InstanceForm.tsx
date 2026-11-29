@@ -55,9 +55,7 @@ export function ProductPicker({
         if (items.length === 0) return null;
         return (
           <section key={cat}>
-            <h3 className="mb-2 text-xs font-semibold tracking-wide text-muted uppercase">
-              {t(`adapters.category.${cat}`)}
-            </h3>
+            <h3 className="mb-2 text-sm font-medium text-muted">{t(`adapters.category.${cat}`)}</h3>
             <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {items.map((a) => {
                 const count = instances.filter((i) => i.adapter === a.id).length;

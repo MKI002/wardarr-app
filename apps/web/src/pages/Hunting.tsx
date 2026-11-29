@@ -115,11 +115,7 @@ export function HuntingPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        eyebrow={t('ui.hunting.eyebrow')}
-        title={t('ui.hunting.title')}
-        intro={t('ui.hunting.subtitle')}
-      />
+      <PageHeader title={t('ui.hunting.title')} intro={t('ui.hunting.subtitle')} />
       {instances.length > 1 ? (
         <InstanceChips
           label={t('ui.hunting.instances')}
@@ -213,9 +209,7 @@ function InstanceView({ inst }: { inst: HuntInstance }) {
           </div>
 
           <div className="flex flex-col gap-3">
-            <span className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
-              {t('ui.hunting.funnelTitle')}
-            </span>
+            <span className="text-sm font-medium text-muted">{t('ui.hunting.funnelTitle')}</span>
             <Funnel
               label={t('ui.hunting.successRate')}
               stages={[
@@ -311,9 +305,7 @@ function PlanStrip({ inst }: { inst: HuntInstance }) {
   return (
     <div className="flex flex-col gap-2 border-t border-border pt-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">
-          {t('ui.hunting.plan')}
-        </span>
+        <span className="text-sm font-medium text-muted">{t('ui.hunting.plan')}</span>
         <span className="text-xs text-muted" aria-live="polite">
           {hovered
             ? t('ui.hunting.planTip', {

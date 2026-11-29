@@ -19,7 +19,8 @@
     "optional": "optional",
     "advanced": "Advanced",
     "saved": "Saved",
-    "moreActions": "More actions"
+    "moreActions": "More actions",
+    "undo": "Undo"
   },
   "nav": {
     "main": "Main navigation",
@@ -34,17 +35,12 @@
     "ctrlK": "Ctrl K",
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
-    "groups": {
-      "status": "Status",
-      "media": "Media",
-      "automation": "Automation",
-      "system": "System",
-      "more": "Wardarr"
-    },
     "badge": {
       "issues_one": "{{count}} open issue",
       "issues_other": "{{count}} open issues"
-    }
+    },
+    "sections": "Pages in {{place}}",
+    "morePlaces": "More places"
   },
   "palette": {
     "title": "Go to",
@@ -62,20 +58,30 @@
     "overview": "Overview",
     "issues": "Issues",
     "settings": "Settings",
-    "cleaner": "Queue Cleaner",
-    "hunting": "Hunting",
-    "discover": "Discover",
+    "cleaner": "Stuck downloads",
+    "hunting": "Missing and upgrades",
+    "discover": "Browse",
     "requests": "Requests",
-    "library": "Library",
-    "quality": "Quality score",
-    "indexers": "Indexers",
-    "indexerInsights": "Indexer insights",
-    "trash": "TRaSH Guides",
-    "map": "Map",
+    "library": "Statistics",
+    "quality": "Score",
+    "indexers": "Overview",
+    "indexerInsights": "Compare",
+    "indexerPriorities": "Priorities",
+    "trash": "Profiles",
+    "map": "Stack map",
     "calendar": "Calendar",
     "storage": "Storage",
-    "tdarr": "Tdarr",
-    "gatekeeper": "Gatekeeper"
+    "tdarr": "Transcoding",
+    "gatekeeper": "Blocked files"
+  },
+  "hubs": {
+    "home": "Home",
+    "discover": "Discover",
+    "library": "Library",
+    "calendar": "Calendar",
+    "quality": "Quality",
+    "downloads": "Downloads",
+    "indexers": "Indexers"
   },
   "errors": {
     "serverUnreachable": "Wardarr's server does not answer.",
@@ -288,7 +294,8 @@
     "resolvedRecently_other": "{{count}} resolved",
     "noneNew": "No new issues",
     "byService": "Most affected",
-    "noneAffected": "No service affected"
+    "noneAffected": "No service affected",
+    "show": "Show"
   },
   "queue": {
     "unmatched": "Not matched to the library",
@@ -306,7 +313,7 @@
   },
   "settings": {
     "title": "Settings",
-    "instances": "Services",
+    "instances": "Connections",
     "instancesIntro": "Each service can be connected several times. Instances are grouped by product.",
     "users": "Users",
     "appearance": "Appearance",
@@ -1156,5 +1163,11 @@
     },
     "moreFailures_one": "1 more in Tdarr",
     "moreFailures_other": "{{count}} more in Tdarr"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "Nothing lives at this address.",
+    "next": "The link may be old, or the page moved in a recent update.",
+    "home": "Go to Overview"
   }
 }
