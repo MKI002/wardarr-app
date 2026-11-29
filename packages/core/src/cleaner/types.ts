@@ -15,7 +15,6 @@ export interface CleanerConfig {
   /** Importable downloads wait for "Review import" instead of collecting strikes. */
   waitForImportClick: boolean;
   importClickMaxHours: number;
-  attemptsPerTitle: number;
   stalledAfterHours: number;
   failedEnabled: boolean;
   slowEnabled: boolean;
@@ -36,7 +35,6 @@ export const DEFAULT_CLEANER_CONFIG: CleanerConfig = {
   tbaMaxWaitHours: 24 * 7,
   waitForImportClick: true,
   importClickMaxHours: 24 * 7,
-  attemptsPerTitle: 3,
   stalledAfterHours: 6,
   failedEnabled: true,
   slowEnabled: false,
@@ -93,11 +91,23 @@ export interface DownloadState {
   ignored: boolean;
 }
 
+/**
+ * Bad downloads removed per title. There is no limit: after each removal the
+ * release is blocklisted and the next one is tried, until the indexers offer
+ * none that the app would take.
+ */
 export interface TitleAttempts {
   titleKey: string;
   title: string;
+  /** Bad downloads removed, each followed by a try of the next release. */
   attempts: number;
   lastAttemptAt: string | null;
+  /** What to look up for the next release. Missing in state from older versions. */
+  target?: SearchTarget | null;
+  /** Set when the last lookup found no release left to try. */
+  noReleasesAt?: string | null;
+  /** Releases the last lookup found and the app rejects, most of them blocklisted. */
+  rejected?: number;
 }
 
 export type CleanerRule =
@@ -131,10 +141,9 @@ export type CleanerAction =
       type: 'remove';
       queueId: number;
       blocklist: boolean;
-      /** Search started after the removal, or null. */
+      /** Title whose next release is tried after the removal, or null. */
       search: SearchTarget | null;
-      /** The title used up its attempts with this removal. */
-      exhausted: boolean;
+      titleKey: string | null;
     }
   /** Would be removed, but the per-run limit is reached. */
   | { type: 'deferred' };
@@ -185,7 +194,7 @@ export interface CleanerPlan {
   /** State to store after the run. Downloads that left the queue are dropped. */
   nextState: DownloadState[];
   nextAttempts: TitleAttempts[];
-  /** Titles whose attempts are used up, for the issue and for Hunting. */
+  /** Titles with no release left to try, for the issue. */
   exhausted: TitleAttempts[];
   removals: number;
 }

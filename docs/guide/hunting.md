@@ -21,7 +21,8 @@ The exact values can be changed under **Advanced**.
 - A title is searched again at the earliest after 30 days.
 - Only monitored titles.
 - Pauses and names the reason when an indexer fails.
-- Skips titles whose Queue Cleaner attempts are used up.
+- Keeps titles the Queue Cleaner found no releases left for in the normal
+  rotation, so a new release is found when one appears.
 
 Filters for tags, quality profiles and years are under **Advanced**.
 

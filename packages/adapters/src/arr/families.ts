@@ -31,6 +31,8 @@ export interface FamilyImpl {
   ): Pick<QueueItem, 'inLibrary' | 'tags' | 'searchTarget' | 'titleKey' | 'parentId' | 'seasonNumber'>;
   wanted(list: 'missing' | 'cutoff', opts: WantedOptions, get: Getter): Promise<WantedItem[]>;
   searchCommand(target: SearchTarget): Rec;
+  /** Query of an interactive search (`GET /release`), or null when the target has no single title. */
+  releaseQuery(target: SearchTarget): Record<string, number> | null;
   previewFile(file: Rec): ImportPreviewFile;
   importFile(raw: Rec, downloadId: string): Rec;
   historyEvent(r: Rec): HistoryEvent;
@@ -193,6 +195,10 @@ const series: FamilyImpl = {
       return { name: 'SeasonSearch', seriesId: target.seriesId, seasonNumber: target.seasonNumber };
     return { name: 'EpisodeSearch', episodeIds: 'ids' in target ? target.ids : [] };
   },
+  releaseQuery(target): Record<string, number> | null {
+    if (target.kind === 'season') return { seriesId: target.seriesId, seasonNumber: target.seasonNumber };
+    return target.kind === 'episodes' && target.ids.length === 1 ? { episodeId: target.ids[0]! } : null;
+  },
   previewFile(file) {
     const s = obj(file.series);
     const episodes = Array.isArray(file.episodes) ? file.episodes.map(obj) : [];
@@ -299,6 +305,9 @@ const movie: FamilyImpl = {
   searchCommand(target) {
     return { name: 'MoviesSearch', movieIds: 'ids' in target ? target.ids : [] };
   },
+  releaseQuery(target) {
+    return target.kind === 'movies' && target.ids.length === 1 ? { movieId: target.ids[0]! } : null;
+  },
   previewFile(file) {
     const m = obj(file.movie);
     const target = m.title ? `${String(m.title)}${m.year ? ` (${String(m.year)})` : ''}` : null;
@@ -401,6 +410,9 @@ const music: FamilyImpl = {
   searchCommand(target) {
     return { name: 'AlbumSearch', albumIds: 'ids' in target ? target.ids : [] };
   },
+  releaseQuery(target) {
+    return target.kind === 'albums' && target.ids.length === 1 ? { albumId: target.ids[0]! } : null;
+  },
   previewFile(file) {
     const artist = obj(file.artist);
     const album = obj(file.album);
@@ -502,6 +514,9 @@ const book: FamilyImpl = {
   },
   searchCommand(target) {
     return { name: 'BookSearch', bookIds: 'ids' in target ? target.ids : [] };
+  },
+  releaseQuery(target) {
+    return target.kind === 'books' && target.ids.length === 1 ? { bookId: target.ids[0]! } : null;
   },
   previewFile(file) {
     const author = obj(file.author);

@@ -3,12 +3,15 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DownloadJob, ImportPreviewFile, QueueItem } from '../src/adapter/types.js';
 import {
   DEFAULT_CLEANER_CONFIG,
+  applyReleaseResults,
   buildDownloads,
   detectInfrastructure,
   executePlan,
   findOrphans,
   importHint,
+  noReleasesLeft,
   planCleanerRun,
+  releaseResults,
   type CleanerConfig,
   type CleanerInput,
   type CleanerPlan,
@@ -233,7 +236,7 @@ describe('Queue Cleaner', () => {
         if (removed.size > 0) throw new Error('HTTP 404');
         removed.add(id);
       }),
-      search: vi.fn(async () => {}),
+      nextRelease: vi.fn(async () => ({ kind: 'search' as const, rejected: 0 })),
     };
     const result = await executePlan(plan!, { dryRun: false }, ops);
     expect(ops.removeQueueItem).toHaveBeenCalledTimes(1);
@@ -276,12 +279,12 @@ describe('Queue Cleaner', () => {
       queueId: 1,
       blocklist: false,
       search: null,
-      exhausted: false,
+      titleKey: null,
     });
     expect(plan!.nextAttempts).toEqual([]);
   });
 
-  it('11. after 3 attempts there is no new search, and an issue is raised', () => {
+  it('11. there is no attempt limit: every removal tries the next release', () => {
     const run = runner([
       {
         titleKey: 'episode:101',
@@ -295,16 +298,18 @@ describe('Queue Cleaner', () => {
     expect(only(plan!).action).toMatchObject({
       type: 'remove',
       blocklist: true,
-      search: null,
-      exhausted: true,
+      search: { kind: 'episodes', ids: [101] },
+      titleKey: 'episode:101',
     });
-    expect(plan!.exhausted.map((a) => a.titleKey)).toEqual(['episode:101']);
+    expect(plan!.nextAttempts[0]).toMatchObject({ attempts: 4, target: { kind: 'episodes', ids: [101] } });
+    // Only a lookup without releases left marks the title.
+    expect(plan!.exhausted).toEqual([]);
   });
 
-  it('counts attempts and searches until the limit', () => {
+  it('keeps trying the next release, no matter how many came before', () => {
     const run = runner();
     const searches: number[] = [];
-    for (let attempt = 1; attempt <= 4; attempt++) {
+    for (let attempt = 1; attempt <= 6; attempt++) {
       let plan: CleanerPlan | null = null;
       for (let i = 0; i < 4; i++)
         plan = run({ queue: [item({ downloadId: `DL${attempt}` })], now: hours(attempt * 10 + i) });
@@ -312,17 +317,45 @@ describe('Queue Cleaner', () => {
       if (a.type === 'remove' && a.search) searches.push(attempt);
       run({ queue: [], now: hours(attempt * 10 + 5) });
     }
-    expect(searches).toEqual([1, 2, 3]);
+    expect(searches).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('marks a title once the lookup finds no release left, and clears it when a new one is grabbed', async () => {
+    let plan: CleanerPlan | null = null;
+    const run = runner();
+    for (let i = 0; i < 4; i++) plan = run({ queue: [item()], now: minutes(i * 60) });
+    const ops = {
+      removeQueueItem: vi.fn(async () => {}),
+      nextRelease: vi.fn(async () => ({ kind: 'none' as const, rejected: 5 })),
+    };
+    const result = await executePlan(plan!, { dryRun: false }, ops);
+    expect(result.map((r) => r.kind)).toEqual(['removeBlocklist', 'noReleases']);
+    expect(result[1]!.reason).toEqual({ key: 'cleaner.reason.noReleasesLeft', params: { count: 5 } });
+    const stored = applyReleaseResults(plan!.nextAttempts, releaseResults(result), minutes(200));
+    expect(noReleasesLeft(stored)).toMatchObject([
+      { titleKey: 'episode:101', noReleasesAt: minutes(200).toISOString(), rejected: 5 },
+    ]);
+    // Hunting or RSS grabs a new release of the title: it is tried again.
+    const again = planCleanerRun({
+      config: { ...DEFAULT_CLEANER_CONFIG, dryRun: false },
+      downloads: buildDownloads([item({ downloadId: 'DL-NEW', state: 'downloading' })], []),
+      previews: new Map(),
+      infra: null,
+      state: new Map(),
+      attempts: new Map(stored.map((a) => [a.titleKey, a])),
+      now: minutes(300),
+    });
+    expect(again.exhausted).toEqual([]);
   });
 
   it('12. a dry run changes nothing on the services', async () => {
     const run = runner();
     let plan: CleanerPlan | null = null;
     for (let i = 0; i < 4; i++) plan = run({ queue: [item()], now: minutes(i * 60) });
-    const ops = { removeQueueItem: vi.fn(), search: vi.fn() };
+    const ops = { removeQueueItem: vi.fn(), nextRelease: vi.fn() };
     const result = await executePlan(plan!, { dryRun: true }, ops);
     expect(ops.removeQueueItem).not.toHaveBeenCalled();
-    expect(ops.search).not.toHaveBeenCalled();
+    expect(ops.nextRelease).not.toHaveBeenCalled();
     expect(result.map((r) => [r.kind, r.dryRun])).toEqual([
       ['removeBlocklist', true],
       ['search', true],
@@ -386,7 +419,7 @@ describe('Queue Cleaner', () => {
       jobs,
       now: T0,
     });
-    const ops = { removeQueueItem: vi.fn(), search: vi.fn() };
+    const ops = { removeQueueItem: vi.fn(), nextRelease: vi.fn() };
     await executePlan(plan, { dryRun: false }, ops);
     expect(ops.removeQueueItem).not.toHaveBeenCalled();
   });

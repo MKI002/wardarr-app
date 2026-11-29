@@ -194,7 +194,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   runtimeRef.current = runtime;
   const features = new FeatureStore(opts.db);
   const cleaner = new CleanerService(opts.db, features, runtime, bus, app.log);
-  const hunting = new HuntingService(opts.db, features, runtime, cleaner, bus);
+  const hunting = new HuntingService(opts.db, features, runtime, bus);
   const history = new StreamHistoryService(opts.db, runtime);
   const library = new LibraryService(features, runtime, bus, app.log);
   const requests = new RequestService(opts.db, runtime, users, bus);

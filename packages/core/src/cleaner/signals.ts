@@ -41,7 +41,7 @@ export function cleanerSignals(plan: CleanerPlan, instance: InstanceRef): Signal
       source: 'QueueCleaner.exhausted',
       level: 'warning',
       message: a.title,
-      data: { titleKey: a.titleKey, title: a.title, attempts: a.attempts },
+      data: { titleKey: a.titleKey, title: a.title, attempts: a.attempts, rejected: a.rejected ?? 0 },
       channel: CLEANER_CHANNEL,
     });
   }

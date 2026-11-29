@@ -40,10 +40,23 @@ when the problem disappears.
 After the last strike:
 
 - a title already in the library is only removed, without blocklist or search;
-- otherwise the download is removed, the release blocklisted and the title
-  searched again, which counts as one attempt;
-- after the last attempt there are no more searches, an issue appears and
-  Hunting skips the title.
+- otherwise the download is removed, the release blocklisted and the next
+  release tried. There is no limit on the number of tries.
+
+## Trying the next release
+
+After a removal Wardarr asks the indexers for the title's releases once (an
+interactive search in the *arr app), skips every release the app rejects,
+blocklisted ones included, and grabs the one the app prefers. Season packs
+and releases held back by a delay profile are left to the app's own search.
+
+When no release is left that the app would take, the title moves to **No
+releases left** and an issue appears. Hunting keeps searching the title in its
+normal rotation; once a new release is grabbed, the title leaves the list.
+**Search again** looks the releases up right away.
+
+The strikes before each removal pace the tries, so a title with many bad
+releases does not hammer your indexers.
 
 ## Defaults
 
@@ -54,7 +67,6 @@ After the last strike:
 | Check every                     | 5 min                |
 | Wait for unknown episode titles | 1 week               |
 | Wait for "Review import"        | on, at most 1 week   |
-| Attempts per title              | 3                    |
 | Stalled after                   | 6 h without progress |
 | Failed downloads                | on                   |
 | Slow downloads                  | off                  |

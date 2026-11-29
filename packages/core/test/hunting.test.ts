@@ -61,7 +61,6 @@ function input(over: Partial<SelectInput>): SelectInput {
     config: DEFAULT_HUNTING_CONFIG,
     lastSearched: new Map(),
     excluded: new Set(),
-    exhausted: new Set(),
     now: NOW,
     ...over,
   };
@@ -91,7 +90,7 @@ describe('Hunting title selection', () => {
     );
   });
 
-  it('skips unmonitored, excluded, exhausted and unreleased titles', () => {
+  it('skips unmonitored, excluded and unreleased titles', () => {
     const wanted = [
       movie(1, { monitored: false }),
       movie(2),
@@ -99,10 +98,8 @@ describe('Hunting title selection', () => {
       movie(4, { releaseDate: new Date(NOW.getTime() + 86_400_000).toISOString() }),
       movie(5),
     ];
-    const keys = selectCandidates(
-      input({ wanted, excluded: new Set(['movie:2']), exhausted: new Set(['movie:3']) }),
-    ).map((c) => c.key);
-    expect(keys).toEqual(['movie:5']);
+    const keys = selectCandidates(input({ wanted, excluded: new Set(['movie:2']) })).map((c) => c.key);
+    expect(keys).toEqual(['movie:5', 'movie:3']);
   });
 
   it('applies tag, profile and year filters', () => {
@@ -134,9 +131,9 @@ describe('Hunting title selection', () => {
     expect(selectCandidates(input({ wanted, config: noPacks }))).toHaveLength(4);
   });
 
-  it('skips a season whose cleaner attempts are used up', () => {
+  it('skips an excluded season', () => {
     const wanted = [episode(11, 1), episode(12, 1)];
-    expect(selectCandidates(input({ wanted, exhausted: new Set(['season:7:1']) }))).toEqual([]);
+    expect(selectCandidates(input({ wanted, excluded: new Set(['season:7:1']) }))).toEqual([]);
   });
 });
 
