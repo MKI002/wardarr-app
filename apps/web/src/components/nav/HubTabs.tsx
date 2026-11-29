@@ -9,11 +9,11 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
-  useRef,
   useState,
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useEdgeFade } from '../ui';
 import { hubLabelKey, hubsFor, isActive, isHubActive, pathOf, type NavHub } from './model';
 
 interface Place {
@@ -155,42 +155,13 @@ export function PageTabRow({
   active: string;
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLElement>(null);
-  const [edge, setEdge] = useState({ start: false, end: false });
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const update = () =>
-      setEdge({
-        start: el.scrollLeft > 1,
-        end: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
-      });
-    const current = el.querySelector<HTMLElement>('[aria-current="page"]');
-    if (current && el.scrollWidth > el.clientWidth) {
-      const left = current.offsetLeft - 24;
-      const right = current.offsetLeft + current.offsetWidth + 24 - el.clientWidth;
-      if (el.scrollLeft > left) el.scrollLeft = left;
-      else if (el.scrollLeft < right) el.scrollLeft = right;
-    }
-    update();
-    el.addEventListener('scroll', update, { passive: true });
-    const observer = new ResizeObserver(update);
-    observer.observe(el);
-    return () => {
-      el.removeEventListener('scroll', update);
-      observer.disconnect();
-    };
-  }, [active]);
-  const mask =
-    edge.start || edge.end
-      ? `linear-gradient(to right, ${edge.start ? 'transparent, black 32px' : 'black'}, ${edge.end ? 'black calc(100% - 32px), transparent' : 'black'})`
-      : undefined;
+  const [ref, fade] = useEdgeFade<HTMLElement>(active, '[aria-current="page"]');
   return (
     <nav
       ref={ref}
       aria-label={label}
       className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      style={{ maskImage: mask, WebkitMaskImage: mask }}
+      style={fade}
     >
       <ul className="flex w-max min-w-full gap-1 border-b border-border">{children}</ul>
     </nav>
