@@ -40,7 +40,7 @@ describe('cleaner issue rules', () => {
       severity: 'critical',
       sources: ['service:r1:cleaner'],
     });
-    expect(r!.text[0]).toBe('Queue Cleaner paused for Radarr');
+    expect(r!.text[0]).toBe('Download cleanup paused for Radarr');
   });
 
   it('offers "Review import" for importable downloads', () => {
