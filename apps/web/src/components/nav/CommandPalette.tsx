@@ -10,7 +10,7 @@ import { useInstances } from '../InstanceForm';
 import { ServiceLogo } from '../ServiceLogo';
 import { useReturnFocus } from '../Dialog';
 import { useCalm } from '../charts';
-import { focusPageTitle } from './HubTabs';
+import { focusPageTitle, useNavPath } from './HubTabs';
 import { NavIcon, hubLabelKey, hubsFor, pathOf } from './model';
 
 type Kind = 'pages' | 'settings' | 'services';
@@ -23,6 +23,8 @@ interface Entry {
   icon: { tab: string } | { adapter: string; name: string };
   /** Extra words that should find this entry, in both languages. */
   words: string;
+  /** The page that is open right now. */
+  current?: boolean;
   go: () => void;
 }
 
@@ -45,7 +47,8 @@ const SYNONYMS: Record<string, string> = {
     'gatekeeper malware virus fake exe blocklist extensions file types torwache dateiendungen sperren schutz',
   trash: 'trash guides profiles custom formats profile',
   indexers: 'prowlarr jackett indexer',
-  indexerInsights: 'indexer analysis analyse insights compare score history verlauf vergleich prowlarr',
+  indexerInsights:
+    'indexer analysis analyse insights compare score history verlauf vergleich prowlarr priority priorities prioritäten',
   indexerPriorities: 'priority watchdog order prioritäten reihenfolge prowlarr',
   storage: 'storage disk free speicher platz festplatte',
   backups: 'backup restore retention sicherung wiederherstellen',
@@ -83,11 +86,14 @@ export function CommandPalette({
   open,
   onOpenChange,
   tabs,
+  pathname: address,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   tabs: string[];
+  pathname: string;
 }) {
+  const pathname = useNavPath(address);
   const { t } = useTranslation();
   const calm = useCalm();
   const returnFocus = useReturnFocus(open);
@@ -141,6 +147,7 @@ export function CommandPalette({
                 <RadixDialog.Title className="sr-only">{t('ui.palette.title')}</RadixDialog.Title>
                 <PaletteBody
                   tabs={tabs}
+                  pathname={pathname}
                   close={() => onOpenChange(false)}
                   onJump={() => {
                     jumped.current = true;
@@ -155,7 +162,17 @@ export function CommandPalette({
   );
 }
 
-function PaletteBody({ tabs, close, onJump }: { tabs: string[]; close: () => void; onJump: () => void }) {
+function PaletteBody({
+  tabs,
+  pathname,
+  close,
+  onJump,
+}: {
+  tabs: string[];
+  pathname: string;
+  close: () => void;
+  onJump: () => void;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { me } = useSession();
@@ -182,6 +199,7 @@ function PaletteBody({ tabs, close, onJump }: { tabs: string[]; close: () => voi
           label: hub.tabs.length > 1 ? `${place} › ${page}` : place,
           icon: { tab: hub.tabs.length > 1 ? id : hub.id },
           words: `${id} ${page} ${SYNONYMS[id] ?? ''}`,
+          current: pathOf(id) === pathname,
           go: go(() => navigate({ to: pathOf(id) })),
         };
       }),
@@ -193,7 +211,8 @@ function PaletteBody({ tabs, close, onJump }: { tabs: string[]; close: () => voi
     ).map<Entry>((s) => ({
       key: `settings:${s}`,
       kind: 'settings',
-      label: s === 'backups' ? t('backups.title') : t(`ui.settings.${s}`),
+      // Named with their place, like the pages: "Settings › Users".
+      label: `${t('ui.tabs.settings')} › ${s === 'backups' ? t('backups.title') : t(`ui.settings.${s}`)}`,
       icon: { tab: s === 'instances' ? 'service' : s },
       words: `settings ${SYNONYMS[s] ?? ''}`,
       go: go(() => navigate({ to: '/settings', search: { section: s } })),
@@ -203,13 +222,14 @@ function PaletteBody({ tabs, close, onJump }: { tabs: string[]; close: () => voi
           key: `service:${i.id}`,
           kind: 'services',
           label: i.name,
+          hint: t('ui.palette.connection'),
           icon: { adapter: i.adapter, name: i.name },
           words: `${i.adapter} ${i.baseUrl}`,
           go: go(() => navigate({ to: '/settings/instances/$id', params: { id: i.id } })),
         }))
       : [];
     return [...pages, ...sections, ...services];
-  }, [tabs, isAdmin, instances.data, t, navigate, close, onJump]);
+  }, [tabs, pathname, isAdmin, instances.data, t, navigate, close, onJump]);
 
   const results = useMemo(() => {
     if (!query.trim()) return entries;
@@ -327,7 +347,8 @@ function PaletteBody({ tabs, close, onJump }: { tabs: string[]; close: () => voi
                     aria-selected={selected}
                     onMouseMove={() => setCursor(index)}
                     onClick={e.go}
-                    className={`relative flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm ${selected ? 'bg-surface-2 text-text' : 'text-text'}`}
+                    aria-current={e.current ? 'page' : undefined}
+                    className={`relative flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-sm pointer-coarse:min-h-11 ${selected ? 'bg-surface-2 text-text' : 'text-text'}`}
                   >
                     <span
                       className={`flex size-6 shrink-0 items-center justify-center ${selected ? 'text-accent' : 'text-muted'}`}
@@ -339,7 +360,11 @@ function PaletteBody({ tabs, close, onJump }: { tabs: string[]; close: () => voi
                       )}
                     </span>
                     <span className="min-w-0 flex-1 truncate font-medium">{e.label}</span>
-                    {e.hint ? <span className="shrink-0 text-xs text-muted">{e.hint}</span> : null}
+                    {e.current ? (
+                      <span className="shrink-0 text-xs text-muted">{t('ui.palette.here')}</span>
+                    ) : e.hint ? (
+                      <span className="shrink-0 text-xs text-muted">{e.hint}</span>
+                    ) : null}
                   </li>
                 );
               })}

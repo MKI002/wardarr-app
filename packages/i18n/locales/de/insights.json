@@ -1,7 +1,6 @@
 {
   "title": "Indexer vergleichen",
   "intro": "Woher jede App ihre Indexer bekommt und wie sich jeder Indexer über die Zeit schlägt.",
-  "eyebrow": "Indexer · {{range}}",
   "since": "Daten seit {{date}}",
   "collecting": "Sammelt",
   "refresh": "Jetzt prüfen",

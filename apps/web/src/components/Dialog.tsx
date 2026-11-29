@@ -150,7 +150,7 @@ export function ConfirmDialog({
       <div className="flex justify-end gap-2">
         <button
           type="button"
-          className="min-h-9 rounded-lg px-3.5 text-sm text-muted hover:bg-surface-2"
+          className="min-h-9 rounded-lg px-3.5 text-sm text-muted hover:bg-surface-2 pointer-coarse:min-h-11"
           onClick={() => onOpenChange(false)}
         >
           {t('ui.common.cancel')}
@@ -159,7 +159,7 @@ export function ConfirmDialog({
           type="button"
           disabled={busy}
           onClick={onConfirm}
-          className={`min-h-9 rounded-lg px-3.5 text-sm font-medium ${danger ? 'bg-critical-bg text-critical' : 'bg-accent text-accent-contrast'} disabled:opacity-50`}
+          className={`min-h-9 rounded-lg px-3.5 text-sm font-medium pointer-coarse:min-h-11 ${danger ? 'bg-critical-bg text-critical' : 'bg-accent text-accent-contrast'} disabled:opacity-50`}
         >
           {confirmLabel}
         </button>

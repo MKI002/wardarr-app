@@ -52,7 +52,9 @@
       "pages": "Pages",
       "settings": "Settings",
       "services": "Connections"
-    }
+    },
+    "connection": "Connection",
+    "here": "You are here"
   },
   "tabs": {
     "overview": "Overview",
@@ -62,12 +64,12 @@
     "hunting": "Auto search",
     "discover": "Browse",
     "requests": "Requests",
-    "library": "Watched",
-    "quality": "Score",
+    "library": "Statistics",
+    "quality": "File scores",
     "indexers": "Status",
     "indexerInsights": "Compare",
     "indexerPriorities": "Priorities",
-    "trash": "Profiles",
+    "trash": "Profile sync",
     "map": "Service map",
     "calendar": "Calendar",
     "storage": "Storage",
@@ -260,7 +262,7 @@
     "reportedBy": "Reported by",
     "original": "Original messages",
     "items": "Items",
-    "since": "Since {{when}}",
+    "since": "Started {{when}}",
     "resolvedAt": "Resolved {{when}}",
     "mutedUntil": "Muted until {{when}}",
     "mutedForever": "Muted",
@@ -343,7 +345,8 @@
     "notifications": "Notifications",
     "eyebrow": "Your setup",
     "instanceMissing": "This connection does not exist (any more).",
-    "instanceMissingNext": "It may have been deleted. All connections are listed below."
+    "instanceMissingNext": "It may have been deleted. All connections are listed below.",
+    "usersIntro": "Everyone who can sign in to Wardarr, and what they may do."
   },
   "languages": {
     "en": "English",
@@ -1172,6 +1175,7 @@
     "title": "Page not found",
     "body": "This link may be old, or the page has moved.",
     "next": "Use {{keys}} to jump to any page, or start from Home.",
-    "home": "Go to Home"
+    "home": "Go to Home",
+    "nextTouch": "Use Search at the top to jump to any page, or start from Home."
   }
 }

@@ -99,10 +99,8 @@ export function IndexerInsightsPage() {
       <PageHeader
         eyebrow={
           <span className="flex items-center gap-2">
-            {t('insights.eyebrow', { range: t(`insights.range.long.${range}`) })}
-            {since ? (
-              <span className="normal-case tracking-normal">· {t('insights.since', { date: since })}</span>
-            ) : null}
+            {/* The range shows in its own control beside this, so it is not repeated here. */}
+            {since ? <span>{t('insights.since', { date: since })}</span> : null}
             {report?.collection.running || report?.collection.sourcesPending || refresh.isPending ? (
               <LiveDot tone="accent" label={t('insights.collecting')} />
             ) : null}

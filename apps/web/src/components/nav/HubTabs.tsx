@@ -26,8 +26,10 @@ interface Place {
 interface PlaceState {
   /** Null on a page outside every place (settings, an unknown address). */
   place: Place | null;
-  /** An unknown address calls this, so no place claims it. */
-  markLost: (pathname: string) => void;
+  /** True while the "page not found" page is shown. */
+  lost: boolean;
+  /** The "page not found" page calls this while it is mounted, so no place or nav item claims the address. */
+  markLost: (lost: boolean) => void;
 }
 
 const PlaceContext = createContext<PlaceState | null>(null);
@@ -35,13 +37,24 @@ const PlaceContext = createContext<PlaceState | null>(null);
 /** The current place. Null outside the app shell (sign-in, setup). */
 export const usePlaceState = () => useContext(PlaceContext);
 
-/** Marks the current address as unknown: no place, no tab, "Page not found" as the browser title. */
-export function useLostPage(pathname: string) {
+/**
+ * Marks the current address as unknown while the calling page is mounted: no
+ * place, no current nav item, "Page not found" as the browser title. Leaving
+ * the page clears it, whatever address comes next.
+ */
+export function useLostPage() {
   const state = useContext(PlaceContext);
   const mark = state?.markLost;
   useLayoutEffect(() => {
-    mark?.(pathname);
-  }, [mark, pathname]);
+    if (!mark) return;
+    mark(true);
+    return () => mark(false);
+  }, [mark]);
+}
+
+/** The address the navigation marks as current: none on an unknown address. */
+export function useNavPath(pathname: string) {
+  return useContext(PlaceContext)?.lost ? '' : pathname;
 }
 
 export function PlaceProvider({
@@ -54,9 +67,10 @@ export function PlaceProvider({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const [lost, setLost] = useState<string | null>(null);
-  const markLost = useCallback((path: string) => setLost(path), []);
-  const isLost = lost === pathname;
+  // A counter, so a "not found" page that mounts before the last one unmounts keeps the mark.
+  const [lostCount, setLostCount] = useState(0);
+  const markLost = useCallback((on: boolean) => setLostCount((n) => Math.max(0, n + (on ? 1 : -1))), []);
+  const isLost = lostCount > 0;
   // Settings names its section in the browser title too: "Backups · Settings".
   const section = useRouterState({ select: (s) => (s.location.search as { section?: unknown }).section });
   const settingsSection =
@@ -87,7 +101,7 @@ export function PlaceProvider({
   useEffect(() => {
     document.title = name ? `${name} – Wardarr` : 'Wardarr';
   }, [name]);
-  return <PlaceContext.Provider value={{ place, markLost }}>{children}</PlaceContext.Provider>;
+  return <PlaceContext.Provider value={{ place, lost: isLost, markLost }}>{children}</PlaceContext.Provider>;
 }
 
 /**

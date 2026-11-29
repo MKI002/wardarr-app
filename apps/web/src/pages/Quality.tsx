@@ -993,7 +993,7 @@ function Profiles({ report, showOrigin }: { report: MergedReport; showOrigin: bo
             <Card as="article" className="flex h-full flex-col gap-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-col gap-1">
-                  <h3 className="truncate text-lg font-semibold">{p.name}</h3>
+                  <h3 className="truncate text-base font-semibold">{p.name}</h3>
                   <span className="flex items-center gap-1.5 text-xs text-muted">
                     {showOrigin ? (
                       <>

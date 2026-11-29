@@ -91,7 +91,7 @@ export const hubPath = (hub: NavHub) => pathOf(hub.tabs[0]!);
 export const isHubActive = (hub: NavHub, pathname: string) => hub.tabs.some((id) => isActive(id, pathname));
 
 /** The places a phone shows in its bottom bar, most used first. */
-const PHONE_PRIORITY: string[] = ['home', 'discover', 'library', 'calendar', 'downloads', 'quality'];
+const PHONE_PRIORITY: string[] = ['home', 'downloads', 'library', 'discover', 'calendar', 'quality'];
 
 export function phoneHubs(hubs: NavHub[], settings: boolean): { primary: NavHub[]; rest: boolean } {
   if (hubs.length <= (settings ? 4 : 5)) return { primary: hubs, rest: settings };

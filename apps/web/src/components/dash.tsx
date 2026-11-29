@@ -33,18 +33,21 @@ export function PageHeader({
   tabs?: ReactNode;
 }) {
   const state = usePlaceState();
-  const right =
-    eyebrow || actions ? (
-      <div className="-mx-4 flex shrink-0 items-center gap-3 overflow-x-auto px-4 whitespace-nowrap sm:mx-0 sm:overflow-visible sm:px-0">
-        {eyebrow ? <span className="text-xs text-muted tabular-nums">{eyebrow}</span> : null}
-        {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
-      </div>
-    ) : null;
+  // The sentence and the facts on the left, the controls on the right. On a
+  // phone the controls go under the sentence and wrap, so none is cut off.
+  // The sentence's top edge sits at the same height on every page.
   const bar =
-    intro || right ? (
-      <div className="flex min-h-10 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-        {intro ? <p className="max-w-prose text-sm text-muted">{intro}</p> : <span />}
-        {right}
+    intro || eyebrow || actions ? (
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          {intro ? <p className="max-w-3xl text-sm text-pretty text-muted">{intro}</p> : null}
+          {eyebrow ? <p className="text-xs text-muted tabular-nums">{eyebrow}</p> : null}
+        </div>
+        {actions ? (
+          <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
+            {actions}
+          </div>
+        ) : null}
       </div>
     ) : null;
   if (state?.place) return bar;
@@ -68,7 +71,7 @@ export function PageHeader({
 export function SectionRule({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 pt-4">
-      <h2 className="text-lg font-semibold tracking-tight">{children}</h2>
+      <h2 className="text-xl font-semibold tracking-tight">{children}</h2>
       {action}
     </div>
   );
