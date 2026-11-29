@@ -6,7 +6,7 @@
 //
 // The texts below are SABnzbd's English wording. SABnzbd translates its
 // warnings, so the German wording is matched too.
-import type { IssueAction, IssueItem, IssueRule, MatchedSignal, RuleContext } from '../types.js';
+import type { IssueAction, IssueItem, IssueRule, MatchedSignal, Msg, RuleContext } from '../types.js';
 
 /** The first quoted value of a message, usually the job name. */
 function firstQuoted(message: string): string | undefined {
@@ -126,16 +126,18 @@ export const usenetTooManyConnections: IssueRule<ServerParams> = {
     const instance = matches[0]!.signal.instance;
     const server = matches[0]!.params.server;
     const href = ctx.webUrl(instance.id, { kind: 'settings', id: 'servers' });
+    const title: Msg = server
+      ? { key: 'issues.usenetConnections.title', params: { server } }
+      : { key: 'issues.usenetConnections.titleUnknown', params: { instance: instance.name } };
+    const fix: Msg = server
+      ? { key: 'issues.usenetConnections.fix', params: { instance: instance.name, server } }
+      : { key: 'issues.usenetConnections.fixUnknown', params: { instance: instance.name } };
     return {
       severity: 'warning',
-      title: server
-        ? { key: 'issues.usenetConnections.title', params: { server } }
-        : { key: 'issues.usenetConnections.titleUnknown', params: { instance: instance.name } },
+      title,
       affected: { key: 'issues.common.instances', params: { instances: instance.name } },
       explanation: { key: 'issues.usenetConnections.explanation', params: { instance: instance.name } },
-      fix: server
-        ? { key: 'issues.usenetConnections.fix', params: { instance: instance.name, server } }
-        : { key: 'issues.usenetConnections.fixUnknown', params: { instance: instance.name } },
+      fix,
       actions: [
         ...(href
           ? [
