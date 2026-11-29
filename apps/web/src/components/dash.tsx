@@ -2,15 +2,16 @@
 // numbers, key-figure cards and the "worth a look" rows.
 import { motion } from 'motion/react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { BG_TONE, tint, toneColor, useCalm, type ChartTone } from './charts';
-import { usePlace } from './nav/HubTabs';
+import { usePlaceState } from './nav/HubTabs';
 import { ServiceLogo } from './ServiceLogo';
 import { Card, spring } from './ui';
 
 /**
- * The place's name as the title with the page's actions beside it, the
- * place's tabs under it, then at most one plain sentence about this page.
- * Every page in a place shares the title, so it never jumps between tabs.
+ * The top of a page. Inside a place the shell already shows the place's name
+ * and tabs, so this adds the page's actions beside the title and at most one
+ * plain sentence under the tabs. Elsewhere it draws the title itself.
  */
 export function PageHeader({
   eyebrow,
@@ -20,25 +21,51 @@ export function PageHeader({
 }: {
   /** Facts about the data shown (date, "62 files checked"), never a slogan. */
   eyebrow?: ReactNode;
-  /** Used where the page has no place (sign-in, setup, settings). */
+  /** Used where the page has no place (settings, an unknown address). */
   title: string;
   intro?: ReactNode;
   actions?: ReactNode;
 }) {
-  const place = usePlace();
+  const state = usePlaceState();
+  const facts =
+    eyebrow || intro ? (
+      <div className="flex flex-col gap-1">
+        {eyebrow ? <div className="text-sm text-muted">{eyebrow}</div> : null}
+        {intro ? <p className="max-w-prose text-sm text-muted">{intro}</p> : null}
+      </div>
+    ) : null;
+  // On a phone the actions sit under the tabs instead of pushing them down.
+  const phoneActions = actions ? (
+    <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 sm:hidden">{actions}</div>
+  ) : null;
+  if (state?.place) {
+    // The place header (title and tabs) is drawn by the shell; this page adds
+    // its actions beside the title and its sentence under the tabs.
+    return (
+      <>
+        {actions && state.slot ? createPortal(actions, state.slot) : null}
+        {facts || phoneActions ? (
+          <div className="flex flex-col gap-4">
+            {facts}
+            {phoneActions}
+          </div>
+        ) : null}
+      </>
+    );
+  }
   return (
     <header className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
-            {place?.title ?? title}
-          </h1>
-          {eyebrow ? <div className="text-sm text-muted">{eyebrow}</div> : null}
-        </div>
-        {actions ? <div className="flex flex-wrap items-center gap-2 sm:pt-1">{actions}</div> : null}
+      <div className="flex min-h-11 items-center justify-between gap-6">
+        <h1
+          tabIndex={-1}
+          className="min-w-0 truncate text-2xl font-semibold tracking-tight outline-none sm:text-3xl"
+        >
+          {title}
+        </h1>
+        {actions ? <div className="hidden shrink-0 items-center gap-2 sm:flex">{actions}</div> : null}
       </div>
-      {place?.tabs}
-      {intro ? <p className="max-w-prose text-sm text-muted">{intro}</p> : null}
+      {facts}
+      {phoneActions}
     </header>
   );
 }
@@ -241,13 +268,15 @@ export function InstanceChips({
             aria-checked={active}
             onClick={() => onPick(i.id)}
             className={`relative flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-              active ? 'border-transparent text-text' : 'border-border text-muted hover:text-text'
+              active
+                ? 'border-transparent text-text'
+                : 'border-transparent bg-surface-2 text-muted hover:text-text'
             }`}
           >
             {active ? (
               <motion.span
                 layoutId={`chips-${group}`}
-                className="absolute inset-0 rounded-full bg-surface-2 ring-1 ring-accent"
+                className="absolute inset-0 rounded-full bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.25),0_0_0_1px_var(--border)]"
                 transition={spring}
                 aria-hidden
               />

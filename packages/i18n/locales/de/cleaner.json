@@ -70,7 +70,7 @@
     "manualImport_one": "1 Datei nach Bestätigung importiert",
     "manualImport_other": "{{count}} Dateien nach Bestätigung importiert",
     "orphanDeleted": "Nach Bestätigung gelöscht",
-    "armed": "Der Queue Cleaner greift jetzt im Dienst ein",
-    "disarmed": "Der Queue Cleaner notiert nur, was er tun würde"
+    "armed": "Die Download-Bereinigung greift jetzt im Dienst ein",
+    "disarmed": "Die Download-Bereinigung notiert nur, was sie tun würde"
   }
 }

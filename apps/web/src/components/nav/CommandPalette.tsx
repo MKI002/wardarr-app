@@ -10,6 +10,7 @@ import { useInstances } from '../InstanceForm';
 import { ServiceLogo } from '../ServiceLogo';
 import { useReturnFocus } from '../Dialog';
 import { useCalm } from '../charts';
+import { focusPageTitle } from './HubTabs';
 import { NavIcon, hubLabelKey, hubsFor, pathOf } from './model';
 
 type Kind = 'pages' | 'settings' | 'services';
@@ -151,19 +152,6 @@ export function CommandPalette({
       </AnimatePresence>
     </RadixDialog.Root>
   );
-}
-
-/** Puts focus on the new page's title once it has rendered. */
-function focusPageTitle() {
-  let tries = 0;
-  const attempt = () => {
-    const title = document.querySelector<HTMLElement>('main h1');
-    if (title) {
-      title.tabIndex = -1;
-      title.focus({ preventScroll: true });
-    } else if (tries++ < 20) requestAnimationFrame(attempt);
-  };
-  requestAnimationFrame(attempt);
 }
 
 function PaletteBody({ tabs, close, onJump }: { tabs: string[]; close: () => void; onJump: () => void }) {

@@ -92,7 +92,7 @@ test('arming is a deliberate step, then the cleaner removes and grabs the next r
 
   await page.getByRole('button', { name: 'Arm', exact: true }).click();
   const confirm = page.getByRole('dialog');
-  await expect(confirm).toContainText('Switch off other queue cleaners');
+  await expect(confirm).toContainText('Switch off other cleanup tools');
   await confirm.getByRole('button', { name: 'Arm now' }).click();
   await expect(page.getByText('Armed', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Run now' }).click();

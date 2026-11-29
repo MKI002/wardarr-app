@@ -4,7 +4,7 @@ import { Outlet, useRouterState } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CommandPalette } from './nav/CommandPalette';
-import { PlaceProvider } from './nav/HubTabs';
+import { PlaceHeader, PlaceProvider } from './nav/HubTabs';
 import { BottomBar, MobileHeader } from './nav/MobileNav';
 import { Sidebar } from './nav/Sidebar';
 import { useCapabilityTabs, useNavBadges, usePaletteShortcut, useStored } from './nav/state';
@@ -48,6 +48,7 @@ export function Layout() {
         >
           <main id="main" className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
             <PlaceProvider tabs={tabs} pathname={pathname}>
+              <PlaceHeader />
               <ViewTransition view={pathname.split('/')[1] ?? ''}>
                 <Outlet />
               </ViewTransition>

@@ -36,8 +36,8 @@
     "collapse": "Seitenleiste einklappen",
     "expand": "Seitenleiste ausklappen",
     "badge": {
-      "issues_one": "{{count}} offenes Problem",
-      "issues_other": "{{count}} offene Probleme"
+      "issues_one": "{{count}} Problem braucht einen Blick",
+      "issues_other": "{{count}} Probleme brauchen einen Blick"
     },
     "sections": "Seiten in {{place}}",
     "morePlaces": "Weitere Bereiche"
@@ -59,16 +59,16 @@
     "issues": "Probleme",
     "settings": "Einstellungen",
     "cleaner": "Hängende Downloads",
-    "hunting": "Fehlende und Upgrades",
+    "hunting": "Auto-Suche",
     "discover": "Stöbern",
     "requests": "Anfragen",
     "library": "Statistik",
     "quality": "Bewertung",
-    "indexers": "Übersicht",
+    "indexers": "Status",
     "indexerInsights": "Vergleich",
     "indexerPriorities": "Prioritäten",
     "trash": "Profile",
-    "map": "Stack-Karte",
+    "map": "Dienstekarte",
     "calendar": "Kalender",
     "storage": "Speicher",
     "tdarr": "Transkodierung",
@@ -354,11 +354,11 @@
     "days": "Tage"
   },
   "cleaner": {
-    "title": "Queue Cleaner",
+    "title": "Hängende Downloads",
     "subtitle": "Entfernt hängende Downloads Schritt für Schritt und nur aus gutem Grund.",
     "instance": "Instanz",
     "noInstances": "Noch keine Instanz mit Warteschlange",
-    "noInstancesBody": "Verbinde Sonarr, Radarr oder eine andere *arr-App in den Einstellungen. Der Queue Cleaner startet im Probelauf.",
+    "noInstancesBody": "Verbinde Sonarr, Radarr oder eine andere *arr-App in den Einstellungen. Die Download-Bereinigung startet im Probelauf.",
     "tabs": {
       "downloads": "Downloads",
       "preview": "Vorschau",
@@ -375,10 +375,10 @@
     "runNow": "Jetzt ausführen",
     "arm": "Scharf schalten",
     "disarm": "Zurück zum Probelauf",
-    "dryRunHint": "Probelauf: Der Queue Cleaner notiert, was er tun würde, ändert aber nichts in deinen Diensten. Prüfe Vorschau und Verlauf, dann schalte ihn scharf.",
-    "armedHint": "Scharf: Der Queue Cleaner entfernt Downloads und sucht nach seinen Regeln neu.",
-    "armTitle": "Queue Cleaner für {{name}} scharf schalten?",
-    "armBody": "Ab jetzt entfernt Wardarr hängende Downloads in dieser Instanz, sperrt schlechte Releases und sucht neu. Schalte vorher andere Queue Cleaner für diese Instanz ab, damit nicht zwei Werkzeuge am selben Download arbeiten. Du kannst jederzeit zum Probelauf zurück.",
+    "dryRunHint": "Probelauf: Die Download-Bereinigung notiert, was sie tun würde, ändert aber nichts in deinen Diensten. Prüfe Vorschau und Verlauf, dann schalte sie scharf.",
+    "armedHint": "Scharf: Die Download-Bereinigung entfernt hängende Downloads und sucht nach ihren Regeln neu.",
+    "armTitle": "Download-Bereinigung für {{name}} scharf schalten?",
+    "armBody": "Ab jetzt entfernt Wardarr hängende Downloads in dieser Instanz, sperrt schlechte Releases und sucht neu. Schalte vorher andere Aufräum-Werkzeuge für diese Instanz ab, damit nicht zwei Werkzeuge am selben Download arbeiten. Du kannst jederzeit zum Probelauf zurück.",
     "armConfirm": "Jetzt scharf schalten",
     "lastRun": "Letzter Lauf",
     "nextRun": "Nächster Lauf",
@@ -447,7 +447,7 @@
     "deleteFiles": "Auch die Dateien löschen",
     "deleteOrphanConfirm": "Löschen",
     "s": {
-      "enabled": "Queue Cleaner an",
+      "enabled": "Download-Bereinigung an",
       "enabledHelp": "Aus: Wardarr wertet die Warteschlange dieser Instanz nicht aus.",
       "maxStrikes": "Verwarnungen bis zum Entfernen",
       "maxStrikesHelp": "Ein Download mit Problem bekommt eine Verwarnung pro Intervall.",
@@ -491,7 +491,7 @@
     "lastRunWhen": "Letzter Lauf {{when}}",
     "countdown": "Zeit bis zum nächsten Lauf",
     "activity": "Letzte 14 Tage",
-    "activityLabel": "Was der Queue Cleaner pro Tag getan hat",
+    "activityLabel": "Was die Download-Bereinigung pro Tag getan hat",
     "activityNone": "In den letzten 14 Tagen gab es nichts zu tun",
     "activityDryRun": "Entscheidungen im Probelauf zählen mit.",
     "series": {
@@ -502,7 +502,7 @@
     "instances": "Instanzen"
   },
   "hunting": {
-    "title": "Hunting",
+    "title": "Auto-Suche",
     "subtitle": "Sucht fehlende Titel und Upgrades in ruhigem Tempo.",
     "noInstances": "Noch keine Instanz, die suchen kann",
     "noInstancesBody": "Verbinde Sonarr, Radarr oder eine andere *arr-App in den Einstellungen.",
@@ -534,9 +534,9 @@
       "count": "{{list}}: Titel pro Lauf",
       "every": "Lauf alle",
       "apiCalls": "API-Aufrufe pro Stunde",
-      "apiCallsHelp": "Alle Aufrufe von Hunting an diese Instanz zählen.",
+      "apiCallsHelp": "Jeder Aufruf der Auto-Suche an diese Instanz zählt.",
       "pauseQueue": "Pause ab Warteschlangengröße",
-      "pauseQueueHelp": "Hunting wartet, solange die Warteschlange so voll ist.",
+      "pauseQueueHelp": "Die Auto-Suche wartet, solange die Warteschlange so voll ist.",
       "researchAfter": "Titel erneut suchen nach",
       "monitoredOnly": "Nur überwachte Titel",
       "seasonPacks": "Staffelpakete bevorzugen",
@@ -721,7 +721,7 @@
   "indexers": {
     "title": "Indexer",
     "intro": "Wie es deinen Indexern geht und welche Apps von ihnen abhängen.",
-    "reload": "Erneut prüfen",
+    "reload": "Jetzt prüfen",
     "none": "Kein Indexer-Manager verbunden",
     "noneBody": "Füge Prowlarr in den Einstellungen hinzu, um deine Indexer hier zu sehen.",
     "noIndexers": "Keine Indexer eingerichtet",
@@ -870,13 +870,13 @@
     }
   },
   "map": {
-    "title": "Stack-Map",
+    "title": "Dienstekarte",
     "eyebrowServices_one": "{{count}} Dienst",
     "eyebrowServices_other": "{{count}} Dienste",
     "eyebrowLinks_one": "{{count}} Verbindung",
     "eyebrowLinks_other": "{{count}} Verbindungen",
     "intro": "So hängen deine Dienste zusammen, gezeichnet aus dem, was sie voneinander melden.",
-    "reload": "Neu einlesen",
+    "reload": "Jetzt prüfen",
     "readAt": "Verbindungen gelesen {{when}}",
     "views": "Ansichten",
     "viewMap": "Karte",
@@ -985,7 +985,7 @@
     "eyebrow": "Platten deiner Apps",
     "title": "Speicher",
     "intro": "Jede Platte, auf der deine Apps Medien ablegen, einmal gezählt, auch wenn mehrere Apps sie teilen, und wann sie im jetzigen Tempo voll ist.",
-    "range": "Verlauf",
+    "range": "Zeitraum",
     "days_one": "1 Tag",
     "days_other": "{{count}} Tage",
     "refresh": "Jetzt prüfen",
@@ -1076,7 +1076,7 @@
     "title": "Tdarr",
     "intro": "Was deine Transcode-Server gerade tun, wie viel Platz sie gespart haben und welche Dateien einen Blick brauchen.",
     "open": "Tdarr öffnen",
-    "reload": "Erneut prüfen",
+    "reload": "Jetzt prüfen",
     "instances": "Tdarr-Server",
     "none": "Kein Tdarr verbunden",
     "noneBody": "Füge Tdarr in den Einstellungen hinzu, dann siehst du hier Nodes, Worker, Warteschlange und den gesparten Platz.",
@@ -1166,8 +1166,8 @@
   },
   "notFound": {
     "title": "Seite nicht gefunden",
-    "body": "Unter dieser Adresse gibt es nichts.",
-    "next": "Der Link ist vielleicht alt, oder die Seite ist mit einem Update umgezogen.",
-    "home": "Zur Übersicht"
+    "body": "Der Link ist vielleicht alt, oder die Seite ist umgezogen.",
+    "next": "Von Start aus ist alles in Wardarr einen Klick entfernt.",
+    "home": "Zu Start"
   }
 }

@@ -3,28 +3,28 @@
     "instances": "{{instances}}"
   },
   "action": {
-    "recheck": "Recheck",
+    "recheck": "Check now",
     "mute": "Mute",
     "testIndexer": "Test indexer",
     "openInProwlarr": "Open in Prowlarr",
     "openInstance": "Open {{name}}",
     "openSettings": "Open settings",
-    "openQueue": "Go to queue",
+    "openQueue": "Open stuck downloads",
     "openWiki": "Open documentation",
     "reload": "Reload",
     "releaseNotes": "Open release notes",
     "showSteps": "Show steps",
-    "openCleaner": "Open Queue Cleaner",
+    "openCleaner": "Open stuck downloads",
     "reviewImport": "Review import",
     "openAttempts": "Show titles",
     "openNoReleases": "Show titles",
     "reviewOrphans": "Review downloads",
-    "openTrash": "Open TRaSH Guides",
+    "openTrash": "Open profiles",
     "previewSync": "Preview sync",
     "openTrashHistory": "Open history",
     "openStorage": "Open storage",
     "openTdarr": "Open Tdarr view",
-    "openGatekeeper": "Open Gatekeeper",
+    "openGatekeeper": "Open blocked files",
     "openServers": "Open server settings",
     "clearWarnings": "Clear warnings in {{name}}",
     "clearWarningsConfirm": "This empties the whole warnings list of {{name}}, including warnings that belong to other issues. Issues that only came from these warnings close after the next check. Nothing else changes in {{name}}."
@@ -123,7 +123,7 @@
     "title_one": "1 download failed in {{instance}}",
     "title_other": "{{count}} downloads failed in {{instance}}",
     "explanation": "The download client reported these downloads as failed.",
-    "fix": "The Queue Cleaner takes care of this, or you act now"
+    "fix": "Wardarr cleans this up on its own, or you act now"
   },
   "mediaKind": {
     "episode_one": "1 episode",
@@ -174,7 +174,7 @@
     "affected_other": "{{count}} downloads",
     "explanation": "{{instance}} stopped these downloads because their RAR archive is encrypted and no password worked. Releases like this are almost always fakes or bait for malware. The *arr app that sent them marks them as failed, puts the release on its blocklist and searches for another one, as long as \"Redownload Failed\" is on there.",
     "explanationPaused": "{{instance}} paused these downloads because their RAR archive is encrypted and no password worked. Releases like this are almost always fakes or bait for malware. While they sit paused, the *arr app does not notice the failure and does not search for another release.",
-    "fix": "Nothing to do per download. Check in Gatekeeper that \"Search again after a block\" is on for every app. If one indexer keeps sending these, lower its priority.",
+    "fix": "Nothing to do per download. Check under Blocked files that \"Search again after a block\" is on for every app. If one indexer keeps sending these, lower its priority.",
     "fixPaused": "Delete the paused downloads in {{instance}}, or set Config → Switches → \"Action when encrypted RAR is downloaded\" to Abort so the *arr app blocklists them and searches again.",
     "itemAborted": "Aborted",
     "itemPaused": "Paused"
@@ -190,12 +190,12 @@
     "title_one": "1 download in {{instance}} contained a blocked file type",
     "title_other": "{{count}} downloads in {{instance}} contained a blocked file type",
     "explanation": "{{instance}} found a file type from its unwanted list inside these downloads and stopped them. That is the block doing its job.",
-    "fix": "Nothing to do. Gatekeeper lists every case and shows how it affects the indexer score.",
+    "fix": "Nothing to do. Blocked files lists every case and shows how it affects the indexer score.",
     "item": "Blocked file: {{file}}"
   },
   "cleanerPaused": {
-    "title": "Queue Cleaner paused for {{instance}}",
-    "explanation": "Wardarr found a problem that no download can fix by itself. The Queue Cleaner of {{instance}} waits and collects no strikes, so nothing is removed for the wrong reason. It continues by itself once the problem is gone.",
+    "title": "Download cleanup paused for {{instance}}",
+    "explanation": "Wardarr found a problem that no download can fix by itself. Download cleanup for {{instance}} waits and collects no strikes, so nothing is removed for the wrong reason. It continues by itself once the problem is gone.",
     "fix": {
       "diskFull": "Free up space on the disk the downloads or the library are on",
       "pathMissing": "Check that the download path exists and is mounted in both containers",
@@ -217,16 +217,16 @@
     "title_other": "{{count}} titles in {{instance}} get no more searches",
     "affected_one": "1 title",
     "affected_other": "{{count}} titles",
-    "explanation": "The Queue Cleaner removed a bad download for each of these titles {{attempts}} times. To protect your indexers, it no longer searches them and Hunting skips them.",
-    "fix": "Check the quality profile or the release, then reset the attempts in the Queue Cleaner"
+    "explanation": "Wardarr removed a bad download for each of these titles {{attempts}} times. To protect your indexers, it no longer searches them, and auto search skips them too.",
+    "fix": "Check the quality profile or the release, then reset the attempts under Stuck downloads"
   },
   "noReleasesLeft": {
     "title_one": "1 title in {{instance}} has no releases left to try",
     "title_other": "{{count}} titles in {{instance}} have no releases left to try",
     "affected_one": "1 title",
     "affected_other": "{{count}} titles",
-    "explanation": "After each bad download the Queue Cleaner blocklisted the release and tried the next one. The indexers now offer no release for these titles that is not blocklisted or rejected. Hunting keeps searching them in its normal rotation and picks up a new release when one appears.",
-    "fix": "Check the quality profile and the rejected releases in {{instance}}, or use \"Search again\" in the Queue Cleaner"
+    "explanation": "After each bad download Wardarr blocklisted the release and tried the next one. The indexers now offer no release for these titles that is not blocklisted or rejected. Auto search keeps searching them in its normal rotation and picks up a new release when one appears.",
+    "fix": "Check the quality profile and the rejected releases in {{instance}}, or use \"Search again\" under Stuck downloads"
   },
   "orphans": {
     "title_one": "1 download in {{instance}} belongs to no *arr instance",

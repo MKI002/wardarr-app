@@ -4,11 +4,11 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { Link } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCalm } from '../charts';
 import { useReturnFocus } from '../Dialog';
-import { Logo, spring, type Tone } from '../ui';
+import { Logo, spring } from '../ui';
 import {
   NavIcon,
   hubBadge,
@@ -21,16 +21,9 @@ import {
   phoneHubs,
   type NavHub,
 } from './model';
-import { AccountMenu, HomeLink } from './Sidebar';
+import { focusPageTitle } from './HubTabs';
+import { AccountMenu, COUNT_TONE, HomeLink } from './Sidebar';
 import type { NavBadge } from './state';
-
-const COUNT_TONE: Record<Tone, string> = {
-  critical: 'bg-critical text-white',
-  warning: 'bg-warning-mark text-black',
-  info: 'bg-info text-white',
-  ok: 'bg-ok text-white',
-  neutral: 'bg-surface-2 text-text',
-};
 
 const ITEM =
   'flex min-w-16 flex-col items-center gap-0.5 px-2 pt-1.5 pb-1.5 text-[11px] font-medium [-webkit-tap-highlight-color:transparent]';
@@ -93,7 +86,12 @@ export function BottomBar({
   const [menu, setMenu] = useState(false);
   const hubs = hubsFor(tabs);
   const { primary, rest } = phoneHubs(hubs, tabs.includes('settings'));
-  const elsewhere = rest && !primary.some((h) => isHubActive(h, pathname));
+  // Menu is marked only when one of its places is open (not on an unknown address).
+  const elsewhere =
+    rest &&
+    [...hubs.filter((h) => !primary.includes(h)), { id: 'settings', tabs: ['settings'] }].some((h) =>
+      isHubActive(h, pathname),
+    );
   const restBadge = rest
     ? hubs
         .filter((h) => !primary.includes(h))
@@ -175,7 +173,14 @@ function MenuSheet({
   badges: Record<string, NavBadge | undefined>;
 }) {
   const { t } = useTranslation();
+  // A link closes the sheet and hands focus to the new page's title, as the
+  // search does; closing without a jump returns focus to Menu.
+  const jumped = useRef(false);
   const close = () => onOpenChange(false);
+  const jump = () => {
+    jumped.current = true;
+    close();
+  };
   const returnFocus = useReturnFocus(open);
   const calm = useCalm();
   return (
@@ -196,7 +201,13 @@ function MenuSheet({
               asChild
               forceMount
               aria-describedby={undefined}
-              onCloseAutoFocus={returnFocus}
+              onCloseAutoFocus={(e) => {
+                if (jumped.current) {
+                  jumped.current = false;
+                  e.preventDefault();
+                  focusPageTitle();
+                } else returnFocus(e);
+              }}
             >
               <motion.div
                 className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-2xl border border-border bg-surface px-3 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-2xl lg:hidden"
@@ -246,7 +257,7 @@ function MenuSheet({
                         <li key={hub.id} className="flex flex-col">
                           <Link
                             to={hubPath(hub)}
-                            onClick={close}
+                            onClick={jump}
                             aria-current={active && hub.tabs.length < 2 ? 'page' : undefined}
                             className={`flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium [-webkit-tap-highlight-color:transparent] ${active ? 'bg-surface-2 text-text' : 'text-text'}`}
                           >
@@ -267,9 +278,9 @@ function MenuSheet({
                                   <li key={id}>
                                     <Link
                                       to={pathOf(id)}
-                                      onClick={close}
+                                      onClick={jump}
                                       aria-current={here ? 'page' : undefined}
-                                      className={`flex h-9 items-center rounded-md px-2 text-[13px] [-webkit-tap-highlight-color:transparent] ${here ? 'font-medium text-accent' : 'text-muted'}`}
+                                      className={`flex h-11 items-center rounded-md px-2.5 text-sm [-webkit-tap-highlight-color:transparent] ${here ? 'font-medium text-accent' : 'text-muted'}`}
                                     >
                                       {t(`ui.tabs.${id}`)}
                                     </Link>

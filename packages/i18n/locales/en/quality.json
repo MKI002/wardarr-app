@@ -3,7 +3,7 @@
   "eyebrowEmpty": "Media · Sonarr and Radarr",
   "title": "Quality score",
   "intro": "How close every file comes to the best release your quality profiles allow, and what is missing on the way.",
-  "rescan": "Check again",
+  "rescan": "Check now",
   "all": "All",
   "instances": "Sonarr and Radarr",
   "checkedAt": "Checked {{when}}",

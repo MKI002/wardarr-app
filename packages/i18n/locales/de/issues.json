@@ -3,28 +3,28 @@
     "instances": "{{instances}}"
   },
   "action": {
-    "recheck": "Erneut prüfen",
+    "recheck": "Jetzt prüfen",
     "mute": "Stummschalten",
     "testIndexer": "Indexer testen",
     "openInProwlarr": "In Prowlarr öffnen",
     "openInstance": "{{name}} öffnen",
     "openSettings": "Einstellungen öffnen",
-    "openQueue": "Zur Warteschlange",
+    "openQueue": "Hängende Downloads öffnen",
     "openWiki": "Dokumentation öffnen",
     "reload": "Neu laden",
     "releaseNotes": "Versionshinweise öffnen",
     "showSteps": "Schritte zeigen",
-    "openCleaner": "Queue Cleaner öffnen",
+    "openCleaner": "Hängende Downloads öffnen",
     "reviewImport": "Import prüfen",
     "openAttempts": "Titel zeigen",
     "openNoReleases": "Titel zeigen",
     "reviewOrphans": "Downloads prüfen",
-    "openTrash": "TRaSH Guides öffnen",
+    "openTrash": "Profile öffnen",
     "previewSync": "Vorschau ansehen",
     "openTrashHistory": "Verlauf öffnen",
     "openStorage": "Speicher öffnen",
     "openTdarr": "Tdarr-Ansicht öffnen",
-    "openGatekeeper": "Torwache öffnen",
+    "openGatekeeper": "Gesperrte Dateien öffnen",
     "openServers": "Server-Einstellungen öffnen",
     "clearWarnings": "Warnungen in {{name}} leeren",
     "clearWarningsConfirm": "Das leert die ganze Warnungsliste von {{name}}, auch Warnungen, die zu anderen Meldungen gehören. Meldungen, die nur aus diesen Warnungen kamen, schließen sich nach der nächsten Prüfung. Sonst ändert sich nichts in {{name}}."
@@ -123,7 +123,7 @@
     "title_one": "1 Download in {{instance}} fehlgeschlagen",
     "title_other": "{{count}} Downloads in {{instance}} fehlgeschlagen",
     "explanation": "Der Download-Client hat diese Downloads als fehlgeschlagen gemeldet.",
-    "fix": "Der Queue Cleaner kümmert sich darum, oder du handelst jetzt"
+    "fix": "Wardarr räumt das von selbst auf, oder du handelst jetzt"
   },
   "mediaKind": {
     "episode_one": "1 Folge",
@@ -174,7 +174,7 @@
     "affected_other": "{{count}} Downloads",
     "explanation": "{{instance}} hat diese Downloads gestoppt, weil ihr RAR-Archiv verschlüsselt ist und kein Passwort gepasst hat. Solche Releases sind fast immer Fakes oder Köder für Schadsoftware. Die *arr-App, die sie geschickt hat, markiert sie als fehlgeschlagen, setzt das Release auf ihre Blocklist und sucht ein anderes, solange dort „Redownload Failed“ an ist.",
     "explanationPaused": "{{instance}} hat diese Downloads pausiert, weil ihr RAR-Archiv verschlüsselt ist und kein Passwort gepasst hat. Solche Releases sind fast immer Fakes oder Köder für Schadsoftware. Solange sie pausiert sind, bemerkt die *arr-App den Fehlschlag nicht und sucht kein anderes Release.",
-    "fix": "Pro Download ist nichts zu tun. Prüfe in der Torwache, ob „Nach einer Sperre neu suchen“ für jede App an ist. Schickt ein Indexer solche Releases immer wieder, senke seine Priorität.",
+    "fix": "Pro Download ist nichts zu tun. Prüfe unter Gesperrte Dateien, ob „Nach einer Sperre neu suchen“ für jede App an ist. Schickt ein Indexer solche Releases immer wieder, senke seine Priorität.",
     "fixPaused": "Lösche die pausierten Downloads in {{instance}}, oder stelle unter Config → Switches „Action when encrypted RAR is downloaded“ auf Abort, damit die *arr-App sie sperrt und neu sucht.",
     "itemAborted": "Abgebrochen",
     "itemPaused": "Pausiert"
@@ -190,12 +190,12 @@
     "title_one": "1 Download in {{instance}} enthielt einen gesperrten Dateityp",
     "title_other": "{{count}} Downloads in {{instance}} enthielten einen gesperrten Dateityp",
     "explanation": "{{instance}} hat in diesen Downloads einen Dateityp von seiner Sperrliste gefunden und sie gestoppt. Die Sperre hat also gewirkt.",
-    "fix": "Nichts zu tun. Die Torwache listet jeden Fall und zeigt, wie er die Wertung des Indexers beeinflusst.",
+    "fix": "Nichts zu tun. Die Seite Gesperrte Dateien listet jeden Fall und zeigt, wie er die Wertung des Indexers beeinflusst.",
     "item": "Gesperrte Datei: {{file}}"
   },
   "cleanerPaused": {
-    "title": "Queue Cleaner für {{instance}} pausiert",
-    "explanation": "Wardarr hat ein Problem gefunden, das kein Download von selbst lösen kann. Der Queue Cleaner von {{instance}} wartet und verteilt keine Verwarnungen, damit nichts aus dem falschen Grund entfernt wird. Er macht von selbst weiter, sobald das Problem behoben ist.",
+    "title": "Download-Bereinigung für {{instance}} pausiert",
+    "explanation": "Wardarr hat ein Problem gefunden, das kein Download von selbst lösen kann. Die Download-Bereinigung für {{instance}} wartet und verteilt keine Verwarnungen, damit nichts aus dem falschen Grund entfernt wird. Sie macht von selbst weiter, sobald das Problem behoben ist.",
     "fix": {
       "diskFull": "Schaffe Platz auf dem Laufwerk der Downloads oder der Bibliothek",
       "pathMissing": "Prüfe, ob der Download-Pfad existiert und in beiden Containern eingebunden ist",
@@ -217,16 +217,16 @@
     "title_other": "{{count}} Titel in {{instance}} werden nicht mehr gesucht",
     "affected_one": "1 Titel",
     "affected_other": "{{count}} Titel",
-    "explanation": "Der Queue Cleaner hat für jeden dieser Titel {{attempts}}-mal einen schlechten Download entfernt. Um deine Indexer zu schonen, sucht er sie nicht mehr, und Hunting überspringt sie.",
-    "fix": "Prüfe das Qualitätsprofil oder das Release, und setze dann die Versuche im Queue Cleaner zurück"
+    "explanation": "Wardarr hat für jeden dieser Titel {{attempts}}-mal einen schlechten Download entfernt. Um deine Indexer zu schonen, sucht es sie nicht mehr, und die Auto-Suche überspringt sie auch.",
+    "fix": "Prüfe das Qualitätsprofil oder das Release, und setze dann die Versuche unter Hängende Downloads zurück"
   },
   "noReleasesLeft": {
     "title_one": "1 Titel in {{instance}} hat keine Releases mehr zum Ausprobieren",
     "title_other": "{{count}} Titel in {{instance}} haben keine Releases mehr zum Ausprobieren",
     "affected_one": "1 Titel",
     "affected_other": "{{count}} Titel",
-    "explanation": "Nach jedem schlechten Download hat der Queue Cleaner das Release gesperrt und das nächste ausprobiert. Die Indexer bieten für diese Titel kein Release mehr an, das nicht gesperrt oder abgelehnt ist. Hunting sucht sie in seiner normalen Runde weiter und nimmt ein neues Release, sobald eines erscheint.",
-    "fix": "Prüfe das Qualitätsprofil und die abgelehnten Releases in {{instance}}, oder nutze „Neu suchen“ im Queue Cleaner"
+    "explanation": "Nach jedem schlechten Download hat Wardarr das Release gesperrt und das nächste ausprobiert. Die Indexer bieten für diese Titel kein Release mehr an, das nicht gesperrt oder abgelehnt ist. Die Auto-Suche sucht sie in ihrer normalen Runde weiter und nimmt ein neues Release, sobald eines erscheint.",
+    "fix": "Prüfe das Qualitätsprofil und die abgelehnten Releases in {{instance}}, oder nutze „Neu suchen“ unter Hängende Downloads"
   },
   "orphans": {
     "title_one": "1 Download in {{instance}} gehört zu keiner *arr-Instanz",

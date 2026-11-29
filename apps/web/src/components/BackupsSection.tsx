@@ -563,7 +563,7 @@ function BackupRow({
             <DropdownMenu.Content
               align="end"
               sideOffset={4}
-              className="z-50 min-w-56 rounded-xl border border-border bg-surface p-1 shadow-lg"
+              className="menu-pop z-50 min-w-56 rounded-xl border border-border bg-surface p-1 shadow-lg"
             >
               {restorable ? <MenuItem onSelect={onRestore}>{t('backups.list.restore')}</MenuItem> : null}
               <MenuItem

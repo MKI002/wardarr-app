@@ -1,10 +1,10 @@
 {
-  "title": "Indexer-Analyse",
+  "title": "Indexer vergleichen",
   "intro": "Woher jede App ihre Indexer bekommt und wie sich jeder Indexer über die Zeit schlägt.",
   "eyebrow": "Indexer · {{range}}",
   "since": "Daten seit {{date}}",
   "collecting": "Sammelt",
-  "refresh": "Jetzt aktualisieren",
+  "refresh": "Jetzt prüfen",
   "range": {
     "label": "Zeitraum",
     "24h": "24 Std.",
@@ -155,7 +155,7 @@
     "uptime": "Verfügbar",
     "imports": "Importiert",
     "noData": "–",
-    "scoreHelp": "Wertung 0–100 aus erfolgreichen Suchen (35 %), Antwortzeit (20 %), Verfügbarkeit (25 %) und importierten Grabs (20 %). Sobald die Torwache an ist, zählen auch blockierte Downloads (15 %). Fehlende Teile werden ausgelassen.",
+    "scoreHelp": "Wertung 0–100 aus erfolgreichen Suchen (35 %), Antwortzeit (20 %), Verfügbarkeit (25 %) und importierten Grabs (20 %). Sobald die Dateisperre an ist, zählen auch gesperrte Dateien (15 %). Fehlende Teile werden ausgelassen.",
     "details": "Details zu {{name}}",
     "protocol": {
       "usenet": "Usenet",
@@ -207,7 +207,7 @@
   "errors": {
     "collect": "Einige Daten konnten nicht gelesen werden: {{list}}"
   },
-  "fromIndexers": "Analyse und Verlauf",
+  "fromIndexers": "Vergleich",
   "sourcesPending": "Wardarr liest, welche App welchen Indexer bekommt …",
   "priorities": {
     "title": "Prioritäten-Wächter",

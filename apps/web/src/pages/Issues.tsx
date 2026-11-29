@@ -109,7 +109,7 @@ function MuteMenu({ onMute, busy }: { onMute: (minutes?: number) => void; busy: 
         <DropdownMenu.Content
           align="end"
           sideOffset={4}
-          className="z-50 min-w-44 rounded-xl border border-border bg-surface p-1 shadow-lg"
+          className="menu-pop z-50 min-w-44 rounded-xl border border-border bg-surface p-1 shadow-lg"
         >
           {MUTE_OPTIONS.map((o) => (
             <DropdownMenu.Item
@@ -320,7 +320,7 @@ function IssueCard({ issue, focused }: { issue: IssueView; focused: boolean }) {
       <button
         type="button"
         data-issue-toggle
-        className="flex w-full items-start gap-3 py-4 pr-4 pl-5 text-left"
+        className="flex w-full items-start gap-3 rounded-[inherit] py-4 pr-4 pl-5 text-left focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-controls={bodyId}

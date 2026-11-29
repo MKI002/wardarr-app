@@ -7,6 +7,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionMenu } from '../components/ActionMenu';
 import { PageHeader } from '../components/dash';
+import { placeTab } from '../components/nav/HubTabs';
 import { ConfirmDialog, Dialog } from '../components/Dialog';
 import {
   CATEGORY_ORDER,
@@ -94,7 +95,7 @@ function InstancesSection({ editId }: { editId?: string }) {
       ) : null}
       {categories.map(({ cat, groups }) => (
         <section key={cat} className="flex flex-col gap-3">
-          <h2 className="text-sm font-semibold">{t(`adapters.category.${cat}`)}</h2>
+          <h2 className="text-lg font-semibold tracking-tight">{t(`adapters.category.${cat}`)}</h2>
           <div className="grid gap-3 md:grid-cols-2">
             {groups.map((g) => {
               const adapter = adapterOf(g.adapter);
@@ -499,28 +500,21 @@ export function SettingsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader title={t('ui.settings.title')} />
       {sections.length > 1 ? (
-        <nav
-          aria-label={t('ui.settings.title')}
-          className="flex gap-1 overflow-x-auto border-b border-border"
-        >
-          {sections.map((s) => (
-            <Link
-              key={s}
-              to="/settings"
-              search={{ section: s }}
-              aria-current={active === s ? 'page' : undefined}
-              className={`relative px-3 py-2 text-sm font-medium whitespace-nowrap ${active === s ? 'text-text' : 'text-muted hover:text-text'}`}
-            >
-              {labels[s]}
-              {active === s ? (
-                <motion.span
-                  layoutId="settings-tab"
-                  className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-accent"
-                  transition={spring}
-                />
-              ) : null}
-            </Link>
-          ))}
+        <nav aria-label={t('ui.settings.title')} className="-mx-1 overflow-x-auto px-1">
+          <ul className="flex w-max min-w-full gap-1 border-b border-border">
+            {sections.map((s) => (
+              <li key={s}>
+                <Link
+                  to="/settings"
+                  search={{ section: s }}
+                  aria-current={active === s ? 'page' : undefined}
+                  className={placeTab(active === s)}
+                >
+                  {labels[s]}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </nav>
       ) : null}
       <ViewTransition view={active}>{content[active]}</ViewTransition>
