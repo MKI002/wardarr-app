@@ -12,7 +12,11 @@ import {
   forwardRef,
   useEffect,
   useId,
+  useLayoutEffect,
+  useRef,
   useState,
+  type CSSProperties,
+  type RefObject,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type KeyboardEvent,
@@ -22,6 +26,48 @@ import {
 import { useTranslation } from 'react-i18next';
 
 export const spring = { type: 'spring', stiffness: 420, damping: 32, mass: 0.8 } as const;
+
+/**
+ * For a row that may be wider than the screen: fades the edge that has more
+ * to scroll to, and keeps the current item (`selector`) in view when `key`
+ * changes.
+ */
+export function useEdgeFade<T extends HTMLElement>(
+  key: unknown,
+  selector: string,
+): [RefObject<T | null>, CSSProperties | undefined] {
+  const ref = useRef<T>(null);
+  const [edge, setEdge] = useState({ start: false, end: false });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () =>
+      setEdge({
+        start: el.scrollLeft > 1,
+        end: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
+      });
+    const current = el.querySelector<HTMLElement>(selector);
+    if (current && el.scrollWidth > el.clientWidth) {
+      const box = current.getBoundingClientRect();
+      const frame = el.getBoundingClientRect();
+      if (box.left < frame.left + 24) el.scrollLeft -= frame.left + 24 - box.left;
+      else if (box.right > frame.right - 24) el.scrollLeft += box.right - (frame.right - 24);
+    }
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener('scroll', update);
+      observer.disconnect();
+    };
+  }, [key, selector]);
+  const mask =
+    edge.start || edge.end
+      ? `linear-gradient(to right, ${edge.start ? 'transparent, black 32px' : 'black'}, ${edge.end ? 'black calc(100% - 32px), transparent' : 'black'})`
+      : undefined;
+  return [ref, mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined];
+}
 
 /**
  * Swaps one view for another, e.g. a page, a tab or a settings section: the new
@@ -375,10 +421,15 @@ export function Choice<T extends string>({
     setPicked(null);
   }
   const shown = picked ?? value;
+  const [track, fade] = useEdgeFade<HTMLDivElement>(shown, 'label:has(input:checked)');
   return (
-    <fieldset className="flex flex-col gap-2">
+    <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className={hideLabel ? 'sr-only' : 'mb-2 text-sm font-medium'}>{label}</legend>
-      <div className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1">
+      <div
+        ref={track}
+        style={fade}
+        className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
         {options.map(([id, text]) => {
           const active = shown === id;
           return (

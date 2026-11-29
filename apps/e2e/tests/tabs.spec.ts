@@ -291,6 +291,7 @@ test('the command palette jumps to pages, settings and services', async () => {
   // "/" opens it too; a German synonym finds the notifications settings.
   await page.locator('body').press('/');
   await input.fill('benachrichtigungen');
+  await expect(page.getByRole('option').first()).toContainText('Notifications');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/section=notifications/);
 
