@@ -20,6 +20,7 @@ import { TrashPage, type TrashTab } from './pages/Trash';
 import { StackMapPage } from './pages/StackMap';
 import { TdarrPage } from './pages/Tdarr';
 import { NotFoundPage } from './pages/NotFound';
+import { AuthDone } from './pages/Login';
 
 const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: Root });
 
@@ -29,9 +30,11 @@ const issuesRoute = createRoute({
   path: '/issues',
   validateSearch: (
     s: Record<string, unknown>,
-  ): { view?: 'open' | 'notes' | 'muted' | 'resolved'; focus?: string } => ({
+  ): { view?: 'open' | 'notes' | 'muted' | 'resolved'; focus?: string; instance?: string } => ({
     view: s.view === 'notes' || s.view === 'muted' || s.view === 'resolved' ? s.view : undefined,
     focus: typeof s.focus === 'string' ? s.focus : undefined,
+    // Only the issues of one connection (from its page in Settings).
+    instance: typeof s.instance === 'string' && s.instance ? s.instance : undefined,
   }),
   component: IssuesPage,
 });
@@ -204,7 +207,27 @@ const settingsInstanceRoute = createRoute({
   component: SettingsPage,
 });
 
+/**
+ * Sign-in and setup are shown at any address while they are needed. Their own
+ * addresses lead on once they are done: to `?redirect=` or Home.
+ */
+const authSearch = (s: Record<string, unknown>): { redirect?: string } => ({ redirect: str(s.redirect) });
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/login',
+  validateSearch: authSearch,
+  component: AuthDone,
+});
+const setupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/setup',
+  validateSearch: authSearch,
+  component: AuthDone,
+});
+
 const routeTree = rootRoute.addChildren([
+  loginRoute,
+  setupRoute,
   overviewRoute,
   issuesRoute,
   cleanerRoute,

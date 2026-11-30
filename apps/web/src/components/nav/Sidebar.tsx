@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
 import { useSession } from '../../lib/session';
+import { PasswordDialog } from '../PasswordDialog';
 import { Guardian } from '../ui';
 import { COUNT_TONE } from './tone';
 
@@ -215,51 +216,63 @@ export function AccountMenu({ rail = false, side = 'top' }: { rail?: boolean; si
   const { t } = useTranslation();
   const { me, logout } = useAccount();
   const name = me.displayName ?? me.username;
+  const [changing, setChanging] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger
-        className={`group relative flex items-center gap-3 rounded-lg text-left text-sm outline-none hover:bg-surface-2/60 focus-visible:ring-2 focus-visible:ring-accent ${rail ? 'size-10 justify-center' : side === 'top' ? 'h-11 w-full px-2' : 'size-11 justify-center'}`}
-        aria-label={t('ui.nav.account')}
-      >
-        {rail ? <RailTip>{`${name} · ${t('ui.nav.account')}`}</RailTip> : null}
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-sm font-semibold uppercase">
-          {name.slice(0, 1)}
-        </span>
-        {!rail && side === 'top' ? (
-          <span className="min-w-0 flex-1">
-            <span className="block truncate font-medium">{name}</span>
-            <span className="block text-xs text-muted">
-              {me.role === 'admin' ? t('ui.settings.roleAdmin') : t('ui.settings.roleUser')}
-            </span>
-          </span>
-        ) : null}
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          side={side}
-          align={side === 'top' ? 'start' : 'end'}
-          sideOffset={6}
-          className="menu-pop z-50 min-w-48 rounded-xl border border-border bg-surface p-1 shadow-lg"
+    <>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger
+          ref={trigger}
+          className={`group relative flex items-center gap-3 rounded-lg text-left text-sm outline-none hover:bg-surface-2/60 focus-visible:ring-2 focus-visible:ring-accent ${rail ? 'size-10 justify-center' : side === 'top' ? 'h-11 w-full px-2' : 'size-11 justify-center'}`}
+          aria-label={t('ui.nav.account')}
         >
-          <div className="px-3 py-2 text-xs text-muted">{name}</div>
-          <DropdownMenu.Item asChild>
-            <Link
-              to="/settings"
-              search={{ section: 'appearance' }}
-              className="flex items-center rounded-lg px-3 py-2 text-sm outline-none pointer-coarse:min-h-11 data-[highlighted]:bg-surface-2"
-            >
-              {t('ui.settings.appearance')}
-            </Link>
-          </DropdownMenu.Item>
-          <DropdownMenu.Item
-            onSelect={() => void logout()}
-            className="flex cursor-pointer items-center rounded-lg px-3 py-2 text-sm pointer-coarse:min-h-11 outline-none data-[highlighted]:bg-surface-2"
+          {rail ? <RailTip>{`${name} · ${t('ui.nav.account')}`}</RailTip> : null}
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-sm font-semibold uppercase">
+            {name.slice(0, 1)}
+          </span>
+          {!rail && side === 'top' ? (
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{name}</span>
+              <span className="block text-xs text-muted">
+                {me.role === 'admin' ? t('ui.settings.roleAdmin') : t('ui.settings.roleUser')}
+              </span>
+            </span>
+          ) : null}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content
+            side={side}
+            align={side === 'top' ? 'start' : 'end'}
+            sideOffset={6}
+            className="menu-pop z-50 min-w-48 rounded-xl border border-border bg-surface p-1 shadow-lg"
           >
-            {t('ui.nav.logout')}
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+            <div className="px-3 py-2 text-xs text-muted">{name}</div>
+            <DropdownMenu.Item asChild>
+              <Link
+                to="/settings"
+                search={{ section: 'appearance' }}
+                className="flex items-center rounded-lg px-3 py-2 text-sm outline-none pointer-coarse:min-h-11 data-[highlighted]:bg-surface-2"
+              >
+                {t('ui.settings.appearance')}
+              </Link>
+            </DropdownMenu.Item>
+            <DropdownMenu.Item
+              onSelect={() => setChanging(true)}
+              className="flex cursor-pointer items-center rounded-lg px-3 py-2 text-sm pointer-coarse:min-h-11 outline-none data-[highlighted]:bg-surface-2"
+            >
+              {t('ui.settings.passwordLink')}
+            </DropdownMenu.Item>
+            <DropdownMenu.Item
+              onSelect={() => void logout()}
+              className="flex cursor-pointer items-center rounded-lg px-3 py-2 text-sm pointer-coarse:min-h-11 outline-none data-[highlighted]:bg-surface-2"
+            >
+              {t('ui.nav.logout')}
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+      <PasswordDialog open={changing} onOpenChange={setChanging} returnFocusTo={() => trigger.current} />
+    </>
   );
 }
 

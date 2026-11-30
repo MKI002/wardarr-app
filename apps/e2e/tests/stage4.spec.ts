@@ -25,9 +25,11 @@ test('an admin adds a webhook and its test message arrives signed', async ({ pag
   await page.getByLabel('Name').fill('Example hook');
   await page.getByLabel('Address').fill(`${MOCK}/hook/example`);
   await page.getByLabel(/Signing secret/).fill('example-signing-secret');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Add notification' }).click();
 
-  await expect(page.getByText('Example hook')).toBeVisible();
+  // The toast names the channel too: the list is where it must show.
+  const channels = page.getByRole('list', { name: 'Notification channels' });
+  await expect(channels.getByText('Example hook')).toBeVisible();
   await page.getByRole('button', { name: 'Send test' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Test sent' })).toBeVisible();
 
@@ -51,12 +53,13 @@ test('an e-mail channel sends its test through SMTP', async ({ page }) => {
   await page.getByLabel('Name', { exact: true }).fill('Example mail');
   await page.getByLabel('SMTP server').fill('127.0.0.1');
   await page.getByLabel('Port', { exact: true }).fill('19025');
-  await page.getByLabel('Encryption').selectOption('none');
+  await page.getByRole('button', { name: /^Encryption/ }).click();
+  await page.getByRole('menuitemradio', { name: /^None/ }).click();
   await page.getByLabel(/^User name/).fill('wardarr');
   await page.getByLabel('Sender address').fill('wardarr@example.test');
   await page.getByLabel('Recipients').fill('one@example.test, two@example.test');
   await page.getByLabel(/^Password/).fill('example-mail-password');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Add notification' }).click();
 
   const card = page.getByRole('listitem').filter({ hasText: 'Example mail' });
   await expect(card).toContainText('E-mail');

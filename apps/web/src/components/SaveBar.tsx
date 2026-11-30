@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useCalm } from './charts';
 import { Button, InlineError, spring } from './ui';
@@ -45,6 +46,9 @@ export function showInvalid(scope: HTMLElement | null | undefined) {
   });
 }
 
+const noSubscribe = () => () => {};
+const findDock = () => document.getElementById('page-bottom');
+
 /**
  * The one way settings are saved: a bar that appears with the first change,
  * stays in view above the phone's bottom bar, and holds Discard, Save and a
@@ -53,6 +57,7 @@ export function showInvalid(scope: HTMLElement | null | undefined) {
 export function SaveBar({
   open,
   label,
+  labelOnPhone,
   saveLabel,
   onSave,
   onDiscard,
@@ -63,6 +68,8 @@ export function SaveBar({
 }: {
   open: boolean;
   label: string;
+  /** A shorter word for a phone, where the bar keeps to one line. */
+  labelOnPhone?: string;
   saveLabel?: string;
   onSave: () => void;
   /** Left out where there is nothing saved to go back to. */
@@ -77,27 +84,37 @@ export function SaveBar({
   const { t } = useTranslation();
   const calm = useCalm();
   const bar = useRef<HTMLDivElement>(null);
+  // The bar docks at the page's bottom (see Layout), never inside a card. The
+  // dock is drawn with the page, so it is looked up again once that is on screen.
+  const dock = useSyncExternalStore(noSubscribe, findDock, () => null);
   // The bar floats over the page: the field being typed in (one marked red
-  // above all) is scrolled up so the bar never covers it.
+  // above all), and any field the focus moves to while it shows, scrolls up
+  // so the bar never covers it.
   useLayoutEffect(() => {
     if (!open) return;
-    const id = requestAnimationFrame(() => {
-      const field = document.activeElement;
+    const clear = (field: Element | null) => {
       const box = bar.current?.getBoundingClientRect();
       if (!(field instanceof HTMLElement) || !box || field.closest('[data-save-bar]')) return;
       if (scope?.current && !scope.current.contains(field)) return;
       const r = field.getBoundingClientRect();
       if (r.bottom > box.top - 12 && r.top < box.bottom) window.scrollBy({ top: r.bottom - box.top + 24 });
-    });
-    return () => cancelAnimationFrame(id);
+    };
+    const id = requestAnimationFrame(() => clear(document.activeElement));
+    const onFocus = (e: FocusEvent) => requestAnimationFrame(() => clear(e.target as Element));
+    document.addEventListener('focusin', onFocus);
+    return () => {
+      cancelAnimationFrame(id);
+      document.removeEventListener('focusin', onFocus);
+    };
   }, [open, blocked, scope]);
-  return (
+  const content = (
     <AnimatePresence initial={false}>
       {open ? (
         <motion.div
           ref={bar}
           data-save-bar
-          className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 flex flex-col gap-3 rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 shadow-lg lg:bottom-4"
+          // A docked strip across the content column: opaque, a rule on top, no box on a box.
+          className={`flex flex-col gap-2 border-t border-border bg-surface px-4 py-2.5 shadow-lg sm:py-3 lg:px-8 ${dock ? '' : 'sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 lg:bottom-0'}`}
           initial={calm ? false : { y: 12, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={
@@ -109,14 +126,22 @@ export function SaveBar({
           role="region"
           aria-label={label}
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* One line, also on a phone: the words take what the buttons leave. */}
+          <div className="flex items-center justify-between gap-3">
             <span
-              className={`text-sm ${blocked ? 'text-critical' : ''}`}
+              className={`min-w-0 text-sm leading-snug ${blocked ? 'text-critical' : ''}`}
               role={blocked ? 'status' : undefined}
             >
-              {blocked ?? label}
+              {blocked ?? (
+                <>
+                  <span className="whitespace-nowrap sm:hidden">
+                    {labelOnPhone ?? t('ui.common.unsavedShort')}
+                  </span>
+                  <span className="hidden sm:inline">{label}</span>
+                </>
+              )}
             </span>
-            <div className="flex gap-2">
+            <div className="flex shrink-0 gap-1 sm:gap-2">
               {onDiscard ? (
                 <Button variant="ghost" onClick={onDiscard}>
                   {t('ui.common.discard')}
@@ -138,4 +163,5 @@ export function SaveBar({
       ) : null}
     </AnimatePresence>
   );
+  return dock ? createPortal(content, dock) : content;
 }

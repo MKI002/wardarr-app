@@ -7,11 +7,11 @@
     "rpcPath": "RPC path"
   },
   "help": {
-    "apiKeyArr": "Found under Settings → General → Security.",
-    "apiKeySeerr": "Found under Settings → General.",
-    "apiKeySabnzbd": "Found under Config → General → Security.",
-    "apiKeyJellyfin": "Create one under Dashboard → API Keys.",
-    "apiKeyEmby": "Create one under Settings → Advanced → API Keys.",
+    "apiKeyArr": "In {{product}} under Settings → General → Security.",
+    "apiKeySeerr": "In {{product}} under Settings → General.",
+    "apiKeySabnzbd": "In {{product}} under Config → General → Security.",
+    "apiKeyJellyfin": "Create one in {{product}} under Dashboard → API Keys.",
+    "apiKeyEmby": "Create one in {{product}} under Settings → Advanced → API Keys.",
     "plexToken": "Your X-Plex-Token. The Plex support article \"Finding an authentication token\" explains how to find it.",
     "apiKeyTdarr": "Tdarr 3 turns sign-in on for new installs, so a key is usually needed there; Tdarr 2 needs one only with authentication on. Create one under Tools → API Keys."
   },
@@ -24,6 +24,33 @@
     "transcoder": "Transcoding"
   },
   "lifecycle": {
-    "upstreamDiscontinued": "No longer developed upstream"
+    "upstreamDiscontinued": "No longer developed upstream",
+    "short": "discontinued"
+  },
+  "missing": {
+    "apiKey": "Enter the API key.",
+    "username": "Enter the user name.",
+    "password": "Enter the password.",
+    "token": "Enter the Plex token.",
+    "rpcPath": "Enter the RPC path."
+  },
+  "job": {
+    "sonarr": "TV shows",
+    "radarr": "Movies",
+    "lidarr": "Music",
+    "whisparr": "Adult films",
+    "bazarr": "Subtitles",
+    "readarr": "Books",
+    "prowlarr": "Indexer manager",
+    "sabnzbd": "Usenet",
+    "nzbget": "Usenet",
+    "qbittorrent": "Torrents",
+    "transmission": "Torrents",
+    "deluge": "Torrents",
+    "seerr": "Requests from everyone",
+    "tdarr": "Converts files",
+    "jellyfin": "Streams your library",
+    "plex": "Streams your library",
+    "emby": "Streams your library"
   }
 }

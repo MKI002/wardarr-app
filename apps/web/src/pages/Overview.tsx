@@ -22,7 +22,7 @@ import {
 import { api, type Overview } from '../lib/api';
 import { formatDuration, formatSpeed } from '../lib/format';
 import { tm } from '../lib/i18n';
-import { STATUS_TONE } from '../lib/instances';
+import { serviceTone } from '../lib/instances';
 import { parseRelease } from '../lib/release';
 import { formatBytes } from '@wardarr/i18n';
 import { loadError } from '../lib/errors';
@@ -243,17 +243,6 @@ function StorageFact({ storage }: { storage: NonNullable<Data['storage']> }) {
       />
     </Link>
   );
-}
-
-/**
- * A service's dot: down or off as it reports, otherwise the tone of its open
- * issues, the same as the map and the Issues list. Its own health messages
- * are issues (or notes) there, so a note alone keeps it green.
- */
-function serviceTone(i: Data['instances'][number]): Tone {
-  const own = STATUS_TONE[i.status];
-  if (own === 'critical' || own === 'neutral') return own;
-  return i.problem ?? 'ok';
 }
 
 function ServicesCard({ data }: { data: Data }) {

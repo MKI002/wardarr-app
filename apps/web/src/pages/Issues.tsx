@@ -66,7 +66,7 @@ export function useIssues() {
 }
 
 /** "To do" holds what needs the person (the count on the sidebar); notes wait apart. */
-function viewOf(i: IssueView): View {
+export function viewOf(i: IssueView): View {
   if (i.status === 'resolved') return 'resolved';
   if (i.muted) return 'muted';
   return i.group.severity === 'info' ? 'notes' : 'open';
@@ -607,25 +607,32 @@ function IssueList({ issues, focus }: { issues: IssueView[]; focus?: string }) {
 
 const SEVERITY_RANK: Record<string, number> = { critical: 0, warning: 1, info: 2 };
 
+/** The order of the lists: worst first, then by cause. */
+export const byRank = (a: IssueView, b: IssueView) =>
+  (SEVERITY_RANK[a.group.severity] ?? 3) - (SEVERITY_RANK[b.group.severity] ?? 3) ||
+  a.fingerprint.localeCompare(b.fingerprint);
+
 export function IssuesPage() {
   const { t } = useTranslation();
   const search = useSearch({ from: '/issues' });
   const navigate = useNavigate({ from: '/issues' });
   const issues = useIssues();
-  const all = issues.data ?? [];
+  const every = issues.data ?? [];
+  // Opened for one connection: only the issues that name it.
+  const all = search.instance
+    ? every.filter((i) => i.group.instances.some((ref) => ref.id === search.instance))
+    : every;
+  const onlyName = search.instance
+    ? every.flatMap((i) => i.group.instances).find((ref) => ref.id === search.instance)?.name
+    : undefined;
   const focusIssue = search.focus ? all.find((i) => i.fingerprint === search.focus) : undefined;
   const view: View = search.view ?? (focusIssue ? viewOf(focusIssue) : 'open');
   const counts = { open: 0, notes: 0, muted: 0, resolved: 0 };
   for (const i of all) counts[viewOf(i)]++;
   const shown = all
     .filter((i) => viewOf(i) === view)
-    .sort((a, b) =>
-      view === 'resolved'
-        ? 0
-        : // The same order as on the overview: worst first, then by cause.
-          (SEVERITY_RANK[a.group.severity] ?? 3) - (SEVERITY_RANK[b.group.severity] ?? 3) ||
-          a.fingerprint.localeCompare(b.fingerprint),
-    );
+    // The same order as on the overview: worst first, then by cause.
+    .sort((a, b) => (view === 'resolved' ? 0 : byRank(a, b)));
   useKeepFocus(shown);
   const services = shown.filter((i) => i.group.origin === 'service');
   const wardarr = shown.filter((i) => i.group.origin === 'wardarr');
@@ -652,7 +659,10 @@ export function IssuesPage() {
                     : t(`ui.issues.${id}`),
                 ])}
                 onChange={(id) =>
-                  void navigate({ search: { view: id === 'open' ? undefined : id }, replace: true })
+                  void navigate({
+                    search: { view: id === 'open' ? undefined : id, instance: search.instance },
+                    replace: true,
+                  })
                 }
               />
             </div>
@@ -660,6 +670,18 @@ export function IssuesPage() {
         }
       />
 
+      {search.instance ? (
+        <p className="-mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <span>{onlyName ? t('ui.issues.onlyFor', { name: onlyName }) : t('ui.issues.onlyForOne')}</span>
+          <button
+            type="button"
+            onClick={() => void navigate({ search: { view: search.view }, replace: true })}
+            className="rounded font-medium text-accent hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          >
+            {t('ui.issues.showAllServices')}
+          </button>
+        </p>
+      ) : null}
       {issues.isError ? (
         <InlineError
           {...loadError(t, 'ui.issues.loadFailed', issues.error)}

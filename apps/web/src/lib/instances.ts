@@ -1,4 +1,4 @@
-import type { InstanceStatus } from './api';
+import type { InstanceStatus, Overview } from './api';
 import type { Tone } from '../components/ui';
 
 export const STATUS_TONE: Record<InstanceStatus, Tone> = {
@@ -20,4 +20,15 @@ export function groupByProduct<T extends { adapter: string }>(
     map.set(item.adapter, list);
   }
   return [...map.entries()].map(([adapter, list]) => ({ adapter, items: list }));
+}
+
+/**
+ * A service's tone: down or off as it reports, otherwise the tone of its open
+ * issues, the same as the map and the Issues list. Its own health messages
+ * are issues (or notes) there, so a note alone keeps it green.
+ */
+export function serviceTone(i: Overview['instances'][number]): Tone {
+  const own = STATUS_TONE[i.status];
+  if (own === 'critical' || own === 'neutral') return own;
+  return i.problem ?? 'ok';
 }

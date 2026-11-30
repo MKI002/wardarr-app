@@ -32,7 +32,7 @@ async function apiCall(page: Page, method: string, path: string, body?: object) 
 test('an admin restores a backup and Wardarr restarts with it', async ({ page }) => {
   await signIn(page);
   await page.goto('/settings?section=backups');
-  await expect(page.getByRole('heading', { name: 'How long backups are kept' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Retention' })).toBeVisible();
 
   // The slider explains what a level does before it is saved.
   const slider = page.getByRole('slider', { name: 'Retention' });
@@ -44,7 +44,7 @@ test('an admin restores a backup and Wardarr restarts with it', async ({ page })
   await page.getByRole('button', { name: 'Back up now' }).click();
   const newest = page
     .locator('li')
-    .filter({ has: page.getByRole('button', { name: 'Actions for this backup' }) })
+    .filter({ has: page.getByRole('button', { name: /^Actions for the backup of / }) })
     .filter({ hasText: 'Manual' })
     .first();
   await expect(newest).toBeVisible();
@@ -57,7 +57,7 @@ test('an admin restores a backup and Wardarr restarts with it', async ({ page })
   });
   expect(created.status).toBe(201);
 
-  await newest.getByRole('button', { name: 'Actions for this backup' }).click();
+  await newest.getByRole('button', { name: /^Actions for the backup of / }).click();
   await page.getByRole('menuitem', { name: 'Restore…' }).click();
   await page.getByRole('button', { name: 'Restore and restart' }).click();
   await expect(page.getByRole('heading', { name: 'Wardarr restarts with the backup…' })).toBeVisible();

@@ -14,8 +14,17 @@ export function applyTheme(pref: ThemePref): void {
   if (listener) media.removeEventListener('change', listener);
   const set = () => {
     const dark = pref === 'dark' || (pref === 'system' && media!.matches);
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    const root = document.documentElement;
+    const next = dark ? 'dark' : 'light';
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0e0f16' : '#f6f6fb');
+    if (root.dataset.theme === next) return;
+    // Colours change at once: a transition on them would show dark text on a
+    // dark ground (or light on light) for a moment. Transitions come back
+    // after the new colours are painted.
+    root.dataset.themeSwitch = '';
+    root.dataset.theme = next;
+    void root.offsetHeight;
+    requestAnimationFrame(() => requestAnimationFrame(() => delete root.dataset.themeSwitch));
   };
   listener = pref === 'system' ? set : null;
   if (listener) media.addEventListener('change', listener);

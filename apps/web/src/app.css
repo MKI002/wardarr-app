@@ -13,6 +13,10 @@
   --accent: #5b45e0;
   --accent-contrast: #ffffff;
   --critical: #c62828;
+  /* A solid red fill (the confirming Delete button) and the text on it: a deep
+     red with light text in both themes, never brighter than the primary. */
+  --critical-fill: #c62828;
+  --critical-contrast: #ffffff;
   --critical-bg: #fdecec;
   --warning: #8a5a00;
   --warning-bg: #fff4dc;
@@ -35,6 +39,8 @@
   --accent: #9d8cff;
   --accent-contrast: #0e0f16;
   --critical: #ff7b7b;
+  --critical-fill: #b3261e;
+  --critical-contrast: #ffffff;
   --critical-bg: #3a1d22;
   --warning: #f5c451;
   --warning-bg: #3a2f14;
@@ -56,6 +62,8 @@
   --color-accent: var(--accent);
   --color-accent-contrast: var(--accent-contrast);
   --color-critical: var(--critical);
+  --color-critical-fill: var(--critical-fill);
+  --color-critical-contrast: var(--critical-contrast);
   --color-warning: var(--warning);
   --color-warning-mark: var(--warning-mark);
   --color-info: var(--info);
@@ -273,6 +281,13 @@ body {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+}
+
+/* A theme switch repaints every colour at once (see lib/theme.ts). */
+:root[data-theme-switch] *,
+:root[data-theme-switch] *::before,
+:root[data-theme-switch] *::after {
+  transition: none !important;
 }
 
 /* Explicit "reduced animations" preference, independent of the OS setting. */

@@ -6,6 +6,7 @@
 // talked to invented services (scripts/demo/capture.mjs). Timestamps are
 // moved forward to today, so "3 minutes ago" stays 3 minutes ago. Changes a
 // visitor makes live in memory and are gone after a reload.
+import { planRetention, retentionPolicy, type BackupKind } from '@wardarr/core';
 import i18n from '../lib/i18n';
 import { setDemoPosters } from '../lib/media';
 import recording from './fixtures.json';
@@ -99,6 +100,9 @@ function get(path: string, url: URL): Answer {
     const answer = answers.get(normalize(`${path}${utc.search}`));
     if (answer) return answer;
   }
+
+  // A backup file needs a real server.
+  if (/^\/api\/backups\/[^/]+\/download$/.test(path)) return { status: 409, body: { error: 'demo' } };
 
   // The calendar is recorded once; every range is cut out of that recording.
   if (path === '/api/calendar') return calendarRange(url);
@@ -294,12 +298,34 @@ function syncIssueViews() {
 function backupMutation(method: string, path: string, input: Record<string, Json>): Answer {
   const overview = obj(body('/api/backups'));
   const backups = list(overview.backups).map(obj);
+  // As on a server: the size in use is what the list holds.
   const save = (next: Record<string, Json>) => {
-    answers.set('/api/backups', ok(next));
-    return ok(next);
+    const used = list(next.backups).reduce<number>((sum, b) => sum + Number(obj(b).size ?? 0), 0);
+    const out = { ...next, storage: { ...obj(next.storage), usedBytes: used } };
+    answers.set('/api/backups', ok(out));
+    return ok(out);
   };
-  if (path === '/api/backups/settings')
-    return save({ ...overview, level: input.level ?? overview.level ?? 2 });
+  if (path === '/api/backups/settings') {
+    // A new level removes what it no longer keeps, and "updates only" plans no next run.
+    const level = Number(input.level ?? overview.level ?? 2);
+    const policy = retentionPolicy(level);
+    const entries = backups.map((b) => ({
+      id: String(b.id),
+      kind: b.kind as BackupKind,
+      createdAt: String(b.createdAt),
+      pinned: b.pinned === true,
+    }));
+    const remove = new Set(planRetention(entries, policy, new Date()).remove);
+    return save({
+      ...overview,
+      level,
+      backups: backups.filter((b) => !remove.has(String(b.id))),
+      nextRunAt:
+        policy.intervalHours === null
+          ? null
+          : (overview.nextRunAt ?? new Date(Date.now() + policy.intervalHours * 3600_000).toISOString()),
+    });
+  }
   const item = path.match(/^\/api\/backups\/([^/]+)(?:\/(pin))?$/);
   if (item && method === 'DELETE') {
     const id = decodeURIComponent(item[1]!);
@@ -420,10 +446,168 @@ function cleanerMutation(id: string, action: string, input: Record<string, Json>
     : ok();
 }
 
+/** Connections added, changed and deleted in Settings stay so until a reload. */
+function instanceMutation(method: string, path: string, input: Record<string, Json>): Answer {
+  const instances = list(body('/api/instances')).map(obj);
+  // Secrets are never sent back, only whether one is stored.
+  const fields = (given: Json | undefined, before: Json | undefined) => {
+    const out: Record<string, Json> = { ...obj(before) };
+    for (const [k, v] of Object.entries(obj(given)))
+      out[k] = /key|token|password/i.test(k) ? { isSet: true } : v;
+    return out;
+  };
+  if (method === 'POST') {
+    const name = String(input.name ?? '');
+    if (instances.some((i) => String(i.name).toLowerCase() === name.toLowerCase()))
+      return { status: 409, body: { error: 'nameTaken' } };
+    const instance = {
+      id: `demo-instance-${Date.now()}`,
+      adapter: input.adapter ?? 'sonarr',
+      name,
+      baseUrl: input.baseUrl ?? '',
+      enabled: true,
+      allowInsecureTls: input.allowInsecureTls === true,
+      fields: fields(input.fields, {}),
+      options: obj(input.options),
+    };
+    answers.set('/api/instances', ok([...instances, instance]));
+    return ok(instance, 201);
+  }
+  const id = decodeURIComponent(path.split('/')[3] ?? '');
+  const target = instances.find((i) => i.id === id);
+  if (!target) return notFound();
+  if (method === 'DELETE') {
+    answers.set('/api/instances', ok(instances.filter((i) => i !== target)));
+    return ok(null, 204);
+  }
+  const next: Record<string, Json> = { ...target };
+  for (const k of ['name', 'baseUrl', 'enabled', 'allowInsecureTls', 'options'] as const)
+    if (input[k] !== undefined) next[k] = input[k];
+  next.fields = fields(input.fields, target.fields);
+  answers.set('/api/instances', ok(instances.map((i) => (i === target ? next : i))));
+  return ok(next);
+}
+
+/** Notification channels added, changed, deleted and tested stay so until a reload. */
+function notificationMutation(method: string, path: string, input: Record<string, Json>): Answer {
+  const view = obj(body('/api/notifications'));
+  const channels = list(view.channels).map(obj);
+  const store = (next: Array<Record<string, Json>>) =>
+    answers.set('/api/notifications', ok({ ...view, channels: next }));
+  // Secrets are never sent back, only whether one is stored.
+  const secrets = (given: Json | undefined, before: Json | undefined) => {
+    const out: Record<string, Json> = { ...obj(before) };
+    for (const [k, v] of Object.entries(obj(given))) if (v) out[k] = { isSet: true };
+    return out;
+  };
+  const fields = (target: Record<string, Json>) => {
+    const next: Record<string, Json> = { ...target };
+    for (const k of ['name', 'kind', 'enabled', 'language', 'events', 'config'] as const)
+      if (input[k] !== undefined) next[k] = input[k];
+    next.secrets = secrets(input.secret, target.secrets);
+    return next;
+  };
+  if (method === 'POST' && path === '/api/notifications') {
+    const channel = fields({
+      id: `demo-channel-${Date.now()}`,
+      lastSentAt: null,
+      lastError: null,
+      secrets: {},
+    });
+    store([...channels, channel]);
+    return ok(channel, 201);
+  }
+  const [, , , rawId, action] = path.split('/');
+  const id = decodeURIComponent(rawId ?? '');
+  const target = channels.find((c) => c.id === id);
+  if (!target) return notFound();
+  if (action === 'test') {
+    // The demo sends nothing, but a test counts as sent, as it does on a server.
+    store(
+      channels.map((c) =>
+        c === target ? { ...c, lastSentAt: new Date().toISOString(), lastError: null } : c,
+      ),
+    );
+    return ok({ ok: true, error: null });
+  }
+  if (method === 'DELETE') {
+    store(channels.filter((c) => c !== target));
+    return ok(null, 204);
+  }
+  const next = fields(target);
+  store(channels.map((c) => (c === target ? next : c)));
+  return ok(next);
+}
+
+/** Who requests as whom in Seerr, changed in Settings → Users, stays so until a reload. */
+function requestLinkMutation(path: string, input: Record<string, Json>): Answer {
+  const view = obj(body('/api/requests/links'));
+  const userId = decodeURIComponent(path.split('/')[4] ?? '');
+  const external = list(view.external).map(obj);
+  const users = list(view.users).map(obj);
+  const user = users.find((u) => u.userId === userId);
+  if (!user) return notFound();
+  const chosen =
+    typeof input.externalId === 'number' ? external.find((e) => e.id === input.externalId) : undefined;
+  // Back to matching by name: the Seerr user with the same name, if there is one.
+  const byName = external.find(
+    (e) => String(e.name).toLowerCase() === String(user.displayName ?? user.username).toLowerCase(),
+  );
+  const link: Json = chosen
+    ? { externalId: chosen.id ?? null, externalName: chosen.name ?? null, source: 'manual' }
+    : byName
+      ? { externalId: byName.id ?? null, externalName: byName.name ?? null, source: 'auto' }
+      : { externalId: null, externalName: null, source: 'none' };
+  answers.set(
+    '/api/requests/links',
+    ok({ ...view, users: users.map((u) => (u === user ? { ...u, link } : u)) }),
+  );
+  return ok({ link });
+}
+
+/** Users added, changed and deleted in Settings stay so until a reload. */
+function userMutation(method: string, path: string, input: Record<string, Json>): Answer {
+  const users = list(body('/api/users')).map(obj);
+  const id = decodeURIComponent(path.split('/')[3] ?? '');
+  if (method === 'POST') {
+    const username = String(input.username ?? '').toLowerCase();
+    if (users.some((u) => u.username === username)) return { status: 409, body: { error: 'usernameTaken' } };
+    const user = {
+      id: `demo-user-${Date.now()}`,
+      username,
+      displayName: null,
+      role: input.role === 'admin' ? 'admin' : 'user',
+      disabled: false,
+      createdAt: new Date().toISOString(),
+    };
+    answers.set('/api/users', ok([...users, user]));
+    return ok(user, 201);
+  }
+  const target = users.find((u) => u.id === id);
+  if (!target) return notFound();
+  if (method === 'DELETE') {
+    answers.set('/api/users', ok(users.filter((u) => u !== target)));
+    return ok(null, 204);
+  }
+  const patch: Record<string, Json> = {};
+  if (input.role === 'admin' || input.role === 'user') patch.role = input.role;
+  if (typeof input.disabled === 'boolean') patch.disabled = input.disabled;
+  const next = { ...target, ...patch };
+  answers.set('/api/users', ok(users.map((u) => (u === target ? next : u))));
+  return ok(next);
+}
+
 async function mutate(method: string, path: string, init: RequestInit | undefined): Promise<Answer> {
+  const input = obj(typeof init?.body === 'string' ? (JSON.parse(init.body) as Json) : null);
+  // A test of a saved connection answers with that connection's own version.
+  if (path === '/api/instances/test' && typeof input.instanceId === 'string') {
+    const health = list(obj(body('/api/overview')).instances)
+      .map(obj)
+      .find((i) => i.id === input.instanceId);
+    if (health?.version) return ok({ ok: true, version: health.version, variant: null });
+  }
   const recorded = recordedMutations[`${method} ${path}`];
   if (recorded) return recorded;
-  const input = obj(typeof init?.body === 'string' ? (JSON.parse(init.body) as Json) : null);
 
   if (path === '/api/auth/logout') return ok(null, 204);
   if (path === '/api/quality/search') return qualitySearch(input);
@@ -446,6 +630,10 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
   }
 
   if (path.startsWith('/api/backups')) return backupMutation(method, path, input);
+  if (path.startsWith('/api/notifications')) return notificationMutation(method, path, input);
+  if (path.startsWith('/api/requests/links/')) return requestLinkMutation(path, input);
+  if (path.startsWith('/api/users')) return userMutation(method, path, input);
+  if (/^\/api\/instances(\/[^/]+)?$/.test(path)) return instanceMutation(method, path, input);
 
   const cleaner = path.match(
     /^\/api\/cleaner\/([^/]+)\/(settings|arm|disarm|run|downloads\/ignore|downloads\/remove)$/,

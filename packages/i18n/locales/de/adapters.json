@@ -7,11 +7,11 @@
     "rpcPath": "RPC-Pfad"
   },
   "help": {
-    "apiKeyArr": "Zu finden unter Settings → General → Security.",
-    "apiKeySeerr": "Zu finden unter Settings → General.",
-    "apiKeySabnzbd": "Zu finden unter Config → General → Security.",
-    "apiKeyJellyfin": "Unter Dashboard → API Keys anlegen.",
-    "apiKeyEmby": "Unter Settings → Advanced → API Keys anlegen.",
+    "apiKeyArr": "In {{product}} unter Settings → General → Security.",
+    "apiKeySeerr": "In {{product}} unter Settings → General.",
+    "apiKeySabnzbd": "In {{product}} unter Config → General → Security.",
+    "apiKeyJellyfin": "In {{product}} unter Dashboard → API Keys anlegen.",
+    "apiKeyEmby": "In {{product}} unter Settings → Advanced → API Keys anlegen.",
     "plexToken": "Dein X-Plex-Token. Der Plex-Hilfeartikel „Finding an authentication token“ erklärt, wo du ihn findest.",
     "apiKeyTdarr": "Tdarr 3 schaltet die Anmeldung bei neuen Installationen ein, dort braucht es meist einen Schlüssel; Tdarr 2 nur bei aktiver Anmeldung. Unter Tools → API Keys anlegen."
   },
@@ -24,6 +24,33 @@
     "transcoder": "Transkodierung"
   },
   "lifecycle": {
-    "upstreamDiscontinued": "Wird nicht mehr weiterentwickelt"
+    "upstreamDiscontinued": "Wird nicht mehr weiterentwickelt",
+    "short": "eingestellt"
+  },
+  "missing": {
+    "apiKey": "Gib den API-Schlüssel ein.",
+    "username": "Gib den Benutzernamen ein.",
+    "password": "Gib das Passwort ein.",
+    "token": "Gib den Plex-Token ein.",
+    "rpcPath": "Gib den RPC-Pfad ein."
+  },
+  "job": {
+    "sonarr": "Serien",
+    "radarr": "Filme",
+    "lidarr": "Musik",
+    "whisparr": "Erwachsenenfilme",
+    "bazarr": "Untertitel",
+    "readarr": "Bücher",
+    "prowlarr": "Indexer-Verwaltung",
+    "sabnzbd": "Usenet",
+    "nzbget": "Usenet",
+    "qbittorrent": "Torrents",
+    "transmission": "Torrents",
+    "deluge": "Torrents",
+    "seerr": "Anfragen von allen",
+    "tdarr": "Wandelt Dateien um",
+    "jellyfin": "Streamt deine Mediathek",
+    "plex": "Streamt deine Mediathek",
+    "emby": "Streamt deine Mediathek"
   }
 }

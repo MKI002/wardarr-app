@@ -1,10 +1,10 @@
 // The app shell: sidebar on wide screens, top and bottom bar on phones, the
 // command palette everywhere, and the current page in between.
 import { Outlet, useRouterState } from '@tanstack/react-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CommandPalette } from './nav/CommandPalette';
-import { PlaceHeader, PlaceProvider } from './nav/HubTabs';
+import { PlaceHeader, PlaceProvider, takeArrivalFocus } from './nav/HubTabs';
 import { BottomBar, MobileHeader } from './nav/MobileNav';
 import { Sidebar } from './nav/Sidebar';
 import { useCapabilityTabs, useNavBadges, usePaletteShortcut, useStored } from './nav/state';
@@ -24,6 +24,8 @@ export function Layout() {
   const openPalette = useCallback(() => setPalette(true), []);
   const togglePalette = useCallback(() => setPalette((open) => !open), []);
   usePaletteShortcut(togglePalette);
+  // Just signed in or set up: the page's title takes the focus, not the window's top.
+  useEffect(takeArrivalFocus, []);
   // Back or Forward while search is open closes it, so it never hangs over another page.
   const [seen, setSeen] = useState(pathname);
   if (seen !== pathname) {
@@ -60,6 +62,13 @@ export function Layout() {
               <ViewTransition view={pathname.split('/')[1] ?? ''}>
                 <Outlet />
               </ViewTransition>
+              {/* Where a page's save bar docks: across the content column at the
+                  window's bottom (above the phone's bottom bar), after the content
+                  once the page is scrolled to its end. */}
+              <div
+                id="page-bottom"
+                className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 -mx-4 lg:bottom-0 lg:-mx-8"
+              />
             </main>
           </div>
 
