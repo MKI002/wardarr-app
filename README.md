@@ -1,15 +1,9 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/wardarr-lockup-on-dark.svg" />
-  <img src="docs/assets/wardarr-lockup-on-light.svg" alt="Wardarr" width="280" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.png" />
+  <img src="docs/assets/banner-dark.png" alt="Wardarr: one calm place for your whole media stack. Self-hosted control center for the *arr apps, download clients, media servers, Seerr and Tdarr." width="100%" />
 </picture>
-
-### One calm place for your whole media stack.
-
-Wardarr keeps watch over your \*arr apps, download clients, media servers, Seerr and Tdarr,
-so you don't have to. It groups problems by their cause, cleans the download queue with care,
-hunts for missing titles at a gentle pace and lets everyone at home ask for something to watch.
 
 <a href="https://mki002.github.io/wardarr-app/"><b>Try the live demo</b></a> ·
 <a href="#install">Install</a> ·
@@ -24,16 +18,17 @@ hunts for missing titles at a gentle pace and lets everyone at home ask for some
 [![Live demo](https://img.shields.io/badge/demo-live-5b45e0)](https://mki002.github.io/wardarr-app/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-5b45e0.svg)](LICENSE)
 
-<br />
-
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.png" />
-  <img src="docs/assets/hero-dark.png" alt="Wardarr on a desktop and a phone: the overview with every service on a radar, the issues worth a look, and the library on the phone" />
-</picture>
-
-<sub>Every screenshot shows the invented demo setup. Titles, users and numbers are made up; the films are in the public domain.</sub>
-
 </div>
+
+Wardarr keeps watch over your \*arr apps, download clients, media servers, Seerr and Tdarr, so
+you don't have to. It groups problems by their cause, frees stuck downloads with care, searches
+for missing titles at a gentle pace and lets everyone at home ask for something to watch.
+
+<p align="center">
+  <img src="docs/assets/tour.gif" alt="A short tour through Wardarr: the overview, issues, the service map, browsing, statistics, the calendar, file scores, stuck downloads, indexer comparison and the command palette" width="100%" />
+</p>
+
+<p align="center"><sub>Every picture shows the invented demo setup. Titles, users and numbers are made up; the films are in the public domain.</sub></p>
 
 ## Why Wardarr
 
@@ -43,8 +38,9 @@ and tells you in one sentence, with the fix one click away. Everything else it d
 the same idea: **show what matters at a glance, explain the rest when asked, and never act
 behind your back.**
 
-- **Calm by default.** Problems that fix themselves within a minute stay quiet. The queue
-  cleaner starts in dry run, hunting has a budget, and every TRaSH sync shows a preview first.
+- **Calm by default.** Problems that fix themselves within a minute stay quiet. Stuck
+  downloads start in preview, auto search has a budget, and every profile sync shows a
+  preview first.
 - **Made for your setup.** Two Sonarrs, a 4K Radarr, three media servers: every product can be
   connected as often as you like. Wardarr detects each service's version and API and keeps up
   when you update.
@@ -52,109 +48,109 @@ behind your back.**
 
 ## A tour
 
-The sidebar groups Wardarr's pages by the question you open it with.
+Wardarr has seven places in its sidebar, one for each question you open it with.
 
-### Status: is everything fine?
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/issues.png" alt="Issue Center with one entry per cause, the trend of the last 14 days and the most affected services" /></td>
-    <td width="50%"><img src="docs/screenshots/map.png" alt="Stack map: every service, how they connect and the disks they share" /></td>
-  </tr>
-  <tr>
-    <td valign="top"><b>Issues by cause, not by message.</b> One failing indexer becomes one issue with the
-    instances it affects, the fix and a link to the right settings page. Mute what you know
-    about; resolved issues stay in the history.</td>
-    <td valign="top"><b>A map of your stack</b>, drawn from what the services report about each other:
-    which app sends to which download client, which disk they share, and where it breaks.</td>
-  </tr>
-</table>
-
-The **overview** puts it all on one screen: every service as a blip on the radar, what is worth
-a look, and what is streaming, downloading and filling up right now.
-
-### Media: what is there to watch?
+### Home: is everything fine?
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/discover.png" alt="Discover: trending films and series, marked when they are in the library, on their way or requested" /></td>
-    <td width="50%"><img src="docs/screenshots/library.png" alt="Library: hours watched, plays per day, when people watch and the most watched titles" /></td>
+    <td width="50%"><img src="docs/screenshots/issues.png" alt="Issues: one entry per cause, the trend of the last 14 days and the most affected services" /></td>
+    <td width="50%"><img src="docs/screenshots/map.png" alt="Service map: every service, how they connect and the disks they share" /></td>
   </tr>
   <tr>
-    <td valign="top"><b>Discover and request.</b> Trending, popular and search. Requests go through Seerr as
-    the right Seerr user, so its permissions, quotas and approvals stay in charge. Standard or
-    4K, and admins approve on the same page.</td>
-    <td valign="top"><b>Library and streams.</b> Sizes and counts per media server, what is playing right
-    now, plays per day, when people watch and the most watched titles.</td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/calendar.png" alt="Calendar: releases of the next days from every Sonarr, Radarr, Lidarr and Readarr" /></td>
-    <td><img src="docs/screenshots/requests.png" alt="Requests waiting for approval, approved, on their way and available" /></td>
-  </tr>
-  <tr>
-    <td valign="top"><b>What's coming.</b> One calendar for every Sonarr, Radarr, Lidarr and Readarr, the
-    same release from two instances shown once, and a private iCal link for your calendar app.</td>
-    <td valign="top"><b>Requests</b> to approve, decline, adjust or retry, with every step from waiting to
-    available.</td>
+    <td valign="top"><b>Issues by cause, not by message.</b> One failing indexer becomes one issue with the instances it affects, the fix and a link to the right settings page. Mute what you know about; resolved issues stay in the history.</td>
+    <td valign="top"><b>A map of your stack</b>, drawn from what the services report about each other: which app sends to which download client, which disk they share, and where it breaks.</td>
   </tr>
 </table>
 
-### Automation: what does Wardarr do for me?
+The **Overview** answers the question on one screen: what needs you, what is streaming, and what is downloading right now.
+
+### Discover: what can I ask for?
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/cleaner.png" alt="Queue Cleaner in dry run with the downloads it watches and their strikes" /></td>
-    <td width="50%"><img src="docs/screenshots/hunting.png" alt="Hunting: calls left this hour, the searches planned for the next 24 hours and the results" /></td>
+    <td width="50%"><img src="docs/screenshots/discover.png" alt="Browse: trending films and series, marked when they are in the library, on their way or requested" /></td>
+    <td width="50%"><img src="docs/screenshots/requests.png" alt="Requests waiting for approval, approved, on their way and available" /></td>
   </tr>
   <tr>
-    <td valign="top"><b>A queue cleaner that asks first.</b> It starts in dry run and shows what it would do.
-    Stuck, failed and stalled downloads collect strikes before anything is removed, clean
-    imports wait for your "Review import", and arming it is a deliberate step.</td>
-    <td valign="top"><b>Hunting at a calm pace.</b> Missing titles and upgrades are searched a few at a time,
-    within a budget of API calls, with a pause when indexers are down and a list of what comes
-    next and why.</td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/trash.png" alt="TRaSH Guides: instances in sync, templates and the guard mode per instance" /></td>
-    <td><img src="docs/screenshots/tdarr.png" alt="Tdarr: space saved, nodes and workers, transcodes, health checks and failures per day" /></td>
-  </tr>
-  <tr>
-    <td valign="top"><b>TRaSH Guides, kept in sync.</b> Quality profiles, custom formats, sizes and naming for
-    any number of Sonarrs and Radarrs. Every sync shows a field-by-field preview and takes a
-    backup you can roll back; a guard reports drift or fixes it, and stops for large changes.</td>
-    <td valign="top"><b>Tdarr at a glance.</b> Space saved, nodes and their workers, the queue, and the files
-    that failed. A node that goes offline or a job that stops moving becomes an issue.</td>
+    <td valign="top"><b>Browse and request.</b> Trending, popular and search. Requests go through Seerr as the right Seerr user, so its permissions, quotas and approvals stay in charge. Standard or 4K.</td>
+    <td valign="top"><b>Requests</b> to approve, decline, adjust or retry, with every step from waiting to available.</td>
   </tr>
 </table>
 
-### System: how is the stack underneath?
+### Library: what do I have, and is there room?
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/storage.png" alt="Storage: the tightest disk with its forecast, free space on every disk and the daily growth" /></td>
-    <td width="50%"><img src="docs/screenshots/indexers.png" alt="Indexers from Prowlarr with status, queries, grabs and response times" /></td>
+    <td width="50%"><img src="docs/screenshots/library.png" alt="Statistics: hours watched, plays per day, when people watch and the most watched titles" /></td>
+    <td width="50%"><img src="docs/screenshots/storage.png" alt="Storage: the tightest disk with its forecast, growth per day and the apps that use it" /></td>
   </tr>
   <tr>
-    <td valign="top"><b>Storage with a forecast.</b> Every disk your apps use, counted once even when several
-    apps share it, with the day it will be full at the current pace. A disk that fills up soon
-    becomes an issue before downloads stop.</td>
-    <td valign="top"><b>Indexer statistics.</b> Queries, grabs, failures and response times per indexer from
-    Prowlarr, and which apps are left without a working one.</td>
+    <td valign="top"><b>Statistics.</b> Sizes and counts per media server, plays per day, when people watch and the most watched titles.</td>
+    <td valign="top"><b>Storage with a forecast.</b> Every disk your apps use, counted once even when several apps share it, with the day it will be full at the current pace. A disk that fills up soon becomes an issue before downloads stop.</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/indexer-insights.png" alt="Indexer insights: successful searches, where each app gets its indexers from and what is worth a look" /></td>
-    <td valign="top"><b>Indexer insights.</b> Whether each app takes its indexers from Prowlarr, has
-    its own or both, which entries are missing or twice, and how every indexer does over
-    the last day up to the last 90 days. An optional daily watchdog turns the scores into
-    indexer priorities in Prowlarr, and in the apps Prowlarr does not keep in sync.</td>
+    <td width="50%"><img src="docs/screenshots/tdarr.png" alt="Transcoding: space saved, nodes and their jobs, and the files that failed" /></td>
+    <td width="50%"><img src="docs/screenshots/calendar.png" alt="Calendar: releases of the next days from every Sonarr, Radarr, Lidarr and Readarr" /></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Transcoding.</b> What Tdarr saved, its nodes and their workers, and the files that failed. A node that goes offline or a job that stops moving becomes an issue.</td>
+    <td valign="top"><b>Calendar: what comes next.</b> One calendar for every Sonarr, Radarr, Lidarr and Readarr, the same release from two instances shown once, and a private iCal link for your calendar app.</td>
   </tr>
 </table>
 
-Under **Settings** live the services, users, **notifications** (e-mail, ntfy, Discord, Gotify,
-Telegram or any webhook; new issues by default, everything else when you want it) and
-**backups** with smart retention: one slider for how often and how long, a backup before every
-database update, restore in one click and a passphrase-protected download for moving to a new
-server.
+### Quality: how good are my files, and what does Wardarr do?
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/quality.png" alt="File scores: how many files reached their upgrade target and what holds the rest back" /></td>
+    <td width="50%"><img src="docs/screenshots/hunting.png" alt="Auto search: calls left this hour, the searches planned next and the results" /></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>File scores.</b> How close every file comes to the best file your quality profiles allow, and which formats hold them back. The worst ones are one click from a search.</td>
+    <td valign="top"><b>Auto search at a calm pace.</b> Missing titles and upgrades are searched a few at a time, within a budget of API calls, with a pause when indexers are down and a list of what comes next and why.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/trash.png" alt="Profile sync: instances in sync with the TRaSH Guides, templates and the guard" /></td>
+    <td width="50%" valign="top"><br /><b>Every automatic step starts careful.</b> Previews come first, budgets cap the load on your indexers, and switching from preview to doing is always your click.</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Profile sync with the TRaSH Guides.</b> Quality profiles, custom formats, sizes and naming for any number of Sonarrs and Radarrs. Every sync shows a field-by-field preview and takes a backup you can roll back; a guard reports drift or fixes it.</td>
+  </tr>
+</table>
+
+### Downloads: what is stuck, and what was kept out?
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/cleaner.png" alt="Stuck downloads in preview mode with the downloads it watches and their strikes" /></td>
+    <td width="50%"><img src="docs/screenshots/gatekeeper.png" alt="Blocked files: downloads with dangerous file types, the indexers they came from and what was blocked recently" /></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Stuck downloads, handled with care.</b> Wardarr starts in preview and shows what it would do. Stuck, failed and stalled downloads collect strikes before anything is removed, and clean imports wait for your review.</td>
+    <td valign="top"><b>Blocked files.</b> File types that never belong in a release (<code>.exe</code>, <code>.scr</code>, <code>.lnk</code>) are kept out of your downloads, and every blocked download counts against the indexer that sent it.</td>
+  </tr>
+</table>
+
+### Indexers: which ones are worth it?
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/indexers.png" alt="Indexer status from Prowlarr with queries, grabs, failures and response times" /></td>
+    <td width="50%"><img src="docs/screenshots/indexer-insights.png" alt="Compare: successful searches, where each app gets its indexers from and what is worth a look" /></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Status.</b> Queries, grabs, failures and response times per indexer from Prowlarr, and which apps are left without a working one.</td>
+    <td valign="top"><b>Compare.</b> Whether each app takes its indexers from Prowlarr, has its own or both, which entries are missing or twice, and how every indexer does over the last day up to 90 days.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/indexer-priorities.png" alt="Priorities: the score of each indexer and the priority Wardarr would set at the next run" /></td>
+    <td width="50%" valign="top"><br />Under <b>Settings</b> live the connections, users, <b>notifications</b> (e-mail, ntfy, Discord, Gotify, Telegram or any webhook) and <b>backups</b> with smart retention, a backup before every database update and one-click restore.</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Priorities.</b> An optional daily run turns the scores into indexer priorities in Prowlarr and in the apps Prowlarr does not keep in sync. Preview only until you say otherwise.</td>
+  </tr>
+</table>
 
 ### Everywhere
 
@@ -319,7 +315,8 @@ checks. A local setup with invented services lives in [testbed/](testbed/README.
 repository, and [docs/DESIGN.md](docs/DESIGN.md) how Wardarr looks, moves and speaks.
 
 The screenshots in this README come from the demo build, so they never show a real library:
-`pnpm --filter @wardarr/web build:demo && node scripts/screenshots/capture.mjs`.
+`pnpm --filter @wardarr/web build:demo && node scripts/screenshots/capture.mjs`, and the tour
+animation with `node scripts/screenshots/tour.mjs` (needs ffmpeg).
 
 ## License
 
