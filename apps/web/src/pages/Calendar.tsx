@@ -1,13 +1,20 @@
 // "What's coming": the calendars of every Sonarr, Radarr, Lidarr and Readarr
-// in one place. The hero counts the coming week, the strip below shows the
-// next two weeks at a glance, and the list or month view has the details.
+// in one place. One card answers what the week brings and what is next; the
+// list (one card, a heading per day) or the month view has the details.
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { CalendarFeedCard } from '../components/CalendarFeed';
-import { LiveDot, SegmentBar, tint, useCalm } from '../components/charts';
-import { Odometer, PageHeader, SectionRule } from '../components/dash';
+import { tint, useCalm } from '../components/charts';
+import { PageHeader } from '../components/dash';
 import { Poster } from '../components/Poster';
 import { ServiceLogo } from '../components/ServiceLogo';
 import {
@@ -24,7 +31,6 @@ import {
 import { api } from '../lib/api';
 import {
   KINDS,
-  KIND_SHADE,
   addDays,
   byDay,
   calendarUrl,
@@ -39,7 +45,7 @@ import {
   type CalendarItem,
   type CalendarKind,
 } from '../lib/calendar';
-import { formatDuration } from '../lib/format';
+import { loadError } from '../lib/errors';
 
 type View = 'agenda' | 'month';
 const DAY = 86_400_000;
@@ -64,50 +70,48 @@ function useNow(): number {
 }
 
 export function CalendarPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const now = useNow();
   const today = startOfToday(new Date(now));
-  const todayKey = dayKeyOf(today);
   const [view, setView] = useState<View>('agenda');
   const [weeks, setWeeks] = useState(4);
   const [earlier, setEarlier] = useState(false);
   const [kinds, setKinds] = useState<Set<CalendarKind>>(() => new Set(KINDS));
   const [hideDownloaded, setHideDownloaded] = useState(false);
-  const [focus, setFocus] = useState<{ day: string; at: number } | null>(null);
+  const [missingOnly, setMissingOnly] = useState(false);
+  // "Show 4 more weeks": the button stays busy until they are in, then the first new day takes the focus.
+  const [moreFrom, setMoreFrom] = useState<string | null>(null);
 
   // The list always loads the last week too: the hero counts what is missing.
   const listStart = addDays(today, -7);
   const listEnd = addDays(today, weeks * 7 + 1);
   const list = useCalendar(listStart, listEnd);
+  useEffect(() => {
+    if (moreFrom === null || list.isFetching) return;
+    const next = [...document.querySelectorAll<HTMLElement>('[data-calendar-day]')].find(
+      (el) => (el.dataset.calendarDay ?? '') >= moreFrom,
+    );
+    (next ?? document.getElementById('calendar-list'))?.focus();
+    requestAnimationFrame(() => setMoreFrom(null));
+  }, [moreFrom, list.isFetching]);
 
-  const eyebrow = new Intl.DateTimeFormat(i18n.language, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(new Date(now));
-
-  const header = <PageHeader eyebrow={eyebrow} title={t('calendar.title')} intro={t('calendar.intro')} />;
+  // No date above the title: the list's own "Today" heading carries it.
+  const header = <PageHeader title={t('calendar.title')} intro={t('calendar.intro')} />;
 
   if (list.isError && !list.data)
     return (
       <div className="flex flex-col gap-6">
         {header}
-        <InlineError
-          message={t('ui.errors.loadFailed')}
-          next={t('ui.errors.loadFailedNext')}
-          onRetry={() => void list.refetch()}
-        />
+        <InlineError {...loadError(t, 'calendar.err.load', list.error)} onRetry={() => void list.refetch()} />
       </div>
     );
   if (!list.data)
     return (
       <div className="flex flex-col gap-6" aria-busy>
         {header}
-        <div className="grid gap-4 lg:grid-cols-5">
-          <Skeleton className="h-56 rounded-[var(--radius-card)] lg:col-span-3" />
-          <Skeleton className="h-56 rounded-[var(--radius-card)] lg:col-span-2" />
-        </div>
-        <Skeleton className="h-40 rounded-[var(--radius-card)]" />
+        <Skeleton className="h-36 rounded-[var(--radius-card)]" />
+        <Skeleton className="h-9 w-56 rounded-xl" />
+        <Skeleton className="h-96 rounded-[var(--radius-card)]" />
       </div>
     );
 
@@ -124,12 +128,17 @@ export function CalendarPage() {
     );
 
   const present = KINDS.filter((k) => items.some((i) => i.kind === k));
-  const visible = (i: CalendarItem) => kinds.has(i.kind) && !(hideDownloaded && i.hasFile);
+  const recentMissing = (i: CalendarItem) => isMissing(i, now) && itemTime(i) >= today.getTime() - 7 * DAY;
+  const missing = items.filter(recentMissing).length;
+  const visible = (i: CalendarItem) =>
+    kinds.has(i.kind) && !(hideDownloaded && i.hasFile) && (!missingOnly || isMissing(i, now));
   const failing = sources.filter((s) => s.error);
-
-  const pickDay = (key: string) => {
+  // "Show them": the list with the last week, only what has no file yet.
+  const showMissing = () => {
     setView('agenda');
-    setFocus({ day: key, at: Date.now() });
+    setEarlier(true);
+    setMissingOnly(true);
+    requestAnimationFrame(() => document.getElementById('calendar-list')?.focus());
   };
 
   return (
@@ -139,13 +148,7 @@ export function CalendarPage() {
         <InlineError key={s.id} message={t('calendar.sourceError', { name: s.name })} />
       ))}
 
-      <div className="grid gap-4 lg:grid-cols-5">
-        <WeekHero items={items} now={now} today={today} />
-        <NextUp items={items} now={now} today={today} />
-      </div>
-
-      <SectionRule>{t('calendar.strip.title')}</SectionRule>
-      <DayStrip items={items} today={today} todayKey={todayKey} onPick={pickDay} />
+      <Summary items={items} today={today} missing={missing} onShowMissing={showMissing} />
 
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -163,7 +166,17 @@ export function CalendarPage() {
             kinds={kinds}
             onKinds={setKinds}
             hideDownloaded={hideDownloaded}
-            onHideDownloaded={setHideDownloaded}
+            onHideDownloaded={(v) => {
+              setHideDownloaded(v);
+              if (v) setMissingOnly(false);
+            }}
+            // "Only missing" appears once it is on (from the summary's link), to switch it off again.
+            missing={missingOnly}
+            missingOnly={missingOnly}
+            onMissingOnly={(v) => {
+              setMissingOnly(v);
+              if (v) setEarlier(true);
+            }}
           />
         </div>
         <ViewTransition view={view}>
@@ -174,10 +187,12 @@ export function CalendarPage() {
               today={today}
               earlier={earlier}
               onEarlier={() => setEarlier((e) => !e)}
-              canLoadMore={weeks < 8}
-              onMore={() => setWeeks(8)}
+              canLoadMore={weeks < 8 || (moreFrom !== null && list.isFetching)}
+              onMore={() => {
+                setMoreFrom(dayKeyOf(listEnd));
+                setWeeks(8);
+              }}
               loadingMore={list.isFetching}
-              focus={focus}
               filtered={items.length > 0}
             />
           ) : (
@@ -191,7 +206,7 @@ export function CalendarPage() {
   );
 }
 
-// -------------------------------------------------------------------- hero
+// ----------------------------------------------------------------- summary
 
 function useCountList() {
   const { t, i18n } = useTranslation();
@@ -203,242 +218,54 @@ function useCountList() {
   };
 }
 
-function WeekHero({ items, now, today }: { items: CalendarItem[]; now: number; today: Date }) {
+/**
+ * The answer in one card: what the coming week brings and the releases of
+ * the last week that still have no file. What is next is the list's first row.
+ */
+function Summary({
+  items,
+  today,
+  missing,
+  onShowMissing,
+}: {
+  items: CalendarItem[];
+  today: Date;
+  missing: number;
+  onShowMissing: () => void;
+}) {
   const { t } = useTranslation();
   const countList = useCountList();
   const weekEnd = addDays(today, 7).getTime();
   const todayEnd = addDays(today, 1).getTime();
   const week = items.filter((i) => itemTime(i) >= today.getTime() && itemTime(i) < weekEnd);
   const todays = week.filter((i) => itemTime(i) < todayEnd).length;
-  const missing = items.filter((i) => isMissing(i, now) && itemTime(i) >= today.getTime() - 7 * DAY).length;
-
-  const sentence =
-    week.length === 0
-      ? t('calendar.hero.quiet')
-      : `${t('calendar.hero.week', { list: countList(week) })} ${
-          todays > 0 ? t('calendar.hero.today', { count: todays }) : t('calendar.hero.todayNone')
-        }`;
-
   return (
-    <motion.div
-      className="lg:col-span-3"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={spring}
-    >
-      <Card as="div" className="flex h-full flex-col gap-4 sm:p-7">
-        <div className="flex items-baseline gap-3">
-          <span className="text-6xl leading-none font-bold tracking-tight">
-            <Odometer text={String(week.length)} />
-          </span>
-          <span className="text-lg text-muted">{t('calendar.hero.label', { count: week.length })}</span>
-        </div>
-        <p className="text-base font-medium text-balance">{sentence}</p>
+    <Card className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="text-xl font-semibold text-balance">
+          {week.length === 0
+            ? t('calendar.hero.quiet')
+            : t('calendar.hero.headline', { count: week.length, list: countList(week) })}
+        </p>
         {week.length > 0 ? (
-          <SegmentBar
-            tall
-            label={t('calendar.hero.label', { count: week.length })}
-            segments={KINDS.map((k) => ({
-              key: k,
-              label: t(`calendar.kinds.${k}`),
-              value: week.filter((i) => i.kind === k).length,
-              tone: 'accent' as const,
-              shade: KIND_SHADE[k],
-            }))}
-          />
-        ) : null}
-        {missing > 0 ? (
-          <p className="mt-auto flex items-center gap-2 text-sm">
-            <Badge tone="warning">{t('calendar.entry.missing')}</Badge>
-            {t('calendar.hero.missing', { count: missing })}
+          <p className="text-sm text-muted">
+            {todays > 0 ? t('calendar.hero.today', { count: todays }) : t('calendar.hero.todayNone')}
           </p>
         ) : null}
-      </Card>
-    </motion.div>
-  );
-}
-
-function NextUp({ items, now, today }: { items: CalendarItem[]; now: number; today: Date }) {
-  const { t, i18n } = useTranslation();
-  // The next timed airing still to come (or running), or the next release day.
-  const next = items.find((i) =>
-    i.allDay ? itemTime(i) >= today.getTime() : itemTime(i) + (i.runtimeMinutes ?? 30) * 60_000 > now,
-  );
-  const airing = next && !next.allDay && itemTime(next) <= now;
-  const after = next ? items.slice(items.indexOf(next) + 1, items.indexOf(next) + 4) : [];
-  const timeOf = (i: CalendarItem) =>
-    i.allDay
-      ? dayLabel(itemDay(i), today, i18n.language, t)
-      : `${dayLabel(itemDay(i), today, i18n.language, t)}, ${new Intl.DateTimeFormat(i18n.language, {
-          hour: '2-digit',
-          minute: '2-digit',
-        }).format(new Date(i.date))}`;
-  const when = (() => {
-    if (!next) return '';
-    if (airing) return t('calendar.next.now');
-    if (!next.allDay) {
-      const secs = (itemTime(next) - now) / 1000;
-      if (secs < 86_400) return t('calendar.next.in', { time: formatDuration(secs) });
-    }
-    return dayLabel(itemDay(next), today, i18n.language, t);
-  })();
-
-  return (
-    <motion.div
-      className="lg:col-span-2"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ ...spring, delay: 0.05 }}
-    >
-      <Card as="div" className="flex h-full flex-col gap-4">
-        <span className="text-sm font-medium text-muted">{t('calendar.next.title')}</span>
-        {next ? (
-          <div className="flex gap-4">
-            <Thumb item={next} size="lg" />
-            <div className="flex min-w-0 flex-col gap-1">
-              <span className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-                {airing ? <LiveDot tone="accent" label={t('calendar.next.now')} /> : null}
-                {when}
-              </span>
-              <span className="truncate font-medium">{next.title}</span>
-              <ItemDetail item={next} />
-              <ItemTags item={next} now={now} />
-            </div>
-          </div>
-        ) : (
-          <p className="text-sm text-muted">{t('calendar.next.none')}</p>
-        )}
-        {after.length ? (
-          <div className="mt-auto flex flex-col gap-2 border-t border-border pt-3">
-            <span className="text-sm font-medium text-muted">{t('calendar.next.after')}</span>
-            <ul className="flex flex-col gap-1.5">
-              {after.map((i) => (
-                <li key={i.key} className="flex items-center gap-2 text-sm">
-                  <span
-                    className="size-2 shrink-0 rounded-full"
-                    style={{ background: tint('accent', KIND_SHADE[i.kind] * 100) }}
-                    aria-hidden
-                  />
-                  <span className="min-w-0 flex-1 truncate">
-                    {i.title}
-                    {episodeCode(i) ? <span className="text-muted"> · {episodeCode(i)}</span> : null}
-                  </span>
-                  <span className="shrink-0 text-xs text-muted tabular-nums">{timeOf(i)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+        {missing > 0 ? (
+          <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <span className="text-warning">{t('calendar.hero.missing', { count: missing })}</span>
+            <button
+              type="button"
+              onClick={onShowMissing}
+              className="inline-flex items-center rounded font-medium text-accent underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
+            >
+              {t('calendar.hero.showMissing', { count: missing })}
+            </button>
+          </p>
         ) : null}
-      </Card>
-    </motion.div>
-  );
-}
-
-// ------------------------------------------------------------------- strip
-
-const STRIP_DAYS = 14;
-const STRIP_MARKS = 5;
-
-/**
- * The next two weeks as a row of days. Each release is a small mark,
- * shaded by kind; a day with more shows "+n". Today carries a live dot.
- */
-function DayStrip({
-  items,
-  today,
-  todayKey,
-  onPick,
-}: {
-  items: CalendarItem[];
-  today: Date;
-  todayKey: string;
-  onPick: (day: string) => void;
-}) {
-  const { t, i18n } = useTranslation();
-  const calm = useCalm();
-  const countList = useCountList();
-  const days = byDay(items);
-  const weekday = new Intl.DateTimeFormat(i18n.language, { weekday: 'short' });
-  const long = new Intl.DateTimeFormat(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' });
-
-  return (
-    <Card className="p-3 sm:p-4">
-      <ol
-        className="grid grid-cols-7 gap-1.5 sm:gap-2 lg:grid-cols-14"
-        aria-label={t('calendar.strip.label')}
-      >
-        {Array.from({ length: STRIP_DAYS }, (_, i) => {
-          const date = addDays(today, i);
-          const key = dayKeyOf(date);
-          const list = days.get(key) ?? [];
-          const isToday = key === todayKey;
-          const weekend = date.getDay() === 0 || date.getDay() === 6;
-          const name = long.format(date);
-          const aria = list.length
-            ? t('calendar.strip.day', { day: name, list: countList(list) })
-            : t('calendar.strip.empty', { day: name });
-          return (
-            <li key={key}>
-              <button
-                type="button"
-                onClick={() => onPick(key)}
-                aria-label={aria}
-                title={aria}
-                className={`flex h-full min-h-28 w-full flex-col items-center gap-1 rounded-xl px-1 pt-2 pb-2.5 transition-colors hover:bg-surface-2 ${
-                  isToday ? 'bg-surface-2 ring-2 ring-accent' : ''
-                }`}
-              >
-                <span className={`text-xs font-medium ${weekend ? 'text-text' : 'text-muted'}`}>
-                  {weekday.format(date)}
-                </span>
-                <span className="flex items-center gap-1 text-lg leading-none font-semibold tabular-nums">
-                  {date.getDate()}
-                </span>
-                <span className="flex h-3 items-center">
-                  {isToday ? <LiveDot tone="accent" label={t('calendar.day.today')} /> : null}
-                </span>
-                <span className="mt-auto flex w-full flex-col-reverse items-center gap-[3px]">
-                  {list.slice(0, STRIP_MARKS).map((item, j) => (
-                    <motion.span
-                      key={item.key}
-                      className="h-2 w-full max-w-7 rounded-[3px]"
-                      style={{ background: tint('accent', KIND_SHADE[item.kind] * 100) }}
-                      initial={calm ? false : { scaleX: 0, opacity: 0 }}
-                      animate={{ scaleX: 1, opacity: 1 }}
-                      transition={{ ...spring, delay: 0.12 + i * 0.03 + j * 0.04 }}
-                    />
-                  ))}
-                  {list.length > STRIP_MARKS ? (
-                    <span className="text-[10px] font-semibold text-muted tabular-nums">
-                      +{list.length - STRIP_MARKS}
-                    </span>
-                  ) : null}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      <KindLegend className="mt-3 px-1" />
+      </div>
     </Card>
-  );
-}
-
-function KindLegend({ className = '' }: { className?: string }) {
-  const { t } = useTranslation();
-  return (
-    <ul className={`flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted ${className}`}>
-      {KINDS.map((k) => (
-        <li key={k} className="flex items-center gap-1.5">
-          <span
-            className="size-2.5 rounded-sm"
-            style={{ background: tint('accent', KIND_SHADE[k] * 100) }}
-            aria-hidden
-          />
-          {t(`calendar.kinds.${k}`)}
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -458,7 +285,7 @@ function Chip({
       type="button"
       aria-pressed={pressed}
       onClick={onClick}
-      className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors ${
+      className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11 ${
         pressed ? 'border-accent bg-surface-2 text-text' : 'border-border text-muted hover:text-text'
       }`}
     >
@@ -473,12 +300,18 @@ function Filters({
   onKinds,
   hideDownloaded,
   onHideDownloaded,
+  missing,
+  missingOnly,
+  onMissingOnly,
 }: {
   present: CalendarKind[];
   kinds: Set<CalendarKind>;
   onKinds: (k: Set<CalendarKind>) => void;
   hideDownloaded: boolean;
   onHideDownloaded: (v: boolean) => void;
+  missing: boolean;
+  missingOnly: boolean;
+  onMissingOnly: (v: boolean) => void;
 }) {
   const { t } = useTranslation();
   const toggle = (k: CalendarKind) => {
@@ -500,6 +333,11 @@ function Filters({
       <Chip pressed={hideDownloaded} onClick={() => onHideDownloaded(!hideDownloaded)}>
         {t('calendar.filters.hideDownloaded')}
       </Chip>
+      {missing ? (
+        <Chip pressed={missingOnly} onClick={() => onMissingOnly(!missingOnly)}>
+          {t('calendar.filters.missingOnly')}
+        </Chip>
+      ) : null}
     </div>
   );
 }
@@ -527,7 +365,6 @@ function Agenda({
   canLoadMore,
   onMore,
   loadingMore,
-  focus,
   filtered,
 }: {
   items: CalendarItem[];
@@ -538,41 +375,41 @@ function Agenda({
   canLoadMore: boolean;
   onMore: () => void;
   loadingMore: boolean;
-  focus: { day: string; at: number } | null;
   filtered: boolean;
 }) {
   const { t } = useTranslation();
   const shown = earlier ? items : items.filter((i) => itemDay(i) >= dayKeyOf(today));
   const days = [...byDay(shown).entries()];
-  useEffect(() => {
-    if (!focus) return;
-    // The picked day, or the next day that has something.
-    const sections = [...document.querySelectorAll<HTMLElement>('[data-calendar-day]')];
-    const el = sections.find((x) => (x.dataset.calendarDay ?? '') >= focus.day);
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [focus]);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <Button variant="ghost" onClick={onEarlier}>
-          {earlier ? t('calendar.agenda.hideEarlier') : t('calendar.agenda.earlier')}
-        </Button>
-      </div>
-      {days.length === 0 ? (
-        <Card>
-          <EmptyState
-            title={t('calendar.empty.title')}
-            body={filtered ? t('calendar.empty.filtered') : t('calendar.empty.body')}
-          />
+    <div className="flex flex-col gap-3">
+      {/* One card, a heading per day that stays in view while its day scrolls. */}
+      <div id="calendar-list" tabIndex={-1} className="min-w-0 outline-none">
+        <Card className="overflow-clip p-0">
+          <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-2">
+            <Button variant="ghost" className="-ml-3.5" onClick={onEarlier}>
+              {earlier ? t('calendar.agenda.hideEarlier') : t('calendar.agenda.earlier')}
+            </Button>
+          </div>
+          {days.length === 0 ? (
+            <EmptyState
+              title={t('calendar.empty.title')}
+              body={filtered ? t('calendar.empty.filtered') : t('calendar.empty.body')}
+            />
+          ) : (
+            days.map(([key, list]) => (
+              <section
+                key={key}
+                data-calendar-day={key}
+                tabIndex={-1}
+                className="outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
+              >
+                <DayList dayKey={key} items={list} today={today} now={now} flat />
+              </section>
+            ))
+          )}
         </Card>
-      ) : (
-        days.map(([key, list]) => (
-          <section key={key} data-calendar-day={key} className="scroll-mt-20">
-            <DayList dayKey={key} items={list} today={today} now={now} highlight={key === focus?.day} />
-          </section>
-        ))
-      )}
+      </div>
       {canLoadMore ? (
         <div className="flex justify-center">
           <Button onClick={onMore} busy={loadingMore}>
@@ -589,21 +426,26 @@ function DayList({
   items,
   today,
   now,
-  highlight = false,
+  flat = false,
 }: {
   dayKey: string;
   items: CalendarItem[];
   today: Date;
   now: number;
-  highlight?: boolean;
+  /** Part of the one-card list: no card of its own, the heading sticks. */
+  flat?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const calm = useCalm();
   const isToday = dayKey === dayKeyOf(today);
   const past = dayKey < dayKeyOf(today);
-  return (
-    <Card className={`p-0 ${highlight ? 'ring-2 ring-accent' : ''}`}>
-      <h3 className="flex items-baseline gap-3 border-b border-border px-5 py-3">
+  const body = (
+    <>
+      <h3
+        className={`flex items-baseline gap-3 border-b border-border px-5 py-2.5 ${
+          flat ? 'sticky top-14 z-[1] bg-surface lg:top-0' : ''
+        }`}
+      >
         <span className={`font-semibold ${isToday ? 'text-accent' : past ? 'text-muted' : ''}`}>
           {dayLabel(dayKey, today, i18n.language, t)}
         </span>
@@ -638,16 +480,18 @@ function DayList({
                 </span>
               </div>
               <ItemDetail item={item} />
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <ItemTags item={item} now={now} />
+              {/* The apps always come first on this line, so they never move; tags follow them. */}
+              <div className="flex flex-wrap items-center gap-2">
                 <Sources item={item} />
+                <ItemTags item={item} now={now} />
               </div>
             </div>
           </motion.li>
         ))}
       </ul>
-    </Card>
+    </>
   );
+  return flat ? body : <Card className="min-w-0 p-0">{body}</Card>;
 }
 
 function ItemDetail({ item }: { item: CalendarItem }) {
@@ -679,7 +523,6 @@ function ItemTags({ item, now }: { item: CalendarItem; now: number }) {
         {t(`calendar.finale.${item.finale}`)}
       </Pill>,
     );
-  if (item.kind === 'movie') tags.push(<Pill key="r">{t(`calendar.release.${item.release}`)}</Pill>);
   if (item.hasFile)
     tags.push(
       <Badge key="d" tone="ok">
@@ -799,22 +642,79 @@ function MonthView({
   const calm = useCalm();
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<string>(dayKeyOf(today));
-  const month = new Date(today.getFullYear(), today.getMonth() + offset, 1);
   const first = firstWeekday(i18n.language);
-  const gridStart = addDays(month, -((month.getDay() - first + 7) % 7));
+  // Six rolling weeks, not a calendar month: last week for context, then five weeks ahead,
+  // so the grid never opens on weeks that are already over. ‹ › move by five weeks.
+  const thisWeek = addDays(today, -((today.getDay() - first + 7) % 7));
+  const gridStart = addDays(thisWeek, -7 + offset * 35);
   const gridEnd = addDays(gridStart, 42);
+  const home = offset === 0 ? dayKeyOf(today) : dayKeyOf(gridStart);
   const data = useCalendar(gridStart, gridEnd);
   const days = useMemo(() => byDay((data.data?.items ?? []).filter(visible)), [data.data, visible]);
   const todayKey = dayKeyOf(today);
   const weekday = new Intl.DateTimeFormat(i18n.language, { weekday: 'short' });
-  const title = new Intl.DateTimeFormat(i18n.language, { month: 'long', year: 'numeric' }).format(month);
+  const title = new Intl.DateTimeFormat(i18n.language, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).formatRange(gridStart, addDays(gridEnd, -1));
   const selectedItems = days.get(selected) ?? [];
+  // The one Tab stop: the picked day, or today (or the first day shown) when the picked day is not on screen.
+  const inGrid = selected >= dayKeyOf(gridStart) && selected < dayKeyOf(gridEnd);
+  const stop = inGrid ? selected : home;
+  const dayList = useRef<HTMLDivElement>(null);
+  const pick = (key: string) => {
+    setSelected(key);
+    // The day's list sits under the grid: bring it into view when it is below the fold.
+    requestAnimationFrame(() => {
+      const el = dayList.current;
+      if (el && el.getBoundingClientRect().top > window.innerHeight - 80)
+        el.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+    });
+  };
+  // A grid: one tab stop, the arrow keys move by day and week, into the next month too.
+  const grid = useRef<HTMLDivElement>(null);
+  const stopKey = () => (selected >= dayKeyOf(gridStart) && selected < dayKeyOf(gridEnd) ? selected : home);
+  const moved = useRef(false);
+  const move = (by: number) => {
+    const next = addDays(dayStart(stopKey()), by);
+    const key = dayKeyOf(next);
+    if (key < dayKeyOf(gridStart)) setOffset(offset - 1);
+    else if (key >= dayKeyOf(gridEnd)) setOffset(offset + 1);
+    moved.current = true;
+    setSelected(dayKeyOf(next));
+  };
+  useEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    grid.current?.querySelector<HTMLElement>(`[data-day="${selected}"]`)?.focus();
+  }, [selected, offset]);
+  const onKey = (e: ReactKeyboardEvent) => {
+    const weekdayIndex = (dayStart(stopKey()).getDay() - first + 7) % 7;
+    const by =
+      e.key === 'ArrowRight'
+        ? 1
+        : e.key === 'ArrowLeft'
+          ? -1
+          : e.key === 'ArrowDown'
+            ? 7
+            : e.key === 'ArrowUp'
+              ? -7
+              : e.key === 'Home'
+                ? -weekdayIndex
+                : e.key === 'End'
+                  ? 6 - weekdayIndex
+                  : null;
+    if (by === null) return;
+    e.preventDefault();
+    move(by);
+  };
 
   return (
     <div className="flex flex-col gap-4">
       <Card className="p-3 sm:p-5">
         <div className="mb-3 flex items-center gap-2">
-          <h3 className="text-lg font-semibold capitalize">{title}</h3>
+          <h3 className="text-lg font-semibold">{title}</h3>
           <div className="ml-auto flex items-center gap-1">
             <Button
               variant="ghost"
@@ -841,79 +741,106 @@ function MonthView({
             </Button>
           </div>
         </div>
-        <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-muted">
+        <div className="grid grid-cols-7 text-xs font-medium text-muted">
           {Array.from({ length: 7 }, (_, i) => (
-            <span key={i}>{weekday.format(addDays(gridStart, i))}</span>
+            // Centred over the day number's circle, which starts 6px into each cell.
+            <span key={i} className="ml-1.5 w-6 pb-1.5 text-center whitespace-nowrap">
+              {weekday.format(addDays(gridStart, i))}
+            </span>
           ))}
         </div>
-        <div className="mt-1 grid grid-cols-7 gap-1" aria-busy={data.isFetching}>
-          {Array.from({ length: 42 }, (_, i) => {
-            const date = addDays(gridStart, i);
-            const key = dayKeyOf(date);
-            const list = days.get(key) ?? [];
-            const inMonth = date.getMonth() === month.getMonth();
-            const isSelected = key === selected;
-            return (
-              <motion.button
-                key={`${month.getTime()}-${key}`}
-                type="button"
-                onClick={() => setSelected(key)}
-                aria-pressed={isSelected}
-                aria-label={`${new Intl.DateTimeFormat(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' }).format(date)}: ${list.length}`}
-                initial={calm ? false : { scale: 0.92 }}
-                animate={{ scale: 1 }}
-                transition={{ ...spring, delay: (Math.floor(i / 7) + (i % 7)) * 0.008 }}
-                className={`flex min-h-16 flex-col gap-1 rounded-lg p-1.5 text-left transition-colors sm:min-h-24 ${
-                  isSelected ? 'bg-surface-2 ring-2 ring-accent' : 'hover:bg-surface-2'
-                } ${inMonth ? '' : 'text-muted'}`}
-              >
-                <span
-                  className={`inline-grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums ${
-                    key === todayKey ? 'bg-accent text-accent-contrast' : ''
-                  }`}
-                >
-                  {date.getDate()}
-                </span>
-                {/* Phones: one mark per release. Wider screens: the first titles. */}
-                <span className="flex flex-wrap gap-0.5 sm:hidden">
-                  {list.slice(0, 6).map((item) => (
-                    <span
-                      key={item.key}
-                      className="size-1.5 rounded-full"
-                      style={{ background: tint('accent', KIND_SHADE[item.kind] * 100) }}
-                    />
-                  ))}
-                </span>
-                <span className="hidden w-full flex-col gap-0.5 sm:flex">
-                  {list.slice(0, 3).map((item) => (
-                    <span
-                      key={item.key}
-                      className="truncate rounded py-px pr-1 pl-1.5 text-[11px] leading-tight text-text"
-                      style={{
-                        background: tint('accent', KIND_SHADE[item.kind] * 22),
-                        boxShadow: `inset 3px 0 0 ${tint('accent', KIND_SHADE[item.kind] * 100)}`,
-                      }}
-                    >
-                      {item.title}
+        <div
+          ref={grid}
+          role="grid"
+          aria-label={title}
+          // Hairlines between the days: the gaps show the border colour behind the cells.
+          className="grid grid-cols-7 gap-px overflow-hidden rounded-lg border border-border bg-border"
+          aria-busy={data.isFetching}
+          onKeyDown={onKey}
+        >
+          {Array.from({ length: 6 }, (_, week) => (
+            <div key={week} role="row" className="contents">
+              {Array.from({ length: 7 }, (_, d) => {
+                const i = week * 7 + d;
+                const date = addDays(gridStart, i);
+                const key = dayKeyOf(date);
+                const list = days.get(key) ?? [];
+                // Days that are over are muted; the rest read normally.
+                const inMonth = key >= todayKey;
+                const isSelected = key === selected;
+                return (
+                  <motion.button
+                    key={`${gridStart.getTime()}-${key}`}
+                    type="button"
+                    data-day={key}
+                    role="gridcell"
+                    tabIndex={key === stop ? 0 : -1}
+                    onClick={() => pick(key)}
+                    aria-selected={isSelected}
+                    aria-label={`${new Intl.DateTimeFormat(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' }).format(date)}: ${list.length}`}
+                    initial={calm ? false : { scale: 0.92 }}
+                    animate={{ scale: 1 }}
+                    transition={{ ...spring, delay: (Math.floor(i / 7) + (i % 7)) * 0.008 }}
+                    className={`flex min-h-16 min-w-0 flex-col gap-1 p-1.5 text-left transition-colors outline-none focus-visible:relative focus-visible:z-[1] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:min-h-24 ${
+                      // Picked: one underline. Today: the filled number. Nothing else marks a day.
+                      isSelected ? 'shadow-[inset_0_-2px_0_var(--accent)]' : ''
+                    } ${inMonth ? 'bg-surface hover:bg-surface-2' : 'bg-bg text-muted hover:bg-surface-2'}`}
+                  >
+                    <span className="flex items-center gap-1">
+                      <span
+                        className={`inline-grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums ${
+                          key === todayKey ? 'bg-accent text-accent-contrast' : ''
+                        }`}
+                      >
+                        {date.getDate()}
+                      </span>
+                      {/* The weeks run across months: the first cell and each 1st name their month. */}
+                      {i === 0 || date.getDate() === 1 ? (
+                        <span className="text-xs font-medium text-muted">
+                          {new Intl.DateTimeFormat(i18n.language, { month: 'short' }).format(date)}
+                        </span>
+                      ) : null}
                     </span>
-                  ))}
-                  {list.length > 3 ? (
-                    <span className="px-1 text-[10px] text-muted">
-                      {t('calendar.month.more', { count: list.length - 3 })}
+                    {/* Phones: one mark per release. Wider screens: the first titles. */}
+                    <span className="flex flex-wrap gap-0.5 sm:hidden">
+                      {list.slice(0, 6).map((item) => (
+                        <span key={item.key} className="size-1.5 rounded-full bg-accent" />
+                      ))}
                     </span>
-                  ) : null}
-                </span>
-              </motion.button>
-            );
-          })}
+                    <span className="hidden w-full flex-col gap-0.5 sm:flex">
+                      {list.slice(0, 3).map((item) => (
+                        // One look for every kind: the list below the grid names the kind.
+                        <span
+                          key={item.key}
+                          className="truncate rounded bg-bg py-0.5 pr-1 pl-1.5 text-xs leading-tight text-text shadow-[inset_2px_0_0_var(--accent)]"
+                        >
+                          {/* The code first: a long title is cut, the code stays. */}
+                          {episodeCode(item) ? (
+                            <span className="text-muted">{episodeCode(item)} </span>
+                          ) : null}
+                          {item.title}
+                        </span>
+                      ))}
+                      {list.length > 3 ? (
+                        <span className="px-1 text-xs text-muted">
+                          {t('calendar.month.more', { count: list.length - 3 })}
+                        </span>
+                      ) : null}
+                    </span>
+                  </motion.button>
+                );
+              })}
+            </div>
+          ))}
         </div>
-        <KindLegend className="mt-3 px-1" />
       </Card>
-      {selectedItems.length ? (
-        <DayList dayKey={selected} items={selectedItems} today={today} now={now} />
-      ) : (
-        <p className="px-1 text-sm text-muted">{t('calendar.month.nothing')}</p>
-      )}
+      <div ref={dayList} className="scroll-mt-20">
+        {selectedItems.length ? (
+          <DayList dayKey={selected} items={selectedItems} today={today} now={now} />
+        ) : (
+          <p className="px-1 text-sm text-muted">{t('calendar.month.nothing')}</p>
+        )}
+      </div>
     </div>
   );
 }

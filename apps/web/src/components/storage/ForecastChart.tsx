@@ -140,9 +140,40 @@ export function ForecastChart({
   return (
     <div
       ref={ref}
-      className="relative w-full select-none"
       style={{ height }}
-      onPointerLeave={() => setHover(null)}
+      // Keyboard: the arrows walk the same cursor the pointer moves, Home and End jump to the edges.
+      tabIndex={0}
+      role="group"
+      aria-label={labels.chart}
+      className="relative w-full rounded-lg select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+      onBlur={() => setHover(null)}
+      onKeyDown={(e) => {
+        if (plotW <= 0) return;
+        const step = plotW / (e.shiftKey ? 10 : 40);
+        const at = hover ?? x(now);
+        const next =
+          e.key === 'ArrowLeft'
+            ? at - step
+            : e.key === 'ArrowRight'
+              ? at + step
+              : e.key === 'Home'
+                ? padL
+                : e.key === 'End'
+                  ? padL + plotW
+                  : e.key === 'Escape'
+                    ? null
+                    : undefined;
+        if (next === undefined) return;
+        e.preventDefault();
+        setHover(next === null ? null : Math.max(padL, Math.min(padL + plotW, next)));
+      }}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && setHover(null)}
+      // A tap on a phone shows the reading there; a finger does not hover.
+      onPointerDown={(e) => {
+        if (plotW <= 0) return;
+        const rect = e.currentTarget.getBoundingClientRect();
+        setHover(Math.max(padL, Math.min(padL + plotW, e.clientX - rect.left)));
+      }}
       onPointerMove={(e) => {
         if (plotW <= 0) return;
         const rect = e.currentTarget.getBoundingClientRect();
@@ -150,7 +181,7 @@ export function ForecastChart({
       }}
     >
       {width > 0 ? (
-        <svg width={width} height={height} role="img" aria-label={labels.chart} className="overflow-visible">
+        <svg width={width} height={height} aria-hidden className="overflow-visible">
           {/* Baseline, half and capacity: hairlines one step off the surface. */}
           <line x1={padL} x2={padL + plotW} y1={y(0)} y2={y(0)} stroke="var(--border)" />
           <line
@@ -288,9 +319,14 @@ export function ForecastChart({
         </span>
       ) : null}
 
+      <span className="sr-only" aria-live="polite">
+        {hover !== null && readout
+          ? `${date(readout.at)}: ${bytes(totalBytes - readout.used)} ${labels.free}${readout.projected ? `, ${labels.projected}` : ''}`
+          : ''}
+      </span>
       {hover !== null && readout ? (
         <div
-          role="tooltip"
+          aria-hidden
           className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs whitespace-nowrap shadow-lg"
           style={{ left: Math.max(70, Math.min(width - 70, x(readout.at))), top: y(readout.used) - 10 }}
         >

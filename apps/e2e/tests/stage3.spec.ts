@@ -64,9 +64,13 @@ test.afterAll(async () => admin.close());
 test('Discover shows what is in the library or already requested', async () => {
   await admin.goto('/discover');
   const harbor = admin.getByRole('button', { name: /Example Harbor/ });
-  await expect(harbor).toContainText('In the library');
-  await expect(admin.getByRole('button', { name: /Example Chronicles/ })).toContainText('Requested');
-  await expect(admin.getByRole('button', { name: /Example Voyage/ })).not.toContainText('Requested');
+  await expect(harbor).toContainText('Available');
+  await expect(admin.getByRole('button', { name: /Example Chronicles/ })).toContainText(
+    'Waiting for approval',
+  );
+  await expect(admin.getByRole('button', { name: /Example Voyage/ })).not.toContainText(
+    'Waiting for approval',
+  );
 });
 
 test('a 4K request from Discover reaches the 4K Radarr', async () => {
@@ -74,7 +78,7 @@ test('a 4K request from Discover reaches the 4K Radarr', async () => {
   const dialog = admin.getByRole('dialog', { name: /Example Voyage/ });
   await dialog.getByText('4K', { exact: true }).click();
   await dialog.getByRole('button', { name: 'Request in 4K' }).click();
-  await expect(dialog.getByText('The request is on its way')).toBeVisible();
+  await expect(dialog.getByText('Request sent')).toBeVisible();
   const all = await calls(admin);
   const sent = all.find((c) => c.service === 'seerr' && c.path === '/request');
   expect(sent?.body).toMatchObject({ mediaType: 'movie', mediaId: 9001, is4k: true, serverId: 1 });
@@ -93,7 +97,7 @@ test('a user requests as their own Seerr user and an admin approves it', async (
   const dialog = viewer.getByRole('dialog', { name: /Example Voyage/ });
   await expect(dialog.getByText('Advanced')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Request', exact: true }).click();
-  await expect(dialog.getByText('The request is on its way')).toBeVisible();
+  await expect(dialog.getByText('Request sent')).toBeVisible();
   const sent = (await calls(viewer)).filter((c) => c.service === 'seerr' && c.path === '/request');
   expect(sent.at(-1)).toMatchObject({ user: 2, body: { is4k: false, serverId: 0 } });
 

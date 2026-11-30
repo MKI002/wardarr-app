@@ -1,14 +1,16 @@
 // Requests: everyone sees their own; admins see all of them, approve,
-// decline, edit and retry, and decide which Seerr user each person requests as.
+// decline, edit and retry. Which Seerr user each person requests as is set
+// with the users in Settings.
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCalm } from '../components/charts';
+import { ActionMenu } from '../components/ActionMenu';
 import { PageHeader } from '../components/dash';
-import { Dialog } from '../components/Dialog';
+import { ConfirmDialog, Dialog } from '../components/Dialog';
 import { Poster } from '../components/Poster';
+import { useToast } from '../components/Toast';
 import {
   Badge,
   Button,
@@ -17,19 +19,28 @@ import {
   InlineError,
   Select,
   Skeleton,
-  Tabs,
   Toggle,
   spring,
   type Tone,
 } from '../components/ui';
 import { api } from '../lib/api';
-import { errorText } from '../lib/errors';
+import { loadError } from '../lib/errors';
 import { formatRelative } from '../lib/format';
-import { REQUEST_TONE, type MediaRequest, type RequestOptions } from '../lib/media';
+import { type MediaRequest, type RequestOptions } from '../lib/media';
 import { useSession } from '../lib/session';
 
 type Filter = 'all' | 'pending' | 'approved' | 'processing' | 'available' | 'failed' | 'declined';
-type View = 'all' | 'mine' | 'links';
+/** The states a request is in, one at a time; together they add up to All. */
+const FILTERS: Filter[] = ['all', 'pending', 'processing', 'available', 'failed', 'declined'];
+type Shown = 'pending' | 'approved' | 'processing' | 'available' | 'failed' | 'declined';
+const SHOWN_TONE: Record<Shown, Tone> = {
+  pending: 'warning',
+  approved: 'info',
+  processing: 'info',
+  available: 'ok',
+  failed: 'critical',
+  declined: 'neutral',
+};
 const PAGE = 20;
 
 interface RequestPage {
@@ -39,60 +50,63 @@ interface RequestPage {
   results: MediaRequest[];
 }
 
+/** The one state a row shows, in the same words as the filter above it. */
+function shownState(r: MediaRequest): Shown {
+  if (r.status === 'pending' || r.status === 'failed' || r.status === 'declined') return r.status;
+  if (r.status === 'completed' || r.mediaStatus === 'available') return 'available';
+  // Approved and not in the library yet: on its way, the same word as its filter.
+  return 'processing';
+}
+
 export function RequestsPage() {
   const { t } = useTranslation();
   const { me } = useSession();
   const isAdmin = me.role === 'admin';
   const search = useSearch({ from: '/requests' });
   const navigate = useNavigate({ from: '/requests' });
-  const view: View = isAdmin ? (search.view ?? 'all') : 'mine';
-  const filter: Filter = search.status ?? (isAdmin && view === 'all' ? 'pending' : 'all');
+  const mine = !isAdmin || search.view === 'mine';
+  const filter: Filter = search.status ?? (isAdmin && !mine ? 'pending' : 'all');
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title={t('ui.requests.title')}
         intro={t(isAdmin ? 'ui.requests.introAdmin' : 'ui.requests.intro')}
+        actions={
+          isAdmin ? (
+            <Link
+              to="/settings"
+              search={{ section: 'users' }}
+              hash="seerr-users"
+              className="inline-flex min-h-9 items-center px-1 text-sm font-medium text-accent underline-offset-4 hover:underline pointer-coarse:min-h-11"
+            >
+              {t('ui.requests.linksLink')}
+            </Link>
+          ) : null
+        }
       />
-      {isAdmin ? (
-        <Tabs
-          label={t('ui.requests.views')}
-          value={view}
-          onChange={(v) => void navigate({ search: { view: v === 'all' ? undefined : v } })}
-          options={[
-            ['all', t('ui.requests.all')],
-            ['mine', t('ui.requests.mine')],
-            ['links', t('ui.requests.links')],
-          ]}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <StatusFilter
+          mine={mine}
+          value={filter}
+          onChange={(v) => void navigate({ search: (s) => ({ ...s, status: v }), replace: true })}
         />
-      ) : null}
-      {view === 'links' ? (
-        <LinksView />
-      ) : (
-        <>
-          <Pipeline
-            mine={view === 'mine'}
-            value={filter}
-            onChange={(v) => void navigate({ search: (s) => ({ ...s, status: v }) })}
-          />
-          <RequestList mine={view === 'mine'} filter={filter} />
-        </>
-      )}
+        {isAdmin ? (
+          <div className="shrink-0">
+            <Toggle
+              label={t('ui.requests.onlyMine')}
+              checked={mine}
+              onChange={(v) =>
+                void navigate({ search: (s) => ({ ...s, view: v ? 'mine' : undefined }), replace: true })
+              }
+            />
+          </div>
+        ) : null}
+      </div>
+      <RequestList mine={mine} filter={filter} />
     </div>
   );
 }
-
-const PATH: Filter[] = ['pending', 'approved', 'processing', 'available'];
-const OFF: Filter[] = ['failed', 'declined'];
-const FILTER_TONE: Record<Filter, Tone> = {
-  all: 'neutral',
-  pending: 'warning',
-  approved: 'info',
-  processing: 'info',
-  available: 'ok',
-  failed: 'critical',
-  declined: 'neutral',
-};
 
 function useRequestCount(mine: boolean, status: Filter) {
   return useQuery({
@@ -103,8 +117,8 @@ function useRequestCount(mine: boolean, status: Filter) {
   });
 }
 
-/** The way of a request as a row of steps with counts; each step filters the list. */
-function Pipeline({
+/** One row of exclusive states with their counts; picking one filters the list. */
+function StatusFilter({
   mine,
   value,
   onChange,
@@ -114,134 +128,89 @@ function Pipeline({
   onChange: (f: Filter) => void;
 }) {
   const { t } = useTranslation();
+  const pick = (dir: number | 'first' | 'last') => {
+    const i = FILTERS.indexOf(value === 'approved' ? 'processing' : value);
+    const next =
+      dir === 'first'
+        ? FILTERS[0]!
+        : dir === 'last'
+          ? FILTERS[FILTERS.length - 1]!
+          : FILTERS[(i + dir + FILTERS.length) % FILTERS.length]!;
+    onChange(next);
+    requestAnimationFrame(() => document.getElementById(`request-filter-${next}`)?.focus());
+  };
   return (
-    <div role="radiogroup" aria-label={t('ui.requests.pipeline')} className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[auto_repeat(4,minmax(0,1fr))]">
-        <Step mine={mine} status="all" active={value === 'all'} onPick={onChange} />
-        {PATH.map((f, i) => (
-          <Step key={f} mine={mine} status={f} active={value === f} onPick={onChange} arrow={i > 0} />
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium text-muted">{t('ui.requests.offPath')}</span>
-        {OFF.map((f) => (
-          <Step key={f} mine={mine} status={f} active={value === f} onPick={onChange} compact />
+    // On a phone the row scrolls sideways; the fade at the right edge says there is more.
+    <div className="-mx-4 overflow-x-auto px-4 [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:mx-0 sm:px-0 sm:[mask-image:none]">
+      <div
+        role="radiogroup"
+        aria-label={t('ui.requests.filter')}
+        className="inline-flex gap-1 rounded-xl bg-surface-2 p-1"
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowDown') pick(1);
+          else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') pick(-1);
+          else if (e.key === 'Home') pick('first');
+          else if (e.key === 'End') pick('last');
+          else return;
+          e.preventDefault();
+        }}
+      >
+        {FILTERS.map((f) => (
+          <FilterOption
+            key={f}
+            mine={mine}
+            status={f}
+            active={value === f || (f === 'processing' && value === 'approved')}
+            onPick={onChange}
+          />
         ))}
       </div>
     </div>
   );
 }
 
-function Step({
+function FilterOption({
   mine,
   status,
   active,
   onPick,
-  arrow = false,
-  compact = false,
 }: {
   mine: boolean;
   status: Filter;
   active: boolean;
   onPick: (f: Filter) => void;
-  arrow?: boolean;
-  compact?: boolean;
 }) {
   const { t } = useTranslation();
   const count = useRequestCount(mine, status);
-  const tone = FILTER_TONE[status];
+  const ref = useRef<HTMLButtonElement>(null);
+  // On a phone the row scrolls sideways: the picked state is always in view.
+  useEffect(() => {
+    if (active) ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [active]);
   return (
     <button
+      ref={ref}
+      id={`request-filter-${status}`}
       type="button"
       role="radio"
       aria-checked={active}
+      tabIndex={active ? 0 : -1}
       onClick={() => onPick(status)}
-      className={`relative flex items-center gap-2 border text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-        compact
-          ? 'min-h-9 rounded-full border-border px-3 text-sm'
-          : 'rounded-xl border-transparent bg-surface-2 px-4 py-3'
-      } ${active ? 'text-text' : 'text-muted hover:text-text'}`}
+      className={`relative flex min-h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent pointer-coarse:min-h-11 ${
+        active ? 'font-medium text-text' : 'text-muted hover:text-text'
+      }`}
     >
       {active ? (
-        // A real border, not a box-shadow ring: browsers snap borders to whole
-        // device pixels, so the outline stays visible on every side at any zoom.
         <motion.span
-          layoutId="request-step"
-          className={`absolute -inset-px border border-accent bg-surface ${compact ? 'rounded-full' : 'rounded-xl'}`}
+          layoutId="request-filter"
+          className="absolute inset-0 rounded-lg bg-surface shadow-sm"
           transition={spring}
           aria-hidden
         />
       ) : null}
-      {arrow ? (
-        <svg
-          viewBox="0 0 8 12"
-          className="absolute top-1/2 -left-2 hidden h-3 w-2 -translate-y-1/2 text-border sm:block"
-          aria-hidden
-        >
-          <path d="M1 1l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
-      ) : null}
-      <span className={`relative flex min-w-0 flex-col ${compact ? '' : 'gap-1.5'}`}>
-        <span className="flex items-center gap-1.5 text-xs leading-4">
-          {status !== 'all' ? <StepDot tone={tone} /> : null}
-          <span className="truncate">{t(`ui.requests.filters.${status}`)}</span>
-        </span>
-        {compact ? null : (
-          <span className="text-2xl leading-8 font-semibold text-text tabular-nums">{count.data ?? '–'}</span>
-        )}
-      </span>
-      {compact ? (
-        <span className="relative font-semibold text-text tabular-nums">{count.data ?? '–'}</span>
-      ) : null}
+      <span className="relative">{t(`ui.requests.filters.${status}`)}</span>
+      <span className="relative text-muted tabular-nums">{count.data ?? '–'}</span>
     </button>
-  );
-}
-
-const DOT: Record<Tone, string> = {
-  critical: 'bg-critical',
-  warning: 'bg-warning-mark',
-  info: 'bg-info',
-  ok: 'bg-ok',
-  neutral: 'bg-muted',
-};
-
-function StepDot({ tone }: { tone: Tone }) {
-  return <span className={`size-2 shrink-0 rounded-full ${DOT[tone]}`} aria-hidden />;
-}
-
-/** How far one request has come: four segments along the way, or a stop. */
-function RequestSteps({ request: r }: { request: MediaRequest }) {
-  const { t } = useTranslation();
-  const calm = useCalm();
-  const stopped = r.status === 'failed' || r.status === 'declined';
-  const reached =
-    r.status === 'pending'
-      ? 0
-      : r.status === 'completed' || r.mediaStatus === 'available'
-        ? 3
-        : r.mediaStatus === 'processing' || r.mediaStatus === 'partial'
-          ? 2
-          : r.status === 'approved'
-            ? 1
-            : 0;
-  const tone: Tone = stopped ? (r.status === 'failed' ? 'critical' : 'neutral') : FILTER_TONE[PATH[reached]!];
-  return (
-    <span
-      className="flex w-32 gap-1"
-      role="img"
-      aria-label={t('ui.requests.steps', { status: t(`ui.requests.status.${r.status}`) })}
-    >
-      {PATH.map((f, i) => (
-        <motion.span
-          key={f}
-          className={`h-1.5 flex-1 rounded-full ${i <= reached ? DOT[tone] : 'bg-surface-2'}`}
-          style={{ originX: 0 }}
-          initial={calm ? false : { scaleX: 0 }}
-          animate={{ scaleX: 1 }}
-          transition={{ ...spring, delay: 0.1 + i * 0.06 }}
-        />
-      ))}
-    </span>
   );
 }
 
@@ -262,37 +231,54 @@ function RequestList({ mine, filter }: { mine: boolean; filter: Filter }) {
 
   if (pages.isPending) {
     return (
-      <ul className="flex flex-col gap-3">
+      <Card className="!p-0" aria-busy>
         {Array.from({ length: 4 }, (_, i) => (
-          <li key={i}>
-            <Skeleton className="h-24 rounded-[var(--radius-card)]" />
-          </li>
+          <Skeleton key={i} className="m-3 h-16" />
         ))}
-      </ul>
+      </Card>
     );
   }
   if (pages.isError)
-    return <InlineError {...errorText(t, pages.error)} onRetry={() => void pages.refetch()} />;
+    return (
+      <InlineError
+        {...loadError(t, 'ui.requests.err.load', pages.error)}
+        onRetry={() => void pages.refetch()}
+      />
+    );
   if (mine && first?.linked === false) {
-    return <EmptyState title={t('ui.errors.notLinked')} body={t('ui.errors.notLinkedNext')} />;
+    return (
+      <Card>
+        <EmptyState title={t('ui.errors.notLinked')} body={t('ui.errors.notLinkedNext')} />
+      </Card>
+    );
   }
   if (items.length === 0) {
     return (
-      <EmptyState
-        title={t(filter === 'pending' ? 'ui.requests.emptyPending' : 'ui.requests.empty')}
-        body={mine ? t('ui.requests.emptyMineBody') : undefined}
-      />
+      <Card>
+        <EmptyState
+          title={t(filter === 'pending' ? 'ui.requests.emptyPending' : 'ui.requests.empty')}
+          body={mine ? t('ui.requests.emptyMineBody') : undefined}
+        />
+      </Card>
     );
   }
   return (
     <div className="flex flex-col gap-4">
-      <motion.ul layout className="flex flex-col gap-3">
-        <AnimatePresence initial={false}>
-          {items.map((r) => (
-            <RequestRow key={r.id} request={r} instanceId={first!.instanceId} admin={!mine} />
-          ))}
-        </AnimatePresence>
-      </motion.ul>
+      <Card className="!p-0">
+        <motion.ul layout className="divide-y divide-border">
+          <AnimatePresence initial={false}>
+            {items.map((r) => (
+              <RequestRow
+                key={r.id}
+                request={r}
+                instanceId={first!.instanceId}
+                admin={!mine}
+                showState={filter === 'all'}
+              />
+            ))}
+          </AnimatePresence>
+        </motion.ul>
+      </Card>
       {pages.hasNextPage ? (
         <div className="flex justify-center">
           <Button busy={pages.isFetchingNextPage} onClick={() => void pages.fetchNextPage()}>
@@ -308,99 +294,144 @@ function RequestRow({
   request: r,
   instanceId,
   admin,
+  showState,
 }: {
   request: MediaRequest;
   instanceId: string;
   admin: boolean;
+  showState: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
+  const toast = useToast();
   const [editing, setEditing] = useState(false);
+  const [declining, setDeclining] = useState(false);
+  const title = r.title ?? t('ui.requests.unknownTitle', { id: r.tmdbId });
   const act = useMutation({
     mutationFn: (action: 'approve' | 'decline' | 'retry') =>
       api(`/api/requests/${encodeURIComponent(instanceId)}/${r.id}/${action}`, { method: 'POST' }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ['requests'] }),
+    onMutate: () => {
+      toast(null);
+      // The row may leave the list: remember its neighbour to take the focus.
+      const li = document.querySelector(`[data-request-id="${r.id}"]`);
+      const near = (li?.nextElementSibling ?? li?.previousElementSibling) as HTMLElement | null;
+      return { near: near?.dataset.requestId ?? null };
+    },
+    onSuccess: async (_, action, ctx) => {
+      setDeclining(false);
+      // The list and every count change together, so they never disagree.
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['requests'] }),
+        client.invalidateQueries({ queryKey: ['request-count'] }),
+      ]);
+      toast({ text: t(`ui.requests.done.${action}`, { title }) });
+      requestAnimationFrame(() => {
+        const self = document.querySelector<HTMLElement>(`[data-request-id="${r.id}"] button`);
+        const near = ctx?.near
+          ? document.querySelector<HTMLElement>(`[data-request-id="${ctx.near}"] button`)
+          : null;
+        const filter = document.querySelector<HTMLElement>('[role=radiogroup] [aria-checked=true]');
+        (self ?? near ?? filter)?.focus();
+      });
+    },
   });
-  const title = r.title ?? t('ui.requests.unknownTitle', { id: r.tmdbId });
+  const state = shownState(r);
+  const menu = [
+    ...(r.status === 'pending' || r.status === 'approved' || r.status === 'failed'
+      ? [{ label: t('ui.requests.edit'), onSelect: () => setEditing(true) }]
+      : []),
+    ...(r.status === 'pending'
+      ? [{ label: t('ui.requests.decline'), danger: true, onSelect: () => setDeclining(true) }]
+      : []),
+  ];
   return (
     <motion.li
       layout
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.98 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, height: 0 }}
       transition={spring}
+      data-request-id={r.id}
+      className="flex flex-col gap-2 px-4 py-3 sm:px-5"
     >
-      <Card className="flex gap-4 !p-3 sm:!p-4">
-        <Poster path={r.posterPath} title={title} size="w185" className="w-14 shrink-0 sm:w-16" />
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="truncate font-medium">{title}</p>
-              <p className="text-xs text-muted">
-                {[
-                  t(r.mediaType === 'movie' ? 'ui.discover.movie' : 'ui.discover.series'),
-                  r.mediaType === 'tv' && r.seasons.length
-                    ? t('ui.requests.seasons', { list: r.seasons.join(', ') })
-                    : null,
-                  admin ? t('ui.requests.by', { name: r.requestedBy.name }) : null,
-                  formatRelative(r.createdAt, i18n.language),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
-            </div>
-            <div className="flex flex-col items-end gap-2">
-              <div className="flex flex-wrap justify-end gap-1.5">
-                {r.is4k ? <Badge tone="neutral">4K</Badge> : null}
-                <Badge tone={REQUEST_TONE[r.status]}>{t(`ui.requests.status.${r.status}`)}</Badge>
-                {r.status === 'approved' && r.mediaStatus !== 'unknown' ? (
-                  <Badge tone="info">{t(`ui.discover.status.${r.mediaStatus}`)}</Badge>
-                ) : null}
-              </div>
-              <RequestSteps request={r} />
-            </div>
-          </div>
-          {act.isError ? <InlineError {...errorText(t, act.error)} /> : null}
-          {admin ? (
-            <div className="flex flex-wrap gap-2">
-              {r.status === 'pending' ? (
-                <>
-                  <Button
-                    variant="primary"
-                    busy={act.isPending && act.variables === 'approve'}
-                    onClick={() => act.mutate('approve')}
-                  >
-                    {t('ui.requests.approve')}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    busy={act.isPending && act.variables === 'decline'}
-                    onClick={() => act.mutate('decline')}
-                  >
-                    {t('ui.requests.decline')}
-                  </Button>
-                </>
-              ) : null}
-              {r.status === 'failed' ? (
-                <Button
-                  variant="primary"
-                  busy={act.isPending && act.variables === 'retry'}
-                  onClick={() => act.mutate('retry')}
-                >
-                  {t('ui.requests.retry')}
-                </Button>
-              ) : null}
-              {r.status === 'pending' || r.status === 'approved' || r.status === 'failed' ? (
-                <Button variant="ghost" onClick={() => setEditing(true)}>
-                  {t('ui.common.edit')}
-                </Button>
-              ) : null}
-            </div>
+      <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap sm:gap-4">
+        <Poster path={r.posterPath} title={title} size="w185" className="w-10 shrink-0 sm:w-11" />
+        <div className="min-w-0 flex-1 basis-40">
+          <p className="truncate font-medium">
+            {title}
+            {r.is4k ? <span className="ml-1.5 text-xs font-semibold text-muted">4K</span> : null}
+          </p>
+          <p className="truncate text-xs text-muted">
+            {[
+              t(r.mediaType === 'movie' ? 'ui.discover.movie' : 'ui.discover.series'),
+              r.mediaType === 'tv' && r.seasons.length
+                ? t('ui.requests.seasons', { count: r.seasons.length, list: r.seasons.join(', ') })
+                : null,
+              admin ? t('ui.requests.by', { name: r.requestedBy.name }) : null,
+              formatRelative(r.createdAt, i18n.language),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+          {/* Under the title, so it lines up on every row; a filtered list already says the state. */}
+          {showState ? (
+            <span className="mt-1 inline-flex">
+              <Badge tone={SHOWN_TONE[state]}>{t(`ui.requests.state.${state}`)}</Badge>
+            </span>
           ) : null}
         </div>
-      </Card>
+        <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
+          {admin && r.status === 'pending' ? (
+            <Button
+              variant="primary"
+              busy={act.isPending && act.variables === 'approve'}
+              onClick={() => act.mutate('approve')}
+            >
+              {t('ui.requests.approve')}
+            </Button>
+          ) : null}
+          {admin && r.status === 'failed' ? (
+            <Button busy={act.isPending && act.variables === 'retry'} onClick={() => act.mutate('retry')}>
+              {t('ui.requests.retry')}
+            </Button>
+          ) : null}
+          {admin ? (
+            menu.length > 0 ? (
+              <ActionMenu label={t('ui.requests.more', { title })} actions={menu} />
+            ) : (
+              <span className="size-9 shrink-0 pointer-coarse:size-11" aria-hidden />
+            )
+          ) : null}
+        </div>
+      </div>
+      {act.isError && act.variables !== 'decline' ? (
+        <InlineError
+          {...loadError(t, `ui.requests.err.${act.variables ?? 'approve'}`, act.error)}
+          onRetry={() => act.variables && act.mutate(act.variables)}
+        />
+      ) : null}
       {admin ? (
-        <EditDialog request={r} instanceId={instanceId} open={editing} onOpenChange={setEditing} />
+        <>
+          <EditDialog request={r} instanceId={instanceId} open={editing} onOpenChange={setEditing} />
+          <ConfirmDialog
+            open={declining}
+            onOpenChange={(o) => {
+              setDeclining(o);
+              if (!o) act.reset();
+            }}
+            title={t('ui.requests.declineTitle', { title })}
+            body={t('ui.requests.declineBody', { name: r.requestedBy.name })}
+            confirmLabel={t('ui.requests.decline')}
+            danger
+            busy={act.isPending && act.variables === 'decline'}
+            error={
+              act.isError && act.variables === 'decline'
+                ? loadError(t, 'ui.requests.err.decline', act.error)
+                : null
+            }
+            onConfirm={() => act.mutate('decline')}
+          />
+        </>
       ) : null}
     </motion.li>
   );
@@ -419,6 +450,7 @@ function EditDialog({
 }) {
   const { t } = useTranslation();
   const client = useQueryClient();
+  const toast = useToast();
   const [is4k, setIs4k] = useState(r.is4k);
   const [serverId, setServerId] = useState<number | null>(r.serverId);
   const [profileId, setProfileId] = useState<number | null>(r.profileId);
@@ -444,9 +476,10 @@ function EditDialog({
           ...(r.mediaType === 'tv' ? { seasons: r.seasons } : {}),
         },
       }),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['requests'] });
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ['requests'] });
       onOpenChange(false);
+      toast({ text: t('ui.requests.done.edit', { title: r.title ?? '' }) });
     },
   });
   return (
@@ -456,7 +489,7 @@ function EditDialog({
       title={t('ui.requests.editTitle', { title: r.title ?? '' })}
     >
       <div className="flex flex-col gap-4">
-        {options.isError ? <InlineError {...errorText(t, options.error)} /> : null}
+        {options.isError ? <InlineError {...loadError(t, 'ui.requests.err.options', options.error)} /> : null}
         <Toggle
           label={t('ui.discover.uhd')}
           checked={is4k}
@@ -498,7 +531,7 @@ function EditDialog({
             options={server.rootFolders.map((f) => [f, f])}
           />
         ) : null}
-        {save.isError ? <InlineError {...errorText(t, save.error)} /> : null}
+        {save.isError ? <InlineError {...loadError(t, 'ui.requests.err.save', save.error)} /> : null}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             {t('ui.common.cancel')}
@@ -509,91 +542,5 @@ function EditDialog({
         </div>
       </div>
     </Dialog>
-  );
-}
-
-interface Links {
-  instanceId: string;
-  error: string | null;
-  users: Array<{
-    userId: string;
-    username: string;
-    displayName: string | null;
-    role: 'admin' | 'user';
-    link: RequestOptions['link'];
-  }>;
-  external: Array<{ id: number; name: string }>;
-}
-
-function LinksView() {
-  const { t } = useTranslation();
-  const client = useQueryClient();
-  const links = useQuery({ queryKey: ['request-links'], queryFn: () => api<Links>('/api/requests/links') });
-  const save = useMutation({
-    mutationFn: (v: { userId: string; externalId: number | null }) =>
-      api(`/api/requests/links/${encodeURIComponent(v.userId)}`, {
-        method: 'PUT',
-        body: { instance: links.data!.instanceId, externalId: v.externalId },
-      }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ['request-links'] }),
-  });
-  if (links.isPending) return <Skeleton className="h-40 rounded-[var(--radius-card)]" />;
-  if (links.isError)
-    return <InlineError {...errorText(t, links.error)} onRetry={() => void links.refetch()} />;
-  const data = links.data;
-  return (
-    <Card>
-      <p className="mb-4 text-sm text-muted">{t('ui.requests.linksIntro')}</p>
-      {data.error ? (
-        <div className="mb-4">
-          <InlineError
-            message={t('ui.errors.serviceError', { reason: t(`ui.instance.testFailed.${data.error}`) })}
-            onRetry={() => void links.refetch()}
-          />
-        </div>
-      ) : null}
-      {save.isError ? (
-        <div className="mb-4">
-          <InlineError {...errorText(t, save.error)} />
-        </div>
-      ) : null}
-      <ul className="divide-y divide-border">
-        {data.users.map((u) => (
-          <li key={u.userId} className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <div className="min-w-0">
-              <p className="font-medium">{u.displayName ?? u.username}</p>
-              <p className="text-xs text-muted">
-                {u.link.externalId === null
-                  ? t(u.role === 'admin' ? 'ui.requests.linkNoneAdmin' : 'ui.requests.linkNone')
-                  : t(`ui.requests.linkSource.${u.link.source}`, { name: u.link.externalName })}
-              </p>
-            </div>
-            <label className="flex items-center gap-2 text-sm">
-              <span className="sr-only">
-                {t('ui.requests.linkFor', { name: u.displayName ?? u.username })}
-              </span>
-              <select
-                value={u.link.source === 'manual' ? String(u.link.externalId) : ''}
-                disabled={save.isPending}
-                onChange={(e) =>
-                  save.mutate({
-                    userId: u.userId,
-                    externalId: e.target.value === '' ? null : Number(e.target.value),
-                  })
-                }
-                className="min-h-10 rounded-lg border border-border bg-bg px-3 text-sm outline-none focus:border-accent"
-              >
-                <option value="">{t('ui.requests.linkAuto')}</option>
-                {data.external.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </li>
-        ))}
-      </ul>
-    </Card>
   );
 }

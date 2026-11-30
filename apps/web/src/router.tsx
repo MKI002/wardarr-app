@@ -80,8 +80,8 @@ type RequestFilter = 'all' | 'pending' | 'approved' | 'processing' | 'available'
 const requestsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/requests',
-  validateSearch: (s: Record<string, unknown>): { view?: 'mine' | 'links'; status?: RequestFilter } => ({
-    view: s.view === 'mine' || s.view === 'links' ? s.view : undefined,
+  validateSearch: (s: Record<string, unknown>): { view?: 'mine'; status?: RequestFilter } => ({
+    view: s.view === 'mine' ? 'mine' : undefined,
     status: REQUEST_FILTERS.has(String(s.status)) ? (s.status as RequestFilter) : undefined,
   }),
   component: RequestsPage,

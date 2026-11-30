@@ -6,11 +6,13 @@ import { motion } from 'motion/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
-import { errorText } from '../lib/errors';
+import { loadError } from '../lib/errors';
 import { formatRelative } from '../lib/format';
 import { useSession } from '../lib/session';
 import { tint } from './charts';
-import { Button, Card, InlineError, SectionTitle, spring } from './ui';
+import { ConfirmDialog } from './Dialog';
+import { useToast } from './Toast';
+import { Button, Card, InlineError, SectionTitle, Skeleton, StableLabel, spring } from './ui';
 
 interface FeedInfo {
   id: string;
@@ -34,6 +36,9 @@ export function CalendarFeedCard() {
   const client = useQueryClient();
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // Replacing or revoking breaks the link in every calendar app that has it: both ask first.
+  const [asking, setAsking] = useState<'rotate' | 'revoke' | null>(null);
+  const toast = useToast();
   const feed = useQuery({
     queryKey: ['calendar', 'feed'],
     queryFn: () => api<{ feed: FeedInfo | null }>('/api/calendar/feed'),
@@ -44,6 +49,7 @@ export function CalendarFeedCard() {
     mutationFn: () =>
       api<{ feed: FeedInfo; path: string; url: string | null }>('/api/calendar/feed', { method: 'POST' }),
     onSuccess: (data) => {
+      setAsking(null);
       setLink(absolute(data));
       setCopied(false);
       void refresh();
@@ -53,7 +59,11 @@ export function CalendarFeedCard() {
   const revoke = useMutation({
     mutationFn: () => api('/api/calendar/feed', { method: 'DELETE' }),
     onSuccess: () => {
+      setAsking(null);
       setLink(null);
+      toast({ text: t('calendar.feed.revoked') });
+      // The Revoke button is gone: the focus goes to "Create a link", which takes its place.
+      requestAnimationFrame(() => document.getElementById('calendar-feed-main')?.focus());
       void refresh();
       void client.invalidateQueries({ queryKey: ['calendar', 'feeds'] });
     },
@@ -64,13 +74,19 @@ export function CalendarFeedCard() {
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
+      // Back to "Copy" after a moment, so a second copy is announced too.
+      setTimeout(() => setCopied(false), 2500);
     } catch {
       setCopied(false);
     }
   };
 
   const info = feed.data?.feed ?? null;
-  const error = create.error ?? revoke.error;
+  const error = create.isError
+    ? loadError(t, 'calendar.feed.err.create', create.error)
+    : revoke.isError
+      ? loadError(t, 'calendar.feed.err.revoke', revoke.error)
+      : null;
 
   return (
     <Card>
@@ -114,8 +130,14 @@ export function CalendarFeedCard() {
                 />
                 <div className="flex gap-2">
                   <Button variant="primary" onClick={() => void copy()}>
-                    {copied ? t('calendar.feed.copied') : t('calendar.feed.copy')}
+                    <StableLabel
+                      shown={copied ? t('calendar.feed.copied') : t('calendar.feed.copy')}
+                      labels={[t('calendar.feed.copied'), t('calendar.feed.copy')]}
+                    />
                   </Button>
+                  <span className="sr-only" aria-live="polite">
+                    {copied ? t('calendar.feed.copiedLive') : ''}
+                  </span>
                   <a
                     href={link.replace(/^https?:/, 'webcal:')}
                     className="inline-flex min-h-9 items-center rounded-lg bg-surface px-3.5 text-sm font-medium hover:bg-border"
@@ -128,6 +150,13 @@ export function CalendarFeedCard() {
             </motion.div>
           ) : null}
 
+          {feed.isError ? (
+            <InlineError
+              {...loadError(t, 'calendar.feed.err.load', feed.error)}
+              onRetry={() => void feed.refetch()}
+            />
+          ) : null}
+          {feed.isPending ? <Skeleton className="h-9 w-48" /> : null}
           {!link && info ? (
             <p className="text-sm">
               {info.lastUsedAt
@@ -138,26 +167,41 @@ export function CalendarFeedCard() {
                 : t('calendar.feed.activeNever', { created: formatRelative(info.createdAt, i18n.language) })}
             </p>
           ) : null}
-          {revoke.isSuccess && !info && !link ? (
-            <p className="text-sm text-muted">{t('calendar.feed.revoked')}</p>
-          ) : null}
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant={info ? 'secondary' : 'primary'}
-              busy={create.isPending}
-              onClick={() => create.mutate()}
-            >
-              {info ? t('calendar.feed.rotate') : t('calendar.feed.create')}
-            </Button>
-            {info ? (
-              <Button variant="danger" busy={revoke.isPending} onClick={() => revoke.mutate()}>
-                {t('calendar.feed.revoke')}
+          {/* Until the link's state is known, no button: "Create" could replace a link without asking. */}
+          {feed.isSuccess ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                id="calendar-feed-main"
+                variant={info ? 'secondary' : 'primary'}
+                busy={create.isPending && !asking}
+                onClick={() => (info ? setAsking('rotate') : create.mutate())}
+              >
+                {info ? t('calendar.feed.rotate') : t('calendar.feed.create')}
               </Button>
-            ) : null}
-            {info ? <span className="text-xs text-muted">{t('calendar.feed.rotateHint')}</span> : null}
-          </div>
-          {error ? <InlineError {...errorText(t, error)} /> : null}
+              {info ? (
+                <Button variant="ghost" className="text-critical" onClick={() => setAsking('revoke')}>
+                  {t('calendar.feed.revoke')}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          {error && !asking ? <InlineError {...error} /> : null}
+          <ConfirmDialog
+            open={asking !== null}
+            onOpenChange={(o) => {
+              if (o) return;
+              setAsking(null);
+              create.reset();
+              revoke.reset();
+            }}
+            title={asking === 'revoke' ? t('calendar.feed.revokeTitle') : t('calendar.feed.rotateTitle')}
+            body={asking === 'revoke' ? t('calendar.feed.revokeBody') : t('calendar.feed.rotateHint')}
+            confirmLabel={asking === 'revoke' ? t('calendar.feed.revoke') : t('calendar.feed.rotate')}
+            danger={asking === 'revoke'}
+            busy={create.isPending || revoke.isPending}
+            error={asking ? error : null}
+            onConfirm={() => (asking === 'revoke' ? revoke.mutate() : create.mutate())}
+          />
 
           {me.role === 'admin' ? <HouseholdFeeds /> : null}
         </div>
@@ -169,6 +213,8 @@ export function CalendarFeedCard() {
 function HouseholdFeeds() {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
+  const toast = useToast();
+  const [asking, setAsking] = useState<HouseholdFeed | null>(null);
   const feeds = useQuery({
     queryKey: ['calendar', 'feeds'],
     queryFn: () => api<{ feeds: HouseholdFeed[] }>('/api/calendar/feeds'),
@@ -176,15 +222,27 @@ function HouseholdFeeds() {
   const revoke = useMutation({
     mutationFn: (id: string) => api(`/api/calendar/feeds/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     onSuccess: () => {
+      const name = asking ? (asking.displayName ?? asking.username) : '';
+      setAsking(null);
+      toast({ text: t('calendar.feed.revokedFor', { name }) });
       void client.invalidateQueries({ queryKey: ['calendar', 'feeds'] });
       void client.invalidateQueries({ queryKey: ['calendar', 'feed'] });
     },
   });
-  const list = feeds.data?.feeds ?? [];
+  const { me } = useSession();
+  // Your own link is the card above; this list is everyone else's.
+  const list = (feeds.data?.feeds ?? []).filter((f) => f.userId !== me.id);
   return (
     <div className="mt-2 border-t border-border pt-4">
       <SectionTitle>{t('calendar.feed.household')}</SectionTitle>
-      {list.length === 0 ? (
+      {feeds.isError ? (
+        <InlineError
+          {...loadError(t, 'calendar.feed.err.household', feeds.error)}
+          onRetry={() => void feeds.refetch()}
+        />
+      ) : feeds.isPending ? (
+        <Skeleton className="h-10" />
+      ) : list.length === 0 ? (
         <p className="text-sm text-muted">{t('calendar.feed.householdEmpty')}</p>
       ) : (
         <ul className="divide-y divide-border">
@@ -198,18 +256,30 @@ function HouseholdFeeds() {
                 {t('calendar.feed.used')}{' '}
                 {f.lastUsedAt ? formatRelative(f.lastUsedAt, i18n.language) : t('calendar.feed.never')}
               </span>
-              <Button
-                variant="ghost"
-                className="ml-auto"
-                busy={revoke.isPending && revoke.variables === f.id}
-                onClick={() => revoke.mutate(f.id)}
-              >
+              <Button variant="ghost" className="ml-auto text-critical" onClick={() => setAsking(f)}>
                 {t('calendar.feed.revoke')}
               </Button>
             </li>
           ))}
         </ul>
       )}
+      <ConfirmDialog
+        open={asking !== null}
+        onOpenChange={(o) => {
+          if (o) return;
+          setAsking(null);
+          revoke.reset();
+        }}
+        title={t('calendar.feed.revokeForTitle', {
+          name: asking ? (asking.displayName ?? asking.username) : '',
+        })}
+        body={t('calendar.feed.revokeBody')}
+        confirmLabel={t('calendar.feed.revoke')}
+        danger
+        busy={revoke.isPending}
+        error={revoke.isError ? loadError(t, 'calendar.feed.err.revoke', revoke.error) : null}
+        onConfirm={() => asking && revoke.mutate(asking.id)}
+      />
     </div>
   );
 }

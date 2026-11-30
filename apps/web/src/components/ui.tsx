@@ -735,17 +735,20 @@ export function NumberField({
   min?: number;
   max?: number;
   unit?: string;
-  /** Marks the field that breaks a rule, for the eye and for screen readers. */
-  invalid?: boolean;
+  /** Marks the field that breaks a rule; a text says which rule when it is not the range. */
+  invalid?: boolean | string;
 }) {
   const id = useId();
   const { t } = useTranslation();
   // A field that breaks its rule says the rule, under the field.
-  const rule = invalid
-    ? max !== undefined
-      ? t('ui.common.range', { min: min ?? 0, max })
-      : t('ui.common.atLeast', { min: min ?? 0 })
-    : undefined;
+  const rule =
+    typeof invalid === 'string'
+      ? invalid
+      : invalid
+        ? max !== undefined
+          ? t('ui.common.range', { min: min ?? 0, max })
+          : t('ui.common.atLeast', { min: min ?? 0 })
+        : undefined;
   const hint = rule ?? help;
   return (
     <div className="flex flex-col gap-1.5">
@@ -762,7 +765,7 @@ export function NumberField({
           value={Number.isFinite(value) ? value : ''}
           onChange={(e) => onChange(e.target.value === '' ? NaN : Number(e.target.value))}
           aria-describedby={hint ? `${id}-hint` : undefined}
-          aria-invalid={invalid || undefined}
+          aria-invalid={invalid ? true : undefined}
           // A field that breaks a rule keeps its red edge while focused.
           className={`min-h-10 w-28 scroll-mt-24 scroll-mb-40 appearance-none rounded-lg border bg-bg px-3 text-sm tabular-nums outline-none pointer-coarse:min-h-11 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [-moz-appearance:textfield] ${invalid ? 'border-critical focus:ring-1 focus:ring-critical' : 'border-border focus:border-accent'}`}
         />

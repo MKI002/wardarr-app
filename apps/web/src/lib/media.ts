@@ -101,9 +101,10 @@ export function posterUrl(path: string | null, size: 'w185' | 'w342' | 'w500' = 
 
 export const AVAILABILITY_TONE: Record<Availability, Tone> = {
   unknown: 'neutral',
-  requested: 'info',
+  // Requested waits for someone, like "Waiting for approval" on Requests.
+  requested: 'warning',
   processing: 'info',
-  partial: 'warning',
+  partial: 'neutral',
   available: 'ok',
 };
 

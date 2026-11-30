@@ -158,14 +158,42 @@ function calendarRange(url: URL): Answer {
 // ----------------------------------------------------------------- changes
 
 function setRequestStatus(id: number, status: string) {
+  // The filtered pages move the request too, so the counts and lists agree.
+  const target = status === 'approved' ? 'processing' : status;
+  let moved: Json = null;
   updateAll('/api/requests', (b) => {
     const page = obj(b);
     if (!Array.isArray(page.results)) return b;
+    const hit = page.results.find((r) => obj(r).id === id);
+    if (hit) moved = { ...obj(hit), status };
     return {
       ...page,
       results: page.results.map((r) => (obj(r).id === id ? { ...obj(r), status } : r)),
     };
   });
+  if (!moved) return;
+  for (const [key, answer] of answers) {
+    if (!key.startsWith('/api/requests')) continue;
+    const filter = new URLSearchParams(key.split('?')[1] ?? '').get('status');
+    if (!filter || filter === 'all') continue;
+    const page = obj(answer.body);
+    if (!Array.isArray(page.results)) continue;
+    const has = page.results.some((r) => obj(r).id === id);
+    if (has && filter !== target)
+      answers.set(key, {
+        ...answer,
+        body: {
+          ...page,
+          results: page.results.filter((r) => obj(r).id !== id),
+          total: Number(page.total) - 1,
+        },
+      });
+    else if (!has && filter === target)
+      answers.set(key, {
+        ...answer,
+        body: { ...page, results: [moved, ...page.results], total: Number(page.total) + 1 },
+      });
+  }
 }
 
 function setIssue(fp: string, change: (issue: Record<string, Json>) => Record<string, Json>): Json {
@@ -452,6 +480,11 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
     const next = { ...view, config: { ...obj(view.config), ...input } };
     answers.set(path, ok(next));
     return ok(next);
+  }
+  // Storage warning levels: saved in memory, every range shows them.
+  if (path === '/api/storage/settings') {
+    updateAll('/api/storage?', (b) => ({ ...obj(b), settings: { ...obj(obj(b).settings), ...input } }));
+    return ok({ ok: true });
   }
   // The gatekeeper: settings change in memory, and switched-on services count as written.
   if (path === '/api/gatekeeper/settings') {
