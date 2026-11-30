@@ -2,15 +2,16 @@
   "title": "Was kommt",
   "intro": "Neue Folgen, Filme und Alben aus allen Diensten in einem Kalender.",
   "hero": {
-    "label_one": "Neuerscheinung in den nächsten 7 Tagen",
-    "label_other": "Neuerscheinungen in den nächsten 7 Tagen",
-    "week": "Diese Woche kommen {{list}}.",
     "today_one": "Eine davon heute.",
     "today_other": "{{count}} davon heute.",
     "todayNone": "Heute nichts.",
     "quiet": "Eine ruhige Woche: Es kommt nichts Neues.",
-    "missing_one": "Eine Neuerscheinung der letzten Tage hat noch keine Datei.",
-    "missing_other": "{{count}} Neuerscheinungen der letzten Tage haben noch keine Datei."
+    "missing_one": "1 Veröffentlichung der letzten Woche hat noch keine Datei.",
+    "missing_other": "{{count}} Veröffentlichungen der letzten Woche haben noch keine Datei.",
+    "headline_one": "1 Veröffentlichung in den nächsten 7 Tagen: {{list}}.",
+    "headline_other": "{{count}} Veröffentlichungen in den nächsten 7 Tagen: {{list}}.",
+    "showMissing_one": "Zeigen",
+    "showMissing_other": "Zeigen"
   },
   "count": {
     "episode_one": "{{count}} Folge",
@@ -47,15 +48,7 @@
   "next": {
     "title": "Als Nächstes",
     "in": "in {{time}}",
-    "now": "Läuft gerade",
-    "none": "In den nächsten Wochen ist nichts geplant.",
-    "after": "Danach"
-  },
-  "strip": {
-    "title": "Nächste 14 Tage",
-    "label": "Neuerscheinungen pro Tag in den nächsten 14 Tagen",
-    "day": "{{day}}: {{list}}",
-    "empty": "{{day}}: nichts"
+    "now": "Läuft gerade"
   },
   "views": {
     "agenda": "Liste",
@@ -63,7 +56,8 @@
   },
   "filters": {
     "label": "Zeigen",
-    "hideDownloaded": "Geladene ausblenden"
+    "hideDownloaded": "Geladene ausblenden",
+    "missingOnly": "Nur fehlende"
   },
   "day": {
     "today": "Heute",
@@ -83,8 +77,8 @@
     "later": "4 weitere Wochen zeigen"
   },
   "month": {
-    "previous": "Vorheriger Monat",
-    "next": "Nächster Monat",
+    "previous": "Vorherige Wochen",
+    "next": "Nächste Wochen",
     "today": "Heute",
     "more": "+{{count}} weitere",
     "nothing": "An diesem Tag kommt nichts."
@@ -97,7 +91,7 @@
   },
   "sourceError": "{{name}} ist nicht erreichbar, seine Termine fehlen deshalb.",
   "feed": {
-    "title": "Kalender-App",
+    "title": "In einer Kalender-App abonnieren",
     "intro": "Abonniere den Kalender in Google Kalender, Apple Kalender, Outlook oder Thunderbird. Kalender-Apps holen ihn etwa einmal pro Stunde ab.",
     "create": "Link erstellen",
     "rotate": "Neuer Link",
@@ -108,20 +102,35 @@
     "label": "Dein Kalender-Link",
     "warning": "Wer diesen Link hat, sieht den Kalender ohne Anmeldung. Teile ihn nur mit Leuten, die ihn sehen dürfen. Er wird nur jetzt angezeigt; erstelle einen neuen, wenn du ihn verlierst.",
     "rotateHint": "Ein neuer Link ersetzt den alten, der sofort nicht mehr funktioniert.",
-    "active": "Link erstellt {{created}}, zuletzt abgerufen {{used}}.",
-    "activeNever": "Link erstellt {{created}}, noch nicht abgerufen.",
+    "active": "Link erstellt {{created}}, zuletzt abgerufen {{used}}. Der Link selbst wurde nur einmal gezeigt; erstelle einen neuen, wenn du ihn wieder brauchst.",
+    "activeNever": "Link erstellt {{created}}, noch nicht abgerufen. Der Link selbst wurde nur einmal gezeigt; erstelle einen neuen, wenn du ihn wieder brauchst.",
     "none": "Noch kein Link.",
-    "revoked": "Der Link funktioniert nicht mehr.",
-    "household": "Links in diesem Haushalt",
-    "householdEmpty": "Noch niemand hat einen Link.",
+    "revoked": "Der Link wurde widerrufen. Kalender-Apps bekommen darüber keine Updates mehr.",
+    "household": "Links anderer Personen",
+    "householdEmpty": "Sonst hat noch niemand einen Link.",
     "user": "Person",
     "created": "Erstellt",
     "used": "Zuletzt abgerufen",
-    "never": "nie"
+    "never": "nie",
+    "rotateTitle": "Neuen Link erstellen?",
+    "revokeTitle": "Deinen Kalender-Link widerrufen?",
+    "revokeBody": "Kalender-Apps mit diesem Link bekommen sofort keine Updates mehr.",
+    "revokeForTitle": "Den Link von {{name}} widerrufen?",
+    "revokedFor": "Der Link von {{name}} wurde widerrufen.",
+    "err": {
+      "create": "Ein Kalender-Link ließ sich nicht erstellen.",
+      "revoke": "Der Kalender-Link ließ sich nicht widerrufen.",
+      "load": "Dein Kalenderlink konnte nicht gelesen werden.",
+      "household": "Die Links anderer Personen konnten nicht geladen werden."
+    },
+    "copiedLive": "Link in die Zwischenablage kopiert."
   },
   "ical": {
     "downloaded": "Bereits geladen.",
     "notDownloaded": "Noch nicht geladen.",
     "from": "Aus {{instances}}"
+  },
+  "err": {
+    "load": "Der Kalender konnte nicht geladen werden."
   }
 }

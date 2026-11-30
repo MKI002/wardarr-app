@@ -1,22 +1,23 @@
 {
   "title": "What's coming",
-  "intro": "New episodes, films and albums from all your services in one calendar.",
+  "intro": "New episodes, movies and albums from all your services in one calendar.",
   "hero": {
-    "label_one": "release in the next 7 days",
-    "label_other": "releases in the next 7 days",
-    "week": "This week brings {{list}}.",
     "today_one": "One of them is today.",
     "today_other": "{{count}} of them are today.",
     "todayNone": "Nothing today.",
     "quiet": "A quiet week: nothing new is expected.",
-    "missing_one": "One recent release has no file yet.",
-    "missing_other": "{{count}} recent releases have no file yet."
+    "missing_one": "1 release of the last week has no file yet.",
+    "missing_other": "{{count}} releases of the last week have no file yet.",
+    "headline_one": "1 release in the next 7 days: {{list}}.",
+    "headline_other": "{{count}} releases in the next 7 days: {{list}}.",
+    "showMissing_one": "Show it",
+    "showMissing_other": "Show them"
   },
   "count": {
     "episode_one": "{{count}} episode",
     "episode_other": "{{count}} episodes",
-    "movie_one": "{{count}} film",
-    "movie_other": "{{count}} films",
+    "movie_one": "{{count}} movie",
+    "movie_other": "{{count}} movies",
     "album_one": "{{count}} album",
     "album_other": "{{count}} albums",
     "book_one": "{{count}} book",
@@ -24,7 +25,7 @@
   },
   "kinds": {
     "episode": "Episodes",
-    "movie": "Films",
+    "movie": "Movies",
     "album": "Albums",
     "book": "Books"
   },
@@ -47,15 +48,7 @@
   "next": {
     "title": "Next up",
     "in": "in {{time}}",
-    "now": "Airing now",
-    "none": "Nothing planned in the next weeks.",
-    "after": "After that"
-  },
-  "strip": {
-    "title": "Next 14 days",
-    "label": "Releases per day over the next 14 days",
-    "day": "{{day}}: {{list}}",
-    "empty": "{{day}}: nothing"
+    "now": "Airing now"
   },
   "views": {
     "agenda": "List",
@@ -63,7 +56,8 @@
   },
   "filters": {
     "label": "Show",
-    "hideDownloaded": "Hide downloaded"
+    "hideDownloaded": "Hide downloaded",
+    "missingOnly": "Only missing"
   },
   "day": {
     "today": "Today",
@@ -83,21 +77,21 @@
     "later": "Show 4 more weeks"
   },
   "month": {
-    "previous": "Previous month",
-    "next": "Next month",
+    "previous": "Previous weeks",
+    "next": "Next weeks",
     "today": "Today",
     "more": "+{{count}} more",
     "nothing": "Nothing on this day."
   },
   "empty": {
     "title": "Nothing on the calendar",
-    "body": "Episodes, films and albums that Sonarr, Radarr or Lidarr expect show up here.",
+    "body": "Episodes, movies and albums that Sonarr, Radarr or Lidarr expect show up here.",
     "noSources": "Connect Sonarr, Radarr or Lidarr to see what's coming.",
     "filtered": "Nothing matches the filter."
   },
   "sourceError": "{{name}} could not be reached, so its releases are missing.",
   "feed": {
-    "title": "Calendar app",
+    "title": "Subscribe in a calendar app",
     "intro": "Subscribe in Google Calendar, Apple Calendar, Outlook or Thunderbird. Calendar apps fetch it about once an hour.",
     "create": "Create a link",
     "rotate": "New link",
@@ -108,20 +102,35 @@
     "label": "Your calendar link",
     "warning": "Anyone with this link sees the calendar without logging in. Share it only with people who may see it. It is shown only now; make a new link if you lose it.",
     "rotateHint": "A new link replaces the old one, which stops working at once.",
-    "active": "Link created {{created}}, last fetched {{used}}.",
-    "activeNever": "Link created {{created}}, not fetched yet.",
+    "active": "Link created {{created}}, last fetched {{used}}. The link itself was shown once; make a new one if you need it again.",
+    "activeNever": "Link created {{created}}, not fetched yet. The link itself was shown once; make a new one if you need it again.",
     "none": "No link yet.",
-    "revoked": "The link no longer works.",
-    "household": "Links in this household",
-    "householdEmpty": "Nobody has a link yet.",
+    "revoked": "The link was revoked. Calendar apps no longer get updates from it.",
+    "household": "Links of other people",
+    "householdEmpty": "Nobody else has a link yet.",
     "user": "Person",
     "created": "Created",
     "used": "Last fetched",
-    "never": "never"
+    "never": "never",
+    "rotateTitle": "Make a new link?",
+    "revokeTitle": "Revoke your calendar link?",
+    "revokeBody": "Calendar apps that use this link stop getting updates at once.",
+    "revokeForTitle": "Revoke the link of {{name}}?",
+    "revokedFor": "The link of {{name}} was revoked.",
+    "err": {
+      "create": "Could not make a calendar link.",
+      "revoke": "Could not revoke the calendar link.",
+      "load": "Could not read your calendar link.",
+      "household": "Could not load the links of other people."
+    },
+    "copiedLive": "Link copied to the clipboard."
   },
   "ical": {
     "downloaded": "Already downloaded.",
     "notDownloaded": "Not downloaded yet.",
     "from": "From {{instances}}"
+  },
+  "err": {
+    "load": "Could not load the calendar."
   }
 }

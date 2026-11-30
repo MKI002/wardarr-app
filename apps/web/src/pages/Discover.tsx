@@ -2,14 +2,13 @@
 // standard quality or 4K. Titles already requested or in the library say so.
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/dash';
 import { Dialog } from '../components/Dialog';
 import { Poster } from '../components/Poster';
 import {
-  Badge,
   Button,
   Choice,
   Disclosure,
@@ -18,11 +17,11 @@ import {
   InlineError,
   Select,
   Skeleton,
-  Tabs,
+  StatusDot,
   spring,
 } from '../components/ui';
 import { api } from '../lib/api';
-import { errorText } from '../lib/errors';
+import { loadError } from '../lib/errors';
 import {
   AVAILABILITY_TONE,
   type Availability,
@@ -48,10 +47,12 @@ function AvailabilityBadge({ status, is4k }: { status: Availability; is4k?: bool
   const { t } = useTranslation();
   if (status === 'unknown') return null;
   return (
-    <Badge tone={AVAILABILITY_TONE[status]}>
+    // Quiet on the poster: a dark chip with a status dot, so a grid of "Available" does not shout.
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-black/65 px-2 py-0.5 text-xs font-medium text-white backdrop-blur-sm">
+      <StatusDot tone={AVAILABILITY_TONE[status]} label="" />
       {t(`ui.discover.status.${status}`)}
       {is4k ? ' · 4K' : ''}
-    </Badge>
+    </span>
   );
 }
 
@@ -128,11 +129,16 @@ export function DiscoverPage() {
       {q ? (
         <p className="text-sm text-muted">{t('ui.discover.resultsFor', { query: q })}</p>
       ) : (
-        <Tabs
+        // Which list fills the grid is a filter, not a page: a Choice, unlike the tabs above it.
+        <Choice
           label={t('ui.discover.lists')}
+          hideLabel
           value={list}
           onChange={(v) =>
-            void navigate({ search: (s) => ({ ...s, list: v === 'trending' ? undefined : v }) })
+            void navigate({
+              search: (s) => ({ ...s, list: v === 'trending' ? undefined : v }),
+              replace: true,
+            })
           }
           options={[
             ['trending', t('ui.discover.trending')],
@@ -143,7 +149,10 @@ export function DiscoverPage() {
       )}
 
       {pages.isError ? (
-        <InlineError {...errorText(t, pages.error)} onRetry={() => void pages.refetch()} />
+        <InlineError
+          {...loadError(t, 'ui.discover.err.load', pages.error)}
+          onRetry={() => void pages.refetch()}
+        />
       ) : null}
 
       {pages.isPending ? (
@@ -229,7 +238,7 @@ function RequestDialog({
   const { me } = useSession();
   const client = useQueryClient();
   const isAdmin = me.role === 'admin';
-  const [quality, setQuality] = useState<'standard' | '4k'>('standard');
+  const [picked, setQuality] = useState<'standard' | '4k' | null>(null);
   const [serverId, setServerId] = useState<number | null>(null);
   const [profileId, setProfileId] = useState<number | null>(null);
   const [rootFolder, setRootFolder] = useState<string | null>(null);
@@ -251,6 +260,9 @@ function RequestDialog({
   const type = item?.mediaType === 'movie' ? 'radarr' : 'sonarr';
   const servers = (options.data?.servers ?? []).filter((s) => s.type === type);
   const has4k = servers.some((s) => s.is4k);
+  // Standard already in the library or requested, 4K still open: the dialog starts on 4K.
+  const quality =
+    picked ?? (has4k && item && item.status !== 'unknown' && item.status4k === 'unknown' ? '4k' : 'standard');
   const is4k = quality === '4k';
   const forQuality = servers.filter((s) => s.is4k === is4k);
   const server =
@@ -259,10 +271,13 @@ function RequestDialog({
   const statusFor = (s: { status: Availability; status4k: Availability }) => (is4k ? s.status4k : s.status);
   const openSeasons = (d?.seasons ?? []).filter((s) => statusFor(s) === 'unknown');
   const itemStatus = d ? statusFor(d) : item ? statusFor(item) : 'unknown';
-  const blocked =
-    item?.mediaType === 'movie'
-      ? itemStatus !== 'unknown'
-      : !!d && openSeasons.length === 0 && itemStatus !== 'unknown';
+  const taken = (st: Availability, open: number) =>
+    item?.mediaType === 'movie' ? st !== 'unknown' : !!d && open === 0 && st !== 'unknown';
+  const blocked = taken(itemStatus, openSeasons.length);
+  // Nothing left in either quality: only then the form goes away.
+  const other = d ?? item;
+  const otherOpen = (d?.seasons ?? []).filter((x) => (is4k ? x.status : x.status4k) === 'unknown').length;
+  const nothingLeft = blocked && (!has4k || !other || taken(is4k ? other.status : other.status4k, otherOpen));
 
   const request = useMutation({
     mutationFn: () =>
@@ -297,7 +312,7 @@ function RequestDialog({
   return (
     <Dialog open={open && !!item} onOpenChange={(o) => (o ? null : onClose())} title={title} wide>
       {item ? (
-        <AnimatePresence mode="wait" initial={false}>
+        <>
           {done ? (
             <motion.div
               key="done"
@@ -309,25 +324,30 @@ function RequestDialog({
               <Guardian size={64} />
               <p className="font-medium">{t('ui.discover.requested')}</p>
               <p className="max-w-sm text-sm text-muted">{t('ui.discover.requestedBody')}</p>
-              <Button variant="primary" onClick={onClose}>
+              <Button variant="primary" onClick={onClose} autoFocus>
                 {t('ui.common.done')}
               </Button>
             </motion.div>
           ) : (
-            <motion.div key="form" className="flex flex-col gap-5 sm:flex-row" exit={{ opacity: 0 }}>
+            <div key="form" className="flex flex-col gap-5 sm:flex-row">
               <Poster
                 path={item.posterPath}
                 title={item.title}
                 className="w-32 shrink-0 self-start sm:w-40"
               />
               <div className="flex min-w-0 flex-1 flex-col gap-4">
-                <div className="flex flex-wrap gap-1.5">
-                  <Badge tone="neutral">
-                    {t(item.mediaType === 'movie' ? 'ui.discover.movie' : 'ui.discover.series')}
-                  </Badge>
-                  <AvailabilityBadge status={item.status} />
-                  <AvailabilityBadge status={item.status4k} is4k />
-                </div>
+                {/* One status line: what it is and where it stands, 4K only when it differs. */}
+                <p className="text-sm text-muted">
+                  {[
+                    t(item.mediaType === 'movie' ? 'ui.discover.movie' : 'ui.discover.series'),
+                    t(`ui.discover.status.${item.status}`),
+                    has4k && item.status4k !== item.status
+                      ? `4K: ${t(`ui.discover.status.${item.status4k}`)}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
                 {details.isPending ? (
                   <div className="flex flex-col gap-2">
                     <Skeleton className="h-4 w-full" />
@@ -337,10 +357,20 @@ function RequestDialog({
                 ) : (
                   <p className="line-clamp-6 text-sm text-muted">{d?.overview || item.overview}</p>
                 )}
-                {details.isError ? <InlineError {...errorText(t, details.error)} /> : null}
-                {options.isError ? <InlineError {...errorText(t, options.error)} /> : null}
+                {details.isError ? (
+                  <InlineError
+                    {...loadError(t, 'ui.discover.err.details', details.error)}
+                    onRetry={() => void details.refetch()}
+                  />
+                ) : null}
+                {options.isError ? (
+                  <InlineError
+                    {...loadError(t, 'ui.discover.err.options', options.error)}
+                    onRetry={() => void options.refetch()}
+                  />
+                ) : null}
 
-                {options.data && !options.data.linked ? (
+                {nothingLeft ? null : options.data && !options.data.linked ? (
                   <InlineError message={t('ui.errors.notLinked')} next={t('ui.errors.notLinkedNext')} />
                 ) : options.data && servers.length === 0 ? (
                   <InlineError message={t('ui.discover.noServer')} />
@@ -429,7 +459,12 @@ function RequestDialog({
                   <Skeleton className="h-10 w-48" />
                 )}
 
-                {request.isError ? <InlineError {...errorText(t, request.error)} /> : null}
+                {request.isError ? (
+                  <InlineError
+                    {...loadError(t, 'ui.discover.err.request', request.error)}
+                    onRetry={() => request.mutate()}
+                  />
+                ) : null}
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   {blocked ? (
                     <span className="text-sm text-muted">
@@ -440,27 +475,29 @@ function RequestDialog({
                       )}
                     </span>
                   ) : null}
-                  <Button variant="ghost" onClick={onClose}>
-                    {t('ui.common.cancel')}
+                  <Button variant={nothingLeft ? 'primary' : 'ghost'} onClick={onClose}>
+                    {nothingLeft ? t('ui.common.close') : t('ui.common.cancel')}
                   </Button>
-                  <Button
-                    variant="primary"
-                    busy={request.isPending}
-                    disabled={
-                      !options.data?.linked ||
-                      servers.length === 0 ||
-                      blocked ||
-                      (item.mediaType === 'tv' && !d)
-                    }
-                    onClick={() => request.mutate()}
-                  >
-                    {is4k ? t('ui.discover.request4k') : t('ui.discover.request')}
-                  </Button>
+                  {nothingLeft ? null : (
+                    <Button
+                      variant="primary"
+                      busy={request.isPending}
+                      disabled={
+                        !options.data?.linked ||
+                        servers.length === 0 ||
+                        blocked ||
+                        (item.mediaType === 'tv' && !d)
+                      }
+                      onClick={() => request.mutate()}
+                    >
+                      {is4k ? t('ui.discover.request4k') : t('ui.discover.request')}
+                    </Button>
+                  )}
                 </div>
               </div>
-            </motion.div>
+            </div>
           )}
-        </AnimatePresence>
+        </>
       ) : null}
     </Dialog>
   );

@@ -60,7 +60,7 @@
     "unused_other": "{{count}} profiles no file uses",
     "stopsNever": "upgrade target at perfect, {{perfect}} points",
     "intro": "How close the files of each profile come to a perfect file, on average. Pick a profile to see what a perfect file has.",
-    "percent": "{{percent}} %"
+    "percent": "{{percent}}%"
   },
   "files": {
     "title": "Files by state",
@@ -104,12 +104,12 @@
     "lacksMore_other": "{{count}} more",
     "penalties": "Penalty: {{list}}",
     "score": "{{score}} of {{perfect}} points",
-    "meter": "{{percent}} % of perfect",
+    "meter": "{{percent}}% of perfect",
     "targetMark": "Upgrade target",
     "missing": "Missing",
     "lacks_one": "Lacks {{list}}",
     "lacks_other": "Lacks {{list}}",
-    "meterTarget": "{{percent}} % of perfect, upgrade target at {{target}} %",
+    "meterTarget": "{{percent}}% of perfect, upgrade target at {{target}}%",
     "targetNote": "The line on each bar marks the upgrade target: from there on, Sonarr and Radarr stop upgrading.",
     "penaltyPart_one": "{{name}} in 1 of {{files}} files",
     "penaltyPart_other": "{{name}} in {{count}} of {{files}} files",
@@ -120,7 +120,7 @@
     "headline_one": "1 file is below its upgrade target.",
     "headline_other": "{{formatted}} files are below their upgrade target.",
     "none": "Every file has reached its upgrade target.",
-    "average": "Across all {{files}} files, the average is {{percent}} % of the best release each profile allows.",
+    "average": "Across all {{files}} files, the average is {{percent}}% of the best release each profile allows.",
     "penalised_one": "1 of them because of a penalty, such as a release group your profile avoids.",
     "penalised_other": "{{formatted}} of them because of a penalty, such as a release group your profile avoids.",
     "search_one": "Search the worst file",

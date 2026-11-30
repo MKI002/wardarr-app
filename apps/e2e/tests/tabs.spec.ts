@@ -87,20 +87,20 @@ test('rapid switching between settings sections always shows the section', async
 
 test('switching Discover lists brings every list in the same way', async () => {
   await page.goto('/discover');
-  const lists = page.getByRole('tablist', { name: 'Lists' });
+  const lists = page.getByRole('group', { name: 'Lists' });
   const grid = page.locator('main#main ul.grid').first();
   for (const pause of PAUSES) {
     for (const name of ['Popular movies', 'Trending', 'Popular series', 'Trending', 'Popular movies']) {
-      await lists.getByRole('tab', { name }).click();
+      await lists.getByRole('radio', { name }).click({ force: true });
       if (pause) await page.waitForTimeout(pause);
     }
-    await expect(lists.getByRole('tab', { name: 'Popular movies' })).toHaveAttribute('aria-selected', 'true');
+    await expect(lists.getByRole('radio', { name: 'Popular movies' })).toBeChecked();
     await expect(grid.getByRole('button').first()).toBeVisible();
     await settled(page);
   }
   // A switch replaces the grid, so titles that are in both lists animate like the rest.
   const before = await grid.elementHandle();
-  await lists.getByRole('tab', { name: 'Trending' }).click();
+  await lists.getByRole('radio', { name: 'Trending' }).click({ force: true });
   await expect.poll(() => before!.evaluate((el) => el.isConnected)).toBe(false);
   await settled(page);
 });
@@ -201,7 +201,7 @@ test('the storage page shows each disk once, with the apps that use it, and sett
   // The container's own disk is listed apart; /etc/hosts is not a disk.
   await expect(page.getByRole('button', { name: /^\/ / })).toHaveCount(1);
   await expect(page.getByText('/etc/hosts')).toHaveCount(0);
-  await expect(page.getByText('/data in detail')).toBeVisible();
+  await expect(page.getByText('Used by', { exact: true })).toBeVisible();
   await expect(
     page.getByText('Wardarr is still learning how fast /data fills', { exact: false }),
   ).toBeVisible();

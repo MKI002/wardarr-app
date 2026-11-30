@@ -23,7 +23,8 @@
     "undo": "Rückgängig",
     "discard": "Verwerfen",
     "range": "Gib eine Zahl von {{min}} bis {{max}} ein.",
-    "atLeast": "Gib eine Zahl ab {{min}} ein."
+    "atLeast": "Gib eine Zahl ab {{min}} ein.",
+    "percent": "{{value}} %"
   },
   "nav": {
     "main": "Hauptnavigation",
@@ -659,10 +660,10 @@
     "emptySearch": "Versuche eine andere Schreibweise oder einen kürzeren Titel.",
     "status": {
       "unknown": "Nicht angefragt",
-      "requested": "Angefragt",
+      "requested": "Wartet auf Freigabe",
       "processing": "Unterwegs",
       "partial": "Teilweise verfügbar",
-      "available": "In der Bibliothek"
+      "available": "Verfügbar"
     },
     "quality": "Qualität",
     "standard": "Standard (1080p)",
@@ -675,25 +676,27 @@
     "rootFolder": "Ordner",
     "request": "Anfragen",
     "request4k": "In 4K anfragen",
-    "requested": "Angefragt",
-    "requestedBody": "Die Anfrage ist unterwegs. Unter „Anfragen“ siehst du, wie es weitergeht.",
+    "requested": "Anfrage gesendet",
+    "requestedBody": "Unter Anfragen siehst du, ob sie auf Freigabe wartet oder schon unterwegs ist.",
     "alreadyAvailable": "Schon in der Bibliothek.",
     "alreadyRequested": "Schon angefragt.",
     "noServer": "Im Anfrage-Manager ist kein Server für diese Art von Titel eingerichtet.",
-    "eyebrow": "Etwas zum Schauen"
+    "eyebrow": "Etwas zum Schauen",
+    "err": {
+      "load": "Die Titel konnten nicht geladen werden.",
+      "details": "Die Details konnten nicht geladen werden.",
+      "options": "Die Server für Anfragen konnten nicht geladen werden.",
+      "request": "Die Anfrage konnte nicht gesendet werden."
+    }
   },
   "requests": {
     "title": "Anfragen",
     "intro": "Alles, was du angefragt hast, und wo es gerade steht.",
     "introAdmin": "Anfragen freigeben, ablehnen, anpassen und erneut versuchen.",
-    "views": "Ansichten",
-    "all": "Alle Anfragen",
-    "mine": "Meine Anfragen",
-    "links": "Benutzer",
     "filter": "Nach Status filtern",
     "filters": {
       "all": "Alle",
-      "pending": "Wartend",
+      "pending": "Wartet auf Freigabe",
       "approved": "Freigegeben",
       "processing": "Unterwegs",
       "available": "Verfügbar",
@@ -711,7 +714,6 @@
     "emptyPending": "Nichts wartet auf Freigabe",
     "emptyMineBody": "Finde etwas unter „Entdecken“ und frag es an.",
     "unknownTitle": "Titel {{id}}",
-    "seasons": "Staffeln {{list}}",
     "by": "von {{name}}",
     "approve": "Freigeben",
     "decline": "Ablehnen",
@@ -727,10 +729,40 @@
       "manual": "Von Hand verknüpft: {{name}}",
       "none": "Nicht verknüpft"
     },
-    "eyebrow": "Wünsche auf dem Weg",
-    "pipeline": "Anfragen nach Status",
-    "offPath": "Angehalten",
-    "steps": "Fortschritt: {{status}}"
+    "state": {
+      "pending": "Wartet auf Freigabe",
+      "approved": "Freigegeben",
+      "processing": "Unterwegs",
+      "available": "Verfügbar",
+      "failed": "Fehlgeschlagen",
+      "declined": "Abgelehnt"
+    },
+    "onlyMine": "Nur meine Anfragen",
+    "linksLink": "Seerr-Benutzer",
+    "linksTitle": "Seerr-Benutzer",
+    "linkSaved": "{{name}} fragt jetzt als der gewählte Seerr-Benutzer an.",
+    "edit": "Bearbeiten",
+    "more": "Mehr zu {{title}}",
+    "declineTitle": "{{title}} ablehnen?",
+    "declineBody": "{{name}} sieht die Anfrage in Seerr als abgelehnt. Eine neue Anfrage ist später möglich.",
+    "done": {
+      "approve": "Freigegeben: {{title}}. Seerr gibt es jetzt an Radarr oder Sonarr weiter.",
+      "decline": "Abgelehnt: {{title}}.",
+      "retry": "Erneut gesendet: {{title}}.",
+      "edit": "Gespeichert: {{title}}."
+    },
+    "err": {
+      "load": "Die Anfragen konnten nicht geladen werden.",
+      "approve": "Die Anfrage konnte nicht freigegeben werden.",
+      "decline": "Die Anfrage konnte nicht abgelehnt werden.",
+      "retry": "Die Anfrage konnte nicht erneut gesendet werden.",
+      "options": "Server und Profile konnten nicht geladen werden.",
+      "save": "Die Anfrage konnte nicht gespeichert werden.",
+      "links": "Die Seerr-Benutzer konnten nicht geladen werden.",
+      "link": "Der Seerr-Benutzer konnte nicht verknüpft werden."
+    },
+    "seasons_one": "Staffel {{list}}",
+    "seasons_other": "Staffeln {{list}}"
   },
   "library": {
     "title": "Bibliothek",
@@ -739,12 +771,8 @@
     "range": "Zeitraum",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
-    "movies": "Filme",
-    "shows": "Serien",
-    "size": "Größe",
     "plays": "Wiedergaben",
-    "watched": "Geschaut",
-    "transcodeShare": "{{percent}} % der Wiedergaben wurden transkodiert",
+    "transcodeShare": "{{percent}} % davon wurden transkodiert.",
     "refreshed": "Gezählt {{when}}",
     "notRefreshed": "Noch nicht gezählt",
     "playsPerDay": "Wiedergaben pro Tag",
@@ -753,7 +781,6 @@
     "servers": "Medienserver",
     "playsCount_one": "{{count}} Wiedergabe",
     "playsCount_other": "{{count}} Wiedergaben",
-    "peak": "Stärkster Tag: {{count}}",
     "noPlays": "In diesem Zeitraum wurde nichts geschaut",
     "noPlaysBody": "Wardarr zeichnet Wiedergaben auf, solange es läuft.",
     "noServers": "Kein Medienserver verbunden",
@@ -769,27 +796,46 @@
       "music": "Musik",
       "other": "Sonstiges"
     },
-    "items": {
-      "movie": "Filme",
-      "show": "Serien",
-      "music": "Künstler",
-      "other": "Einträge"
-    },
     "recent": "Letzte Wiedergaben",
     "live": "Läuft gerade",
     "transcoded": "Transkodiert",
-    "eyebrow": "Gesehen und gespeichert",
-    "heroPlays_one": "1 Wiedergabe in den letzten {{days}} Tagen.",
-    "heroPlays_other": "{{count}} Wiedergaben in den letzten {{days}} Tagen.",
-    "watchedLabel": "geschaut",
     "whenWatched": "Wann geschaut wird",
     "heatLabel": "Wiedergaben nach Wochentag und Stunde",
     "heatCell": "{{day}}, {{hour}}:00 Uhr: {{plays}}",
     "fewer": "Weniger",
     "more": "Mehr",
-    "resolutions": "Auflösungen",
     "showAll": "Alle {{count}} zeigen",
-    "showFewer": "Weniger zeigen"
+    "showFewer": "Weniger zeigen",
+    "watchedIn_one": "geschaut am letzten Tag",
+    "watchedIn_other": "geschaut in den letzten {{count}} Tagen",
+    "heroPlays_one": "1 Wiedergabe.",
+    "heroPlays_other": "{{count}} Wiedergaben.",
+    "allDirect": "Alle liefen direkt, keine wurde transkodiert.",
+    "totals": "In der Bibliothek: {{list}}.",
+    "totalMovies_one": "1 Film ({{size}})",
+    "totalMovies_other": "{{formatted}} Filme ({{size}})",
+    "totalShows_one": "1 Serie ({{size}})",
+    "totalShows_other": "{{formatted}} Serien ({{size}})",
+    "hourOfDay": "Uhrzeit",
+    "countingToast": "Die Bibliotheken von {{name}} werden gezählt. Die Zahlen aktualisieren sich hier, sobald es fertig ist.",
+    "watchedShare": "{{percent}} % geschaut",
+    "count": {
+      "movie_one": "1 Film",
+      "movie_other": "{{formatted}} Filme",
+      "show_one": "1 Serie",
+      "show_other": "{{formatted}} Serien",
+      "music_one": "1 Künstler",
+      "music_other": "{{formatted}} Künstler",
+      "other_one": "1 Eintrag",
+      "other_other": "{{formatted}} Einträge"
+    },
+    "err": {
+      "stats": "Was geschaut wurde, ließ sich nicht laden.",
+      "servers": "Die Bibliotheksstatistik konnte nicht geladen werden.",
+      "refresh": "Das Zählen ließ sich nicht starten.",
+      "recent": "Die letzten Wiedergaben ließen sich nicht laden."
+    },
+    "episodesBy": "Folgen:"
   },
   "indexers": {
     "title": "Indexer",
@@ -1077,7 +1123,7 @@
     "eyebrow": "Platten deiner Apps",
     "title": "Speicher",
     "intro": "Jede Platte, auf der deine Apps Medien ablegen, einmal gezählt, auch wenn mehrere Apps sie teilen, und wann sie im jetzigen Tempo voll ist.",
-    "range": "Zeitraum",
+    "range": "Diagrammzeitraum",
     "days_one": "1 Tag",
     "days_other": "{{count}} Tage",
     "refresh": "Jetzt prüfen",
@@ -1146,8 +1192,8 @@
     "settingsIntro": "Eine Platte wird zum Problem, wenn sie bald voll ist oder kaum noch Platz hat. Kritische Probleme melden auch Benachrichtigungen, die auf „kritisch“ stehen.",
     "warnDays": "Warnen, wenn voll in",
     "criticalDays": "Kritisch, wenn voll in",
-    "warnPercent": "Warnen unter",
-    "criticalPercent": "Kritisch unter",
+    "warnPercent": "Warnen unter % frei",
+    "criticalPercent": "Kritisch unter % frei",
     "lookback": "Prognose schaut zurück",
     "lookbackHelp": "Länger ist ruhiger, kürzer reagiert schneller auf neue Download-Gewohnheiten.",
     "unitDays": "Tage",
@@ -1159,7 +1205,25 @@
     "rangeSteady": "Sie wächst gleichmäßig, das Datum ist also recht sicher.",
     "growthBars": "Täglicher Zuwachs auf {{disk}} in den letzten zwei Wochen",
     "overviewOf_one": "von {{total}} auf 1 Medien-Platte",
-    "overviewOf_other": "von {{total}} auf {{count}} Medien-Platten"
+    "overviewOf_other": "von {{total}} auf {{count}} Medien-Platten",
+    "appsCount_one": "{{count}} App",
+    "appsCount_other": "{{count}} Apps",
+    "checking": "Prüfe…",
+    "checkingToast": "Alle Laufwerke werden jetzt geprüft. Die Zahlen ändern sich gleich.",
+    "err": {
+      "load": "Die Laufwerke konnten nicht geladen werden.",
+      "refresh": "Die Laufwerksprüfung konnte nicht starten.",
+      "save": "Die Warnstufen konnten nicht gespeichert werden."
+    },
+    "invalidFields": "Korrigiere zuerst die markierten Felder.",
+    "savedToast": "Warnstufen gespeichert.",
+    "unsaved": "Ungespeicherte Warnstufen",
+    "barsCaption": "Zuwachs pro Tag, letzte 14 Tage",
+    "leaveTitle": "Ohne Speichern verlassen?",
+    "leaveBody": "Die geänderten Warnstufen sind noch nicht gespeichert.",
+    "leaveConfirm": "Verlassen",
+    "orderDays": "Muss weniger Tage als die Warnstufe sein.",
+    "orderPercent": "Muss ein kleinerer Prozentwert als die Warnstufe sein."
   },
   "tdarr": {
     "title": "Tdarr",
@@ -1180,38 +1244,21 @@
     "heroWaiting_one": "Alle Worker sind frei, 1 Datei wartet.",
     "heroWaiting_other": "Alle Worker sind frei, {{count}} Dateien warten.",
     "heroIdle": "Alles erledigt. Tdarr wartet auf neue Dateien.",
-    "savedTrend": "Gesparter Platz in den letzten 30 Tagen",
-    "libraryState": "Transkodier-Stand der Bibliothek",
     "state": {
       "done": "Erledigt",
       "queued": "Wartet",
       "failed": "Fehlgeschlagen"
     },
-    "libraryLine": "{{files}} Dateien, {{share}} % erledigt, {{failed}} fehlgeschlagen",
     "nodeState": {
       "busy": "Arbeitet",
       "idle": "Frei",
       "paused": "Pausiert",
       "offline": "Offline"
     },
-    "nodesRing": "Knoten nach Zustand, insgesamt {{count}}",
-    "ofNodes_one": "von 1 Knoten",
-    "ofNodes_other": "von {{count}} Knoten",
-    "transcodes": "Transkodierungen",
-    "healthChecks": "Dateiprüfungen",
-    "failed": "Fehlgeschlagen",
-    "lastWeek_one": "1 in den letzten 7 Tagen",
-    "lastWeek_other": "{{count}} in den letzten 7 Tagen",
-    "perDay": "{{label}} pro Tag, letzte 14 Tage",
-    "noFailures": "Keine Datei fehlgeschlagen",
-    "failedSplit": "{{transcode}} Transkodierungen, {{healthCheck}} Dateiprüfungen",
     "nodes": "Knoten",
     "noNodes": "Kein Knoten verbunden",
     "noNodesBody": "Tdarr arbeitet auf seinen Knoten. Starte einen Knoten oder schalte den im Server eingebauten Knoten ein, dann erscheint er hier.",
     "slots": "{{busy}} von {{total}} Workern belegt",
-    "slotBusy": "Belegt",
-    "slotFree": "Frei",
-    "limits": "{{transcode}} Transkodierung ({{gpu}} GPU), {{check}} Dateiprüfung",
     "cpu": "CPU",
     "memory": "Arbeitsspeicher",
     "pausedBody": "In Tdarr pausiert. Nimmt keine neuen Jobs an.",
@@ -1240,8 +1287,8 @@
     "failures": "Fehlgeschlagene Dateien",
     "noFailuresTitle": "Keine fehlgeschlagenen Dateien",
     "noFailuresBody": "Wenn eine Transkodierung oder eine Dateiprüfung fehlschlägt, erscheint die Datei hier.",
-    "failuresCount_one": "1 Datei fehlgeschlagen",
-    "failuresCount_other": "{{count}} Dateien fehlgeschlagen",
+    "failuresCount_one": "1 Datei fehlgeschlagen oder abgebrochen",
+    "failuresCount_other": "{{count}} Dateien fehlgeschlagen oder abgebrochen",
     "outcome": {
       "error": "Fehler",
       "cancelled": "Abgebrochen"
@@ -1251,7 +1298,20 @@
       "healthCheck": "Dateiprüfung"
     },
     "moreFailures_one": "1 weitere in Tdarr",
-    "moreFailures_other": "{{count}} weitere in Tdarr"
+    "moreFailures_other": "{{count}} weitere in Tdarr",
+    "checking": "Prüfe…",
+    "checkedToast_one": "Geprüft: 1 Job läuft auf {{nodes}} Knoten.",
+    "checkedToast_other": "Geprüft: {{count}} Jobs laufen auf {{nodes}} Knoten.",
+    "checkedDown": "Geprüft: {{name}} antwortet nicht.",
+    "err": {
+      "load": "Tdarr konnte nicht geladen werden.",
+      "reload": "Tdarr konnte nicht geprüft werden."
+    },
+    "savedWeek": "{{size}} in den letzten 7 Tagen",
+    "processed": "Bibliothek zu {{percent}} % bearbeitet",
+    "processedOf": "{{done}} von {{files}} Dateien",
+    "totalsLine": "Bisher {{transcodes}} Transkodierungen und {{checks}} Dateiprüfungen",
+    "workerDoing": "{{kind}}"
   },
   "notFound": {
     "title": "Seite nicht gefunden",

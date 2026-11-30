@@ -281,6 +281,6 @@ describe('disk-filling-up rule', () => {
     );
     expect(g!.severity).toBe('critical');
     expect(t(g!.title)).toBe('Disk /media is almost full');
-    expect(t(g!.affected)).toBe('Only 15.4 GB free (1 %)');
+    expect(t(g!.affected)).toBe('Only 15.4 GB free (1%)');
   });
 });

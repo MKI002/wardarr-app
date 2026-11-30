@@ -1,24 +1,26 @@
-// Library: media server libraries and what was watched. Admins see every
-// server, plays per person and recent plays; everyone else sees the shared
-// totals without names.
-import { useMutation, useQuery } from '@tanstack/react-query';
+// Library: what was watched, and what the media servers hold. The answer
+// first (hours watched in the range, plays per day), then when and what was
+// watched, then each server's libraries as one table. Admins see names,
+// servers and recent plays; everyone else sees the shared totals in a line.
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BarRow, Columns, Heatmap, LiveDot, ProgressRing, SegmentBar } from '../components/charts';
-import { KpiCard, Odometer, PageHeader, SectionRule } from '../components/dash';
+import { BarRow, Columns, Heatmap, LiveDot, ProgressRing } from '../components/charts';
+import { Odometer, PageHeader } from '../components/dash';
+import { useToast } from '../components/Toast';
 import {
   Badge,
   Button,
   Card,
   Choice,
-  CountUp,
+  StableLabel,
   EmptyState,
   InlineError,
   SectionTitle,
   Skeleton,
 } from '../components/ui';
 import { api } from '../lib/api';
-import { errorText } from '../lib/errors';
+import { loadError } from '../lib/errors';
 import { formatBytes, formatDuration, formatRelative } from '../lib/format';
 import { useSession } from '../lib/session';
 
@@ -94,14 +96,18 @@ export function LibraryPage() {
   const shared = useQuery({
     queryKey: ['stats', days],
     queryFn: () => api<SharedStats>(`/api/stats?days=${days}&tz=${tz()}`),
+    placeholderData: (prev) => prev,
   });
   const full = useQuery({
     queryKey: ['library', days],
     queryFn: () =>
       api<{ servers: ServerView[]; streams: StreamStats }>(`/api/library?days=${days}&tz=${tz()}`),
     enabled: isAdmin,
+    // A new range keeps the old numbers on screen until the new ones are in.
+    placeholderData: (prev) => prev,
   });
   const streams = isAdmin ? full.data?.streams : shared.data?.streams;
+  const loadingRange = isAdmin ? full.isPlaceholderData : shared.isPlaceholderData;
 
   return (
     <div className="flex flex-col gap-6">
@@ -119,50 +125,73 @@ export function LibraryPage() {
         }
       />
 
-      {shared.isError ? (
-        <InlineError {...errorText(t, shared.error)} onRetry={() => void shared.refetch()} />
+      {/* One banner for the one request that feeds the page: admins read everything from the library call. */}
+      {!isAdmin && shared.isError ? (
+        <InlineError
+          {...loadError(t, 'ui.library.err.stats', shared.error)}
+          onRetry={() => void shared.refetch()}
+        />
+      ) : null}
+      {isAdmin && full.isError ? (
+        <InlineError
+          {...loadError(t, 'ui.library.err.servers', full.error)}
+          onRetry={() => void full.refetch()}
+        />
       ) : null}
 
-      {streams ? <Hero stats={streams} /> : <Skeleton className="h-64 rounded-[var(--radius-card)]" />}
-      <Totals data={shared.data} />
+      {/* While a new range loads, the old numbers stay but dim, and the region says it is busy. */}
+      <div
+        className={`flex flex-col gap-6 transition-opacity ${loadingRange ? 'opacity-60' : ''}`}
+        aria-busy={loadingRange || undefined}
+      >
+        {streams ? (
+          <Hero stats={streams} />
+        ) : (isAdmin ? full.isError : shared.isError) ? null : (
+          <Skeleton className="h-64 rounded-[var(--radius-card)]" />
+        )}
+        {/* Without the server tables, the library is one line. */}
+        {!isAdmin && shared.data ? <Totals data={shared.data} /> : null}
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <Card className="flex flex-col gap-3">
-          <SectionTitle>{t('ui.library.whenWatched')}</SectionTitle>
-          {streams ? <WhenWatched stats={streams} /> : <Skeleton className="h-40" />}
-        </Card>
-        <Card>
-          <SectionTitle>{t('ui.library.topTitles')}</SectionTitle>
-          {streams ? <TopTitles stats={streams} /> : <Skeleton className="h-40" />}
-        </Card>
+        {(isAdmin ? full.isError : shared.isError) && !streams ? null : (
+          <div className="flex flex-col gap-6">
+            <Card className="flex min-w-0 flex-col gap-3">
+              <SectionTitle>{t('ui.library.whenWatched')}</SectionTitle>
+              {streams ? <WhenWatched stats={streams} /> : <Skeleton className="h-40" />}
+            </Card>
+            <Card className="grid min-w-0 gap-5 md:grid-cols-2">
+              {streams ? (
+                <MostWatched stats={streams} users={isAdmin ? full.data?.streams.users : undefined} />
+              ) : (
+                <Skeleton className="h-40" />
+              )}
+            </Card>
+          </div>
+        )}
+
+        {/* A failed load says so once, above: no empty sections under it. */}
+        {isAdmin && !(full.isError && !full.data) ? (
+          <>
+            <section className="flex flex-col gap-3">
+              <h2 className="text-lg font-semibold tracking-tight">{t('ui.library.servers')}</h2>
+              {full.isPending ? (
+                <Skeleton className="h-48 rounded-[var(--radius-card)]" />
+              ) : full.data?.servers.length === 0 ? (
+                <Card>
+                  <EmptyState title={t('ui.library.noServers')} body={t('ui.library.noServersBody')} />
+                </Card>
+              ) : (
+                full.data?.servers.map((s) => <ServerCard key={s.instanceId} server={s} />)
+              )}
+            </section>
+            <RecentPlays />
+          </>
+        ) : null}
       </div>
-
-      {isAdmin ? (
-        <>
-          {full.isError ? (
-            <InlineError {...errorText(t, full.error)} onRetry={() => void full.refetch()} />
-          ) : null}
-          {full.data?.streams.users ? <PerUser users={full.data.streams.users} /> : null}
-          <section className="flex flex-col gap-3">
-            <SectionRule>{t('ui.library.servers')}</SectionRule>
-            {full.isPending ? (
-              <Skeleton className="h-48 rounded-[var(--radius-card)]" />
-            ) : full.data?.servers.length === 0 ? (
-              <Card>
-                <EmptyState title={t('ui.library.noServers')} body={t('ui.library.noServersBody')} />
-              </Card>
-            ) : (
-              full.data?.servers.map((s) => <ServerCard key={s.instanceId} server={s} />)
-            )}
-          </section>
-          <RecentPlays />
-        </>
-      ) : null}
     </div>
   );
 }
 
-/** Hours watched as the hero, plays per day beside it, and how playback went. */
+/** Hours watched in the range as the answer, how many plays and how they played, plays per day beside it. */
 function Hero({ stats }: { stats: StreamStats }) {
   const { t, i18n } = useTranslation();
   const [today] = useState(() => Date.now());
@@ -171,41 +200,27 @@ function Hero({ stats }: { stats: StreamStats }) {
     const day = new Date(today - (stats.days - 1 - i) * 86_400_000).toISOString().slice(0, 10);
     return { day, plays: stats.perDay.find((p) => p.day === day)?.plays ?? 0 };
   });
-  const direct = stats.plays - stats.transcodes;
+  const share = stats.plays > 0 ? Math.round((stats.transcodes / stats.plays) * 100) : 0;
   return (
     <Card className="grid gap-8 lg:grid-cols-[1fr_1.7fr] lg:items-center">
-      <div className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-col">
           <Odometer
             text={formatDuration(Math.round(stats.playedMs / 1000))}
             className="text-5xl font-bold tracking-tight sm:text-6xl"
           />
-          <span className="text-sm text-muted">{t('ui.library.watchedLabel')}</span>
+          <span className="text-sm text-muted">{t('ui.library.watchedIn', { count: stats.days })}</span>
         </div>
-        <p className="text-lg font-medium text-balance">
-          {t('ui.library.heroPlays', { count: stats.plays, days: stats.days })}
+        <p className="text-base font-medium text-balance">
+          {t('ui.library.heroPlays', { count: stats.plays })}{' '}
+          {stats.plays > 0
+            ? stats.transcodes > 0
+              ? t('ui.library.transcodeShare', { percent: share })
+              : t('ui.library.allDirect')
+            : null}
         </p>
-        {stats.plays > 0 ? (
-          <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted">{t('ui.overview.playback')}</span>
-            <SegmentBar
-              tall
-              label={t('ui.overview.playback')}
-              segments={[
-                { key: 'direct', label: t('ui.overview.directPlay'), value: direct, tone: 'accent' },
-                {
-                  key: 'transcode',
-                  label: t('ui.library.transcoded'),
-                  value: stats.transcodes,
-                  tone: 'accent',
-                  shade: 0.45,
-                },
-              ]}
-            />
-          </div>
-        ) : null}
       </div>
-      <div className="flex flex-col gap-2">
+      <div className="flex min-w-0 flex-col gap-2">
         <span className="text-sm font-medium text-muted">{t('ui.library.playsPerDay')}</span>
         <Columns
           height={180}
@@ -222,45 +237,37 @@ function Hero({ stats }: { stats: StreamStats }) {
   );
 }
 
-function Totals({ data }: { data: SharedStats | undefined }) {
+/** For people without the server tables: what the library holds, in one line. */
+function Totals({ data }: { data: SharedStats }) {
   const { t, i18n } = useTranslation();
-  if (!data) {
-    return (
-      <div className="grid gap-3 sm:grid-cols-3">
-        {Array.from({ length: 3 }, (_, i) => (
-          <Skeleton key={i} className="h-24 rounded-[var(--radius-card)]" />
-        ))}
-      </div>
-    );
-  }
   const n = new Intl.NumberFormat(i18n.language);
   const k = data.library.kinds;
+  const parts = [
+    k.movie?.items
+      ? t('ui.library.totalMovies', {
+          count: k.movie.items,
+          formatted: n.format(k.movie.items),
+          size: formatBytes(k.movie.sizeBytes || null),
+        })
+      : null,
+    k.show?.items
+      ? t('ui.library.totalShows', {
+          count: k.show.items,
+          formatted: n.format(k.show.items),
+          size: formatBytes(k.show.sizeBytes || null),
+        })
+      : null,
+  ].filter((x): x is string => !!x);
+  if (!parts.length) return null;
   return (
-    <div className="flex flex-col gap-2">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <KpiCard
-          label={t('ui.library.movies')}
-          value={<CountUp value={k.movie?.items ?? 0} format={(v) => n.format(Math.round(v))} />}
-          sub={formatBytes(k.movie?.sizeBytes || null)}
-        />
-        <KpiCard
-          label={t('ui.library.shows')}
-          value={<CountUp value={k.show?.items ?? 0} format={(v) => n.format(Math.round(v))} />}
-          sub={formatBytes(k.show?.sizeBytes || null)}
-          delay={0.05}
-        />
-        <KpiCard
-          label={t('ui.library.size')}
-          value={formatBytes(data.library.sizeBytes || null)}
-          delay={0.1}
-        />
-      </div>
-      <p className="text-xs text-muted">
-        {data.library.refreshedAt
-          ? t('ui.library.refreshed', { when: formatRelative(data.library.refreshedAt, i18n.language) })
-          : t('ui.library.notRefreshed')}
-      </p>
-    </div>
+    <p className="text-sm text-muted">
+      {t('ui.library.totals', {
+        list: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(parts),
+      })}{' '}
+      {data.library.refreshedAt
+        ? t('ui.library.refreshed', { when: formatRelative(data.library.refreshedAt, i18n.language) })
+        : null}
+    </p>
   );
 }
 
@@ -268,17 +275,6 @@ function sortedResolutions(r: Record<string, number>): Array<[string, number]> {
   return Object.entries(r).sort(
     (a, b) => ((RES_ORDER.indexOf(a[0]) + 99) % 99) - ((RES_ORDER.indexOf(b[0]) + 99) % 99),
   );
-}
-
-/** One hue, darker for higher resolutions. */
-function resolutionSegments(res: Array<[string, number]>) {
-  return res.map(([key, value], i) => ({
-    key,
-    label: key,
-    value,
-    tone: 'accent' as const,
-    shade: Math.max(0.3, 1 - i * 0.22),
-  }));
 }
 
 /** Weekday × hour heatmap in the viewer's time zone. */
@@ -296,6 +292,7 @@ function WhenWatched({ stats }: { stats: StreamStats }) {
       columns={24}
       values={stats.perHour}
       label={t('ui.library.heatLabel')}
+      caption={t('ui.library.hourOfDay')}
       cellLabel={(row, col, value) =>
         t('ui.library.heatCell', {
           day: weekdays[row],
@@ -340,58 +337,87 @@ function RankList({
   );
 }
 
-function TopTitles({ stats }: { stats: StreamStats }) {
+/** Most watched titles and, for admins, who watched most: two short lists in one card. */
+function MostWatched({ stats, users }: { stats: StreamStats; users?: StreamStats['users'] }) {
   const { t } = useTranslation();
-  if (stats.topTitles.length === 0) return <EmptyState title={t('ui.library.noPlays')} />;
+  const plays = (n: number) => t('ui.library.playsCount', { count: n });
   return (
-    <RankList
-      rows={stats.topTitles.slice(0, 8).map((x) => ({
-        key: `${x.mediaType}:${x.title}`,
-        label: x.title,
-        value: x.plays,
-      }))}
-      format={(n) => t('ui.library.playsCount', { count: n })}
-    />
+    <>
+      <div className="flex flex-col gap-3">
+        <SectionTitle>{t('ui.library.topTitles')}</SectionTitle>
+        {stats.topTitles.length === 0 ? (
+          <p className="text-sm text-muted">{t('ui.library.noPlays')}</p>
+        ) : (
+          <RankList
+            rows={stats.topTitles.slice(0, 6).map((x) => ({
+              key: `${x.mediaType}:${x.title}`,
+              label: x.title,
+              value: x.plays,
+            }))}
+            format={plays}
+          />
+        )}
+      </div>
+      {users && users.length > 0 ? (
+        <div className="flex flex-col gap-3 border-t border-border pt-4 md:border-t-0 md:border-l md:pt-0 md:pl-8">
+          <SectionTitle>{t('ui.library.perUser')}</SectionTitle>
+          <RankList
+            rows={users.slice(0, 6).map((u) => ({ key: u.user, label: u.user, value: u.plays }))}
+            format={plays}
+          />
+        </div>
+      ) : null}
+    </>
   );
 }
 
-function PerUser({ users }: { users: NonNullable<StreamStats['users']> }) {
-  const { t } = useTranslation();
-  if (users.length === 0) return null;
-  return (
-    <Card>
-      <SectionTitle>{t('ui.library.perUser')}</SectionTitle>
-      <RankList
-        rows={users.map((u) => ({ key: u.user, label: u.user, value: u.plays }))}
-        format={(n) => t('ui.library.playsCount', { count: n })}
-      />
-    </Card>
-  );
-}
-
+/** One server: its libraries as one table, how many, how big, and in which resolutions. */
 function ServerCard({ server }: { server: ServerView }) {
   const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const client = useQueryClient();
   const refresh = useMutation({
     mutationFn: () =>
       api(`/api/library/${encodeURIComponent(server.instanceId)}/refresh`, { method: 'POST' }),
+    onMutate: () => toast(null),
+    // Counting runs on the server; the card says so and fills in when it is done.
+    onSuccess: () => {
+      toast({ text: t('ui.library.countingToast', { name: server.instanceName }) });
+      void client.invalidateQueries({ queryKey: ['library'] });
+    },
   });
   const n = new Intl.NumberFormat(i18n.language);
+  const busy = server.refreshing || refresh.isPending;
   return (
-    <Card>
+    <Card className="min-w-0">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h3 className="font-semibold">{server.instanceName}</h3>
           <p className="text-xs text-muted">
-            {server.adapterName} ·{' '}
+            {/* The product name only when the server was given its own name. */}
+            {server.adapterName.toLowerCase() !== server.instanceName.toLowerCase()
+              ? `${server.adapterName} · `
+              : ''}
             {server.refreshedAt
               ? t('ui.library.refreshed', { when: formatRelative(server.refreshedAt, i18n.language) })
               : t('ui.library.notRefreshed')}
           </p>
         </div>
-        <Button busy={server.refreshing || refresh.isPending} onClick={() => refresh.mutate()}>
-          {server.refreshing ? t('ui.library.refreshing') : t('ui.library.refresh')}
+        <Button busy={busy} onClick={() => refresh.mutate()}>
+          <StableLabel
+            shown={busy ? t('ui.library.refreshing') : t('ui.library.refresh')}
+            labels={[t('ui.library.refreshing'), t('ui.library.refresh')]}
+          />
         </Button>
       </div>
+      {refresh.isError ? (
+        <div className="mb-4">
+          <InlineError
+            {...loadError(t, 'ui.library.err.refresh', refresh.error)}
+            onRetry={() => refresh.mutate()}
+          />
+        </div>
+      ) : null}
       {server.error ? (
         <div className="mb-4">
           <InlineError
@@ -407,33 +433,31 @@ function ServerCard({ server }: { server: ServerView }) {
           <EmptyState title={t('ui.library.noLibraries')} />
         )
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className="flex flex-col divide-y divide-border">
           {server.libraries.map((lib) => {
             const res = sortedResolutions(lib.resolutions);
-            const codecs = Object.entries(lib.videoCodecs).sort((a, b) => b[1] - a[1]);
             return (
-              <li key={lib.id} className="flex flex-col gap-3 rounded-xl bg-surface-2 p-4">
-                <div className="flex items-baseline justify-between gap-2">
-                  <p className="truncate font-medium">{lib.name}</p>
-                  <span className="text-xs text-muted">{t(`ui.library.kind.${lib.kind}`)}</span>
-                </div>
-                <p className="text-sm">
-                  <span className="text-2xl font-semibold tabular-nums">{n.format(lib.items)}</span>{' '}
-                  <span className="text-muted">
-                    {t(`ui.library.items.${lib.kind}`)} · {formatBytes(lib.sizeBytes)}
-                  </span>
-                </p>
+              <li
+                key={lib.id}
+                className="grid gap-x-4 gap-y-0.5 py-3 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto]"
+              >
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <span className="truncate font-medium">{lib.name}</span>
+                  {/* The kind only when the name does not already say it. */}
+                  {sameKind(lib.name, lib.kind) ? null : (
+                    <span className="shrink-0 text-xs text-muted">{t(`ui.library.kind.${lib.kind}`)}</span>
+                  )}
+                </span>
+                <span className="text-sm tabular-nums sm:text-right">
+                  {t(`ui.library.count.${lib.kind}`, { count: lib.items, formatted: n.format(lib.items) })}
+                  {lib.sizeBytes ? <span className="text-muted"> · {formatBytes(lib.sizeBytes)}</span> : null}
+                </span>
                 {res.length ? (
-                  <SegmentBar tall label={t('ui.library.resolutions')} segments={resolutionSegments(res)} />
-                ) : null}
-                {codecs.length ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {codecs.map(([c, v]) => (
-                      <span key={c} className="rounded-md bg-surface px-1.5 py-0.5 text-xs text-muted">
-                        {c.toUpperCase()} <span className="text-text tabular-nums">{n.format(v)}</span>
-                      </span>
-                    ))}
-                  </div>
+                  <span className="text-xs text-muted tabular-nums sm:col-span-2">
+                    {/* Series count shows, files count episodes: say which. */}
+                    {lib.kind === 'show' ? `${t('ui.library.episodesBy')} ` : ''}
+                    {res.map(([key, v]) => `${key} ${n.format(v)}`).join(' · ')}
+                  </span>
                 ) : null}
               </li>
             );
@@ -446,6 +470,16 @@ function ServerCard({ server }: { server: ServerView }) {
 
 const RECENT = 8;
 
+/** "Films" is a movie library already: the kind is not said a second time. */
+const KIND_WORDS: Record<string, string[]> = {
+  movie: ['movie', 'film'],
+  show: ['series', 'serie', 'show', 'tv'],
+  music: ['music', 'musik'],
+  other: [],
+};
+const sameKind = (name: string, kind: string) =>
+  (KIND_WORDS[kind] ?? []).some((w) => name.toLowerCase().includes(w));
+
 function RecentPlays() {
   const { t, i18n } = useTranslation();
   const [all, setAll] = useState(false);
@@ -457,21 +491,14 @@ function RecentPlays() {
   const shown = all ? list : list.slice(0, RECENT);
   return (
     <section className="flex flex-col gap-3">
-      <SectionRule
-        action={
-          list.length > RECENT ? (
-            <button
-              type="button"
-              className="rounded-md px-2 py-1 text-xs text-muted hover:bg-surface-2 hover:text-text"
-              onClick={() => setAll(!all)}
-            >
-              {all ? t('ui.library.showFewer') : t('ui.library.showAll', { count: list.length })}
-            </button>
-          ) : null
-        }
-      >
-        {t('ui.library.recent')}
-      </SectionRule>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold tracking-tight">{t('ui.library.recent')}</h2>
+        {list.length > RECENT ? (
+          <Button variant="ghost" onClick={() => setAll(!all)}>
+            {all ? t('ui.library.showFewer') : t('ui.library.showAll', { count: list.length })}
+          </Button>
+        ) : null}
+      </div>
       <Card className="!p-0">
         {plays.isPending ? (
           <div className="p-5">
@@ -479,7 +506,10 @@ function RecentPlays() {
           </div>
         ) : plays.isError ? (
           <div className="p-5">
-            <InlineError {...errorText(t, plays.error)} onRetry={() => void plays.refetch()} />
+            <InlineError
+              {...loadError(t, 'ui.library.err.recent', plays.error)}
+              onRetry={() => void plays.refetch()}
+            />
           </div>
         ) : list.length === 0 ? (
           <EmptyState title={t('ui.library.noPlays')} body={t('ui.library.noPlaysBody')} />
@@ -487,22 +517,43 @@ function RecentPlays() {
           <ul className="divide-y divide-border">
             {shown.map((p) => (
               <li key={p.id} className="flex items-center gap-3 px-5 py-3 text-sm">
-                <ProgressRing value={p.progress / 100} size={36} label={`${p.progress}%`}>
-                  {p.progress}
-                </ProgressRing>
+                {/* One fixed slot on the left, so every row starts at the same edge: a ring while it
+                    plays, how far it got once it ended. */}
+                <span className="grid size-9 shrink-0 place-items-center">
+                  {p.endedAt ? (
+                    <span
+                      className="text-xs whitespace-nowrap text-muted tabular-nums"
+                      title={t('ui.library.watchedShare', { percent: p.progress })}
+                    >
+                      {t('ui.common.percent', { value: p.progress })}
+                    </span>
+                  ) : (
+                    <ProgressRing
+                      value={p.progress / 100}
+                      size={36}
+                      label={t('ui.common.percent', { value: p.progress })}
+                    >
+                      {t('ui.common.percent', { value: p.progress })}
+                    </ProgressRing>
+                  )}
+                </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">
                     {p.title}
                     {p.subtitle ? <span className="font-normal text-muted"> · {p.subtitle}</span> : null}
                   </p>
-                  <p className="text-xs text-muted">
+                  <p className="truncate text-xs text-muted">
                     {[p.user, p.client, formatRelative(p.startedAt, i18n.language)]
                       .filter(Boolean)
                       .join(' · ')}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  {p.transcoding ? <Badge tone="warning">{t('ui.library.transcoded')}</Badge> : null}
+                  {p.transcoding ? (
+                    <span className="hidden sm:inline-flex">
+                      <Badge tone="neutral">{t('ui.library.transcoded')}</Badge>
+                    </span>
+                  ) : null}
                   {p.endedAt ? null : (
                     <span className="flex items-center gap-1.5 text-xs text-ok">
                       <LiveDot label={t('ui.library.live')} />

@@ -35,6 +35,7 @@ import { STATUS_TONE, groupByProduct } from '../lib/instances';
 import { useSession } from '../lib/session';
 import { useOverview } from './Overview';
 import { ServiceLogo } from '../components/ServiceLogo';
+import { SeerrLinksCard } from '../components/SeerrLinks';
 
 type Section = 'instances' | 'users' | 'notifications' | 'backups' | 'appearance';
 
@@ -381,6 +382,7 @@ function UsersSection() {
         busy={remove.isPending}
         onConfirm={() => deleting && remove.mutate(deleting.id)}
       />
+      <SeerrLinksCard />
     </div>
   );
 }

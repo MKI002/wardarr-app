@@ -478,10 +478,11 @@ function ColumnsChart({
                   transition={{ type: 'spring', stiffness: 260, damping: 26, delay: 0.1 + i * 0.015 }}
                 >
                   {parts.map((p, j) => {
-                    const h = Math.max(1, (p.value / max) * plot);
+                    const gap = j > 0 ? 2 : 0;
+                    // A small part (one failed job) still shows: at least 3px above its gap.
+                    const h = Math.max(3 + gap, (p.value / max) * plot);
                     y -= h;
                     const isTop = j === parts.length - 1;
-                    const gap = j > 0 ? 2 : 0;
                     return (
                       <path
                         key={j}
@@ -672,6 +673,7 @@ export function Heatmap({
   columnTicks,
   less,
   more,
+  caption,
 }: {
   rows: string[];
   columns: number;
@@ -681,6 +683,8 @@ export function Heatmap({
   columnTicks: Array<[number, string]>;
   less: string;
   more: string;
+  /** What the column axis counts, e.g. "Hour of day", said under the ticks. */
+  caption?: string;
 }) {
   const calm = useCalm();
   const max = Math.max(0, ...values.flat());
@@ -726,6 +730,7 @@ export function Heatmap({
         </div>
       </div>
       <div className="flex items-center justify-end gap-1.5 text-[10px] text-muted" aria-hidden>
+        {caption ? <span className="mr-auto pl-[2.25rem]">{caption}</span> : null}
         {less}
         {STEPS.map((o) => (
           <span key={o} className="size-2.5 rounded-[3px]" style={{ background: tint('accent', o * 100) }} />

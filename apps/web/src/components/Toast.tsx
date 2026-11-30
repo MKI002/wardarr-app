@@ -88,9 +88,10 @@ export function ToastProvider({
   return (
     <ToastContext.Provider value={show}>
       {children}
+      {/* While a save bar is open the toast rises above it instead of covering it. */}
       <div
         aria-live="polite"
-        className={`pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 lg:bottom-6 ${inset}`}
+        className={`pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 lg:bottom-6 [body:has([data-save-bar])_&]:bottom-[calc(11rem+env(safe-area-inset-bottom))] [body:has([data-save-bar])_&]:lg:bottom-28 ${inset}`}
       >
         <AnimatePresence>
           {shown ? (
