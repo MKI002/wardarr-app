@@ -8,6 +8,7 @@ export interface WardarrEvent {
     | 'instances.updated'
     | 'issues.updated'
     | 'overview.updated'
+    | 'streams.updated'
     | 'cleaner.updated'
     | 'hunting.updated'
     | 'library.updated'

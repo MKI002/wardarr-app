@@ -909,6 +909,8 @@ const SESSIONS = [
     PlayMethod: 'DirectPlay',
     PlayState: { PositionTicks: 41 * 60_000 * TICKS, IsPaused: false },
     NowPlayingItem: {
+      Id: film('nosferatu').poster,
+      ImageTags: { Primary: 'demo' },
       Name: film('nosferatu').title,
       Type: 'Movie',
       RunTimeTicks: 94 * 60_000 * TICKS,
@@ -924,7 +926,10 @@ const SESSIONS = [
     TranscodingInfo: { IsVideoDirect: false, IsAudioDirect: true },
     PlayState: { PositionTicks: 12 * 60_000 * TICKS, IsPaused: true },
     NowPlayingItem: {
+      Id: 'lanternfall-s01e03',
       Name: 'The Long Watch',
+      SeriesId: lanternfall.poster,
+      SeriesPrimaryImageTag: 'demo',
       SeriesName: lanternfall.title,
       Type: 'Episode',
       ParentIndexNumber: 1,
@@ -941,6 +946,8 @@ const SESSIONS = [
     PlayMethod: 'DirectPlay',
     PlayState: { PositionTicks: 6 * 60_000 * TICKS, IsPaused: false },
     NowPlayingItem: {
+      Id: film('moon').poster,
+      ImageTags: { Primary: 'demo' },
       Name: film('moon').title,
       Type: 'Movie',
       RunTimeTicks: 13 * 60_000 * TICKS,

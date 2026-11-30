@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import type { InstanceRuntime } from '../instances/runtime.js';
 import type { IssueService } from '../issues/service.js';
 import type { StorageService } from '../storage/service.js';
+import { streamArtworkUrl } from '../images/streams.js';
 
 /** Tabs available in this build and the capability each one needs. */
 const TABS: Array<{ id: string; needs: Capability | Capability[] | null; role: 'admin' | 'user' }> = [
@@ -70,7 +71,12 @@ export function registerOverviewRoutes(
       problemTitle: problems.get(row.id)?.title ?? null,
     }));
     const streams = snapshots.flatMap(({ row, snapshot }) =>
-      (snapshot.sessions ?? []).map((s) => ({ ...s, instanceId: row.id, instanceName: row.name })),
+      (snapshot.sessions ?? []).map((s) => ({
+        ...s,
+        artwork: streamArtworkUrl(row.id, s.artwork),
+        instanceId: row.id,
+        instanceName: row.name,
+      })),
     );
     const downloads = snapshots.flatMap(({ row, snapshot }) =>
       (snapshot.downloads ?? [])

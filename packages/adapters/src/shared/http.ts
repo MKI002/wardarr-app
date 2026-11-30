@@ -1,5 +1,11 @@
 // Helpers shared by adapters.
-import { AdapterError, type HttpResponse, type SettingsEntry, type SignalLevel } from '@wardarr/core';
+import {
+  AdapterError,
+  type ArtworkImage,
+  type HttpResponse,
+  type SettingsEntry,
+  type SignalLevel,
+} from '@wardarr/core';
 
 /** Throws a classified AdapterError for non-2xx responses. */
 export function ensureOk(res: HttpResponse): HttpResponse {
@@ -13,6 +19,19 @@ export function ensureOk(res: HttpResponse): HttpResponse {
 export function jsonOf<T>(res: HttpResponse): T {
   return ensureOk(res).json<T>();
 }
+
+const IMAGE_TYPE = /^image\/(jpeg|png|webp)\b/i;
+
+/** An image answer: JPEG, PNG or WebP only (never SVG, which can carry script). */
+export function imageOf(res: HttpResponse): ArtworkImage {
+  ensureOk(res);
+  const match = IMAGE_TYPE.exec(res.headers['content-type'] ?? '');
+  if (!match || !res.bytes?.length) throw new AdapterError('badResponse', 'not an image');
+  return { type: `image/${match[1]!.toLowerCase()}` as ArtworkImage['type'], body: res.bytes };
+}
+
+/** Covers are shown small: enough for a sharp list row on a dense screen. */
+export const ARTWORK_HEIGHT = 360;
 
 const SECRET_NAME = /(pass(word)?|secret|token|api[-_]?key|apikey|cert|private)/i;
 

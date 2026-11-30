@@ -155,7 +155,8 @@ export function createHttpClient(opts: HttpClientOptions): HttpClient {
         } catch (err) {
           throw classify(err);
         }
-        const text = Buffer.concat(chunks).toString('utf8');
+        const bytes = Buffer.concat(chunks);
+        const text = bytes.toString('utf8');
         const outHeaders: Record<string, string> = {};
         for (const [k, v] of Object.entries(res.headers)) {
           if (v !== undefined) outHeaders[k.toLowerCase()] = Array.isArray(v) ? v.join(', ') : String(v);
@@ -164,6 +165,7 @@ export function createHttpClient(opts: HttpClientOptions): HttpClient {
           status: res.statusCode,
           headers: outHeaders,
           text,
+          bytes,
           json<T>() {
             try {
               return JSON.parse(text) as T;
