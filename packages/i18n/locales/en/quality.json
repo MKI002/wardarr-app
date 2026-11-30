@@ -1,6 +1,5 @@
 {
-  "eyebrow": "Media · {{files}} files checked",
-  "eyebrowEmpty": "Media · Sonarr and Radarr",
+  "eyebrowEmpty": "Sonarr and Radarr",
   "title": "Quality score",
   "intro": "How close every file comes to the best release your quality profiles allow, and what is missing on the way.",
   "rescan": "Check now",
@@ -28,38 +27,14 @@
     "unsupported": "this version is not supported"
   },
   "hero": {
-    "label": "Library score",
-    "sentence": "Your library reaches {{percent}} % of the perfect score. {{perfect}} of {{files}} files are perfect.",
-    "sentenceAllPerfect": "Every one of your {{files}} files is perfect. Nothing left to upgrade.",
-    "gap": "On average a file has {{score}} of {{perfect}} points and misses {{gap}}.",
     "tiers": "Files by state",
-    "tiersHint": "Click a state to list its files."
+    "tiersHint": "Pick a state to list its files."
   },
   "tier": {
     "perfect": "Perfect",
     "target": "Upgrade target reached",
-    "upgrading": "Below upgrade target",
-    "penalised": "Carries a penalty"
-  },
-  "histogram": {
-    "title": "Distance to perfect",
-    "label": "Files by share of the perfect score",
-    "bucket": "{{from}}–{{to}} %",
-    "perfect": "100 %",
-    "files": "files",
-    "sentence": "Most files reach {{from}}–{{to}} % of perfect."
-  },
-  "points": {
-    "title": "Where the points go",
-    "byKind": "Missing points by kind",
-    "byKindLabel": "Missing points per kind of custom format",
-    "kindDisplay": "{{share}} % · {{files}} files",
-    "missed": "Most missed formats",
-    "missedDisplay": "missing in {{files}}",
-    "penalties": "Penalties in your library",
-    "penaltyDisplay": "{{files}} files · −{{points}} each",
-    "nothing": "Nothing is missing. Every file has everything its profile asks for.",
-    "explain": "The perfect file has the best format of each kind together. Formats of one kind (say Dolby Vision and HDR10) only count together when one of your files already has them together. Repack and proper are a bonus, never required."
+    "upgrading": "Can get better",
+    "penalised": "Has a penalty"
   },
   "category": {
     "language": "Language",
@@ -77,16 +52,18 @@
     "title": "Quality profiles",
     "files_one": "1 file",
     "files_other": "{{formatted}} files",
-    "perfect": "Perfect",
-    "target": "Upgrade until",
     "noTarget": "Upgrades off",
-    "average": "Average {{percent}} % of perfect",
-    "recipe": "The perfect file",
-    "noFiles": "No files use this profile."
+    "stops": "upgrade target {{target}} of {{perfect}} points",
+    "recipeTitle": "A perfect file in {{name}}",
+    "recipeBody": "These formats together give {{perfect}} points in {{app}}.",
+    "unused_one": "1 profile no file uses",
+    "unused_other": "{{count}} profiles no file uses",
+    "stopsNever": "upgrade target at perfect, {{perfect}} points",
+    "intro": "How close the files of each profile come to a perfect file, on average. Pick a profile to see what a perfect file has.",
+    "percent": "{{percent}} %"
   },
   "files": {
     "title": "Files by state",
-    "intro": "Worst first, with what each file is missing.",
     "none": "No files in this state.",
     "buildingTitle": "Building the file list",
     "building": "Wardarr reads every file of {{names}} once and stores it. A big library takes a few minutes; the list fills in by itself.",
@@ -94,53 +71,78 @@
     "buildingProgress": "{{done}} of {{total}} read",
     "shown": "{{shown}} of {{total}} files",
     "season": "Season {{season}}",
-    "moreMissing": "+{{count}} more"
+    "moreMissing": "+{{count}} more",
+    "introBy": {
+      "perfect": "Files that have everything their profile rewards.",
+      "target": "Files that reached their upgrade target, lowest first. What they still lack is optional.",
+      "upgrading": "Files below their upgrade target, worst first, with what each one lacks.",
+      "penalised": "Files with a penalty, worst first, with what costs them points."
+    }
   },
   "search": {
-    "title": "Search for better releases",
-    "body_one": "Wardarr asks Sonarr and Radarr to search for a better release of the lowest-rated files. Only files below their upgrade target count, because the apps would not replace the others. Right now that is 1 file.",
-    "body_other": "Wardarr asks Sonarr and Radarr to search for a better release of the lowest-rated files. Only files below their upgrade target count, because the apps would not replace the others. Right now that is {{formatted}} files.",
     "count": "Files",
-    "button": "Search",
-    "range": "Enter a number from 1 to {{max}}.",
     "nothing": "No file is below its upgrade target, so there is nothing to search.",
     "started": "Search started: {{parts}}. Sonarr and Radarr grab a better release when they find one.",
     "part": "{{count}} in {{name}}",
     "confirmTitle_one": "Search 1 file?",
     "confirmTitle_other": "Search {{formatted}} files?",
     "confirmBody_one": "Sonarr or Radarr searches for a better release of the lowest-rated file below its upgrade target. Every search uses API calls at your indexers.",
-    "confirmBody_other": "Sonarr and Radarr search for a better release of the {{formatted}} lowest-rated files below their upgrade target. Every search uses API calls at your indexers."
+    "confirmBody_other": "Sonarr and Radarr search for a better release of the {{formatted}} lowest-rated files below their upgrade target. Every search uses API calls at your indexers.",
+    "button_one": "Search 1 file",
+    "button_other": "Search {{formatted}} files",
+    "countHelp": "The worst files first, up to {{max}}."
   },
   "titles": {
     "title": "Furthest from perfect",
     "sub": "{{profile}} · {{files}} files",
     "subOne": "{{profile}} · 1 file",
+    "open": "Open in {{app}}",
+    "more": "Show {{count}} more",
+    "less": "Show fewer",
+    "none": "Every title is perfect.",
+    "lacksMore_one": "1 more",
+    "lacksMore_other": "{{count}} more",
+    "penalties": "Penalty: {{list}}",
     "score": "{{score}} of {{perfect}} points",
     "meter": "{{percent}} % of perfect",
     "targetMark": "Upgrade target",
     "missing": "Missing",
-    "missingIn": "{{name}} (missing in {{files}} files)",
-    "penalty": "Penalty",
-    "open": "Open in {{app}}",
-    "more": "Show {{count}} more",
-    "less": "Show fewer",
-    "none": "Every title is perfect."
+    "lacks_one": "Lacks {{list}}",
+    "lacks_other": "Lacks {{list}}",
+    "meterTarget": "{{percent}} % of perfect, upgrade target at {{target}} %",
+    "targetNote": "The line on each bar marks the upgrade target: from there on, Sonarr and Radarr stop upgrading.",
+    "penaltyPart_one": "{{name}} in 1 of {{files}} files",
+    "penaltyPart_other": "{{name}} in {{count}} of {{files}} files",
+    "scoreNegative": "{{score}} points, below zero"
   },
-  "contents": {
-    "title": "What your files contain",
-    "video": "Video codec",
-    "hdr": "HDR",
-    "audio": "Audio codec",
-    "channels": "Audio channels",
-    "resolution": "Resolution",
-    "source": "Source",
-    "audioLanguages": "Audio languages",
-    "subtitles": "Subtitles",
-    "files_one": "1 file",
-    "files_other": "{{formatted}} files",
-    "other": "Other",
-    "unknown": "Unknown",
-    "none": "None",
-    "languageLabel": "Files per {{what}}"
-  }
+  "rescanning": "Checking…",
+  "answer": {
+    "headline_one": "1 file is below its upgrade target.",
+    "headline_other": "{{formatted}} files are below their upgrade target.",
+    "none": "Every file has reached its upgrade target.",
+    "average": "Across all {{files}} files, the average is {{percent}} % of the best release each profile allows.",
+    "penalised_one": "1 of them because of a penalty, such as a release group your profile avoids.",
+    "penalised_other": "{{formatted}} of them because of a penalty, such as a release group your profile avoids.",
+    "search_one": "Search the worst file",
+    "search_other": "Search the worst {{formatted}} files"
+  },
+  "lacks": {
+    "title": "What most files lack",
+    "intro": "Formats your profiles reward that many files do not have, and penalties that cost points.",
+    "penalty": "Penalty",
+    "hasPenalty_one": "found in 1 file",
+    "hasPenalty_other": "found in {{formatted}} files",
+    "missingIn_one": "missing in 1 file",
+    "missingIn_other": "missing in {{formatted}} files",
+    "more_one": "Show 1 more",
+    "more_other": "Show {{count}} more"
+  },
+  "err": {
+    "load": "Could not load the file scores.",
+    "rescan": "The check could not start.",
+    "search": "The search could not start."
+  },
+  "eyebrow_one": "1 file checked",
+  "eyebrow_other": "{{files}} files checked",
+  "rescanStarted": "Checking every file again. The scores update here when it is done."
 }

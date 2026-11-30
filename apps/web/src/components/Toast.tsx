@@ -14,6 +14,12 @@ export interface ToastInput {
   tone?: 'neutral' | 'critical';
   /** Shows an Undo button; the toast closes after it runs. */
   undo?: () => void;
+  /**
+   * Where the focus goes once the toast's Undo or Close took it with them: the
+   * control the toast is about, or its section's heading. Left out, the page
+   * itself takes it, never the window's top.
+   */
+  focusAfter?: () => HTMLElement | null | undefined;
 }
 
 interface Shown extends ToastInput {
@@ -48,6 +54,17 @@ export function ToastProvider({
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const next = useRef(0);
   const close = useCallback(() => setShown(null), []);
+  // A button of the toast had the focus and goes with it: the focus lands where the toast says.
+  const land = (input: Shown) =>
+    requestAnimationFrame(() => {
+      const a = document.activeElement;
+      if (a && a !== document.body) return;
+      const target = input.focusAfter?.() ?? document.getElementById('main');
+      if (!target) return;
+      if (!target.matches('a[href], button, input, select, textarea, [tabindex]'))
+        target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: target.id === 'main' });
+    });
   const show = useCallback(
     (input: ToastInput | null) =>
       setShown(input ? { ...input, id: ++next.current, path: here.current } : null),
@@ -96,6 +113,7 @@ export function ToastProvider({
                   onClick={() => {
                     shown.undo?.();
                     close();
+                    land(shown);
                   }}
                   className="-my-1 min-h-9 shrink-0 rounded-lg px-2.5 font-medium text-accent hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
                 >
@@ -104,7 +122,10 @@ export function ToastProvider({
               ) : null}
               <button
                 type="button"
-                onClick={close}
+                onClick={() => {
+                  close();
+                  land(shown);
+                }}
                 aria-label={t('ui.common.close')}
                 className="-my-1 -mr-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:size-11"
               >

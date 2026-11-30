@@ -424,6 +424,28 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
   );
   if (cleaner) return cleanerMutation(decodeURIComponent(cleaner[1]!), cleaner[2]!, input);
 
+  const trash = path.match(/^\/api\/trash\/instances\/([^/]+)\/(template|guard|check|resume)$/);
+  if (trash) return trashMutation(decodeURIComponent(trash[1]!), trash[2]!, input);
+  const releaseTest = path.match(/^\/api\/trash\/instances\/([^/]+)\/release-test$/);
+  if (releaseTest) return trashReleaseTest(String(input.title ?? ''));
+  if (path === '/api/trash/guide/refresh') {
+    const view = obj(body('/api/trash'));
+    answers.set(
+      '/api/trash',
+      ok({ ...view, guide: { ...obj(view.guide), checkedAt: new Date().toISOString() } }),
+    );
+    return ok({ changed: false });
+  }
+  if (path === '/api/trash/settings') {
+    const view = obj(body('/api/trash'));
+    const settings = { ...obj(view.settings), ...input };
+    answers.set('/api/trash', ok({ ...view, settings }));
+    return ok({ settings });
+  }
+
+  const hunting = path.match(/^\/api\/hunting\/([^/]+)\/(settings|run|search|exclude|include)$/);
+  if (hunting) return huntingMutation(decodeURIComponent(hunting[1]!), hunting[2]!, input);
+
   // The priority watchdog: settings change in memory, a run shows the recorded preview.
   if (path === '/api/indexer-insights/priorities') {
     const view = obj(body(path));
@@ -559,6 +581,159 @@ class DemoEventSource {
   close() {
     this.readyState = 2;
   }
+}
+
+/** Profile sync in memory: template and guard change, a check marks the instance checked. */
+/** A rough parse of the release name, so the release test answers like the real one. */
+function trashReleaseTest(title: string): Answer {
+  const res = title.match(/(2160|1080|720|480)p/i)?.[1];
+  const source = /remux/i.test(title)
+    ? 'Remux'
+    : /blu-?ray/i.test(title)
+      ? 'Bluray'
+      : /web-?dl|webrip|\bweb\b/i.test(title)
+        ? 'WEB'
+        : null;
+  const quality = res ? [source, `${res}p`].filter(Boolean).join('-') : null;
+  const group = title.match(/-([A-Za-z0-9]+)(?:\.[a-z0-9]{2,4})?$/)?.[1] ?? null;
+  const formats = [/x265|hevc/i.test(title) ? { id: 1, name: 'x265 (HD)', score: -10000 } : null].filter(
+    (f): f is { id: number; name: string; score: number } => f !== null,
+  );
+  const total = formats.reduce((sum, f) => sum + f.score, 0);
+  return ok({
+    parsed: { title, quality, languages: ['English'], releaseGroup: group, customFormats: formats },
+    profiles: [
+      {
+        id: 1,
+        name: 'HD Bluray + WEB',
+        managed: true,
+        total,
+        accepted: quality !== null && total >= 0,
+        meetsCutoff: res === '1080' && source === 'Bluray',
+        formats,
+      },
+    ],
+  });
+}
+
+function trashMutation(id: string, action: string, input: Record<string, Json>): Answer {
+  const view = obj(body('/api/trash'));
+  const instances = list(view.instances).map(obj);
+  const inst = instances.find((i) => i.id === id);
+  if (!inst) return notFound();
+  const now = new Date().toISOString();
+  let next: Record<string, Json> = inst;
+  if (action === 'template') {
+    const templateId = input.templateId ?? null;
+    next = {
+      ...inst,
+      templateId,
+      neverSynced: templateId !== null && templateId !== inst.templateId ? true : (inst.neverSynced ?? null),
+    };
+    if (templateId === null) next = { ...next, neverSynced: false };
+  } else if (action === 'guard') {
+    next = { ...inst, guardMode: input.mode ?? inst.guardMode ?? null };
+  } else if (action === 'check') {
+    next = { ...inst, state: { ...obj(inst.state), checkedAt: now } };
+  } else if (action === 'resume') {
+    next = { ...inst, state: { ...obj(inst.state), pause: null } };
+  }
+  answers.set('/api/trash', ok({ ...view, instances: instances.map((i) => (i === inst ? next : i)) }));
+  return ok();
+}
+
+// The paces of auto search, as the server knows them.
+const HUNT_PACES: Record<string, { missing: Json; cutoff: Json }> = {
+  off: { missing: { count: 0, everyMinutes: 60 }, cutoff: { count: 0, everyMinutes: 60 } },
+  gentle: { missing: { count: 1, everyMinutes: 60 }, cutoff: { count: 1, everyMinutes: 240 } },
+  normal: { missing: { count: 2, everyMinutes: 60 }, cutoff: { count: 1, everyMinutes: 120 } },
+  fast: { missing: { count: 5, everyMinutes: 60 }, cutoff: { count: 1, everyMinutes: 60 } },
+};
+
+/** Auto search in memory: the pace and settings change, Search now notes the titles as searched. */
+function huntingMutation(id: string, action: string, input: Record<string, Json>): Answer {
+  const view = obj(body('/api/hunting'));
+  const instances = list(view.instances).map(obj);
+  const inst = instances.find((i) => i.instanceId === id);
+  if (!inst) return notFound();
+  const now = new Date().toISOString();
+  const lists = obj(inst.lists);
+  const search = (c: Record<string, Json>, manual: boolean): Json => ({
+    id: Math.floor(Math.random() * 1e9),
+    key: c.key ?? null,
+    title: c.title ?? null,
+    list: c.list ?? null,
+    reason: manual ? { key: 'hunting.reason.manual' } : (c.reason ?? null),
+    at: now,
+    manual,
+    result: 'pending',
+  });
+  let next: Record<string, Json> = inst;
+  if (action === 'settings') {
+    const pace = typeof input.pace === 'string' ? input.pace : null;
+    const rates = pace && HUNT_PACES[pace] ? HUNT_PACES[pace] : {};
+    const config = { ...obj(inst.config), ...input, ...rates } as Record<string, Json>;
+    const off = obj(config.missing).count === 0 && obj(config.cutoff).count === 0;
+    const paceLists = Object.fromEntries(
+      ['missing', 'cutoff'].map((l) => [
+        l,
+        { ...obj(lists[l]), rate: config[l] ?? obj(lists[l]).rate ?? null },
+      ]),
+    ) as Json;
+    next = {
+      ...inst,
+      config,
+      lists: paceLists,
+      pause: off ? { kind: 'off', reason: { key: 'hunting.pause.off' } } : null,
+    };
+  } else if (action === 'run') {
+    // A run searches the first titles of each list at its pace.
+    const picked: Record<string, Json>[] = [];
+    const after = Object.fromEntries(
+      ['missing', 'cutoff'].map((l) => {
+        const entry = obj(lists[l]);
+        const count = Number(obj(entry.rate).count ?? 0);
+        const upcoming = list(entry.upcoming).map(obj);
+        picked.push(...upcoming.slice(0, count));
+        return [l, { ...entry, lastRunAt: now, upcoming: upcoming.slice(count) }];
+      }),
+    );
+    next = {
+      ...inst,
+      lists: after,
+      searches: [...picked.map((c) => search(c, false)), ...list(inst.searches)],
+      budget: { ...obj(inst.budget), left: Math.max(0, Number(obj(inst.budget).left ?? 0) - picked.length) },
+    };
+    answers.set('/api/hunting', ok({ ...view, instances: instances.map((i) => (i === inst ? next : i)) }));
+    return ok({ ok: true, searched: picked.length });
+  } else if (action === 'search' || action === 'exclude') {
+    let found: Record<string, Json> | null = null;
+    const after = Object.fromEntries(
+      ['missing', 'cutoff'].map((l) => {
+        const entry = obj(lists[l]);
+        const upcoming = list(entry.upcoming).map(obj);
+        const hit = upcoming.find((c) => c.key === input.key);
+        if (hit) found = hit;
+        return [l, { ...entry, upcoming: upcoming.filter((c) => c.key !== input.key) }];
+      }),
+    ) as Json;
+    if (!found) return notFound();
+    next =
+      action === 'search'
+        ? { ...inst, lists: after, searches: [search(found, true), ...list(inst.searches)] }
+        : {
+            ...inst,
+            lists: after,
+            exclusions: [
+              ...list(inst.exclusions),
+              { key: input.key ?? null, title: input.title ?? obj(found).title ?? null },
+            ],
+          };
+  } else if (action === 'include') {
+    next = { ...inst, exclusions: list(inst.exclusions).filter((e) => obj(e).key !== input.key) };
+  }
+  answers.set('/api/hunting', ok({ ...view, instances: instances.map((i) => (i === inst ? next : i)) }));
+  return ok();
 }
 
 function banner() {

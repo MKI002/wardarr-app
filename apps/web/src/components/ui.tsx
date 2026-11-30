@@ -24,6 +24,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 
 export const spring = { type: 'spring', stiffness: 420, damping: 32, mass: 0.8 } as const;
 
@@ -447,6 +448,7 @@ export function Choice<T extends string>({
   onChange,
   hideLabel,
   manual,
+  revert,
 }: {
   label: string;
   value: T;
@@ -454,6 +456,11 @@ export function Choice<T extends string>({
   /** Return false when the pick waits for a confirmation: the control then stays put. */
   onChange: (v: T) => void | boolean;
   hideLabel?: boolean;
+  /**
+   * Bump it when saving a pick failed: the control goes back to `value`, the
+   * saved one, instead of showing a choice that is not saved.
+   */
+  revert?: number;
   /**
    * Arrow keys only move the focus; Space or Enter picks. For choices that
    * save or change something on each pick, so passing an option does nothing.
@@ -466,10 +473,15 @@ export function Choice<T extends string>({
   // a value that was never picked here (Back, another tab) clears the queue.
   const [picks, setPicks] = useState<T[]>([]);
   const [seen, setSeen] = useState(value);
+  const [reverted, setReverted] = useState(revert);
   if (seen !== value) {
     setSeen(value);
     const at = picks.indexOf(value);
     setPicks(at === -1 ? [] : picks.slice(at + 1));
+  }
+  if (reverted !== revert) {
+    setReverted(revert);
+    setPicks([]);
   }
   const shown = picks.length ? picks[picks.length - 1]! : value;
   const [track, fade] = useEdgeFade<HTMLDivElement>(shown, 'label:has(input:checked)');
@@ -658,9 +670,12 @@ export function Toggle({
   disabled,
   wide = false,
   mixed = false,
+  extra,
 }: {
   label: string;
   help?: string;
+  /** A short mark beside the label, such as "Recommended". */
+  extra?: ReactNode;
   checked: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
@@ -674,10 +689,13 @@ export function Toggle({
     // The switch stays close to its words, even in a wide card.
     <div className={`flex items-start justify-between gap-4 ${wide ? '' : 'max-w-xl'}`}>
       <div className="flex flex-col gap-0.5">
-        <label htmlFor={id} className="cursor-pointer text-sm font-medium">
-          {label}
-        </label>
-        {help ? <p className="text-xs text-muted">{help}</p> : null}
+        <span className="flex flex-wrap items-center gap-2">
+          <label htmlFor={id} className="cursor-pointer text-sm font-medium">
+            {label}
+          </label>
+          {extra}
+        </span>
+        {help ? <p className="text-xs text-pretty text-muted">{help}</p> : null}
       </div>
       <button
         id={id}
@@ -746,7 +764,7 @@ export function NumberField({
           aria-describedby={hint ? `${id}-hint` : undefined}
           aria-invalid={invalid || undefined}
           // A field that breaks a rule keeps its red edge while focused.
-          className={`min-h-10 w-28 rounded-lg border bg-bg px-3 text-sm tabular-nums outline-none pointer-coarse:min-h-11 ${invalid ? 'border-critical focus:ring-1 focus:ring-critical' : 'border-border focus:border-accent'}`}
+          className={`min-h-10 w-28 scroll-mt-24 scroll-mb-40 appearance-none rounded-lg border bg-bg px-3 text-sm tabular-nums outline-none pointer-coarse:min-h-11 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [-moz-appearance:textfield] ${invalid ? 'border-critical focus:ring-1 focus:ring-critical' : 'border-border focus:border-accent'}`}
         />
         {unit ? <span className="text-sm text-muted">{unit}</span> : null}
       </div>
@@ -760,10 +778,19 @@ export function NumberField({
 }
 
 /** Folds less important settings away under "Advanced". A held-back save unfolds it (see SaveBar). */
-export function Disclosure({ title, children }: { title: string; children: ReactNode }) {
+export function Disclosure({
+  title,
+  children,
+  defaultOpen,
+}: {
+  title: string;
+  children: ReactNode;
+  /** Opens it on the first render, e.g. while it holds unsaved changes. */
+  defaultOpen?: boolean;
+}) {
   return (
-    <details className="group rounded-lg border border-border">
-      <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium">
+    <details className="group rounded-lg border border-border" open={defaultOpen || undefined}>
+      <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-4 py-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11">
         {title}
         <svg
           viewBox="0 0 24 24"
@@ -812,9 +839,10 @@ export function StrikeMeter({
 }
 
 /**
- * Views inside a page (Preview, History, Settings). Same pill track as
- * `Choice`, so only the place's pages use the underlined tab row. Arrow keys
- * move between the views.
+ * Views inside a page (Instances, History, Settings). A small underlined row,
+ * so a view switch never looks like a setting (`Choice` is the pill track for
+ * settings and modes). Arrow keys move between the views; a row wider than
+ * the screen fades at the edge that has more.
  */
 export function Tabs<T extends string>({
   value,
@@ -831,6 +859,7 @@ export function Tabs<T extends string>({
   panel?: string;
 }) {
   const layoutId = useId();
+  const [row, fade] = useEdgeFade<HTMLDivElement>(value, '[role=tab][aria-selected=true]');
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const keys: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
     if (!(e.key in keys) && e.key !== 'Home' && e.key !== 'End') return;
@@ -848,12 +877,16 @@ export function Tabs<T extends string>({
     requestAnimationFrame(() => list.querySelectorAll<HTMLElement>('[role=tab]')[next]?.focus());
   };
   return (
-    <div className="max-w-full overflow-x-auto">
+    <div
+      ref={row}
+      style={fade}
+      className="max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
       <div
         role="tablist"
         aria-label={label}
         onKeyDown={onKey}
-        className="flex w-max gap-1 rounded-xl bg-surface-2 p-1"
+        className="flex w-max min-w-full gap-1 border-b border-border"
       >
         {options.map(([id, text, count]) => {
           const active = value === id;
@@ -867,19 +900,17 @@ export function Tabs<T extends string>({
               aria-selected={active}
               tabIndex={active ? 0 : -1}
               onClick={() => onChange(id)}
-              className={`relative flex h-8 shrink-0 items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-2 focus-visible:outline-none pointer-coarse:h-11 ${active ? 'text-text' : 'text-muted hover:text-text'}`}
+              className={`relative -mb-px flex h-9 shrink-0 items-center px-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset pointer-coarse:h-11 ${active ? 'text-text' : 'text-muted hover:text-text'}`}
             >
+              <span>{text}</span>
+              {count ? <span className="ml-1.5 text-xs text-muted tabular-nums">{count}</span> : null}
               {active ? (
                 <motion.span
                   layoutId={layoutId}
-                  className="absolute inset-0 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.25),0_0_0_1px_var(--border)] dark:bg-[color-mix(in_oklab,var(--surface-2),white_12%)]"
+                  className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-accent"
                   transition={spring}
                   aria-hidden
                 />
-              ) : null}
-              <span className="relative">{text}</span>
-              {count ? (
-                <span className="relative ml-1.5 text-xs text-muted tabular-nums">{count}</span>
               ) : null}
             </button>
           );
@@ -918,6 +949,163 @@ export function Select({
           </option>
         ))}
       </select>
+    </label>
+  );
+}
+
+export interface MenuOption {
+  value: string;
+  label: string;
+  /** Options with the same group sit under its name. */
+  group?: string;
+}
+
+/**
+ * A select built from a menu: it opens on a click, Enter or an arrow key and
+ * changes the value only when an option is chosen (click or Enter), so a
+ * stray arrow key never commits anything. The look of the text fields.
+ */
+export const MenuSelect = forwardRef<
+  HTMLButtonElement,
+  {
+    label: string;
+    value: string;
+    options: MenuOption[];
+    onChange: (v: string) => void;
+    /** Shown while no option has the value. */
+    placeholder?: string;
+    disabled?: boolean;
+    className?: string;
+  }
+>(function MenuSelect({ label, value, options, onChange, placeholder, disabled, className = '' }, ref) {
+  const id = useId();
+  const current = options.find((o) => o.value === value);
+  const groups: Array<[string | undefined, MenuOption[]]> = [];
+  for (const o of options) {
+    const last = groups[groups.length - 1];
+    if (last && last[0] === o.group) last[1].push(o);
+    else groups.push([o.group, [o]]);
+  }
+  return (
+    <div className={`flex min-w-0 flex-col gap-1.5 ${className}`}>
+      <span id={`${id}-label`} className="text-sm font-medium">
+        {label}
+      </span>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger
+          ref={ref}
+          id={`${id}-trigger`}
+          disabled={disabled}
+          aria-labelledby={`${id}-label ${id}-trigger`}
+          className="flex min-h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-border bg-bg px-3 text-left text-sm outline-none focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent disabled:opacity-50 data-[state=open]:border-accent pointer-coarse:min-h-11"
+        >
+          <span className={`truncate ${current ? '' : 'text-muted'}`}>
+            {current?.label ?? placeholder ?? ''}
+          </span>
+          <svg
+            viewBox="0 0 24 24"
+            className="size-4 shrink-0 text-muted"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden
+          >
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content
+            align="start"
+            sideOffset={4}
+            collisionPadding={16}
+            className="menu-pop z-50 max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))] min-w-[var(--radix-dropdown-menu-trigger-width)] overflow-y-auto rounded-xl border border-border bg-surface p-1 shadow-lg"
+          >
+            <DropdownMenu.RadioGroup value={value} onValueChange={onChange}>
+              {groups.map(([group, list], i) => (
+                <DropdownMenu.Group key={`${group ?? ''}:${i}`}>
+                  {group ? (
+                    <DropdownMenu.Label className="px-3 pt-2 pb-1 text-xs text-muted">
+                      {group}
+                    </DropdownMenu.Label>
+                  ) : null}
+                  {list.map((o) => (
+                    <DropdownMenu.RadioItem
+                      key={o.value}
+                      value={o.value}
+                      className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg py-2 pr-3 pl-2 text-sm outline-none data-[highlighted]:bg-surface-2 pointer-coarse:min-h-11"
+                    >
+                      <span className="grid size-4 shrink-0 place-items-center" aria-hidden>
+                        <DropdownMenu.ItemIndicator>
+                          <svg
+                            viewBox="0 0 24 24"
+                            className="size-4 text-accent"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.5"
+                          >
+                            <path d="m5 12 5 5 9-10" />
+                          </svg>
+                        </DropdownMenu.ItemIndicator>
+                      </span>
+                      {o.label}
+                    </DropdownMenu.RadioItem>
+                  ))}
+                </DropdownMenu.Group>
+              ))}
+            </DropdownMenu.RadioGroup>
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+    </div>
+  );
+});
+
+/** A checkbox drawn in the app's look; the native box stays for keyboards and screen readers. */
+export function Checkbox({
+  label,
+  checked,
+  onChange,
+  disabled,
+  note,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  disabled?: boolean;
+  /** A quiet word after the label, such as "always on". */
+  note?: string;
+}) {
+  return (
+    <label
+      className={`inline-flex min-h-8 items-center gap-2 text-sm pointer-coarse:min-h-11 ${disabled ? 'cursor-default' : 'cursor-pointer'}`}
+    >
+      <input
+        type="checkbox"
+        className="peer sr-only"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span
+        aria-hidden
+        className={`grid size-4 shrink-0 place-items-center rounded border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface ${checked ? 'border-accent bg-accent' : 'border-muted bg-bg'} ${disabled ? 'opacity-60' : ''}`}
+      >
+        {checked ? (
+          <svg
+            viewBox="0 0 24 24"
+            className="size-3 text-accent-contrast"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3"
+          >
+            <path d="m5 12 5 5 9-10" />
+          </svg>
+        ) : null}
+      </span>
+      <span>
+        {label}
+        {note ? <span className="text-muted"> ({note})</span> : null}
+      </span>
     </label>
   );
 }

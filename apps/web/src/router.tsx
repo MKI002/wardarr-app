@@ -128,9 +128,11 @@ const TRASH_TABS = new Set(['instances', 'templates', 'history', 'test', 'settin
 const trashRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/trash',
-  validateSearch: (s: Record<string, unknown>): { tab?: TrashTab; instance?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: TrashTab; instance?: string; editing?: '1' } => ({
     tab: TRASH_TABS.has(String(s.tab)) ? (s.tab as TrashTab) : undefined,
     instance: str(s.instance),
+    // The template editor has its own history step, so Back closes it.
+    editing: s.editing === '1' || s.editing === 1 ? '1' : undefined,
   }),
   component: TrashPage,
 });
