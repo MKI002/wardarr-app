@@ -167,7 +167,7 @@ export const STATUS_TONE: Record<'ok' | 'partial' | 'failed', Tone> = {
   failed: 'critical',
 };
 export const ORIGIN_TONE: Record<ChangeOrigin, Tone> = {
-  guide: 'info',
+  guide: 'neutral',
   local: 'warning',
   initial: 'neutral',
 };
@@ -203,4 +203,61 @@ export function showValue(v: unknown): string {
       return `${String(o.min)} / ${String(o.preferred ?? '—')} / ${String(o.max ?? '∞')}`;
   }
   return JSON.stringify(v);
+}
+
+type T = (key: string, o?: Record<string, unknown>) => string;
+
+const ACRONYMS: Record<string, string> = {
+  tmdb: 'TMDB',
+  tvdb: 'TVDB',
+  imdb: 'IMDb',
+  sqp: 'SQP',
+  uhd: 'UHD',
+  hd: 'HD',
+};
+
+/**
+ * A guide id as words: "jellyfin-tmdb" reads "Jellyfin (TMDB)", "default" reads "Standard".
+ * Known ids have a translation; the rest are spelled out from their parts.
+ */
+export function guideName(t: T, id: string): string {
+  const known = t(`trash.guideId.${id}`, { defaultValue: '' });
+  if (known) return known;
+  const words = id
+    .split(/[-_]/)
+    .filter(Boolean)
+    .map((w) => ACRONYMS[w.toLowerCase()] ?? w.charAt(0).toUpperCase() + w.slice(1));
+  return words.length > 1 ? `${words[0]} (${words.slice(1).join(' ')})` : (words[0] ?? id);
+}
+
+/** A guide group's name without its "[HDR Formats] " prefix. */
+export const groupName = (name: string) => name.replace(/^\s*\[[^\]]*\]\s*/, '') || name;
+
+/** A warning of the resolver in plain words: guide keys such as "file" or "default" become their names. */
+export function warningText(t: T, w: TrashWarning): string {
+  const params: Record<string, unknown> = { ...w.params };
+  if (w.code === 'unknownNaming') {
+    const setting = String(params.setting ?? '');
+    params.setting = t(`trash.naming.${setting}`, { defaultValue: setting });
+    params.variant = guideName(t, String(params.variant ?? ''));
+  }
+  return t(`trash.warning.${w.code}`, params);
+}
+
+/** Only the warnings about what the template holds now (an answer may lag behind the draft). */
+export function currentWarnings(warnings: TrashWarning[], config: TemplateConfig): TrashWarning[] {
+  return warnings.filter((w) => {
+    const p = w.params as Record<string, unknown>;
+    if (w.code === 'unknownNaming') return config.naming[String(p.setting)] === p.variant;
+    if (w.code === 'unknownQualitySize') return config.qualitySize === p.id;
+    if (w.code === 'unknownProfile') return config.profiles.some((x) => x.trashId === p.id);
+    return config.profiles.length > 0;
+  });
+}
+
+/** The name of a changed setting in a sync preview. */
+export function fieldName(t: T, c: { field: string; label?: string | null }): string {
+  return c.field.startsWith('score:')
+    ? t('trash.preview.score', { name: c.label ?? c.field })
+    : t(`trash.field.${c.field}`, { defaultValue: c.field });
 }

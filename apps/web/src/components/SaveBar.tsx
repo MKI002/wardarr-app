@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCalm } from './charts';
 import { Button, InlineError, spring } from './ui';
@@ -23,8 +23,11 @@ export function useSettle(scope: RefObject<HTMLElement | null>) {
   }, [scope]);
   return () =>
     requestAnimationFrame(() => {
-      const el = last.current?.isConnected ? last.current : scope.current;
+      let el = last.current?.isConnected ? last.current : scope.current;
       if (!el) return;
+      // Inside a folded section nothing can take the focus: its summary does.
+      const folded = el.closest('details');
+      if (folded && !folded.open) el = folded.querySelector<HTMLElement>('summary') ?? el;
       if (el === scope.current && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
       el.focus({ preventScroll: el === scope.current });
     });
@@ -73,10 +76,26 @@ export function SaveBar({
 }) {
   const { t } = useTranslation();
   const calm = useCalm();
+  const bar = useRef<HTMLDivElement>(null);
+  // The bar floats over the page: the field being typed in (one marked red
+  // above all) is scrolled up so the bar never covers it.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const id = requestAnimationFrame(() => {
+      const field = document.activeElement;
+      const box = bar.current?.getBoundingClientRect();
+      if (!(field instanceof HTMLElement) || !box || field.closest('[data-save-bar]')) return;
+      if (scope?.current && !scope.current.contains(field)) return;
+      const r = field.getBoundingClientRect();
+      if (r.bottom > box.top - 12 && r.top < box.bottom) window.scrollBy({ top: r.bottom - box.top + 24 });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [open, blocked, scope]);
   return (
     <AnimatePresence initial={false}>
       {open ? (
         <motion.div
+          ref={bar}
           data-save-bar
           className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 flex flex-col gap-3 rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 shadow-lg lg:bottom-4"
           initial={calm ? false : { y: 12, opacity: 0 }}

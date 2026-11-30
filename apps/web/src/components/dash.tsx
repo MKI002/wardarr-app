@@ -5,7 +5,7 @@ import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from '
 import { BG_TONE, tint, toneColor, useCalm, type ChartTone } from './charts';
 import { usePlaceState } from './nav/HubTabs';
 import { ServiceLogo } from './ServiceLogo';
-import { Card, spring } from './ui';
+import { Card, spring, useEdgeFade } from './ui';
 
 /**
  * The top of a page. Inside a place the shell already shows the place's name
@@ -279,6 +279,8 @@ export interface InstanceChip {
   /** What the count means, read out and shown on hover ("2 need you"). */
   countLabel?: string;
   tone: ChartTone;
+  /** What a warning or critical mark means, read out and shown on hover ("Some indexers are failing"). */
+  markLabel?: string;
 }
 
 /** Picks one instance of a feature: chips with the service logo and a status dot or count. */
@@ -295,6 +297,7 @@ export function InstanceChips({
 }) {
   const group = useId();
   const selected = items.some((i) => i.id === current) ? current : items[0]?.id;
+  const [row, fade] = useEdgeFade<HTMLDivElement>(selected, '[aria-checked=true]');
   // A radio group: one tab stop, the arrow keys move and pick.
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
@@ -312,6 +315,8 @@ export function InstanceChips({
   return (
     // On a phone the chips are one row that scrolls sideways, not three rows above the page.
     <div
+      ref={row}
+      style={fade}
       role="radiogroup"
       aria-label={label}
       className="-mx-4 -my-1 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
@@ -356,11 +361,14 @@ export function InstanceChips({
                 </span>
               ) : i.tone === 'critical' || i.tone === 'warning' ? (
                 // Only a problem gets a mark; a service that is fine needs none.
-                <span
-                  className="size-1.5 rounded-full"
-                  style={{ background: toneColor(i.tone) }}
-                  aria-hidden
-                />
+                <span className="flex items-center" title={i.markLabel}>
+                  <span
+                    className="size-1.5 rounded-full"
+                    style={{ background: toneColor(i.tone) }}
+                    aria-hidden
+                  />
+                  {i.markLabel ? <span className="sr-only">{i.markLabel}</span> : null}
+                </span>
               ) : null}
             </span>
           </button>

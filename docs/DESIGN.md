@@ -116,8 +116,8 @@ From top to bottom:
 5. **Details** open in a side panel (`Drawer`) or a "Show all" list, not by
    making the page longer.
 
-Navigation and filtering never look alike: pages are underlined tabs, filters
-and modes are a `Choice` pill track. A selected pill is a raised fill; the
+Navigation and filtering never look alike: pages and the views inside a page
+are underlined tabs (`Tabs`), filters and settings are a `Choice` pill track. A selected pill is a raised fill; the
 accent ring means keyboard focus only.
 
 Cards (`Card`) hold things that belong together or that you can act on. Do not

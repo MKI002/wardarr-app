@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCalm } from './charts';
+import { Button, InlineError } from './ui';
 
 /**
  * Focus goes back to whatever opened a dialog, drawer or sheet when it
@@ -27,12 +28,17 @@ export function useReturnFocus(open: boolean) {
     if (el && el.isConnected) el.focus({ preventScroll: true });
     else {
       // Opened from a link, or its opener is gone: the page itself takes the
-      // focus, so the next Tab starts there instead of at the window's top.
-      const main = document.getElementById('main');
-      if (main) {
-        if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
-        main.focus({ preventScroll: true });
-      }
+      // focus, so the next Tab starts there instead of at the window's top,
+      // unless the page already put it somewhere on purpose.
+      requestAnimationFrame(() => {
+        const a = document.activeElement;
+        if (a && a !== document.body) return;
+        const main = document.getElementById('main');
+        if (main) {
+          if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
+          main.focus({ preventScroll: true });
+        }
+      });
     }
     opener.current = null;
   };
@@ -59,10 +65,20 @@ export function Dialog({
   const body = useRef<HTMLDivElement>(null);
   // Start in the first field, or on the first button of the body, never on the close button.
   const startFocus = (e: Event) => {
-    const target =
+    // A choice starts on its picked option, not on the first one.
+    let target =
       body.current?.querySelector<HTMLElement>(
         'input:not([type=hidden]):not([disabled]), textarea:not([disabled]), select:not([disabled])',
       ) ?? body.current?.querySelector<HTMLElement>('button:not([disabled]), a[href]');
+    if (target instanceof HTMLInputElement && target.type === 'radio' && !target.checked) {
+      target =
+        body.current?.querySelector<HTMLInputElement>(
+          `input[type=radio][name="${CSS.escape(target.name)}"]:checked`,
+        ) ?? target;
+    }
+    // A tab row starts on its chosen view.
+    if (target?.getAttribute('role') === 'tab')
+      target = body.current?.querySelector<HTMLElement>('[role=tab][aria-selected=true]') ?? target;
     if (target) {
       e.preventDefault();
       target.focus();
@@ -111,7 +127,7 @@ export function Dialog({
                     )}
                   </div>
                   <RadixDialog.Close
-                    className="-mt-1 -mr-1 flex size-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                    className="-mt-1 -mr-1 flex size-10 shrink-0 pointer-coarse:size-11 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                     aria-label={t('ui.common.close')}
                   >
                     <svg
@@ -147,6 +163,7 @@ export function ConfirmDialog({
   onConfirm,
   busy,
   danger,
+  error,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -156,26 +173,25 @@ export function ConfirmDialog({
   onConfirm: () => void;
   busy?: boolean;
   danger?: boolean;
+  /** A failed confirm shows here, in the dialog, not behind it. */
+  error?: { message: string; next?: string } | null;
 }) {
   const { t } = useTranslation();
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={title} description={body}>
+      {/* The confirm button retries; it stays focusable while busy, so a failure keeps the focus on it. */}
+      {error ? (
+        <div className="mb-4">
+          <InlineError message={error.message} next={error.next} />
+        </div>
+      ) : null}
       <div className="flex justify-end gap-2">
-        <button
-          type="button"
-          className="min-h-9 rounded-lg px-3.5 text-sm text-muted hover:bg-surface-2 pointer-coarse:min-h-11"
-          onClick={() => onOpenChange(false)}
-        >
+        <Button variant="ghost" onClick={() => onOpenChange(false)}>
           {t('ui.common.cancel')}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onConfirm}
-          className={`min-h-9 rounded-lg px-3.5 text-sm font-medium pointer-coarse:min-h-11 ${danger ? 'bg-critical-bg text-critical' : 'bg-accent text-accent-contrast'} disabled:opacity-50`}
-        >
+        </Button>
+        <Button variant={danger ? 'danger' : 'primary'} busy={busy} onClick={onConfirm}>
           {confirmLabel}
-        </button>
+        </Button>
       </div>
     </Dialog>
   );

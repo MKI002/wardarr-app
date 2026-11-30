@@ -1,7 +1,7 @@
 {
   "reason": {
     "neverSearched": "Missing and never searched by Wardarr",
-    "upgradeNeverSearched": "Below the quality cutoff and never searched by Wardarr",
+    "upgradeNeverSearched": "Below the upgrade target and never searched by Wardarr",
     "searchedBefore_one": "Last searched 1 day ago",
     "searchedBefore_other": "Last searched {{days}} days ago",
     "seasonPack_one": "1 episode of this season is missing",
@@ -9,7 +9,7 @@
     "manual": "Searched by hand"
   },
   "notice": {
-    "indexer": "Some indexers are failing, auto search keeps going with the others: {{name}}"
+    "indexer": "Some indexers are failing. Auto search keeps going with the others."
   },
   "pause": {
     "off": "Auto search is off",
@@ -18,7 +18,7 @@
     "budget": "Paused: the limit of {{limit}} API calls per hour is reached"
   },
   "result": {
-    "pending": "Waiting",
+    "pending": "No result yet",
     "nothing": "Nothing found",
     "grabbed": "Downloading",
     "imported": "Imported",

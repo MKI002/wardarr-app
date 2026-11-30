@@ -35,24 +35,28 @@ test('a template is synced to Radarr, drift is found and the sync is rolled back
   await expect(page.getByText('No guide data yet')).toBeVisible();
 
   // A template with one profile and the quality sizes of the guide.
-  await page.getByRole('button', { name: 'New template' }).click();
+  await page.getByRole('button', { name: 'New template', exact: true }).click();
   await page.getByLabel('Name', { exact: true }).fill('Example movies');
   await page.getByRole('radio', { name: 'Radarr' }).check({ force: true });
-  await page.getByLabel('Add a TRaSH profile').selectOption({ label: 'Example HD Bluray + WEB' });
+  // The app's selects are menus: open one, then choose.
+  await page.getByLabel('Add a TRaSH profile').click();
+  await page.getByRole('menuitemradio', { name: 'Example HD Bluray + WEB', exact: true }).click();
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByLabel('Name in the instance')).toBeVisible();
-  await page.getByLabel('Quality sizes').selectOption({ label: 'movie' });
-  await expect(page.getByText(/^1 quality profiles with \d+ custom formats$/)).toBeVisible();
+  await page.getByLabel('Quality sizes').click();
+  await page.getByRole('menuitemradio', { name: 'Movies', exact: true }).click();
+  await expect(page.getByText(/^1 quality profile with \d+ custom formats$/)).toBeVisible();
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Example movies')).toBeVisible();
+  await expect(page.getByText('Example movies', { exact: true })).toBeVisible();
 
   // Assign it to Radarr and sync after the preview.
   await page.getByRole('tab', { name: /Instances/ }).click();
-  await expect(page.getByText(/^Guide version [0-9a-f]{7}$/)).toBeVisible();
+  await expect(page.getByText(/^(Guide published .+ · )?checked /)).toBeVisible();
   const card = page
     .getByRole('listitem')
     .filter({ has: page.getByRole('heading', { name: 'Radarr', exact: true }) });
-  await card.getByLabel('Template').selectOption({ label: 'Example movies' });
+  await card.getByLabel('Template').click();
+  await page.getByRole('menuitemradio', { name: 'Example movies', exact: true }).click();
   await expect(card.getByText('Not synced yet')).toBeVisible();
   await card.getByRole('button', { name: 'Preview and sync' }).click();
 
@@ -73,12 +77,13 @@ test('a template is synced to Radarr, drift is found and the sync is rolled back
 
   // Someone changes a score in Radarr by hand: the check reports it.
   await page.request.post(`${MOCK}/__control/trash-drift`);
-  await card.getByRole('button', { name: 'Check now' }).click();
-  await expect(card.getByText('1 change made in the instance')).toBeVisible();
+  await card.getByRole('button', { name: 'Compare now' }).click();
+  await expect(card.getByText('1 change made in Radarr')).toBeVisible();
 
   // The release test asks Radarr itself.
   await page.getByRole('tab', { name: /Release test/ }).click();
-  await page.getByLabel('Instance').selectOption({ label: 'Radarr' });
+  await page.getByLabel('Instance').click();
+  await page.getByRole('menuitemradio', { name: 'Radarr', exact: true }).click();
   await page.getByLabel('Release name').fill('Example.Film.2021.1080p.BluRay.x264-EXAMPLE');
   await page.getByRole('button', { name: 'Test', exact: true }).click();
   await expect(page.getByText('Bluray-1080p')).toBeVisible();

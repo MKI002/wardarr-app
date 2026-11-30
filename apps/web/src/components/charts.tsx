@@ -565,11 +565,14 @@ export function SegmentBar({
   legend = tall,
   format = (n) => String(n),
   onSelect,
+  numbers = true,
 }: {
   segments: Segment[];
   label: string;
   tall?: boolean;
   legend?: boolean;
+  /** Prints each wide part's share in it; off where a legend beside the bar already says the numbers. */
+  numbers?: boolean;
   format?: (n: number) => string;
   /** Makes every part (and its legend entry) a button, for example to list its items. */
   onSelect?: (key: string) => void;
@@ -603,7 +606,7 @@ export function SegmentBar({
                   animate={{ scaleX: 1 }}
                   transition={{ duration: 0.45, delay: 0.05 + i * 0.05, ease: [0.2, 0.8, 0.2, 1] }}
                 >
-                  {tall && share >= 0.1 ? (
+                  {tall && numbers && share >= 0.1 ? (
                     <span
                       className={`text-xs font-semibold tabular-nums ${(s.shade ?? 1) < 0.55 ? 'text-text' : 'text-accent-contrast'}`}
                     >
@@ -635,7 +638,7 @@ export function SegmentBar({
                   <button
                     type="button"
                     onClick={() => onSelect(s.key)}
-                    className="-mx-1 flex items-center gap-1.5 rounded px-1 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                    className="-mx-1 flex items-center gap-1.5 rounded px-1 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
                   >
                     {body}
                   </button>

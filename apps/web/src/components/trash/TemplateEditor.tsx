@@ -2,12 +2,18 @@
 // scores, quality sizes and naming. The summary on the right is resolved by
 // the server against the current guide, so it shows exactly what a sync sets.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useBlocker } from '@tanstack/react-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
-import { errorText } from '../../lib/errors';
+import { loadError } from '../../lib/errors';
+import { useToast } from '../Toast';
 import {
+  currentWarnings,
   emptyConfig,
+  groupName,
+  guideName,
+  warningText,
   type Catalog,
   type CatalogProfile,
   type Explanation,
@@ -21,10 +27,11 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   Choice,
   Disclosure,
   InlineError,
-  Select,
+  MenuSelect,
   Skeleton,
   TextField,
   Toggle,
@@ -63,6 +70,7 @@ function ProfileEditor({
 }) {
   const { t } = useTranslation();
   const [extra, setExtra] = useState('');
+  const extraSelect = useRef<HTMLButtonElement>(null);
   const groups = catalog.groups.filter((g) => profile?.groups.includes(g.trashId));
   const toggleGroup = (id: string, on: boolean) =>
     onChange({ ...value, groups: on ? [...value.groups, id] : value.groups.filter((g) => g !== id) });
@@ -101,10 +109,14 @@ function ProfileEditor({
     <Card className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-semibold">{profile.name}</h3>
-            <Badge tone="neutral">{profile.category}</Badge>
-          </div>
+          <h3
+            id={profileHeadingId(value.trashId)}
+            tabIndex={-1}
+            className="rounded font-semibold outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {profile.name}
+          </h3>
+          <p className="text-xs text-muted">{t('trash.editor.category', { name: profile.category })}</p>
           <p className="mt-1 text-sm text-muted">{profile.description.replace(/<br\s*\/?>/gi, ' ')}</p>
           {profile.url ? (
             <a
@@ -117,7 +129,7 @@ function ProfileEditor({
             </a>
           ) : null}
         </div>
-        <Button variant="ghost" onClick={onRemove}>
+        <Button variant="ghost" className="-mr-3.5" onClick={onRemove}>
           {t('trash.editor.removeProfile')}
         </Button>
       </div>
@@ -132,28 +144,23 @@ function ProfileEditor({
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-medium">{t('trash.editor.groups')}</legend>
         {groups.length === 0 ? <p className="text-sm text-muted">{t('trash.editor.noGroups')}</p> : null}
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
           {groups.map((g) => {
             const on = value.groups.includes(g.trashId);
+            const name = groupName(g.name);
             return (
-              <li key={g.trashId} className="rounded-lg border border-border p-3">
-                <label className="flex cursor-pointer items-start gap-3">
-                  <input
-                    type="checkbox"
-                    className="mt-1 accent-accent"
-                    checked={on}
-                    onChange={(e) => toggleGroup(g.trashId, e.target.checked)}
-                  />
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                      {g.name}
-                      {g.recommended ? <Badge tone="info">{t('trash.editor.recommended')}</Badge> : null}
-                    </span>
-                    <span className="text-xs text-muted">{g.description.replace(/<[^>]+>/g, ' ')}</span>
-                  </span>
-                </label>
+              <li key={g.trashId} className="flex flex-col gap-2 p-3">
+                <Toggle
+                  wide
+                  label={name}
+                  help={g.description.replace(/<[^>]+>/g, ' ')}
+                  extra={g.recommended ? <Badge tone="neutral">{t('trash.editor.recommended')}</Badge> : null}
+                  checked={on}
+                  onChange={(next) => toggleGroup(g.trashId, next)}
+                />
                 {on ? (
-                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 pl-7">
+                  <fieldset className="flex flex-wrap gap-x-4">
+                    <legend className="sr-only">{t('trash.editor.formats', { group: name })}</legend>
                     {g.formats.map((f) => {
                       const checked =
                         f.required ||
@@ -161,22 +168,17 @@ function ProfileEditor({
                           ? !value.excludedFormats.includes(f.trashId)
                           : value.extraFormats.includes(f.trashId));
                       return (
-                        <label key={f.trashId} className="flex items-center gap-1.5 text-xs">
-                          <input
-                            type="checkbox"
-                            disabled={f.required}
-                            checked={checked}
-                            onChange={(e) => toggleFormat(f.trashId, f.preselected, e.target.checked)}
-                            className="accent-accent"
-                          />
-                          {f.name}
-                          {f.required ? (
-                            <span className="text-muted">({t('trash.editor.required')})</span>
-                          ) : null}
-                        </label>
+                        <Checkbox
+                          key={f.trashId}
+                          label={f.name}
+                          note={f.required ? t('trash.editor.required') : undefined}
+                          disabled={f.required}
+                          checked={checked}
+                          onChange={(next) => toggleFormat(f.trashId, f.preselected, next)}
+                        />
                       );
                     })}
-                  </div>
+                  </fieldset>
                 ) : null}
               </li>
             );
@@ -202,7 +204,9 @@ function ProfileEditor({
                 <tr key={f.trashId} className="border-t border-border">
                   <td className="py-1.5 pr-3">{f.name}</td>
                   <td className="py-1.5 pr-3 text-xs text-muted">
-                    {f.source === 'group' ? f.group : t(`trash.editor.source.${f.source}`)}
+                    {f.source === 'group' && f.group
+                      ? groupName(f.group)
+                      : t(`trash.editor.source.${f.source}`)}
                     {f.source === 'extra' ? (
                       <button
                         type="button"
@@ -222,8 +226,9 @@ function ProfileEditor({
                   <td className="py-1.5">
                     <input
                       type="number"
+                      inputMode="numeric"
                       aria-label={t('trash.editor.ownScoreFor', { name: f.name })}
-                      className="min-h-8 w-24 rounded-md border border-border bg-bg px-2 text-sm tabular-nums"
+                      className="min-h-8 w-24 appearance-none rounded-md border border-border bg-bg px-2 text-sm tabular-nums pointer-coarse:min-h-11 [&::-webkit-inner-spin-button]:appearance-none [-moz-appearance:textfield]"
                       placeholder={String(f.guideScore)}
                       value={value.scoreOverrides[f.trashId] ?? ''}
                       onChange={(e) => setScore(f.trashId, e.target.value)}
@@ -235,20 +240,23 @@ function ProfileEditor({
           </table>
         </div>
         <div className="flex flex-wrap items-end gap-2">
-          <Select
+          <MenuSelect
+            ref={extraSelect}
+            className="min-w-60 flex-1"
             label={t('trash.editor.addFormat')}
             value={extra}
+            placeholder={t('trash.editor.pickFormat')}
             onChange={setExtra}
-            options={[
-              ['', t('trash.editor.pickFormat')],
-              ...extraOptions.map((cf): [string, string] => [cf.trashId, cf.name]),
-            ]}
+            options={extraOptions.map((cf) => ({ value: cf.trashId, label: cf.name }))}
           />
           <Button
+            className="min-h-10"
             disabled={!extra}
             onClick={() => {
               onChange({ ...value, extraFormats: [...value.extraFormats, extra] });
               setExtra('');
+              // The button turns off with the choice gone: the focus goes back to the select.
+              requestAnimationFrame(() => extraSelect.current?.focus());
             }}
           >
             {t('ui.common.add')}
@@ -274,7 +282,35 @@ export function TemplateEditor({
   const [product, setProduct] = useState<TrashProduct>(input.product);
   const [config, setConfig] = useState<TemplateConfig>(input.config);
   const [adding, setAdding] = useState('');
+  const [added, setAdded] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [switchTo, setSwitchTo] = useState<TrashProduct | null>(null);
+  const toast = useToast();
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The editor takes the place of the page: the focus starts on its heading.
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+  }, []);
+  const dirty =
+    name !== input.name ||
+    product !== input.product ||
+    JSON.stringify(config) !== JSON.stringify(input.config);
+  // Every way out (its Back button, the browser's Back, a link) asks first while there are changes.
+  const allow = useRef(false);
+  const blocker = useBlocker({
+    shouldBlockFn: ({ next }) =>
+      dirty &&
+      !allow.current &&
+      (next.pathname !== '/trash' || (next.search as { editing?: string }).editing !== '1'),
+    enableBeforeUnload: () => dirty && !allow.current,
+    withResolver: true,
+  });
+  const leave = () => onClose();
+  // A profile was added: the focus goes to its heading.
+  useEffect(() => {
+    if (!added) return;
+    requestAnimationFrame(() => document.getElementById(profileHeadingId(added))?.focus());
+  }, [added]);
   const catalog = useQuery({
     queryKey: ['trash', 'catalog', product],
     queryFn: () => api<Catalog>(`/api/trash/catalog/${product}`),
@@ -297,8 +333,11 @@ export function TemplateEditor({
           body: { name: name.trim(), product, config },
         },
       ),
+    onMutate: () => toast(null),
     onSuccess: (res) => {
       void client.invalidateQueries({ queryKey: ['trash'] });
+      toast({ text: t('trash.editor.savedToast', { name: name.trim() }) });
+      allow.current = true;
       onSaved(res.template);
     },
   });
@@ -306,6 +345,9 @@ export function TemplateEditor({
     mutationFn: () => api(`/api/trash/templates/${input.id}`, { method: 'DELETE' }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['trash'] });
+      setConfirmDelete(false);
+      toast({ text: t('trash.editor.deletedToast', { name: input.name }) });
+      allow.current = true;
       onClose();
     },
   });
@@ -322,18 +364,55 @@ export function TemplateEditor({
       qualitySize: c.qualitySize ?? p.qualitySize,
     }));
     setAdding('');
+    setAdded(p.trashId);
   };
   const namingSettings = Object.keys(cat?.naming ?? {});
+  // One count from one source: the formats the profiles of this draft get.
+  const shownProfiles = (explain.data?.profiles ?? []).filter((x) =>
+    config.profiles.some((p) => p.trashId === x.trashId),
+  );
+  const formatCount = new Set(shownProfiles.flatMap((x) => x.formats.map((f) => f.trashId))).size;
+  const warnings = currentWarnings(explain.data?.warnings ?? [], config);
+  const canSave = !!name.trim() && config.profiles.length > 0;
+  const saveButton = (className = '') => (
+    <Button
+      variant="primary"
+      className={className}
+      busy={save.isPending}
+      disabled={!canSave}
+      onClick={() => save.mutate()}
+    >
+      {t('ui.common.save')}
+    </Button>
+  );
+  const summary = config.profiles.length
+    ? t('trash.editor.summaryCounts', {
+        count: config.profiles.length,
+        profiles: config.profiles.length,
+        formats: formatCount,
+      })
+    : t('trash.editor.noProfiles');
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">
-          {input.id ? t('trash.editor.editTitle') : t('trash.editor.newTitle')}
-        </h2>
-        <Button variant="ghost" onClick={onClose}>
+      <div className="flex items-center gap-2">
+        <Button variant="ghost" className="-ml-3.5" onClick={leave}>
+          <svg
+            viewBox="0 0 24 24"
+            className="size-4"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden
+          >
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
           {t('ui.common.back')}
         </Button>
+        <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
+          {input.id ? t('trash.editor.editTitle') : t('trash.editor.newTitle')}
+        </h2>
       </div>
       <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
         <div className="flex flex-col gap-5">
@@ -356,7 +435,13 @@ export function TemplateEditor({
                   ['radarr', 'Radarr'],
                   ['sonarr', 'Sonarr'],
                 ]}
+                manual
                 onChange={(p) => {
+                  // Another app has other profiles: asks first when some were already added.
+                  if (config.profiles.length) {
+                    setSwitchTo(p);
+                    return false;
+                  }
                   setProduct(p);
                   setConfig(emptyConfig());
                 }}
@@ -365,7 +450,10 @@ export function TemplateEditor({
           </Card>
           {catalog.isPending ? <Skeleton className="h-40 rounded-[var(--radius-card)]" /> : null}
           {catalog.isError ? (
-            <InlineError {...errorText(t, catalog.error)} onRetry={() => void catalog.refetch()} />
+            <InlineError
+              {...loadError(t, 'trash.err.catalog', catalog.error)}
+              onRetry={() => void catalog.refetch()}
+            />
           ) : null}
           {cat ? (
             <>
@@ -385,44 +473,35 @@ export function TemplateEditor({
                 />
               ))}
               <Card className="flex flex-wrap items-end gap-2">
-                <label className="flex min-w-60 flex-1 flex-col gap-1.5 text-sm font-medium">
-                  {t('trash.editor.addProfile')}
-                  <select
-                    value={adding}
-                    onChange={(e) => setAdding(e.target.value)}
-                    className="min-h-10 rounded-lg border border-border bg-bg px-3 text-sm font-normal"
-                  >
-                    <option value="">{t('trash.editor.pickProfile')}</option>
-                    {cat.categories.map((c) => (
-                      <optgroup key={c} label={c}>
-                        {available
-                          .filter((p) => p.category === c)
-                          .map((p) => (
-                            <option key={p.trashId} value={p.trashId}>
-                              {p.name}
-                            </option>
-                          ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                </label>
-                <Button variant="primary" disabled={!adding} onClick={addProfile}>
+                <MenuSelect
+                  className="min-w-60 flex-1"
+                  label={t('trash.editor.addProfile')}
+                  value={adding}
+                  placeholder={t('trash.editor.pickProfile')}
+                  onChange={setAdding}
+                  options={cat.categories.flatMap((c) =>
+                    available
+                      .filter((p) => p.category === c)
+                      .map((p) => ({ value: p.trashId, label: p.name, group: c })),
+                  )}
+                />
+                <Button variant="primary" className="min-h-10" disabled={!adding} onClick={addProfile}>
                   {t('ui.common.add')}
                 </Button>
               </Card>
               <Card className="flex flex-col gap-4">
-                <Select
+                <MenuSelect
                   label={t('trash.editor.qualitySize')}
                   value={config.qualitySize ?? ''}
                   onChange={(v) => setConfig((c) => ({ ...c, qualitySize: v || null }))}
                   options={[
-                    ['', t('trash.editor.leaveAlone')],
-                    ...cat.qualitySizes.map((s): [string, string] => [s.trashId, s.type]),
+                    { value: '', label: t('trash.editor.leaveAlone') },
+                    ...cat.qualitySizes.map((s) => ({ value: s.trashId, label: guideName(t, s.type) })),
                   ]}
                 />
                 <div className="grid gap-4 sm:grid-cols-2">
                   {namingSettings.map((setting) => (
-                    <Select
+                    <MenuSelect
                       key={setting}
                       label={t(`trash.naming.${setting}`, { defaultValue: setting })}
                       value={config.naming[setting] ?? ''}
@@ -435,19 +514,26 @@ export function TemplateEditor({
                         })
                       }
                       options={[
-                        ['', t('trash.editor.leaveAlone')],
-                        ...Object.keys(cat.naming[setting] ?? {}).map((v): [string, string] => [v, v]),
+                        { value: '', label: t('trash.editor.leaveAlone') },
+                        ...Object.keys(cat.naming[setting] ?? {}).map((v) => ({
+                          value: v,
+                          label: guideName(t, v),
+                        })),
                       ]}
                     />
                   ))}
                 </div>
+                {/* Its own row, with its help, the switch at the card's edge like every other switch. */}
                 {Object.keys(config.naming).length ? (
-                  <Toggle
-                    label={t('trash.editor.rename')}
-                    help={t('trash.editor.renameHelp')}
-                    checked={config.rename}
-                    onChange={(rename) => setConfig((c) => ({ ...c, rename }))}
-                  />
+                  <div className="border-t border-border pt-4">
+                    <Toggle
+                      wide
+                      label={t('trash.editor.rename')}
+                      help={t('trash.editor.renameHelp')}
+                      checked={config.rename}
+                      onChange={(rename) => setConfig((c) => ({ ...c, rename }))}
+                    />
+                  </div>
                 ) : null}
               </Card>
             </>
@@ -456,38 +542,45 @@ export function TemplateEditor({
         <aside className="flex flex-col gap-3 lg:sticky lg:top-20 lg:self-start">
           <Card className="flex flex-col gap-3">
             <h3 className="text-sm font-semibold">{t('trash.editor.summary')}</h3>
-            <p className="text-sm text-muted">
-              {t('trash.editor.summaryCounts', {
-                profiles: explain.data?.counts.qualityProfiles ?? 0,
-                formats: explain.data?.counts.customFormats ?? 0,
-              })}
-            </p>
-            {explain.data?.warnings.length ? (
-              <ul className="flex flex-col gap-1 text-sm text-warning">
-                {explain.data.warnings.map((w, i) => (
-                  <li key={i}>{t(`trash.warning.${w.code}`, w.params)}</li>
+            <p className="text-sm text-muted">{summary}</p>
+            {warnings.length ? (
+              <ul className="flex flex-col gap-1 border-l-2 border-warning-mark pl-3 text-sm text-warning">
+                {warnings.map((w, i) => (
+                  <li key={i}>{warningText(t, w)}</li>
                 ))}
               </ul>
             ) : null}
-            {save.isError ? <InlineError {...errorText(t, save.error)} /> : null}
-            <Button
-              variant="primary"
-              busy={save.isPending}
-              disabled={!name.trim() || config.profiles.length === 0}
-              onClick={() => save.mutate()}
-            >
-              {t('ui.common.save')}
-            </Button>
-            {input.id ? (
-              <Button variant="danger" onClick={() => setConfirmDelete(true)}>
-                {t('ui.common.delete')}
-              </Button>
-            ) : null}
-            {remove.isError ? <InlineError {...errorText(t, remove.error)} /> : null}
+            {save.isError ? <InlineError {...loadError(t, 'trash.err.templateSave', save.error)} /> : null}
+            {saveButton()}
+            {canSave ? null : <p className="text-xs text-muted">{t('trash.editor.saveNeeds')}</p>}
             <p className="text-xs text-muted">{t('trash.editor.saveNote')}</p>
+            {/* Deleting is rare and lasting: quiet, apart from Save. */}
+            {input.id ? (
+              <div className="border-t border-border pt-3">
+                <Button
+                  variant="ghost"
+                  className="-ml-3.5 text-critical!"
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  {t('trash.editor.delete')}
+                </Button>
+              </div>
+            ) : null}
           </Card>
         </aside>
       </div>
+      {/* On a phone the side panel comes after the whole form: Save also rides along at the bottom. */}
+      {dirty ? (
+        <div
+          data-save-bar
+          className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 shadow-lg lg:hidden"
+        >
+          <span className="min-w-0 text-sm text-muted">
+            {canSave ? t('trash.settings.unsaved') : t('trash.editor.saveNeeds')}
+          </span>
+          {saveButton('shrink-0')}
+        </div>
+      ) : null}
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
@@ -496,8 +589,36 @@ export function TemplateEditor({
         confirmLabel={t('ui.common.delete')}
         busy={remove.isPending}
         danger
+        error={remove.isError ? loadError(t, 'trash.err.templateDelete', remove.error) : null}
         onConfirm={() => remove.mutate()}
+      />
+      <ConfirmDialog
+        open={blocker.status === 'blocked'}
+        onOpenChange={(o) => !o && blocker.reset?.()}
+        title={t('trash.editor.leaveTitle')}
+        body={t('trash.editor.leaveBody')}
+        confirmLabel={t('trash.editor.leaveConfirm')}
+        danger
+        onConfirm={() => blocker.proceed?.()}
+      />
+      <ConfirmDialog
+        open={switchTo !== null}
+        onOpenChange={(o) => !o && setSwitchTo(null)}
+        title={t('trash.editor.switchTitle', { product: switchTo ? t(`trash.product.${switchTo}`) : '' })}
+        body={t('trash.editor.switchBody', { count: config.profiles.length })}
+        confirmLabel={t('trash.editor.switchConfirm')}
+        danger
+        onConfirm={() => {
+          if (switchTo) {
+            setProduct(switchTo);
+            setConfig(emptyConfig());
+          }
+          setSwitchTo(null);
+        }}
       />
     </div>
   );
 }
+
+/** The id of a profile's heading, for the focus after it was added. */
+const profileHeadingId = (trashId: string) => `template-profile-${trashId.replace(/[^\w-]/g, '')}`;

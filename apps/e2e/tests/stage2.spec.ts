@@ -113,12 +113,14 @@ test('arming is a deliberate step, then the cleaner removes and grabs the next r
 test('Hunting shows what comes next, searches and excludes', async () => {
   await page.goto(`/hunting?instance=${instanceId}`);
   await expect(page.getByRole('radio', { name: 'Normal' })).toBeChecked();
-  await page.getByRole('button', { name: 'Search now' }).first().click();
+  // The run for the whole instance: "Search Radarr 4K now".
+  await page.getByRole('button', { name: /^Search .+ now$/ }).click();
   await expect(page.locator('section', { hasText: 'Results' }).locator('li').first()).toBeVisible();
   const upNext = page.locator('section', { hasText: 'Up next' });
   const first = upNext.locator('li').first();
   await expect(first).toContainText('never searched');
-  const title = (await first.locator('span[title]').first().getAttribute('title')) ?? '';
-  await first.getByRole('button', { name: 'Exclude' }).click();
+  const title = (await first.locator('span.font-medium').first().textContent()) ?? '';
+  await first.getByRole('button', { name: /^Actions for / }).click();
+  await page.getByRole('menuitem', { name: 'Exclude' }).click();
   await expect(page.locator('section', { hasText: 'Excluded titles' })).toContainText(title);
 });
