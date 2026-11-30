@@ -46,8 +46,13 @@ export function nodeSubline(t: T, n: MapNode): string {
   }
   if (n.instanceStatus === 'disabled') return t('ui.map.status.off');
   if (n.instanceStatus === 'down') return t('ui.map.status.critical');
-  // A service that needs a look says so; the panel says why, the "!" marks it.
-  if (n.status === 'warning' || n.status === 'critical') return t(`ui.map.status.${n.status}`);
+  // A service that needs a look says why in two words (its issue's kind); the
+  // panel has the whole sentence, the "!" marks it.
+  if (n.status === 'warning' || n.status === 'critical') {
+    const rule = n.problemIssue?.split(':')[0];
+    const status = t(`ui.map.status.${n.status}`);
+    return rule ? t(`ui.map.short.${rule}`, { defaultValue: status }) : status;
+  }
   const l = n.live;
   if (l.streams) return t('ui.map.live.streams', { count: l.streams });
   if (l.downloading)

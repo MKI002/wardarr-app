@@ -69,7 +69,7 @@ interface BackupOverview {
 
 const LEVELS: RetentionLevel[] = [0, 1, 2, 3, 4];
 const PASSPHRASE_MIN = 10;
-const COLLAPSED = 8;
+const COLLAPSED = 5;
 
 function useBackups() {
   return useQuery({ queryKey: ['backups'], queryFn: () => api<BackupOverview>('/api/backups') });
@@ -92,7 +92,6 @@ function useReach() {
 }
 
 /** A failure that trying again cannot fix (the demo has no server for it) offers no Try again. */
-const retryable = (err: unknown) => !(err instanceof ApiError && err.code === 'demo');
 
 /** Fetches a file the way the API answers it, so a failure is an error, not a page. */
 async function fetchFile(path: string): Promise<{ blob: Blob; filename: string | null }> {
@@ -485,11 +484,7 @@ function RetentionCard({ data }: { data: BackupOverview }) {
           save.reset();
           settle();
         }}
-        error={
-          save.error
-            ? { ...loadError(t, 'backups.err.retention', save.error), onRetry: () => save.mutate() }
-            : undefined
-        }
+        error={save.error ? loadError(t, 'backups.err.retention', save.error) : undefined}
       />
     </>
   );
@@ -793,7 +788,12 @@ function RestoreDialog({ backup, onClose }: { backup: BackupInfo | null; onClose
               {tried && errors.accept ? <p className="text-xs text-critical">{errors.accept}</p> : null}
             </div>
           ) : null}
-          {restore.error ? <InlineError {...loadError(t, 'backups.err.restore', restore.error)} /> : null}
+          {restore.error ? (
+            <InlineError
+              {...loadError(t, 'backups.err.restore', restore.error)}
+              onRetry={() => restore.mutate()}
+            />
+          ) : null}
           <DialogFooter className="sm:justify-end">
             <Button variant="ghost" onClick={onClose}>
               {t('ui.common.cancel')}
@@ -862,7 +862,9 @@ function ExportDialog({ backup, onClose }: { backup: BackupInfo | null; onClose:
           // A mismatch shows as soon as the second one is typed out.
           error={tried || (second.length > 0 && second.length >= first.length) ? errors.second : undefined}
         />
-        {run.error ? <InlineError {...loadError(t, 'backups.err.export', run.error)} /> : null}
+        {run.error ? (
+          <InlineError {...loadError(t, 'backups.err.export', run.error)} onRetry={() => run.mutate()} />
+        ) : null}
         <DialogFooter className="sm:justify-end">
           <Button variant="ghost" onClick={onClose}>
             {t('ui.common.cancel')}
@@ -968,7 +970,8 @@ export function BackupsSection() {
   const actionError = create.error
     ? {
         ...loadError(t, 'backups.err.create', create.error),
-        onRetry: retryable(create.error) ? () => create.mutate() : undefined,
+        // Every failure offers Try again, the demo's refusal too: it answers the same way again.
+        onRetry: () => create.mutate(),
       }
     : upload.error
       ? upload.error instanceof ApiError && upload.error.status === 413
@@ -1037,16 +1040,18 @@ export function BackupsSection() {
           </ul>
         )}
         {data.backups.length > COLLAPSED ? (
-          <div className="border-t border-border">
-            <button
-              type="button"
+          // The app's one "show more": a quiet button at the start of the line.
+          <div className="border-t border-border px-4 py-1.5 sm:px-5">
+            <Button
+              variant="ghost"
+              className="-ml-3.5"
+              aria-expanded={showAll}
               onClick={() => setShowAll(!showAll)}
-              className="flex min-h-11 w-full items-center justify-center text-sm font-medium text-accent hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset"
             >
               {showAll
                 ? t('backups.list.showLess')
                 : t('backups.list.showAll', { count: data.backups.length })}
-            </button>
+            </Button>
           </div>
         ) : null}
       </ListCard>

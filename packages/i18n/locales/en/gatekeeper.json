@@ -1,6 +1,6 @@
 {
   "title": "Blocked files",
-  "intro": "File types that never belong in a release. Your download clients and *arr apps keep them out.",
+  "intro": "Wardarr keeps file types that never belong in a release out of your downloads.",
   "range": "Time range",
   "days_one": "1 day",
   "days_other": "{{count}} days",
@@ -9,13 +9,15 @@
     "label": "Downloads with blocked files",
     "none": "Nothing blocked in the last {{days}} days.",
     "previous": "{{count}} in the {{days}} days before",
-    "protected": "Active in {{active}} of {{total}} services",
     "unprotected": "Not active in any service yet",
     "lastRun": "Last checked {{when}}",
     "fromIndexers_one": "In the last {{days}} days, all from 1 indexer.",
     "fromIndexers_other": "In the last {{days}} days, from {{count}} indexers.",
-    "troubled": "{{name}}: {{state}}",
-    "protectedPartly": "Fully active in {{active}} of {{total}} services, partly in {{partly}}"
+    "troubled": "{{name}}: {{state}}.",
+    "fullIn": "Blocked in {{names}}.",
+    "partlyIn_one": "Partly in {{names}}, which cannot block every type on the list.",
+    "partlyIn_other": "Partly in {{names}}, which cannot block every type on the list.",
+    "offIn": "Off in {{names}}."
   },
   "setup": {
     "title": "Decide which files never get through",
@@ -26,7 +28,6 @@
   },
   "map": {
     "title": "Where they came from",
-    "ofGrabs": "{{rate}} of {{grabs}} downloads",
     "noGrabs": "no downloads known",
     "unknownIndexer": "Indexer unknown",
     "unknownExt": "Type unknown",
@@ -36,11 +37,13 @@
     "blocked_one": "1 blocked",
     "blocked_other": "{{count}} blocked",
     "scoreNote": "Each blocked download lowers the score of the indexer that sent it.",
-    "scoreLink": "See the indexer scores"
+    "scoreLink": "See the indexer scores",
+    "ofDownloads_one": "{{blocked}} of {{total}} download · {{share}}",
+    "ofDownloads_other": "{{blocked}} of {{total}} downloads · {{share}}"
   },
   "list": {
     "title": "File types to block",
-    "help": "A file with one of these extensions inside a download stops it. Entries you added by hand in a service stay there.",
+    "help": "A file with one of these extensions inside a download stops it.",
     "add": "Add",
     "addLabel": "Add file extensions",
     "addPlaceholder": "e.g. exe, .scr, lnk",
@@ -53,7 +56,10 @@
     "all_one": "The 1 file type on the list",
     "all_other": "All {{count}} file types on the list",
     "already_one": "{{list}} is already on the list.",
-    "already_other": "{{list}} are already on the list."
+    "already_other": "{{list}} are already on the list.",
+    "handNote": "Entries you added by hand in a service stay there.",
+    "added_one": "Added {{list}}.",
+    "added_other": "Added {{list}}."
   },
   "presets": {
     "executables": {
@@ -102,7 +108,11 @@
       "applyFailed": "Writing the list failed {{when}}.",
       "indexersNone": "Not switched on for any of its {{total}} indexers yet. Save to switch it on.",
       "partialGroup_one": "{{names}} cannot block {{list}}: this app only knows fixed groups of file types. Everything else on the list is blocked.",
-      "partialGroup_other": "{{names}} cannot block {{list}}: these apps only know fixed groups of file types. Everything else on the list is blocked."
+      "partialGroup_other": "{{names}} cannot block {{list}}: these apps only know fixed groups of file types. Everything else on the list is blocked.",
+      "offHere": {
+        "downloader": "Off: this client lets such files download; the others still stop them.",
+        "arr": "Off: this app imports such files; the download clients still stop them where switched on."
+      }
     },
     "more": "+{{count}} more",
     "group": {
@@ -137,7 +147,6 @@
     "files": "Blocked files: {{names}}",
     "unknownIndexer": "Indexer unknown",
     "from": "from {{name}}",
-    "seenBy": "Seen by {{names}}",
     "outcome": {
       "aborted": "Aborted",
       "paused": "Paused",
@@ -146,7 +155,8 @@
       "held": "Held in the queue"
     },
     "showAll": "Show all {{count}}",
-    "showFewer": "Show fewer"
+    "showFewer": "Show fewer",
+    "caughtBy": "caught by {{names}}"
   },
   "redownload": {
     "off": "Redownload Failed is off: {{name}} keeps the failed download and does not search for another release.",
@@ -167,5 +177,12 @@
   },
   "checkedNew_one": "Checked just now. 1 new download had blocked files.",
   "checkedNew_other": "Checked just now. {{count}} new downloads had blocked files.",
-  "savedNotAll": "Saved. Not written to {{names}} yet."
+  "savedNotAll": "Saved. Not written to {{names}} yet.",
+  "views": "Blocked files views",
+  "view": {
+    "overview": "What was kept out",
+    "settings": "Settings"
+  },
+  "openSettings": "Open settings",
+  "needsApply": "A service lost part of the list."
 }

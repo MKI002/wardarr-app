@@ -795,9 +795,13 @@ function RequestsAs({
       ? t('ui.requests.linkWithId', { name: e.name, id: e.id })
       : e.name;
   const linked = links.external.find((e) => e.id === link.externalId);
+  // "Matched by name" only says something when the names differ; the same name needs no note.
+  const sameName = (link.externalName ?? '').toLowerCase() === name.toLowerCase();
   const note =
     link.source === 'auto'
-      ? t('ui.requests.linkMatched')
+      ? sameName
+        ? null
+        : t('ui.requests.linkMatched')
       : link.source === 'none'
         ? t(user.role === 'admin' ? 'ui.requests.linkNoneAdmin' : 'ui.requests.linkNone')
         : null;
@@ -1018,27 +1022,34 @@ function UsersSection() {
                     <span className="text-xs text-muted sm:hidden" aria-hidden>
                       {t('ui.settings.role')}
                     </span>
-                    {/* Your own role is the same menu, switched off: it says why on hover and to screen readers. */}
-                    <MenuSelect
-                      label={t('ui.settings.roleFor', { name })}
-                      hideLabel
-                      value={u.role}
-                      disabled={self}
-                      hint={self ? t('ui.settings.ownRole') : undefined}
-                      busy={patch.isPending && patch.variables?.user.id === u.id}
-                      options={[
-                        { value: 'user', label: t('ui.settings.roleUser') },
-                        { value: 'admin', label: t('ui.settings.roleAdmin') },
-                      ]}
-                      onChange={(v) =>
-                        v !== u.role &&
-                        patch.mutate({
-                          user: u,
-                          body: { role: v as UserRow['role'] },
-                          undo: { role: u.role },
-                        })
-                      }
-                    />
+                    {/* Your own role is plain text with the reason beside it, visible to everyone. */}
+                    {self ? (
+                      <>
+                        <span className="flex min-h-10 items-center text-sm">
+                          {t(u.role === 'admin' ? 'ui.settings.roleAdmin' : 'ui.settings.roleUser')}
+                        </span>
+                        <span className="text-xs text-muted">{t('ui.settings.ownRole')}</span>
+                      </>
+                    ) : (
+                      <MenuSelect
+                        label={t('ui.settings.roleFor', { name })}
+                        hideLabel
+                        value={u.role}
+                        busy={patch.isPending && patch.variables?.user.id === u.id}
+                        options={[
+                          { value: 'user', label: t('ui.settings.roleUser') },
+                          { value: 'admin', label: t('ui.settings.roleAdmin') },
+                        ]}
+                        onChange={(v) =>
+                          v !== u.role &&
+                          patch.mutate({
+                            user: u,
+                            body: { role: v as UserRow['role'] },
+                            undo: { role: u.role },
+                          })
+                        }
+                      />
+                    )}
                   </div>
                   {linkData ? (
                     <div
@@ -1242,9 +1253,10 @@ function AppearanceSection() {
   const motionValue = prefs.reducedMotion ?? 'system';
 
   return (
-    // Three short choices: the card is as wide as they need, not as the page.
-    <Card className="max-w-2xl">
+    // As wide as the other sections, with the one line of intro they have too.
+    <Card>
       <div ref={card} className="flex flex-col gap-5">
+        <p className="text-sm text-muted">{t('ui.settings.appearanceIntro')}</p>
         {/* Arrow keys only move between the options; Space or Enter picks, so passing one saves nothing. */}
         <div data-pref="theme">
           <Choice
@@ -1273,7 +1285,8 @@ function AppearanceSection() {
             ]}
             onChange={(reducedMotion) => change({ reducedMotion }, prefs)}
           />
-          <p className="text-xs text-muted">{t('ui.settings.motionHelp')}</p>
+          {/* The hint explains the option that is picked, by its name. */}
+          <p className="text-xs text-muted">{t(`ui.settings.motionHint.${motionValue}`)}</p>
         </div>
         {AVAILABLE_LANGUAGES.length > 1 ? (
           <div data-pref="language">

@@ -44,7 +44,10 @@ export interface CleanerActivityDay {
   /** Local date, YYYY-MM-DD. */
   day: string;
   strikes: number;
+  /** Removals that happened. */
   removed: number;
+  /** Removals preview only noted: what it would have removed. */
+  wouldRemove: number;
   imported: number;
 }
 
@@ -404,7 +407,8 @@ export class CleanerService {
 
   /**
    * What the cleaner did per local day: strikes, removals and imports, for
-   * the activity chart. Dry-run entries count too; they show what it would do.
+   * the activity chart. Removals noted with preview only count apart, as
+   * what it would have removed, so a removal always means one that happened.
    */
   activity(opts: { instanceId?: string; days: number; tzMinutes?: number }): CleanerActivityDay[] {
     const now = this.now().getTime();
@@ -413,11 +417,11 @@ export class CleanerService {
     const out = new Map<string, CleanerActivityDay>();
     for (let i = opts.days - 1; i >= 0; i--) {
       const day = localDay(now - i * 86_400_000);
-      out.set(day, { day, strikes: 0, removed: 0, imported: 0 });
+      out.set(day, { day, strikes: 0, removed: 0, wouldRemove: 0, imported: 0 });
     }
     const since = new Date(now - (opts.days + 1) * 86_400_000).toISOString();
     const rows = this.db
-      .select({ kind: cleanerHistory.kind, at: cleanerHistory.at })
+      .select({ kind: cleanerHistory.kind, at: cleanerHistory.at, dryRun: cleanerHistory.dryRun })
       .from(cleanerHistory)
       .where(
         and(
@@ -431,8 +435,10 @@ export class CleanerService {
       const entry = out.get(localDay(Date.parse(r.at)));
       if (!entry) continue;
       if (r.kind === 'strike') entry.strikes++;
-      else if (r.kind === 'remove' || r.kind === 'removeBlocklist') entry.removed++;
-      else if (r.kind === 'import') entry.imported++;
+      else if (r.kind === 'remove' || r.kind === 'removeBlocklist') {
+        if (r.dryRun) entry.wouldRemove++;
+        else entry.removed++;
+      } else if (r.kind === 'import') entry.imported++;
     }
     return [...out.values()];
   }

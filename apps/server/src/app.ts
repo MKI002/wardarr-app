@@ -259,7 +259,15 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     }
     const status = (err as { statusCode?: number }).statusCode;
     if (status && status >= 400 && status < 500) {
-      return reply.code(status).send({ error: status === 429 ? 'tooManyRequests' : 'badRequest' });
+      if (status === 429) {
+        // The rate limit sets Retry-After; the body carries it too, for the page to say.
+        const retryAfter = Number(reply.getHeader('retry-after'));
+        return reply.code(429).send({
+          error: 'tooManyRequests',
+          details: Number.isFinite(retryAfter) && retryAfter > 0 ? { retryAfter } : undefined,
+        });
+      }
+      return reply.code(status).send({ error: 'badRequest' });
     }
     req.log.error({ err }, 'request failed');
     return reply.code(500).send({ error: 'internal' });

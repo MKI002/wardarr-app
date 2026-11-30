@@ -51,6 +51,22 @@ const yearOf = (d: unknown) => {
   return s && /^\d{4}/.test(s) ? Number(s.slice(0, 4)) : null;
 };
 
+/**
+ * The state of a title in one quality as Requests sees it: nothing in the
+ * library and the latest request for that quality declined or failed says
+ * so, instead of "not requested" or "on its way".
+ */
+function withRequest(status: MediaAvailability, info: Rec, is4k: boolean): MediaAvailability {
+  if (status === 'available' || status === 'partial') return status;
+  const requests = (Array.isArray(info.requests) ? info.requests : [])
+    .map(obj)
+    .filter((q) => !!q.is4k === is4k);
+  if (!requests.length) return status;
+  const latest = requests.reduce((a, b) => ((num(b.id) ?? 0) > (num(a.id) ?? 0) ? b : a));
+  const state = REQUEST_STATUS[num(latest.status) ?? 0];
+  return state === 'declined' || state === 'failed' ? state : status;
+}
+
 export function mapDiscoverItem(r: Rec): DiscoverItem | null {
   const mediaType = r.mediaType === 'movie' || r.mediaType === 'tv' ? r.mediaType : null;
   const id = num(r.id);
@@ -65,8 +81,8 @@ export function mapDiscoverItem(r: Rec): DiscoverItem | null {
     posterPath: str(r.posterPath),
     backdropPath: str(r.backdropPath),
     rating: num(r.voteAverage),
-    status: mediaStatus(info.status),
-    status4k: mediaStatus(info.status4k),
+    status: withRequest(mediaStatus(info.status), info, false),
+    status4k: withRequest(mediaStatus(info.status4k), info, true),
   };
 }
 

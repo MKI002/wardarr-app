@@ -176,6 +176,21 @@ function setRequestStatus(id: number, status: string) {
     };
   });
   if (!moved) return;
+  // Discover shows the latest request for each quality, as the server does.
+  const asked = obj(moved);
+  const seen = { declined: 'declined', failed: 'failed', approved: 'processing' }[status];
+  if (seen) {
+    const key = asked.is4k ? 'status4k' : 'status';
+    updateAll('/api/discover', (b) => {
+      const mark = (item: Json) =>
+        obj(item).tmdbId === asked.tmdbId && obj(item)[key] !== 'available'
+          ? { ...obj(item), [key]: seen }
+          : item;
+      const page = obj(b);
+      if (Array.isArray(page.results)) return { ...page, results: page.results.map(mark) };
+      return mark(b);
+    });
+  }
   for (const [key, answer] of answers) {
     if (!key.startsWith('/api/requests')) continue;
     const filter = new URLSearchParams(key.split('?')[1] ?? '').get('status');
@@ -894,6 +909,8 @@ function huntingMutation(id: string, action: string, input: Record<string, Json>
     const pace = typeof input.pace === 'string' ? input.pace : null;
     const rates = pace && HUNT_PACES[pace] ? HUNT_PACES[pace] : {};
     const config = { ...obj(inst.config), ...input, ...rates } as Record<string, Json>;
+    // Like the server: a rate changed by hand makes the pace custom.
+    if (!pace && (input.missing || input.cutoff)) config.pace = 'custom';
     const off = obj(config.missing).count === 0 && obj(config.cutoff).count === 0;
     const paceLists = Object.fromEntries(
       ['missing', 'cutoff'].map((l) => [

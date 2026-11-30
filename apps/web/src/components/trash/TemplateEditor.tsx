@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
 import { loadError } from '../../lib/errors';
+import { SaveBar } from '../SaveBar';
 import { useToast } from '../Toast';
 import {
   currentWarnings,
@@ -299,9 +300,7 @@ export function TemplateEditor({
   const allow = useRef(false);
   const blocker = useBlocker({
     shouldBlockFn: ({ next }) =>
-      dirty &&
-      !allow.current &&
-      (next.pathname !== '/trash' || (next.search as { editing?: string }).editing !== '1'),
+      dirty && !allow.current && (next.pathname !== '/trash' || !(next.search as { editing?: true }).editing),
     enableBeforeUnload: () => dirty && !allow.current,
     withResolver: true,
   });
@@ -374,17 +373,6 @@ export function TemplateEditor({
   const formatCount = new Set(shownProfiles.flatMap((x) => x.formats.map((f) => f.trashId))).size;
   const warnings = currentWarnings(explain.data?.warnings ?? [], config);
   const canSave = !!name.trim() && config.profiles.length > 0;
-  const saveButton = (className = '') => (
-    <Button
-      variant="primary"
-      className={className}
-      busy={save.isPending}
-      disabled={!canSave}
-      onClick={() => save.mutate()}
-    >
-      {t('ui.common.save')}
-    </Button>
-  );
   const summary = config.profiles.length
     ? t('trash.editor.summaryCounts', {
         count: config.profiles.length,
@@ -395,21 +383,16 @@ export function TemplateEditor({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex items-center gap-2">
-        <Button variant="ghost" className="-ml-3.5" onClick={leave}>
-          <svg
-            viewBox="0 0 24 24"
-            className="size-4"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            aria-hidden
-          >
-            <path d="M15 6l-6 6 6 6" />
-          </svg>
-          {t('ui.common.back')}
-        </Button>
+      {/* The app's one back link: an arrow and where it goes, above the heading. */}
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={leave}
+          className="-ml-2 inline-flex min-h-9 items-center gap-1.5 self-start rounded-lg px-2 text-sm font-medium text-muted hover:bg-surface-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
+        >
+          <span aria-hidden>←</span>
+          {t('trash.editor.back')}
+        </button>
         <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
           {input.id ? t('trash.editor.editTitle') : t('trash.editor.newTitle')}
         </h2>
@@ -544,14 +527,12 @@ export function TemplateEditor({
             <h3 className="text-sm font-semibold">{t('trash.editor.summary')}</h3>
             <p className="text-sm text-muted">{summary}</p>
             {warnings.length ? (
-              <ul className="flex flex-col gap-1 border-l-2 border-warning-mark pl-3 text-sm text-warning">
+              <ul className="flex flex-col gap-1 rounded-lg bg-warning-bg px-3 py-2 text-sm text-warning">
                 {warnings.map((w, i) => (
                   <li key={i}>{warningText(t, w)}</li>
                 ))}
               </ul>
             ) : null}
-            {save.isError ? <InlineError {...loadError(t, 'trash.err.templateSave', save.error)} /> : null}
-            {saveButton()}
             {canSave ? null : <p className="text-xs text-muted">{t('trash.editor.saveNeeds')}</p>}
             <p className="text-xs text-muted">{t('trash.editor.saveNote')}</p>
             {/* Deleting is rare and lasting: quiet, apart from Save. */}
@@ -569,18 +550,21 @@ export function TemplateEditor({
           </Card>
         </aside>
       </div>
-      {/* On a phone the side panel comes after the whole form: Save also rides along at the bottom. */}
-      {dirty ? (
-        <div
-          data-save-bar
-          className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 shadow-lg lg:hidden"
-        >
-          <span className="min-w-0 text-sm text-muted">
-            {canSave ? t('trash.settings.unsaved') : t('trash.editor.saveNeeds')}
-          </span>
-          {saveButton('shrink-0')}
-        </div>
-      ) : null}
+      {/* One save model, as everywhere: the save bar with Discard and Save. */}
+      <SaveBar
+        open={dirty}
+        label={t('trash.settings.unsaved')}
+        blocked={canSave ? undefined : t('trash.editor.saveNeeds')}
+        busy={save.isPending}
+        onSave={() => save.mutate()}
+        onDiscard={() => {
+          setName(input.name);
+          setProduct(input.product);
+          setConfig(input.config);
+          save.reset();
+        }}
+        error={save.isError ? loadError(t, 'trash.err.templateSave', save.error) : undefined}
+      />
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}

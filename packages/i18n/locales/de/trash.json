@@ -2,7 +2,7 @@
   "title": "Profile",
   "subtitle": "Qualitätsprofile, Custom Formats, Größen und Benennung aus den TRaSH Guides auf Sonarr und Radarr übertragen und synchron halten.",
   "tabs": {
-    "instances": "Instanzen",
+    "instances": "Verbindungen",
     "templates": "Vorlagen",
     "history": "Verlauf",
     "test": "Release-Test",
@@ -16,31 +16,37 @@
     "none": "Noch keine Guide-Daten",
     "published": "Guide veröffentlicht {{when}}",
     "checked": "geprüft {{when}}",
-    "skipped_one": "{{count}} Guide-Datei war nicht lesbar; Wardarr nutzt den Rest.",
-    "skipped_other": "{{count}} Guide-Dateien waren nicht lesbar; Wardarr nutzt den Rest.",
+    "skipped_one": "{{count}} Guide-Datei war nicht lesbar; Wardarr nutzt den Rest. Eine Vorlage, die sie braucht, zeigt eine Warnung.",
+    "skipped_other": "{{count}} Guide-Dateien waren nicht lesbar; Wardarr nutzt den Rest. Eine Vorlage, die eine davon braucht, zeigt eine Warnung.",
     "refresh": "Auf Updates prüfen",
     "updated": "Neuer Guide-Stand geladen. Instanzen mit Vorlage werden jetzt geprüft.",
     "upToDate": "Der Guide ist aktuell.",
     "refreshing": "Prüft…",
     "upToDateSkipped_one": "Der Guide ist aktuell, aber {{count}} seiner Dateien war nicht lesbar.",
-    "upToDateSkipped_other": "Der Guide ist aktuell, aber {{count}} seiner Dateien waren nicht lesbar."
+    "upToDateSkipped_other": "Der Guide ist aktuell, aber {{count}} seiner Dateien waren nicht lesbar.",
+    "fromFolder": "Guides aus einem Ordner auf dem Wardarr-Server, gelesen alle {{hours}} h",
+    "fromGithub": "Guides von GitHub, {{repo}} ({{branch}}), geprüft alle {{hours}} h",
+    "site": "Über die TRaSH Guides",
+    "skippedMore_one": "und 1 weitere",
+    "skippedMore_other": "und {{count}} weitere"
   },
   "badge": {
     "noTemplate": "Keine Vorlage",
-    "unsupported": "Nicht unterstützt",
+    "unsupported": "nicht unterstützt",
     "unreachable": "Nicht erreichbar",
     "paused": "Wartet auf dich",
     "failed": "Letzter Abgleich fehlgeschlagen",
     "neverSynced": "Noch nicht abgeglichen",
-    "guardOff": "Nicht verglichen",
+    "guardOff": "nicht verglichen",
     "drift_one": "{{count}} Abweichung",
     "drift_other": "{{count}} Abweichungen",
-    "unchecked": "Noch nicht geprüft",
-    "inSync": "Synchron",
+    "unchecked": "noch nicht verglichen",
+    "inSync": "entspricht der Vorlage",
     "driftLocal_one": "1 Änderung in {{instance}}",
     "driftLocal_other": "{{count}} Änderungen in {{instance}}",
     "driftGuide_one": "1 Änderung aus Guide oder Vorlage",
-    "driftGuide_other": "{{count}} Änderungen aus Guide oder Vorlage"
+    "driftGuide_other": "{{count}} Änderungen aus Guide oder Vorlage",
+    "notManaged": "nicht von Wardarr verwaltet"
   },
   "instances": {
     "none": "Kein Sonarr oder Radarr verbunden",
@@ -49,7 +55,7 @@
     "template": "Vorlage",
     "noTemplate": "Keine Vorlage",
     "guard": "Wenn sich etwas ändert",
-    "lastSync": "abgeglichen {{when}}",
+    "lastSync": "letzter Abgleich {{when}}",
     "paused": "Wardarr wartet auf dich: {{reasons}}",
     "resume": "Fortsetzen",
     "preview": "Vorschau und Abgleich",
@@ -72,10 +78,11 @@
     "strict": "Erzwingen"
   },
   "guardHelp": {
-    "off": "Wardarr vergleicht diese Instanz nicht mit ihrer Vorlage.",
-    "notify": "Wardarr vergleicht regelmäßig und meldet Abweichungen unter Probleme. Ohne dich ändert sich nichts.",
-    "auto": "Änderungen aus Guide und Vorlage werden automatisch übernommen, jeweils mit Backup. Änderungen in der Instanz werden nur gemeldet.",
-    "strict": "Änderungen aus Guide und Vorlage werden automatisch übernommen, und Änderungen in der Instanz werden auf die Vorlage zurückgesetzt, jeweils mit Backup."
+    "off": "Wardarr vergleicht die Verbindung nicht mit ihrer Vorlage.",
+    "notify": "Wardarr vergleicht regelmäßig und meldet Abweichungen; ohne dich ändert sich nichts.",
+    "auto": "Änderungen aus Guide und Vorlage werden mit Backup übernommen; Änderungen in der App werden nur gemeldet.",
+    "strict": "Wie Übernehmen, und Änderungen in der App werden mit Backup auf die Vorlage zurückgesetzt.",
+    "notifyLink": "Zu den Problemen"
   },
   "arm": {
     "title": "„{{mode}}“ für {{instance}} einschalten?",
@@ -108,8 +115,8 @@
     "backupNote": "Wardarr sichert vorher alles, was es ändert. Im Verlauf lässt sich der Abgleich zurückrollen.",
     "apply_one": "{{count}} Änderung abgleichen",
     "apply_other": "{{count}} Änderungen abgleichen",
-    "done_one": "{{count}} Objekt abgeglichen.",
-    "done_other": "{{count}} Objekte abgeglichen.",
+    "done_one": "{{count}} Änderung geschrieben. Im Verlauf lässt sie sich zurückrollen.",
+    "done_other": "{{count}} Änderungen geschrieben. Im Verlauf lassen sie sich zurückrollen.",
     "backupKept": "Das Backup liegt im Verlauf.",
     "moreFields_one": "1 weiteres Feld",
     "moreFields_other": "{{count}} weitere Felder",
@@ -175,7 +182,7 @@
     "unknownGroup": "Der Guide hat eine Format-Gruppe dieser Vorlage nicht mehr ({{id}}).",
     "conflict": "{{profile}} kombiniert Formate, die laut Guide nicht zusammenpassen: {{formats}}.",
     "unknownQualitySize": "Der Guide hat die gewählten Qualitätsgrößen nicht mehr ({{id}}).",
-    "unknownNaming": "Der Guide hat das Schema „{{variant}}“ für {{setting}} nicht mehr. Ein Abgleich lässt {{setting}} in der Instanz, wie es ist; wähle in der Vorlage ein anderes Schema."
+    "unknownNaming": "Den Benennungsstil „{{variant}}“ gibt es im Guide nicht mehr (Einstellung: {{setting}}). Ein Abgleich lässt diese Einstellung in der App, wie sie ist; wähle in der Vorlage einen anderen Stil."
   },
   "status": {
     "ok": "Erledigt",
@@ -197,7 +204,7 @@
     "updated": "geändert {{when}}",
     "summary_one": "1 Qualitätsprofil",
     "summary_other": "{{count}} Qualitätsprofile",
-    "withNaming": "Benennung gesetzt",
+    "withNaming": "mit Dateibenennung",
     "usedBy": "genutzt von {{names}}",
     "unused": "noch nicht genutzt",
     "editName": "{{name}} bearbeiten"
@@ -257,7 +264,8 @@
     "category": "TRaSH-Kategorie: {{name}}",
     "noProfiles": "Füge ein TRaSH-Profil hinzu, um zu sehen, was ein Abgleich setzt.",
     "saveNeeds": "Gib der Vorlage einen Namen und füge ein Profil hinzu, um sie zu speichern.",
-    "formats": "Formate von {{group}}"
+    "formats": "Formate von {{group}}",
+    "back": "Zurück zu den Vorlagen"
   },
   "history": {
     "none": "Noch keine Abgleiche",
@@ -267,7 +275,7 @@
     "what": "Was",
     "by": "Durch",
     "result": "Ergebnis",
-    "sync": "Abgleich: {{create}} neu, {{update}} geändert, {{remove}} entfernt",
+    "sync": "Abgleich: {{create}} hinzugefügt, {{update}} geändert, {{remove}} entfernt (Custom Formats, Profile, Größen, Benennung)",
     "rollback_one": "Zurückgerollt: {{count}} Objekt wiederhergestellt",
     "rollback_other": "Zurückgerollt: {{count}} Objekte wiederhergestellt",
     "rolledBack": "Zurückgerollt",
@@ -280,7 +288,7 @@
   },
   "test": {
     "intro": "Gib einen Releasenamen ein. Die Instanz wertet ihn selbst aus, du siehst also genau, welche Custom Formats greifen und welchen Score er in jedem Profil bekommt.",
-    "instance": "Instanz",
+    "instance": "Verbindung",
     "release": "Releasename",
     "run": "Testen",
     "quality": "Qualität",
@@ -292,26 +300,27 @@
     "accepted": "Angenommen",
     "rejected": "Unter Mindest-Score",
     "cutoff": "Erreicht das Upgrade-Ziel",
-    "releaseHelp": "Mindestens 3 Zeichen, zum Beispiel Example.Film.2021.1080p.BluRay.x264-GROUP."
+    "releaseHelp": "Mindestens 3 Zeichen.",
+    "tooShort": "Gib mindestens 3 Zeichen ein."
   },
   "settings": {
-    "local": "Wardarr liest die TRaSH Guides aus einem Ordner auf seinem Server, statt sie herunterzuladen.",
     "repo": "Repository",
     "repoHelp": "owner/name auf GitHub, zum Beispiel ein Fork von TRaSH-Guides/Guides.",
     "branch": "Branch",
     "refreshHours": "Auf Guide-Updates prüfen alle",
-    "guardHours": "Instanzen vergleichen alle",
+    "guardHours": "Verbindungen vergleichen alle",
     "hours": "Stunden",
-    "maxAutoChanges": "Vorher fragen ab mehr als",
+    "maxAutoChanges": "Vorher fragen ab mehr Änderungen als",
     "maxAutoChangesHelp": "Größere Änderungen warten auf dich.",
-    "backups": "Backups pro Instanz",
+    "backups": "Pro Verbindung behalten",
     "backupsHelp": "Ältere Abgleiche bleiben ohne Backup im Verlauf.",
     "license": "Die TRaSH Guides werden vom TRaSH-Guides-Team unter der MIT-Lizenz veröffentlicht. Wardarr lädt sie zur Laufzeit herunter und liefert sie nicht mit.",
-    "objects": "Einstellungen",
+    "objects": "Änderungen",
     "savedToast": "Einstellungen des Profilabgleichs gespeichert.",
     "unsaved": "Noch nicht gespeichert",
     "invalid": "Korrigiere zuerst die rot markierten Felder.",
-    "licenseLocal": "Die TRaSH Guides werden vom TRaSH-Guides-Team unter der MIT-Lizenz veröffentlicht. Wardarr liefert sie nicht mit."
+    "licenseLocal": "Die TRaSH Guides werden vom TRaSH-Guides-Team unter der MIT-Lizenz veröffentlicht. Wardarr liefert sie nicht mit.",
+    "backupsUnit": "Backups"
   },
   "errors": {
     "guideMissing": "Die TRaSH Guides wurden noch nicht heruntergeladen.",
@@ -326,8 +335,8 @@
     "productFixed": "Eine Vorlage bleibt bei der App, für die sie gemacht wurde."
   },
   "hero": {
-    "allGood": "Jede Instanz entspricht ihrer Vorlage.",
-    "none": "Noch keine Instanz hat eine Vorlage.",
+    "allGood": "Jede Verbindung mit Vorlage entspricht ihr.",
+    "none": "Noch keine Verbindung hat eine Vorlage.",
     "attentionNames_one": "Sieh dir {{names}} an.",
     "attentionNames_other": "Sieh dir {{names}} an.",
     "why": {
@@ -337,7 +346,9 @@
       "paused": "{{name}} wartet auf dich.",
       "failed": "Der letzte Abgleich von {{name}} ist fehlgeschlagen.",
       "unreachable": "{{name}} ist nicht erreichbar."
-    }
+    },
+    "noTemplate_one": "{{names}} hat keine Vorlage, Wardarr lässt es also in Ruhe.",
+    "noTemplate_other": "{{names}} haben keine Vorlage, Wardarr lässt sie also in Ruhe."
   },
   "err": {
     "load": "Der Profilabgleich ließ sich nicht laden.",
@@ -362,5 +373,6 @@
     "movie": "Filme",
     "series": "Serien",
     "anime": "Anime"
-  }
+  },
+  "views": "Ansichten des Profilabgleichs"
 }

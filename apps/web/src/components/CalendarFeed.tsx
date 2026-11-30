@@ -106,7 +106,7 @@ export function CalendarFeedCard() {
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <div>
-            <h2 className="font-semibold">{t('calendar.feed.title')}</h2>
+            <h2 className="text-base font-semibold">{t('calendar.feed.title')}</h2>
             <p className="text-sm text-muted">{t('calendar.feed.intro')}</p>
           </div>
 
@@ -157,8 +157,9 @@ export function CalendarFeedCard() {
             />
           ) : null}
           {feed.isPending ? <Skeleton className="h-9 w-48" /> : null}
+          {/* The state of the link is a caption, quieter than what the card is for. */}
           {!link && info ? (
-            <p className="text-sm">
+            <p className="text-xs text-muted">
               {info.lastUsedAt
                 ? t('calendar.feed.active', {
                     created: formatRelative(info.createdAt, i18n.language),
@@ -179,7 +180,7 @@ export function CalendarFeedCard() {
                 {info ? t('calendar.feed.rotate') : t('calendar.feed.create')}
               </Button>
               {info ? (
-                <Button variant="ghost" className="text-critical" onClick={() => setAsking('revoke')}>
+                <Button variant="secondary" onClick={() => setAsking('revoke')}>
                   {t('calendar.feed.revoke')}
                 </Button>
               ) : null}

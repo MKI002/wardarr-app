@@ -98,11 +98,13 @@ test('more instances via the API, grouped per product on the overview', async ()
   for (const i of list)
     await request.post(`/api/instances/${i.id}/poll`, { headers: { 'x-csrf-token': token } });
 
+  // Home counts the connections; the Service map lists every one by name.
   await page.goto('/');
-  // Every service is listed by name under what it does.
-  const services = page.getByRole('region', { name: 'Services' });
-  await expect(services.getByText('Sonarr 4K', { exact: true })).toBeVisible();
-  await expect(services.getByText('Radarr', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Connections/ })).toContainText('6');
+  await page.goto('/map?view=list');
+  const services = page.getByRole('list', { name: 'Links between the connections' });
+  await expect(services.getByRole('button', { name: 'Sonarr 4K', exact: true }).first()).toBeVisible();
+  await expect(services.getByRole('button', { name: 'Radarr', exact: true }).first()).toBeVisible();
 });
 
 test('issue center groups causes like the specification example', async () => {

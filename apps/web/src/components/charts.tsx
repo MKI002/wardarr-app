@@ -83,7 +83,8 @@ function Tip({ tip, width }: { tip: TipState | null; width: number }) {
     <div
       role="tooltip"
       className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs whitespace-nowrap shadow-lg"
-      style={{ left, top: tip.y - 8 }}
+      // Kept inside the chart's top edge, so it never covers the card's border.
+      style={{ left, top: Math.max(tip.y - 8, 36) }}
     >
       {tip.content}
     </div>
@@ -674,39 +675,96 @@ export function Heatmap({
   less,
   more,
   caption,
+  summary,
 }: {
   rows: string[];
   columns: number;
   values: number[][];
   label: string;
   cellLabel: (row: number, col: number, value: number) => string;
+  /** Tick positions in columns; `columns` itself marks the right edge. */
   columnTicks: Array<[number, string]>;
   less: string;
   more: string;
   /** What the column axis counts, e.g. "Hour of day", said under the ticks. */
   caption?: string;
+  /** One sentence with the answer ("Busiest: Sun 20:00"), read before the cells. */
+  summary?: string;
 }) {
   const calm = useCalm();
   const max = Math.max(0, ...values.flat());
   const step = (v: number) =>
     v <= 0 || max === 0 ? -1 : Math.min(STEPS.length - 1, Math.floor((v / max) * STEPS.length - 1e-9));
+  // One tab stop for the whole map, as in Columns; the arrow keys move between the cells, and the
+  // value of the cell under the pointer or focus is said in the line below.
+  const [stop, setStop] = useState<[number, number]>([0, 0]);
+  const [hover, setHover] = useState<[number, number] | null>(null);
+  const cells = useRef<Array<HTMLSpanElement | null>>([]);
+  const onKey = (e: ReactKeyboardEvent) => {
+    const [r, c] = stop;
+    const to: [number, number] | null =
+      e.key === 'ArrowRight'
+        ? [r, c + 1]
+        : e.key === 'ArrowLeft'
+          ? [r, c - 1]
+          : e.key === 'ArrowDown'
+            ? [r + 1, c]
+            : e.key === 'ArrowUp'
+              ? [r - 1, c]
+              : e.key === 'Home'
+                ? [r, 0]
+                : e.key === 'End'
+                  ? [r, columns - 1]
+                  : null;
+    if (!to) return;
+    e.preventDefault();
+    const next: [number, number] = [
+      Math.max(0, Math.min(rows.length - 1, to[0])),
+      Math.max(0, Math.min(columns - 1, to[1])),
+    ];
+    setStop(next);
+    cells.current[next[0] * columns + next[1]]?.focus();
+  };
+  const shown = hover ? cellLabel(hover[0], hover[1], values[hover[0]]?.[hover[1]] ?? 0) : null;
   return (
-    <div className="flex flex-col gap-2" role="img" aria-label={label}>
+    <div className="flex flex-col gap-2">
+      {summary ? <p className="text-sm">{summary}</p> : null}
       <div
+        role="group"
+        aria-label={label}
+        onKeyDown={onKey}
+        onPointerLeave={() => setHover(null)}
         className="grid items-center gap-[3px]"
         style={{ gridTemplateColumns: `2.25rem repeat(${columns}, minmax(0, 1fr))` }}
       >
         {rows.map((name, r) => (
           <div key={name} className="contents">
-            <span className="text-xs text-muted">{name}</span>
+            <span className="text-xs text-muted" aria-hidden>
+              {name}
+            </span>
             {Array.from({ length: columns }, (_, c) => {
               const v = values[r]?.[c] ?? 0;
               const s = step(v);
+              const on = hover?.[0] === r && hover[1] === c;
               return (
                 <motion.span
                   key={c}
-                  title={cellLabel(r, c, v)}
-                  className={`aspect-square rounded-[3px] ${s < 0 ? 'bg-surface-2' : ''}`}
+                  ref={(el) => {
+                    cells.current[r * columns + c] = el;
+                  }}
+                  role="img"
+                  aria-label={cellLabel(r, c, v)}
+                  tabIndex={stop[0] === r && stop[1] === c ? 0 : -1}
+                  onPointerEnter={() => setHover([r, c])}
+                  onFocus={() => {
+                    setHover([r, c]);
+                    setStop([r, c]);
+                  }}
+                  onBlur={() => setHover(null)}
+                  // A low, wide cell: the map stays a secondary block on a wide card.
+                  className={`h-3.5 rounded-[3px] outline-none sm:h-4 ${s < 0 ? 'bg-surface-2' : ''} ${
+                    on ? 'ring-2 ring-text ring-offset-1 ring-offset-surface' : ''
+                  } focus-visible:ring-2 focus-visible:ring-accent`}
                   style={s < 0 ? undefined : { background: tint('accent', (STEPS[s] ?? 1) * 100) }}
                   initial={calm ? false : { scale: 0.4 }}
                   animate={{ scale: 1 }}
@@ -717,11 +775,11 @@ export function Heatmap({
           </div>
         ))}
         <span />
-        <div className="relative col-span-full col-start-2 h-4">
+        <div className="relative col-span-full col-start-2 h-4" aria-hidden>
           {columnTicks.map(([c, text]) => (
             <span
               key={c}
-              className="absolute text-[10px] text-muted"
+              className={`absolute text-[10px] text-muted tabular-nums ${c >= columns ? '-translate-x-full' : ''}`}
               style={{ left: `${(c / columns) * 100}%` }}
             >
               {text}
@@ -729,13 +787,22 @@ export function Heatmap({
           ))}
         </div>
       </div>
-      <div className="flex items-center justify-end gap-1.5 text-[10px] text-muted" aria-hidden>
-        {caption ? <span className="mr-auto pl-[2.25rem]">{caption}</span> : null}
-        {less}
-        {STEPS.map((o) => (
-          <span key={o} className="size-2.5 rounded-[3px]" style={{ background: tint('accent', o * 100) }} />
-        ))}
-        {more}
+      <div className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1 text-xs text-muted">
+        {/* The hovered or focused cell's value; the caption when there is none. */}
+        <span className="mr-auto min-h-4 pl-[2.25rem] text-text tabular-nums" aria-hidden>
+          {shown ?? <span className="text-muted">{caption}</span>}
+        </span>
+        <span className="flex items-center gap-1.5" aria-hidden>
+          {less}
+          {STEPS.map((o) => (
+            <span
+              key={o}
+              className="size-2.5 rounded-[3px]"
+              style={{ background: tint('accent', o * 100) }}
+            />
+          ))}
+          {more}
+        </span>
       </div>
     </div>
   );

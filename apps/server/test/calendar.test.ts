@@ -3,7 +3,7 @@ import { AdapterError, defineAdapter, type CalendarEntry } from '@wardarr/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { buildCalendar, foldLine, icsText } from '../src/calendar/ical.js';
-import { mergeEntries, type CalendarItem } from '../src/calendar/service.js';
+import { markQueued, mergeEntries, type CalendarItem } from '../src/calendar/service.js';
 import { FAKE_KEY, authHeaders, createTestApp, setupAdmin } from './helpers.js';
 
 const DAY = 86_400_000;
@@ -256,6 +256,62 @@ describe('iCal feed', () => {
     const del = await t.app.inject({ method: 'DELETE', url: '/api/calendar/feed', headers: admin });
     expect(del.statusCode).toBe(204);
     expect((await t.app.inject({ url: adminFeed })).statusCode).toBe(404);
+  });
+});
+
+describe('calendar and the download queue', () => {
+  it('says a release is downloading or queued while its app has it in the queue', () => {
+    const queue = [
+      {
+        id: 1,
+        downloadId: 'a',
+        title: 'x',
+        mediaKind: 'episode',
+        matched: true,
+        state: 'downloading',
+        statusMessages: [],
+        titleKey: 'episode:2',
+      },
+      {
+        id: 2,
+        downloadId: 'b',
+        title: 'y',
+        mediaKind: 'movie',
+        matched: true,
+        state: 'queued',
+        statusMessages: [],
+        titleKey: 'movie:5',
+      },
+      {
+        id: 3,
+        downloadId: 'c',
+        title: 'z',
+        mediaKind: 'episode',
+        matched: true,
+        state: 'failed',
+        statusMessages: [],
+        titleKey: 'episode:3',
+      },
+    ] as Parameters<typeof markQueued>[1];
+    const marked = markQueued(
+      [
+        entry({ id: 'episode:1' }),
+        entry({ id: 'episode:2' }),
+        entry({ id: 'episode:3' }),
+        entry({ id: 'movie:5:digital', kind: 'movie', release: 'digital' }),
+      ],
+      queue,
+    );
+    expect(marked.map((e) => e.queue)).toEqual([undefined, 'downloading', undefined, 'queued']);
+    // A file in the other instance wins over the queue mark.
+    const merged = mergeEntries([
+      { instance: { id: 'i1', name: 'Series', adapter: 'sonarr' }, entries: [marked[1]!] },
+      {
+        instance: { id: 'i2', name: 'Series 4K', adapter: 'sonarr' },
+        entries: [entry({ id: 'episode:2', hasFile: true })],
+      },
+    ]);
+    expect(merged[0]!.queue).toBeUndefined();
   });
 });
 

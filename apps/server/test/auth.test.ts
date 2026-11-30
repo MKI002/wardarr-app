@@ -99,6 +99,10 @@ describe('login', () => {
     }
     const res = await t.app.inject({ method: 'POST', url: '/api/auth/login', headers: json, payload: ADMIN });
     expect(res.statusCode).toBe(429);
+    // The answer says how long the lock lasts, so the page can say it.
+    const wait = (res.json() as { details?: { retryAfter?: number } }).details?.retryAfter ?? 0;
+    expect(wait).toBeGreaterThan(14 * 60);
+    expect(wait).toBeLessThanOrEqual(15 * 60);
   });
 
   it('logs out and invalidates the session', async () => {

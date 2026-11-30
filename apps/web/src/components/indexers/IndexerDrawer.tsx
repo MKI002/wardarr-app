@@ -13,7 +13,7 @@ import { OutageList, OutageStrip } from './OutageStrip';
 import { CellGlyph } from './SourceMatrix';
 import { ServiceLogo } from '../ServiceLogo';
 import { useToast } from '../Toast';
-import { Button, StableLabel, StatusDot } from '../ui';
+import { Button, InlineError, StableLabel, StatusDot } from '../ui';
 import {
   FEW_PARTS,
   PART_KEYS,
@@ -67,6 +67,8 @@ export function IndexerDrawer({
   );
   return (
     <Drawer
+      // Read first: it starts on the indexer's name, not on Close.
+      focusTitle
       open={row !== null}
       onOpenChange={(open) => {
         if (!open) {
@@ -256,24 +258,26 @@ function Body({
                 {label} ↗
               </a>
             ))}
-            {test.data || test.isError ? (
-              <span
-                role="status"
-                className={`basis-full text-sm ${test.data?.ok ? 'text-ok' : 'text-critical'}`}
-              >
-                {test.isError
-                  ? [errorText(t, test.error).message, errorText(t, test.error).next]
-                      .filter(Boolean)
-                      .join(' ')
-                  : test.data!.ok
-                    ? row.failing
-                      ? t('insights.drawer.testOkDown')
-                      : t('ui.indexers.testOk')
-                    : test.data!.message
-                      ? `${t('ui.indexers.testFailed')} ${test.data!.message}`
-                      : t('ui.indexers.testFailedNoReason')}
-                {test.data?.ok && test.data.message ? ` ${test.data.message}` : ''}
+            {test.data?.ok ? (
+              <span role="status" className="basis-full text-sm text-ok">
+                {row.failing ? t('insights.drawer.testOkDown') : t('ui.indexers.testOk')}
+                {test.data.message ? ` ${test.data.message}` : ''}
               </span>
+            ) : null}
+            {/* A failed test, or a test that could not run, is the one failure box with Try again. */}
+            {test.isError || (test.data && !test.data.ok) ? (
+              <div className="basis-full">
+                <InlineError
+                  {...(test.isError
+                    ? errorText(t, test.error)
+                    : {
+                        message: test.data!.message
+                          ? `${t('ui.indexers.testFailed')} ${test.data!.message}`
+                          : t('ui.indexers.testFailedNoReason'),
+                      })}
+                  onRetry={() => test.mutate()}
+                />
+              </div>
             ) : null}
           </div>
         ) : null}
@@ -412,8 +416,10 @@ function ScoreBreakdown({
             count: m.imported,
             total: number(m.imported + m.failedDownloads, lang),
           }),
+    // One wording with Blocked files and the findings: "11 of 40 downloads · 27.5%".
     clean: t('insights.drawer.blockedOf', {
-      count: m.caught,
+      blocked: number(m.caught, lang),
+      count: m.arrGrabs,
       total: number(m.arrGrabs, lang),
       share: percent(m.arrGrabs > 0 ? m.caught / m.arrGrabs : null, lang, 1),
     }),
@@ -498,7 +504,14 @@ function ScoreBreakdown({
             <tr key={p.key}>
               <th scope="row" className="py-2 pr-3 text-left font-normal">
                 <span className="block">{t(`insights.part.${p.key}`)}</span>
-                <span className="block text-xs text-pretty text-muted">{t(TARGET[p.key]!)}</span>
+                <span className="block text-xs text-pretty text-muted">
+                  {/* The percents come formatted for the language, never typed into the sentence. */}
+                  {t(TARGET[p.key]!, {
+                    full: percent(1, lang),
+                    none: percent(0, lang),
+                    from: percent(0.2, lang),
+                  })}
+                </span>
               </th>
               <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">{value[p.key]}</td>
               <td className="py-2 pr-3 text-right text-muted tabular-nums">

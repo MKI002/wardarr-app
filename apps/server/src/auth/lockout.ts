@@ -16,8 +16,14 @@ export class LoginLockout {
   constructor(private readonly now: () => number = Date.now) {}
 
   isLocked(username: string): boolean {
+    return this.lockedFor(username) > 0;
+  }
+
+  /** Seconds until the name may try again; 0 when it is not locked. */
+  lockedFor(username: string): number {
     const e = this.entries.get(username.toLowerCase());
-    return !!e && e.lockedUntil > this.now();
+    const left = e ? e.lockedUntil - this.now() : 0;
+    return left > 0 ? Math.ceil(left / 1000) : 0;
   }
 
   fail(username: string): void {

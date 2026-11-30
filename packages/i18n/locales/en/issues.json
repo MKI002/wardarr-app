@@ -30,8 +30,8 @@
     "clearWarningsConfirm": "This empties the whole warnings list of {{name}}, including warnings that belong to other issues. Issues that only came from these warnings close after the next check. Nothing else changes in {{name}}."
   },
   "indexerUnavailable": {
-    "title": "{{indexer}} is unreachable",
-    "titleLongTerm": "{{indexer}} unreachable for more than 6 hours",
+    "title": "Indexer {{indexer}} is unreachable",
+    "titleLongTerm": "Indexer {{indexer}} unreachable for more than 6 hours",
     "explanation_one": "One app reports that {{indexer}} keeps failing. Searches through it return nothing until it works again.",
     "explanation_other": "{{count}} apps report that {{indexer}} keeps failing. Searches through it return nothing until it works again.",
     "fix": "Test the indexer in Prowlarr and check the provider's status.",
@@ -125,7 +125,7 @@
     "title_one": "1 download failed in {{instance}}",
     "title_other": "{{count}} downloads failed in {{instance}}",
     "explanation": "The download client reported these downloads as failed.",
-    "fix": "With the Queue Cleaner on, Wardarr removes these and searches again on its next run. To act now, open Stuck downloads, which lists failed downloads too."
+    "fix": "With Stuck downloads set to remove, Wardarr removes these and searches again at its next check. To act now, open Stuck downloads, which lists failed downloads too."
   },
   "mediaKind": {
     "episode_one": "1 episode",
@@ -196,8 +196,8 @@
     "item": "Blocked file: {{file}}"
   },
   "cleanerPaused": {
-    "title": "Download cleanup paused for {{instance}}",
-    "explanation": "Wardarr found a problem that no download can fix by itself. Download cleanup for {{instance}} waits and collects no strikes, so nothing is removed for the wrong reason. It continues by itself once the problem is gone.",
+    "title": "Stuck downloads paused for {{instance}}",
+    "explanation": "Wardarr found a problem that no download can fix by itself. Stuck downloads waits for {{instance}} and gives no strikes, so nothing is removed for the wrong reason. It continues by itself once the problem is gone.",
     "fix": {
       "diskFull": "Free up space on the disk the downloads or the library are on",
       "pathMissing": "Check that the download path exists and is mounted in both containers",
@@ -300,8 +300,8 @@
     "fix": "Start a Tdarr node, or switch on the node built into the server."
   },
   "transcodeFailures": {
-    "title_one": "1 file failed in {{instance}}",
-    "title_other": "{{count}} files failed in {{instance}}",
+    "title_one": "1 file failed or was cancelled in {{instance}}",
+    "title_other": "{{count}} files failed or were cancelled in {{instance}}",
     "titleBurst_one": "1 new failure in {{instance}} today",
     "titleBurst_other": "{{count}} new failures in {{instance}} today",
     "affectedTranscode_one": "1 transcode",

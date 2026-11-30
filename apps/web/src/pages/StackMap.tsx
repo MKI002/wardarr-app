@@ -15,7 +15,7 @@ import { ServiceLogo } from '../components/ServiceLogo';
 import { Button, Card, Choice, EmptyState, InlineError, Skeleton } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { api } from '../lib/api';
-import { errorText, loadError } from '../lib/errors';
+import { loadError } from '../lib/errors';
 import { formatRelative } from '../lib/format';
 
 /** Below this width the map runs top to bottom. */
@@ -27,23 +27,11 @@ const MAX_SCALE = 1.2;
 /** The details panel's width from 768 px; the map moves out from under it. */
 const PANEL = 480;
 
-function Legend({ disks }: { disks: boolean }) {
+function Legend() {
   const { t } = useTranslation();
   const tones: MapTone[] = ['ok', 'warning', 'critical', 'off'];
-  const line = (dash: string | undefined, label: string) => (
-    <span className="inline-flex items-center gap-1.5">
-      <svg width="26" height="8" aria-hidden>
-        <path
-          d="M2 4h22"
-          stroke="var(--muted)"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          strokeDasharray={dash}
-        />
-      </svg>
-      {label}
-    </span>
-  );
+  // Only what the picture needs to be read: the states of a service and a
+  // running download. How Wardarr knows a line is said in the panel.
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted">
       {tones.map((tone) => (
@@ -62,16 +50,6 @@ function Legend({ disks }: { disks: boolean }) {
           {t(`ui.map.status.${tone}`)}
         </span>
       ))}
-      {/* A line in amber carries indexers that are down. */}
-      <span className="inline-flex items-center gap-1.5">
-        <svg width="26" height="8" aria-hidden>
-          <path d="M2 4h22" stroke={TONE_VAR.warning} strokeWidth="1.75" strokeLinecap="round" />
-        </svg>
-        {t('ui.map.legend.warning')}
-      </span>
-      {line(undefined, t('ui.map.legend.reported'))}
-      {line('1 5', t('ui.map.legend.inferred'))}
-      {line('5 5', t('ui.map.legend.off'))}
       <span className="inline-flex items-center gap-1.5">
         <svg width="26" height="8" aria-hidden>
           <path d="M2 4h22" stroke="var(--accent)" strokeWidth="1.75" strokeLinecap="round" />
@@ -79,46 +57,7 @@ function Legend({ disks }: { disks: boolean }) {
         </svg>
         {t('ui.map.legend.active')}
       </span>
-      {disks ? (
-        <span className="inline-flex items-center gap-1.5">
-          <svg width="14" height="14" aria-hidden>
-            <circle cx="7" cy="7" r="5.5" fill="none" stroke="var(--surface-2)" strokeWidth="2.5" />
-            <path d="M7 1.5 A5.5 5.5 0 0 1 12.5 7" fill="none" stroke="var(--accent)" strokeWidth="2.5" />
-          </svg>
-          {t('ui.map.legend.fill')}
-        </span>
-      ) : null}
     </div>
-  );
-}
-
-/** The key in full on wide screens; on a phone it folds away so the map starts high. */
-function Key({ disks }: { disks: boolean }) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <div className="hidden sm:block">
-        <Legend disks={disks} />
-      </div>
-      <details className="group w-full sm:hidden">
-        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm text-muted [&::-webkit-details-marker]:hidden">
-          {t('ui.map.legend.key')}
-          <svg
-            viewBox="0 0 24 24"
-            className="size-4 transition-transform group-open:rotate-180"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            aria-hidden
-          >
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </summary>
-        <div className="pt-1 pb-2">
-          <Legend disks={disks} />
-        </div>
-      </details>
-    </>
   );
 }
 
@@ -149,7 +88,11 @@ function ServiceList({ map, onSelect }: { map: StackMap; onSelect: (id: string) 
   const edges = map.edges.filter((e) => !e.redundant);
   const nodes = [...map.nodes].sort((a, b) => a.layer - b.layer || name(a.id).localeCompare(name(b.id)));
   return (
-    <Card className="p-0">
+    <Card className="!p-0">
+      {/* What the arrows mean, once for the whole list. */}
+      <p className="border-b border-border px-4 py-2 text-xs text-muted sm:px-5" aria-hidden>
+        {t('ui.map.arrows')}
+      </p>
       <ul className="divide-y divide-border" aria-label={t('ui.map.listCaption')}>
         {nodes.map((n) => {
           const links = edges.filter((e) => e.from === n.id || e.to === n.id);
@@ -180,8 +123,12 @@ function ServiceList({ map, onSelect }: { map: StackMap; onSelect: (id: string) 
                     return (
                       <li key={e.id} className="inline-flex flex-wrap items-center gap-x-1.5">
                         <span aria-hidden>{e.from === n.id ? '→' : '←'}</span>
+                        <span className="sr-only">
+                          {e.from === n.id ? t('ui.map.sendsTo') : t('ui.map.getsFrom')}
+                        </span>
                         <button
                           type="button"
+                          data-node-peer
                           onClick={() => onSelect(other)}
                           className="min-h-8 rounded font-medium text-text hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
                         >
@@ -218,11 +165,10 @@ export function StackMapPage() {
   const reload = useMutation({
     mutationFn: () => api<StackMap>('/api/topology?refresh=1'),
     onSuccess: (fresh) => {
-      client.setQueryData(['topology'], fresh);
+      // Read just now, whatever time the answer carries.
+      client.setQueryData(['topology'], { ...fresh, readAt: new Date().toISOString() });
       toast({ text: t('ui.map.reloaded') });
     },
-    onError: (err) =>
-      toast({ text: `${t('ui.map.reloadFailed')} ${errorText(t, err).message}`, tone: 'critical' }),
   });
   // The view and the open service live in the address: Back closes the
   // details, a reload keeps them.
@@ -235,12 +181,17 @@ export function StackMapPage() {
   const setView = (v: 'map' | 'list') =>
     void navigate({ search: (prev) => ({ ...prev, view: v === fallback ? undefined : v }), replace: true });
   const selected = search.node ?? null;
-  const pushed = useRef(false);
-  // Closed some other way (Back): the next close must not go back again.
+  // The services opened from here, one history step each: Back steps to the
+  // one before, Close goes back past all of them.
+  const pushed = useRef<string[]>([]);
   // Closed with Back: the focus goes to the service it showed, not the page.
   const shownBefore = useRef<string | null>(null);
   useEffect(() => {
-    if (!selected) pushed.current = false;
+    const stack = pushed.current;
+    if (!selected) pushed.current = [];
+    else if (stack.at(-2) === selected) stack.pop();
+    // Opened by a link or Forward, not from here: Close replaces the step instead.
+    else if (stack.at(-1) !== selected) pushed.current = [];
     const was = shownBefore.current;
     shownBefore.current = selected;
     if (selected || !was) return;
@@ -253,18 +204,20 @@ export function StackMapPage() {
   }, [selected]);
   const setSelected = (id: string | null) => {
     if (id && selected) {
-      // A hop inside the panel replaces the step, so one Escape or Back closes it;
-      // the focus goes to the new panel's title instead of the page.
-      void navigate({ search: (prev) => ({ ...prev, node: id }), replace: true });
+      // A hop inside the panel is a step of its own, so Back returns to the
+      // service before; the focus goes to the new panel's title, not the page.
+      pushed.current = [...pushed.current, id];
+      void navigate({ search: (prev) => ({ ...prev, node: id }) });
       requestAnimationFrame(() =>
         requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-drawer-title]')?.focus()),
       );
     } else if (id) {
-      pushed.current = true;
+      pushed.current = [id];
       void navigate({ search: (prev) => ({ ...prev, node: id }) });
-    } else if (pushed.current) {
-      pushed.current = false;
-      window.history.back();
+    } else if (pushed.current.length) {
+      const steps = pushed.current.length;
+      pushed.current = [];
+      window.history.go(-steps);
     } else {
       void navigate({ search: (prev) => ({ ...prev, node: undefined }), replace: true });
     }
@@ -334,6 +287,7 @@ export function StackMapPage() {
                   ? t('ui.map.eyebrowDisks', { count: map.nodes.filter((n) => n.type === 'storage').length })
                   : null,
                 t('ui.map.eyebrowLinks', { count: map.edges.filter((e) => !e.redundant).length }),
+                map.readAt ? t('ui.map.readAt', { when: formatRelative(map.readAt, i18n.language) }) : null,
               ]
                 .filter(Boolean)
                 .join(' · ')
@@ -342,18 +296,23 @@ export function StackMapPage() {
         title={t('ui.map.title')}
         intro={t('ui.map.intro')}
         actions={
-          <>
-            {map?.readAt ? (
-              <span className="text-xs text-muted">
-                {t('ui.map.readAt', { when: formatRelative(map.readAt, i18n.language) })}
-              </span>
-            ) : null}
-            {map ? (
+          map && map.nodes.length ? (
+            <>
+              <Choice
+                hideLabel
+                value={view}
+                onChange={setView}
+                label={t('ui.map.views')}
+                options={[
+                  ['map', t('ui.map.viewMap')],
+                  ['list', t('ui.map.viewList')],
+                ]}
+              />
               <Button busy={reload.isPending} onClick={() => reload.mutate()}>
                 {t('ui.map.reload')}
               </Button>
-            ) : null}
-          </>
+            </>
+          ) : undefined
         }
       />
 
@@ -363,23 +322,12 @@ export function StackMapPage() {
           onRetry={() => void query.refetch()}
         />
       ) : null}
-
-      {/* The view switch, and the key to the picture next to it. */}
-      {map && map.nodes.length ? (
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <Choice
-            hideLabel
-            value={view}
-            onChange={setView}
-            label={t('ui.map.views')}
-            options={[
-              ['map', t('ui.map.viewMap')],
-              ['list', t('ui.map.viewList')],
-            ]}
-          />
-          {view === 'map' ? <Key disks={map.nodes.some((n) => n.type === 'storage')} /> : null}
-        </div>
+      {reload.isError ? (
+        <InlineError {...loadError(t, 'ui.map.reloadFailed', reload.error)} onRetry={() => reload.mutate()} />
       ) : null}
+
+      {/* The key sits right above the picture it explains. */}
+      {map && map.nodes.length && view === 'map' ? <Legend /> : null}
 
       {unread.length ? (
         <p className="rounded-lg bg-warning-bg px-3 py-2 text-sm text-warning" role="status">
@@ -391,7 +339,9 @@ export function StackMapPage() {
         <div ref={ref} className="min-w-0">
           {!map ? (
             query.isPending ? (
-              <Skeleton className="h-[36rem] rounded-[var(--radius-card)]" />
+              <div aria-busy>
+                <Skeleton className="h-[36rem] rounded-[var(--radius-card)]" />
+              </div>
             ) : null
           ) : map.nodes.length === 0 ? (
             <Card>
@@ -439,8 +389,11 @@ export function StackMapPage() {
             onClose={() => {
               const id = selected;
               setSelected(null);
-              // Back on the service it came from, on the map or in the list.
+              // Back on the service it came from, on the map or in the list,
+              // unless a click outside already put the focus somewhere.
               requestAnimationFrame(() => {
+                const a = document.activeElement;
+                if (a && a !== document.body && !a.closest('[role="dialog"]')) return;
                 if (id) document.querySelector<HTMLElement>(`[data-node="${CSS.escape(id)}"]`)?.focus();
               });
             }}

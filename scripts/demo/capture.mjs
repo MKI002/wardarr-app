@@ -602,30 +602,23 @@ try {
     i < past.length ? { ...d, warning: past[i], info: i % 4 === 1 ? 1 : 0, critical: i === 7 ? 1 : 0 } : d,
   );
 
-  // The same for the cleaner's fortnight: a few strikes, removals and imports.
+  // The same for the cleaner's fortnight: a few strikes, removals and imports,
+  // each one an entry in the history, so the chart and the list agree.
   for (const [n, inst] of (cleaner?.instances ?? []).entries()) {
-    const activity =
-      fixtures[`/api/cleaner/activity?instance=${encodeURIComponent(inst.instanceId)}&days=14`];
-    if (!activity?.body?.days) continue;
-    activity.body.days = activity.body.days.map((d, i) =>
-      i === 13
-        ? d
-        : {
-            ...d,
-            strikes: (i * 7 + n * 3) % 5,
-            removed: (i + n) % 4 === 0 ? 1 : 0,
-            imported: (i * 3 + n) % 6 === 0 ? 1 : 0,
-          },
+    const q = encodeURIComponent(inst.instanceId);
+    inventCleanerDays(
+      inst,
+      n,
+      fixtures[`/api/cleaner/activity?instance=${q}&days=14`]?.body,
+      fixtures[`/api/cleaner/history?instance=${q}&limit=100`]?.body,
     );
   }
 
-  // Hunting only has today's two searches; show an invented month of results.
+  // Hunting only has today's searches; invent a month of them, and count the
+  // stats from that same list, the way the server does, so the two agree.
   for (const [n, inst] of (fixtures['/api/hunting']?.body?.instances ?? []).entries()) {
     if (inst.pause) continue;
-    const finished = 38 + n * 7;
-    const found = Math.round(finished * (0.42 + n * 0.05));
-    const imported = Math.round(found * 0.7);
-    inst.stats = { searches: finished + 2, finished, found, imported, rate: found / finished };
+    inventSearches(inst, n, Date.now());
   }
 
   // Answers to a few actions, so buttons in the demo show real results.
@@ -680,4 +673,160 @@ try {
 } finally {
   stop();
   rmSync(dataDir, { recursive: true, force: true });
+}
+
+/**
+ * Adds a month of finished searches to an instance (newest first, after the
+ * real ones) and sets its stats from the whole list. The view shows the
+ * newest 50, like the server.
+ */
+function inventSearches(inst, n, now) {
+  // Demo titles per app, in the shape the server's hunting lists name them.
+  const HUNT_TITLES = {
+    sonarr: [
+      'Lanternfall – Lanternfall S02E01',
+      'Lanternfall – Lanternfall S02E02',
+      'Kestrel Station – S01',
+      'The Salt Archive – The Salt Archive S02E06',
+      'Kestrel Station – Kestrel Station S01E03',
+    ],
+    radarr: [
+      'Nosferatu (1922)',
+      'A Trip to the Moon (1902)',
+      'Intolerance (1916)',
+      'Nanook of the North (1922)',
+      'The Great Train Robbery (1903)',
+    ],
+    lidarr: [
+      'The Lamplighters – Night Shift',
+      'The Lamplighters – Harbour Songs',
+      'Marrow & Pine – Low Tide',
+    ],
+  };
+  const titles = HUNT_TITLES[inst.adapter] ?? HUNT_TITLES.radarr;
+  const finished = 14 + n * 3;
+  const found = Math.round(finished * (0.42 + n * 0.05));
+  const imported = Math.round(found * 0.7);
+  const real = inst.searches ?? [];
+  let id = Math.max(0, ...real.map((s) => s.id)) + 1;
+  // A fixed shuffle, so imports and misses are spread over the month.
+  const order = Array.from({ length: finished }, (_, i) => i).sort(
+    (a, b) => ((a * 7) % finished) - ((b * 7) % finished),
+  );
+  const resultAt = (i) => {
+    const rank = order.indexOf(i);
+    return rank < imported ? 'imported' : rank < found ? 'grabbed' : 'nothing';
+  };
+  const invented = Array.from({ length: finished }, (_, i) => ({ i, result: resultAt(i) }));
+  const extra = invented.map(({ i, result }) => {
+    const title = titles[(i + n) % titles.length];
+    const cutoff = i % 4 === 3;
+    return {
+      id: id++,
+      key: `demo:${inst.adapter}:${i}`,
+      title,
+      list: cutoff ? 'cutoff' : 'missing',
+      reason: { key: cutoff ? 'hunting.reason.upgradeNeverSearched' : 'hunting.reason.neverSearched' },
+      at: new Date(now - (i + 1) * (29 / finished) * 86_400_000).toISOString(),
+      manual: false,
+      result,
+    };
+  });
+  const all = [...real, ...extra];
+  const done = all.filter((s) => s.result !== 'pending');
+  const hits = done.filter((s) => ['grabbed', 'imported', 'failed'].includes(s.result)).length;
+  inst.searches = all.slice(0, 50);
+  inst.stats = {
+    searches: all.length,
+    finished: done.length,
+    found: hits,
+    imported: done.filter((s) => s.result === 'imported').length,
+    rate: done.length ? hits / done.length : null,
+  };
+}
+
+/**
+ * Invents a fortnight of the cleaner's work for one instance: each strike,
+ * removal and import is a history entry, and the day counts are counted from
+ * those entries the way the server counts them. Today stays as captured.
+ */
+function inventCleanerDays(inst, n, activity, history) {
+  if (!activity?.days || !history?.entries) return;
+  const RELEASES = {
+    sonarr: [
+      'Lanternfall.S02E01.1080p.WEB.H264',
+      'Kestrel.Station.S01E03.1080p.WEB.H264',
+      'The.Salt.Archive.S02E06.1080p.WEB.H264',
+    ],
+    radarr: [
+      'Nosferatu.1922.1080p.BluRay.x264-EXAMPLE',
+      'A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB',
+      'Intolerance.1916.Restored.2160p.WEB.H265',
+    ],
+    lidarr: ['The Lamplighters-Night Shift', 'Marrow & Pine-Low Tide'],
+  };
+  const titles = RELEASES[inst.adapter] ?? RELEASES.radarr;
+  const preview = inst.config?.dryRun !== false;
+  const max = inst.config?.maxStrikes ?? 4;
+  let id = 1000 + n * 100;
+  const invented = [];
+  const days = activity.days.map((d, i) => {
+    if (i === activity.days.length - 1) return d;
+    const strikes = (i * 7 + n * 3) % 5;
+    const removals = (i + n) % 4 === 0 ? 1 : 0;
+    const imports = inst.adapter !== 'lidarr' && (i * 3 + n) % 6 === 0 ? 1 : 0;
+    const at = (h) => `${d.day}T${String(h).padStart(2, '0')}:15:00.000Z`;
+    const entry = (k, h, kind, rule, reason, dryRun) => ({
+      id: id++,
+      instanceId: inst.instanceId,
+      at: at(h),
+      downloadKey: `demo-history-${n}-${i}-${k}`,
+      title: titles[(i + k) % titles.length],
+      kind,
+      rule,
+      reason,
+      dryRun,
+      ok: true,
+      error: null,
+      actorUserId: null,
+    });
+    for (let k = 0; k < strikes; k++)
+      invented.push(
+        entry(
+          k,
+          6 + k * 3,
+          'strike',
+          k % 2 ? 'stalled' : 'failed',
+          {
+            key: `cleaner.reason.${k % 2 ? 'stalled' : 'failed'}`,
+            params: { strikes: (k % max) + 1, max },
+          },
+          preview,
+        ),
+      );
+    for (let k = 0; k < removals; k++)
+      invented.push(
+        entry(9 + k, 20, 'removeBlocklist', 'failed', { key: 'cleaner.reason.removeUnmatched' }, preview),
+      );
+    for (let k = 0; k < imports; k++)
+      invented.push(
+        entry(
+          20 + k,
+          18,
+          'import',
+          'manual',
+          { key: 'cleaner.reason.manualImport', params: { count: 1 } },
+          false,
+        ),
+      );
+    return {
+      ...d,
+      strikes,
+      removed: preview ? 0 : removals,
+      wouldRemove: preview ? removals : 0,
+      imported: imports,
+    };
+  });
+  activity.days = days;
+  history.entries = [...history.entries, ...invented.sort((a, b) => b.at.localeCompare(a.at))].slice(0, 100);
 }

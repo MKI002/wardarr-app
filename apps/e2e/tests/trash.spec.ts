@@ -50,8 +50,8 @@ test('a template is synced to Radarr, drift is found and the sync is rolled back
   await expect(page.getByText('Example movies', { exact: true })).toBeVisible();
 
   // Assign it to Radarr and sync after the preview.
-  await page.getByRole('tab', { name: /Instances/ }).click();
-  await expect(page.getByText(/^(Guide published .+ · )?checked /)).toBeVisible();
+  await page.getByRole('tab', { name: /Connections/ }).click();
+  await expect(page.getByText(/^Guides from .+ · checked /)).toBeVisible();
   const card = page
     .getByRole('listitem')
     .filter({ has: page.getByRole('heading', { name: 'Radarr', exact: true }) });
@@ -64,7 +64,7 @@ test('a template is synced to Radarr, drift is found and the sync is rolled back
   await expect(dialog.getByText(/First sync/)).toBeVisible();
   await expect(dialog.getByText('Example HD Bluray + WEB')).toBeVisible();
   await dialog.getByRole('button', { name: /^Sync \d+ changes?$/ }).click();
-  await expect(dialog.getByRole('status')).toContainText('synced');
+  await expect(dialog.getByRole('status')).toContainText('written');
   await dialog.getByRole('button', { name: 'Close' }).first().click();
 
   const synced = await radarrCalls(page);
@@ -73,16 +73,18 @@ test('a template is synced to Radarr, drift is found and the sync is rolled back
     name: 'Example HD Bluray + WEB',
   });
   expect(synced.some((c) => c.method === 'PUT' && c.path === '/qualitydefinition/update')).toBe(true);
-  await expect(card.getByText('In sync')).toBeVisible();
+  await expect(card.getByText(/matches its template/)).toBeVisible();
 
   // Someone changes a score in Radarr by hand: the check reports it.
   await page.request.post(`${MOCK}/__control/trash-drift`);
-  await card.getByRole('button', { name: 'Compare now' }).click();
+  // Comparing again lives in the card's menu; the card's one button is the preview.
+  await card.getByRole('button', { name: 'More for Radarr' }).click();
+  await page.getByRole('menuitem', { name: 'Compare now' }).click();
   await expect(card.getByText('1 change made in Radarr')).toBeVisible();
 
   // The release test asks Radarr itself.
   await page.getByRole('tab', { name: /Release test/ }).click();
-  await page.getByLabel('Instance').click();
+  await page.getByLabel('Connection').click();
   await page.getByRole('menuitemradio', { name: 'Radarr', exact: true }).click();
   await page.getByLabel('Release name').fill('Example.Film.2021.1080p.BluRay.x264-EXAMPLE');
   await page.getByRole('button', { name: 'Test', exact: true }).click();

@@ -86,6 +86,13 @@ export function PageBar({
   );
 }
 
+/**
+ * The one style of a big number: the page's answer as a figure (free space,
+ * days left, hours watched) and the facts of the Home strip. Its unit or
+ * caption sits beside or under it in `text-sm text-muted`.
+ */
+export const BIG_NUMBER = 'text-4xl leading-tight font-semibold tracking-tight tabular-nums';
+
 /** A sentence-case heading between groups of content, with an optional action. */
 export function SectionRule({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
@@ -151,25 +158,34 @@ export function MiniBars({
   tone = 'accent',
   label,
   height = 44,
+  limit = 14,
 }: {
   values: number[];
   tone?: ChartTone;
   label: string;
   height?: number;
+  /** How many of the last values show; a caption should name the same window. */
+  limit?: number;
 }) {
   const calm = useCalm();
   const max = Math.max(1, ...values);
-  const shown = values.slice(-14);
+  const shown = values.slice(-limit);
   return (
-    <div className="flex items-end gap-[3px]" style={{ height }} role="img" aria-label={label}>
+    // A baseline under the bars, so a day without growth reads as zero, not as a gap.
+    <div
+      className="flex items-end gap-[3px] border-b border-border"
+      style={{ height }}
+      role="img"
+      aria-label={label}
+    >
       {shown.map((v, i) => {
         const last = i === shown.length - 1;
         return (
           <motion.span
             key={i}
-            className="w-1.5 rounded-t-[3px]"
+            className="max-w-1.5 min-w-0.5 flex-1 rounded-t-[3px]"
             style={{
-              height: `${Math.max(6, (v / max) * 100)}%`,
+              height: v > 0 ? `${Math.max(8, (v / max) * 100)}%` : 0,
               background: last ? toneColor(tone) : tint(tone, 38),
               originY: 1,
             }}

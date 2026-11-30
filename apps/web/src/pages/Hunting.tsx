@@ -1,28 +1,32 @@
-// Hunting: which titles Wardarr searches next and why, what earlier
-// searches found, and the pace per instance.
+// Auto search: which titles Wardarr searches next and why, what earlier
+// searches found, and the pace per instance. Its settings are a view of
+// their own, saved with the page's save bar.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
-import type { Msg } from '@wardarr/core';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { PACES as PRESETS, type Msg } from '@wardarr/core';
 import { motion } from 'motion/react';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type ChartTone } from '../components/charts';
+import { toneColor, type ChartTone } from '../components/charts';
 import { ActionMenu } from '../components/ActionMenu';
+import { inAppOrder } from '../components/appOrder';
 import { InstanceChips, PageHeader } from '../components/dash';
 import { SaveBar, showInvalid, useSettle } from '../components/SaveBar';
+import { LeaveGuard } from '../components/settings/LeaveGuard';
 import { useToast } from '../components/Toast';
 import {
   Button,
   Card,
   Choice,
-  Disclosure,
   EmptyState,
   InlineError,
   NumberField,
   Skeleton,
   StableLabel,
+  Tabs,
   Toggle,
   spring,
+  tabId,
 } from '../components/ui';
 import { api } from '../lib/api';
 import { loadError } from '../lib/errors';
@@ -101,6 +105,32 @@ const RESULT_TEXT: Record<string, string> = {
 
 const PACES: Pace[] = ['off', 'gentle', 'normal', 'fast'];
 const enc = encodeURIComponent;
+type View = 'searches' | 'settings';
+
+const sameRate = (a: Rate, b: Rate) => a.count === b.count && a.everyMinutes === b.everyMinutes;
+
+/**
+ * The pace that holds: a preset only while both rates are still the preset's.
+ * Rates set by hand are "Custom", even when the stored pace still names a preset.
+ */
+function paceOf(c: HuntingConfig): Pace {
+  if (c.pace === 'custom') return 'custom';
+  const preset = PRESETS[c.pace];
+  return preset && sameRate(preset.missing, c.missing) && sameRate(preset.cutoff, c.cutoff)
+    ? c.pace
+    : 'custom';
+}
+
+/** What a mark on an instance chip means, or nothing for an instance that is fine. */
+function markOf(t: (k: string, o?: Record<string, unknown>) => string, i: HuntInstance): string | undefined {
+  if (i.error)
+    return t('ui.hunting.runFailed', {
+      error: t(`ui.instance.testFailed.${i.error}`, { defaultValue: i.error }),
+    });
+  if (i.pause && i.pause.kind !== 'off') return tm(t, i.pause.reason);
+  if (i.notice) return t('ui.hunting.chipWarning');
+  return undefined;
+}
 
 export function HuntingPage() {
   const { t } = useTranslation();
@@ -111,33 +141,47 @@ export function HuntingPage() {
     queryFn: () => api<{ instances: HuntInstance[] }>('/api/hunting'),
     refetchInterval: 30_000,
   });
-  const instances = data.data?.instances ?? [];
+  const instances = inAppOrder(data.data?.instances ?? [], (i) => i.adapter);
   const current = instances.find((i) => i.instanceId === search.instance) ?? instances[0];
+  const view: View = search.tab === 'settings' ? 'settings' : 'searches';
+  // The other instances with a mark say why in words, under the chips; the picked one says it in its card.
+  const marked = instances
+    .filter((i) => i.instanceId !== current?.instanceId)
+    .map((i) => ({ i, mark: markOf(t, i) }))
+    .filter((x): x is { i: HuntInstance; mark: string } => !!x.mark);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t('ui.hunting.title')} intro={t('ui.hunting.subtitle')} />
       {instances.length > 1 ? (
-        <InstanceChips
-          label={t('ui.hunting.instances')}
-          items={instances.map((i) => ({
-            id: i.instanceId,
-            name: i.instanceName,
-            adapter: i.adapter,
-            tone: huntTone(i),
-            markLabel: i.error
-              ? t('ui.hunting.runFailed', {
-                  error: t(`ui.instance.testFailed.${i.error}`, { defaultValue: i.error }),
-                })
-              : i.pause && i.pause.kind !== 'off'
-                ? tm(t, i.pause.reason)
-                : i.notice
-                  ? t('ui.hunting.chipWarning')
-                  : undefined,
-          }))}
-          current={current?.instanceId}
-          onPick={(id) => void navigate({ search: { instance: id }, replace: true })}
-        />
+        <div className="flex flex-col gap-2">
+          <InstanceChips
+            label={t('ui.hunting.instances')}
+            items={instances.map((i) => ({
+              id: i.instanceId,
+              name: i.instanceName,
+              adapter: i.adapter,
+              tone: huntTone(i),
+              markLabel: markOf(t, i),
+            }))}
+            current={current?.instanceId}
+            onPick={(id) => void navigate({ search: { ...search, instance: id }, replace: true })}
+          />
+          {marked.length ? (
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+              {marked.map(({ i, mark }) => (
+                <li key={i.instanceId} className="flex items-center gap-1.5">
+                  <span
+                    aria-hidden
+                    className="size-1.5 shrink-0 rounded-full"
+                    style={{ background: toneColor(huntTone(i)) }}
+                  />
+                  {t('ui.hunting.markNote', { name: i.instanceName, mark })}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
       ) : null}
       {data.isError ? (
         <InlineError
@@ -156,7 +200,19 @@ export function HuntingPage() {
           <EmptyState title={t('ui.hunting.noInstances')} body={t('ui.hunting.noInstancesBody')} />
         </Card>
       ) : null}
-      {current ? <InstanceView key={current.instanceId} inst={current} /> : null}
+      {current ? (
+        <InstanceView
+          key={current.instanceId}
+          inst={current}
+          view={view}
+          onView={(v) =>
+            void navigate({
+              search: { ...search, tab: v === 'settings' ? 'settings' : undefined },
+              replace: true,
+            })
+          }
+        />
+      ) : null}
     </div>
   );
 }
@@ -172,7 +228,7 @@ function Meta({ parts }: { parts: ReactNode[] }) {
       {shown.map((p, i) => (
         <Fragment key={i}>
           <span className={i > 0 ? 'whitespace-nowrap' : undefined}>
-            {i > 0 ? <span aria-hidden>· </span> : null}
+            {i > 0 ? <span aria-hidden>·&nbsp;</span> : null}
             {p}
           </span>
         </Fragment>
@@ -196,13 +252,28 @@ function huntTone(i: HuntInstance): ChartTone {
   return 'ok';
 }
 
-function InstanceView({ inst }: { inst: HuntInstance }) {
+/**
+ * The failing indexers named in the app's own message ("… for more than 6
+ * hours: Nightjar (Prowlarr)"), or nothing when it names none.
+ */
+function failingIndexers(message: string): string[] {
+  const list = message.split(/:\s*/).slice(1).join(': ');
+  return list
+    .split(',')
+    .map((x) => x.replace(/\s*\([^)]*\)\s*$/, '').trim())
+    .filter(Boolean);
+}
+
+function InstanceView({ inst, view, onView }: { inst: HuntInstance; view: View; onView: (v: View) => void }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const qc = useQueryClient();
   const pace = useHuntingAction<{ pace: Pace }>(inst.instanceId, '/settings', 'PUT');
   // Bumped when a pace failed to save: the control goes back to the saved one.
   const [paceRevert, setPaceRevert] = useState(0);
+  // Unsaved settings of this instance: only the fields changed, so a new pace
+  // never reads as an unsaved change. The leave guard asks before they go.
+  const [draft, setDraft] = useState<Partial<HuntingConfig>>({});
   const run = useMutation({
     mutationFn: () => api(`/api/hunting/${enc(inst.instanceId)}/run`, { method: 'POST', body: {} }),
     onMutate: () => toast(null),
@@ -225,16 +296,24 @@ function InstanceView({ inst }: { inst: HuntInstance }) {
   const now = useNow(30_000);
   const { left, limit } = inst.budget;
   const s = inst.stats;
+  const shownPace = paceOf(inst.config);
+  const off = inst.pause?.kind === 'off';
   const next = (['missing', 'cutoff'] as List[])
     .map((l) => inst.lists[l].nextRunAt)
     .filter((x): x is string => !!x && Date.parse(x) > now)
     .sort()[0];
-  const meta = [
-    !inst.pause && next ? t('ui.hunting.nextAt', { when: formatRelative(next, i18n.language) }) : null,
-    t('ui.hunting.calls', { used: Math.max(0, limit - left), limit, app: inst.instanceName }),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const used = Math.max(0, limit - left);
+  // Switched off, only that is said. The requests of this hour show once half of them are used.
+  const meta = off
+    ? null
+    : [
+        !inst.pause && next ? t('ui.hunting.nextAt', { when: formatRelative(next, i18n.language) }) : null,
+        used * 2 >= limit ? t('ui.hunting.calls', { used, limit, app: inst.instanceName }) : null,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+  const failing = inst.notice?.params?.name ? failingIndexers(String(inst.notice.params.name)) : [];
+  const nf = new Intl.NumberFormat(i18n.language);
 
   return (
     <>
@@ -249,7 +328,7 @@ function InstanceView({ inst }: { inst: HuntInstance }) {
                     cutoff: rateText(t, inst.config.cutoff),
                   })}
             </p>
-            <p className="text-xs text-muted first-letter:uppercase">{meta}</p>
+            {meta ? <p className="text-xs text-muted first-letter:uppercase">{meta}</p> : null}
           </div>
           <Button
             className="shrink-0 self-start"
@@ -269,8 +348,8 @@ function InstanceView({ inst }: { inst: HuntInstance }) {
           manual
           revert={paceRevert}
           label={t('ui.hunting.pace')}
-          value={inst.config.pace === 'custom' ? 'custom' : inst.config.pace}
-          options={[...PACES, ...(inst.config.pace === 'custom' ? (['custom'] as Pace[]) : [])].map((p) => [
+          value={shownPace}
+          options={[...PACES, ...(shownPace === 'custom' ? (['custom'] as Pace[]) : [])].map((p) => [
             p,
             t(`hunting.pace.${p}`),
           ])}
@@ -281,8 +360,8 @@ function InstanceView({ inst }: { inst: HuntInstance }) {
               { pace: p },
               {
                 onSuccess: () => {
-                  // A pace sets the rates: an unsaved Advanced draft of them gives way.
-                  dropDraftRates(inst.instanceId);
+                  // A pace sets the rates: unsaved rates in the settings give way, the rest stays.
+                  setDraft(({ missing: _m, cutoff: _c, ...rest }) => rest);
                   toast({
                     text: t('ui.hunting.paceToast', {
                       name: inst.instanceName,
@@ -304,35 +383,39 @@ function InstanceView({ inst }: { inst: HuntInstance }) {
         {run.isError ? (
           <InlineError {...loadError(t, 'ui.hunting.err.run', run.error)} onRetry={() => run.mutate()} />
         ) : null}
-        {/* Wardarr's sentence, then the app's own words on a quiet line of their own. */}
+        {/* Wardarr's own sentence, naming the indexers, and where to look. */}
         {inst.notice ? (
-          <div role="status" className="flex flex-col gap-0.5 border-l-2 border-warning-mark pl-3">
-            <p className="text-sm text-warning">{tm(t, inst.notice)}</p>
-            {inst.notice.params?.name ? (
-              <p className="text-xs text-muted">
-                {t('ui.hunting.noticeFrom', {
-                  app: inst.instanceName,
-                  message: String(inst.notice.params.name),
-                })}
-              </p>
-            ) : null}
-          </div>
+          <p role="status" className="text-sm text-warning">
+            {failing.length
+              ? t('ui.hunting.noticeNamed', {
+                  count: failing.length,
+                  names: new Intl.ListFormat(i18n.language).format(failing),
+                })
+              : tm(t, inst.notice)}{' '}
+            <Link
+              to="/indexers"
+              className="font-medium text-accent underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+            >
+              {t('ui.hunting.noticeLink')}
+            </Link>
+          </p>
         ) : null}
         {inst.error ? (
           <InlineError
             message={t('ui.hunting.runFailed', {
               error: t(`ui.instance.testFailed.${inst.error}`, { defaultValue: inst.error }),
             })}
+            onRetry={inst.pause ? undefined : () => run.mutate()}
           />
         ) : null}
 
-        {/* What searching brought, as three plain numbers. */}
+        {/* What searching brought, in one row across the card. */}
         <div className="flex flex-col gap-3 border-t border-border pt-4">
           <h2 className="text-sm text-muted">{t('ui.hunting.funnelTitle')}</h2>
           {s.finished === 0 ? (
             <p className="text-sm text-muted">{t('ui.hunting.funnelNone')}</p>
           ) : (
-            <dl className="flex flex-wrap gap-x-10 gap-y-3">
+            <dl className="grid grid-cols-3 gap-4 sm:max-w-2xl">
               {(
                 [
                   ['searched', s.finished],
@@ -342,9 +425,7 @@ function InstanceView({ inst }: { inst: HuntInstance }) {
               ).map(([key, value]) => (
                 <div key={key} className="flex flex-col gap-0.5">
                   <dt className="order-2 text-xs text-muted">{t(`ui.hunting.funnel.${key}`)}</dt>
-                  <dd className="order-1 text-2xl font-semibold tabular-nums">
-                    {new Intl.NumberFormat(i18n.language).format(value)}
-                  </dd>
+                  <dd className="order-1 text-2xl font-semibold tabular-nums">{nf.format(value)}</dd>
                 </div>
               ))}
             </dl>
@@ -352,10 +433,33 @@ function InstanceView({ inst }: { inst: HuntInstance }) {
         </div>
       </Card>
 
-      <UpNext inst={inst} />
-      <Results inst={inst} />
-      <Exclusions inst={inst} />
-      <Advanced inst={inst} />
+      <Tabs
+        variant="pills"
+        label={t('ui.hunting.views')}
+        panel="hunting-view"
+        value={view}
+        onChange={onView}
+        options={[
+          ['searches', t('ui.hunting.view.searches')],
+          ['settings', t('ui.hunting.view.settings')],
+        ]}
+      />
+      <div
+        role="tabpanel"
+        id="hunting-view"
+        aria-labelledby={tabId('hunting-view', view)}
+        className="flex flex-col gap-6"
+      >
+        {view === 'searches' ? (
+          <>
+            <UpNext inst={inst} />
+            <Results inst={inst} />
+            <Exclusions inst={inst} />
+          </>
+        ) : (
+          <Settings inst={inst} draft={draft} setDraft={setDraft} />
+        )}
+      </div>
     </>
   );
 }
@@ -371,6 +475,7 @@ function useNow(ms: number): number {
 }
 
 function rateText(t: (k: string, p?: Record<string, unknown>) => string, r: Rate): string {
+  if (!Number.isFinite(r.count) || !Number.isFinite(r.everyMinutes) || r.everyMinutes <= 0) return '–';
   if (r.count <= 0) return t('ui.hunting.listOff');
   if (r.everyMinutes === 60) return t('ui.hunting.perHour', { count: r.count });
   if (r.everyMinutes % 60 === 0)
@@ -378,11 +483,26 @@ function rateText(t: (k: string, p?: Record<string, unknown>) => string, r: Rate
   return t('ui.hunting.everyMinutes', { count: r.count, minutes: r.everyMinutes });
 }
 
-/** "Lanternfall – Lanternfall S02E03" says the title once: "Lanternfall S02E03". */
-function shownTitle(title: string): string {
-  const [head, ...rest] = title.split(' – ');
+/**
+ * A title the same way in every list: the name, then the season, episode or
+ * year after a dot. "Kestrel Station – S01" is "Kestrel Station · Season 1",
+ * "Lanternfall – Lanternfall S02E03" is "Lanternfall · S02E03",
+ * "The Lamplighters – Night Shift" is "The Lamplighters · Night Shift" and
+ * "The Great Train Robbery (1903)" is "The Great Train Robbery · 1903".
+ */
+function shownTitle(t: (k: string, p?: Record<string, unknown>) => string, title: string): string {
+  const [head = title, ...rest] = title.split(' – ');
   const tail = rest.join(' – ');
-  return head && tail.startsWith(head) ? tail : title;
+  const season = /^S(\d{1,3})$/i.exec(tail);
+  if (season) return `${head} · ${t('ui.hunting.season', { season: Number(season[1]) })}`;
+  const episode = /(S\d{1,3}E\d{1,4})$/i.exec(tail);
+  if (episode && tail.startsWith(head)) return `${head} · ${episode[1]!.toUpperCase()}`;
+  const year = /^(.*\S)\s+\((\d{4})\)$/.exec(title);
+  if (year) return `${year[1]} · ${year[2]}`;
+  if (!tail) return title;
+  // "Artist – Album" and "Series – Series Special": the name once, then what it is.
+  const own = tail.startsWith(head) ? tail.slice(head.length).trim() : tail;
+  return own ? `${head} · ${own}` : head;
 }
 
 function UpNext({ inst }: { inst: HuntInstance }) {
@@ -396,148 +516,169 @@ function UpNext({ inst }: { inst: HuntInstance }) {
   const items = [...inst.lists.missing.upcoming, ...inst.lists.cutoff.upcoming].sort((a, b) =>
     (a.at ?? '').localeCompare(b.at ?? ''),
   );
-  // The row goes away: the focus moves to the next row, or the list's heading.
+  // The row goes away: the focus moves to the next row, or the results' heading.
   const focusAfter = (key: string) => {
     const li = box.current?.querySelector(`li[data-key="${CSS.escape(key)}"]`);
     const sibling = (li?.nextElementSibling ?? li?.previousElementSibling)?.getAttribute('data-key');
     requestAnimationFrame(() => {
       const target = sibling
         ? box.current?.querySelector<HTMLElement>(`li[data-key="${CSS.escape(sibling)}"] button`)
-        : box.current?.querySelector<HTMLElement>('h2');
+        : (box.current?.querySelector<HTMLElement>('h2') ?? document.getElementById('hunt-results'));
       target?.focus();
     });
   };
+  // Nothing waits: no card for it. The pace card says when the next search runs.
+  if (items.length === 0 && !searchNow.isError && !exclude.isError) return null;
   return (
     <Card className="flex flex-col gap-2">
       <section ref={box} aria-labelledby="hunt-next" className="flex flex-col gap-2">
         <h2 id="hunt-next" tabIndex={-1} className="text-base font-semibold outline-none">
           {t('ui.hunting.upNext')}
         </h2>
-        {items.length === 0 ? (
-          <p className="text-sm text-muted">
-            {inst.pause?.kind === 'off'
-              ? t('ui.hunting.upNextOff')
-              : inst.pause
-                ? t('ui.hunting.upNextPaused')
-                : t('ui.hunting.upNextEmpty')}
-          </p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-border">
-            {items.map((c) => {
-              const title = shownTitle(c.title);
-              return (
-                <motion.li
-                  layout
-                  transition={spring}
-                  key={c.key}
-                  data-key={c.key}
-                  className="flex items-start gap-3 py-2.5"
-                >
-                  {/* The title keeps the width; why and when sit under it, the actions in one menu. */}
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="line-clamp-2 text-sm font-medium sm:line-clamp-1">{title}</span>
-                    <Meta
-                      parts={[
-                        // The reason names the list itself, except "last searched ...".
-                        listImplied(c.reason) ? null : t(`hunting.list.${c.list}`),
-                        tm(t, c.reason),
-                        c.at ? formatRelative(c.at, i18n.language) : t('ui.hunting.whenPaused'),
-                      ]}
-                    />
-                  </div>
-                  <ActionMenu
-                    label={t('ui.hunting.actionsFor', { title })}
-                    actions={[
-                      {
-                        label: t('ui.hunting.searchNow'),
-                        disabled: searchNow.isPending,
-                        onSelect: () =>
-                          searchNow.mutate(
-                            { key: c.key },
-                            {
-                              onSuccess: () => {
-                                focusAfter(c.key);
-                                toast({ text: t('ui.hunting.searchedToast', { title }) });
-                              },
-                            },
-                          ),
-                      },
-                      {
-                        label: t('ui.hunting.exclude'),
-                        disabled: exclude.isPending,
-                        onSelect: () =>
-                          exclude.mutate(
-                            { key: c.key, title: c.title },
-                            {
-                              onSuccess: () => {
-                                focusAfter(c.key);
-                                toast({
-                                  text: t('ui.hunting.excludedToast', { title }),
-                                  undo: () =>
-                                    include.mutate(
-                                      { key: c.key },
-                                      {
-                                        onSuccess: async () => {
-                                          toast({ text: t('ui.hunting.includedToast', { title }) });
-                                          await qc.invalidateQueries({ queryKey: ['hunting'] });
-                                          // The title is back: the focus goes to its row's menu.
-                                          requestAnimationFrame(() =>
-                                            box.current
-                                              ?.querySelector<HTMLElement>(
-                                                `li[data-key="${CSS.escape(c.key)}"] button`,
-                                              )
-                                              ?.focus(),
-                                          );
-                                        },
-                                      },
-                                    ),
-                                  focusAfter: () => box.current?.querySelector<HTMLElement>('h2'),
-                                });
-                              },
-                            },
-                          ),
-                      },
+        <ul className="flex flex-col divide-y divide-border">
+          {items.map((c) => {
+            const title = shownTitle(t, c.title);
+            return (
+              <motion.li
+                layout
+                transition={spring}
+                key={c.key}
+                data-key={c.key}
+                className="flex items-start gap-3 py-2.5"
+              >
+                {/* The title keeps the width; why and when sit under it, the actions in one menu. */}
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="line-clamp-2 text-sm font-medium sm:line-clamp-1">{title}</span>
+                  <Meta
+                    parts={[
+                      // The reason names the list itself, except "last searched ...".
+                      listImplied(c.reason) ? null : t(`hunting.list.${c.list}`),
+                      tm(t, c.reason),
+                      c.at ? formatRelative(c.at, i18n.language) : t('ui.hunting.whenPaused'),
                     ]}
                   />
-                </motion.li>
-              );
-            })}
-          </ul>
-        )}
+                </div>
+                <ActionMenu
+                  label={t('ui.hunting.actionsFor', { title })}
+                  actions={[
+                    {
+                      label: t('ui.hunting.searchNow'),
+                      disabled: searchNow.isPending,
+                      onSelect: () =>
+                        searchNow.mutate(
+                          { key: c.key },
+                          {
+                            onSuccess: () => {
+                              focusAfter(c.key);
+                              toast({ text: t('ui.hunting.searchedToast', { title }) });
+                            },
+                          },
+                        ),
+                    },
+                    {
+                      label: t('ui.hunting.exclude'),
+                      disabled: exclude.isPending,
+                      onSelect: () =>
+                        exclude.mutate(
+                          { key: c.key, title: c.title },
+                          {
+                            onSuccess: () => {
+                              focusAfter(c.key);
+                              toast({
+                                text: t('ui.hunting.excludedToast', { title }),
+                                undo: () =>
+                                  include.mutate(
+                                    { key: c.key },
+                                    {
+                                      onSuccess: async () => {
+                                        toast({ text: t('ui.hunting.includedToast', { title }) });
+                                        await qc.invalidateQueries({ queryKey: ['hunting'] });
+                                        // The title is back: the focus goes to its row's menu.
+                                        requestAnimationFrame(() =>
+                                          box.current
+                                            ?.querySelector<HTMLElement>(
+                                              `li[data-key="${CSS.escape(c.key)}"] button`,
+                                            )
+                                            ?.focus(),
+                                        );
+                                      },
+                                    },
+                                  ),
+                                focusAfter: () =>
+                                  box.current?.querySelector<HTMLElement>('h2') ??
+                                  document.getElementById('hunt-results'),
+                              });
+                            },
+                          },
+                        ),
+                    },
+                  ]}
+                />
+              </motion.li>
+            );
+          })}
+        </ul>
       </section>
-      {searchNow.isError ? <InlineError {...loadError(t, 'ui.hunting.err.search', searchNow.error)} /> : null}
-      {exclude.isError ? <InlineError {...loadError(t, 'ui.hunting.err.exclude', exclude.error)} /> : null}
+      {searchNow.isError ? (
+        <InlineError
+          {...loadError(t, 'ui.hunting.err.search', searchNow.error)}
+          onRetry={() => searchNow.variables && searchNow.mutate(searchNow.variables)}
+        />
+      ) : null}
+      {exclude.isError ? (
+        <InlineError
+          {...loadError(t, 'ui.hunting.err.exclude', exclude.error)}
+          onRetry={() => exclude.variables && exclude.mutate(exclude.variables)}
+        />
+      ) : null}
     </Card>
   );
 }
 
+/** How many of the latest searches show before "Show all". */
+const RESULTS = 8;
+
 function Results({ inst }: { inst: HuntInstance }) {
   const { t, i18n } = useTranslation();
+  const [all, setAll] = useState(false);
+  const shown = all ? inst.searches : inst.searches.slice(0, RESULTS);
+  const empty = inst.pause?.kind === 'off' ? t('ui.hunting.upNextOff') : t('ui.hunting.resultsEmpty');
   return (
     <Card className="flex flex-col gap-2">
-      <h2 className="text-base font-semibold">{t('ui.hunting.results')}</h2>
-      {inst.searches.length === 0 ? (
-        <p className="text-sm text-muted">{t('ui.hunting.resultsEmpty')}</p>
-      ) : null}
+      <div className="flex flex-col gap-0.5">
+        <h2 id="hunt-results" tabIndex={-1} className="text-base font-semibold outline-none">
+          {t('ui.hunting.results')}
+        </h2>
+        {inst.searches.length ? <p className="text-xs text-muted">{t('ui.hunting.resultsNote')}</p> : null}
+      </div>
+      {inst.searches.length === 0 ? <p className="text-sm text-muted">{empty}</p> : null}
       <ul className="flex flex-col divide-y divide-border">
-        {inst.searches.map((s) => (
+        {shown.map((s) => (
           <li key={s.id} className="flex flex-col gap-1 py-2.5">
-            <span className="line-clamp-2 text-sm font-medium sm:line-clamp-1">{shownTitle(s.title)}</span>
-            {/* What came of it, which list it was from (or that you asked), and when: the line of Up next. */}
+            <span className="line-clamp-2 text-sm font-medium sm:line-clamp-1">{shownTitle(t, s.title)}</span>
+            {/* Why it was searched, when, and what came of it, in that order on every row. */}
             <Meta
               parts={[
+                s.manual ? tm(t, s.reason) : t(`hunting.list.${s.list}`),
+                <time key="t" dateTime={s.at} title={new Date(s.at).toLocaleString(i18n.language)}>
+                  {t('ui.hunting.searchedAt', { when: formatRelative(s.at, i18n.language) })}
+                </time>,
                 <span key="r" className={RESULT_TEXT[s.result] ?? ''}>
                   {t(`hunting.result.${s.result}`)}
                 </span>,
-                s.manual ? tm(t, s.reason) : t(`hunting.list.${s.list}`),
-                <time key="t" dateTime={s.at} title={new Date(s.at).toLocaleString(i18n.language)}>
-                  {formatRelative(s.at, i18n.language)}
-                </time>,
               ]}
             />
           </li>
         ))}
       </ul>
+      {/* One button that stays: it shows all and then fewer again, so the focus never drops. */}
+      {inst.searches.length > RESULTS ? (
+        <div className="border-t border-border pt-2">
+          <Button variant="ghost" className="-ml-3.5" aria-expanded={all} onClick={() => setAll(!all)}>
+            {all ? t('ui.hunting.showFewer') : t('ui.hunting.showAll', { count: inst.searches.length })}
+          </Button>
+        </div>
+      ) : null}
     </Card>
   );
 }
@@ -553,7 +694,7 @@ function Exclusions({ inst }: { inst: HuntInstance }) {
       <ul className="flex flex-col divide-y divide-border">
         {inst.exclusions.map((e) => (
           <li key={e.key} data-key={e.key} className="flex items-center gap-3 py-2.5">
-            <span className="min-w-0 flex-1 truncate text-sm">{shownTitle(e.title)}</span>
+            <span className="min-w-0 flex-1 truncate text-sm">{shownTitle(t, e.title)}</span>
             <Button
               variant="ghost"
               className="-mr-3.5"
@@ -563,17 +704,20 @@ function Exclusions({ inst }: { inst: HuntInstance }) {
                   { key: e.key },
                   {
                     onSuccess: () => {
-                      // The row goes away: the focus moves to the next one, or to "Up next".
+                      // The row goes away: the focus moves to the next one, or to the results.
                       const li = document.querySelector(`li[data-key="${CSS.escape(e.key)}"]`);
                       const next = (
                         li?.nextElementSibling ?? li?.previousElementSibling
                       )?.querySelector<HTMLElement>('button');
                       requestAnimationFrame(() =>
-                        (next?.isConnected ? next : document.getElementById('hunt-next'))?.focus({
+                        (next?.isConnected
+                          ? next
+                          : (document.getElementById('hunt-next') ?? document.getElementById('hunt-results'))
+                        )?.focus({
                           preventScroll: true,
                         }),
                       );
-                      toast({ text: t('ui.hunting.includedToast', { title: shownTitle(e.title) }) });
+                      toast({ text: t('ui.hunting.includedToast', { title: shownTitle(t, e.title) }) });
                     },
                   },
                 )
@@ -584,22 +728,32 @@ function Exclusions({ inst }: { inst: HuntInstance }) {
           </li>
         ))}
       </ul>
-      {include.isError ? <InlineError {...loadError(t, 'ui.hunting.err.include', include.error)} /> : null}
+      {include.isError ? (
+        <InlineError
+          {...loadError(t, 'ui.hunting.err.include', include.error)}
+          onRetry={() => include.variables && include.mutate(include.variables)}
+        />
+      ) : null}
     </Card>
   );
 }
 
+/** Picks several of a short list: each pick is a chip that is filled and ticked while on. */
 function IdPicker({
   label,
   options,
   value,
   onChange,
+  none,
 }: {
   label: string;
   options: Array<{ id: number; name: string }>;
   value: number[];
   onChange: (v: number[]) => void;
+  /** What holds while nothing is picked, said under the chips. */
+  none: string;
 }) {
+  const { t } = useTranslation();
   if (options.length === 0) return null;
   return (
     <fieldset className="flex flex-col gap-2">
@@ -613,13 +767,13 @@ function IdPicker({
               type="button"
               aria-pressed={on}
               onClick={() => onChange(on ? value.filter((v) => v !== o.id) : [...value, o.id])}
-              className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-sm focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11 ${on ? 'border-accent bg-surface-2 text-text' : 'border-border text-muted hover:text-text'}`}
+              className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-sm focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11 ${on ? 'border-accent bg-accent text-accent-contrast' : 'border-dashed border-border text-muted hover:border-solid hover:text-text'}`}
             >
-              {/* Chosen shows as a tick, not only as a border colour. */}
+              {/* Picked shows as a tick and a fill, not only as a border colour. */}
               {on ? (
                 <svg
                   viewBox="0 0 24 24"
-                  className="size-3.5 text-accent"
+                  className="size-3.5"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="2.5"
@@ -627,45 +781,41 @@ function IdPicker({
                 >
                   <path d="m5 12 5 5 9-10" />
                 </svg>
-              ) : null}
+              ) : (
+                <span aria-hidden>+</span>
+              )}
               {o.name}
             </button>
           );
         })}
       </div>
+      <p className="text-xs text-muted">
+        {value.length
+          ? t('ui.hunting.s.picked', { count: value.filter((v) => options.some((o) => o.id === v)).length })
+          : none}
+      </p>
     </fieldset>
   );
-}
-
-/** Unsaved settings per instance, only the fields changed, kept when the person leaves the page and comes back. */
-const drafts = new Map<string, Partial<HuntingConfig>>();
-
-/** A picked pace sets the rates: the draft's rates give way, the rest of the draft stays. */
-function dropDraftRates(instanceId: string) {
-  const d = drafts.get(instanceId);
-  if (!d) return;
-  const { missing: _m, cutoff: _c, ...rest } = d;
-  if (Object.keys(rest).length) drafts.set(instanceId, rest);
-  else drafts.delete(instanceId);
 }
 
 /** Whether an Up next reason already names its list ("Missing and never searched"). */
 const listImplied = (reason: Msg) => !/searchedBefore/.test(reason.key);
 
-function Advanced({ inst }: { inst: HuntInstance }) {
+function Settings({
+  inst,
+  draft,
+  setDraft,
+}: {
+  inst: HuntInstance;
+  draft: Partial<HuntingConfig>;
+  setDraft: (d: Partial<HuntingConfig>) => void;
+}) {
   const { t } = useTranslation();
   const toast = useToast();
   const qc = useQueryClient();
   // Without a draft the form follows what is saved, so a new pace never reads as an unsaved change.
-  const [, redraw] = useState(0);
-  const draft = drafts.get(inst.instanceId);
   const form: HuntingConfig = { ...inst.config, ...draft };
-  const setForm = (next: Partial<HuntingConfig> | null) => {
-    if (next) drafts.set(inst.instanceId, next);
-    else drafts.delete(inst.instanceId);
-    redraw((n) => n + 1);
-  };
-  const set = <K extends keyof HuntingConfig>(k: K, v: HuntingConfig[K]) => setForm({ ...draft, [k]: v });
+  const set = <K extends keyof HuntingConfig>(k: K, v: HuntingConfig[K]) => setDraft({ ...draft, [k]: v });
   const scope = useRef<HTMLFormElement>(null);
   const settle = useSettle(scope);
   const filters = useQuery({
@@ -707,133 +857,157 @@ function Advanced({ inst }: { inst: HuntInstance }) {
       }),
     onMutate: () => toast(null),
     onSuccess: async () => {
-      drafts.delete(inst.instanceId);
       await qc.invalidateQueries({ queryKey: ['hunting'] });
+      setDraft({});
       toast({ text: t('ui.hunting.savedToast', { name: inst.instanceName }) });
       settle();
     },
   });
   const discard = () => {
-    setForm(null);
+    setDraft({});
     save.reset();
     settle();
   };
+  const list = (l: List) => (
+    // A group per list: its legend is read with each field, so "Run every" is never said twice alone.
+    <fieldset key={l} className="flex flex-col gap-3">
+      <legend className="mb-2 text-sm font-semibold">{t(`ui.hunting.s.group.${l}`)}</legend>
+      <div className="flex flex-wrap items-start gap-4">
+        <NumberField
+          label={t('ui.hunting.s.perRun')}
+          help={t('ui.hunting.s.countHelp')}
+          min={0}
+          max={50}
+          unit={t('ui.hunting.s.titles')}
+          invalid={l === 'missing' ? invalid.missingCount : invalid.cutoffCount}
+          value={form[l].count}
+          onChange={(v) => set(l, { ...form[l], count: v })}
+        />
+        <NumberField
+          label={t('ui.hunting.s.every')}
+          min={5}
+          unit={m}
+          invalid={l === 'missing' ? invalid.missingEvery : invalid.cutoffEvery}
+          value={form[l].everyMinutes}
+          onChange={(v) => set(l, { ...form[l], everyMinutes: v })}
+        />
+      </div>
+      {/* The two numbers as the pace above says it. */}
+      <p className="text-xs text-muted" aria-live="polite">
+        {t('ui.hunting.s.makes', { rate: rateText(t, form[l]) })}
+      </p>
+    </fieldset>
+  );
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Open while it holds unsaved changes, so the fields the bar talks about are in view. */}
-      <Disclosure title={t('ui.common.advanced')} defaultOpen={dirty}>
+    <>
+      <Card>
         <form
           ref={scope}
           noValidate
-          className="flex flex-col gap-5"
+          className="flex flex-col gap-6"
           onSubmit={(e) => {
             e.preventDefault();
             if (anyInvalid) showInvalid(scope.current);
             else if (dirty) save.mutate();
           }}
         >
-          {/* One grid of two columns for every number, so the fields line up at every width. */}
-          <div className="grid gap-4 sm:grid-cols-2">
-            {(['missing', 'cutoff'] as List[]).map((l) => (
-              <Fragment key={l}>
-                <NumberField
-                  label={t('ui.hunting.s.count', { list: t(`hunting.list.${l}`) })}
-                  help={t('ui.hunting.s.countHelp')}
-                  min={0}
-                  max={50}
-                  invalid={l === 'missing' ? invalid.missingCount : invalid.cutoffCount}
-                  value={form[l].count}
-                  onChange={(v) => set(l, { ...form[l], count: v })}
-                />
-                <NumberField
-                  label={t('ui.hunting.s.every')}
-                  min={5}
-                  unit={m}
-                  invalid={l === 'missing' ? invalid.missingEvery : invalid.cutoffEvery}
-                  value={form[l].everyMinutes}
-                  onChange={(v) => set(l, { ...form[l], everyMinutes: v })}
-                />
-              </Fragment>
-            ))}
-            <NumberField
-              label={t('ui.hunting.s.apiCalls')}
-              help={t('ui.hunting.s.apiCallsHelp')}
-              min={5}
-              invalid={invalid.apiCallsPerHour}
-              value={form.apiCallsPerHour}
-              onChange={(v) => set('apiCallsPerHour', v)}
+          <div className="grid gap-6 lg:grid-cols-2">{(['missing', 'cutoff'] as List[]).map(list)}</div>
+          <fieldset className="flex flex-col gap-3 border-t border-border pt-5">
+            <legend className="sr-only">{t('ui.hunting.s.group.limits')}</legend>
+            <h3 aria-hidden className="text-sm font-semibold">
+              {t('ui.hunting.s.group.limits')}
+            </h3>
+            <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
+              <NumberField
+                label={t('ui.hunting.s.apiCalls')}
+                help={t('ui.hunting.s.apiCallsHelp')}
+                min={5}
+                unit={t('ui.hunting.s.perHour')}
+                invalid={invalid.apiCallsPerHour}
+                value={form.apiCallsPerHour}
+                onChange={(v) => set('apiCallsPerHour', v)}
+              />
+              <NumberField
+                label={t('ui.hunting.s.pauseQueue')}
+                help={t('ui.hunting.s.pauseQueueHelp')}
+                min={1}
+                unit={t('ui.hunting.s.downloads')}
+                invalid={invalid.pauseQueueSize}
+                value={form.pauseQueueSize}
+                onChange={(v) => set('pauseQueueSize', v)}
+              />
+              <NumberField
+                label={t('ui.hunting.s.researchAfter')}
+                unit={t('ui.units.days')}
+                min={1}
+                invalid={invalid.researchAfterDays}
+                value={form.researchAfterDays}
+                onChange={(v) => set('researchAfterDays', v)}
+              />
+            </div>
+          </fieldset>
+          <fieldset className="flex flex-col gap-4 border-t border-border pt-5">
+            <legend className="sr-only">{t('ui.hunting.s.group.which')}</legend>
+            <h3 aria-hidden className="text-sm font-semibold">
+              {t('ui.hunting.s.group.which')}
+            </h3>
+            {/* Switches sit next to their words, not at the far edge of the card. */}
+            <Toggle
+              label={t('ui.hunting.s.monitoredOnly')}
+              checked={form.monitoredOnly}
+              onChange={(v) => set('monitoredOnly', v)}
             />
-            <NumberField
-              label={t('ui.hunting.s.pauseQueue')}
-              help={t('ui.hunting.s.pauseQueueHelp')}
-              min={1}
-              invalid={invalid.pauseQueueSize}
-              value={form.pauseQueueSize}
-              onChange={(v) => set('pauseQueueSize', v)}
+            <Toggle
+              label={t('ui.hunting.s.seasonPacks')}
+              help={t('ui.hunting.s.seasonPacksHelp')}
+              checked={form.preferSeasonPacks}
+              onChange={(v) => set('preferSeasonPacks', v)}
             />
-            <NumberField
-              label={t('ui.hunting.s.researchAfter')}
-              unit={t('ui.units.days')}
-              min={1}
-              invalid={invalid.researchAfterDays}
-              value={form.researchAfterDays}
-              onChange={(v) => set('researchAfterDays', v)}
+            <IdPicker
+              label={t('ui.hunting.s.includeTags')}
+              options={tags}
+              value={form.includeTags}
+              none={t('ui.hunting.s.anyTag')}
+              onChange={(v) => set('includeTags', v)}
             />
-          </div>
-          <Toggle
-            wide
-            label={t('ui.hunting.s.monitoredOnly')}
-            checked={form.monitoredOnly}
-            onChange={(v) => set('monitoredOnly', v)}
-          />
-          <Toggle
-            wide
-            label={t('ui.hunting.s.seasonPacks')}
-            help={t('ui.hunting.s.seasonPacksHelp')}
-            checked={form.preferSeasonPacks}
-            onChange={(v) => set('preferSeasonPacks', v)}
-          />
-          <IdPicker
-            label={t('ui.hunting.s.includeTags')}
-            options={tags}
-            value={form.includeTags}
-            onChange={(v) => set('includeTags', v)}
-          />
-          <IdPicker
-            label={t('ui.hunting.s.excludeTags')}
-            options={tags}
-            value={form.excludeTags}
-            onChange={(v) => set('excludeTags', v)}
-          />
-          <IdPicker
-            label={t('ui.hunting.s.profiles')}
-            options={filters.data?.qualityProfiles ?? []}
-            value={form.qualityProfileIds}
-            onChange={(v) => set('qualityProfileIds', v)}
-          />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <NumberField
-              help={t('ui.hunting.s.yearHelp')}
-              label={t('ui.hunting.s.minYear')}
-              min={1800}
-              invalid={invalid.minYear}
-              value={form.minYear ?? NaN}
-              onChange={(v) => set('minYear', Number.isFinite(v) ? v : null)}
+            <IdPicker
+              label={t('ui.hunting.s.excludeTags')}
+              options={tags}
+              value={form.excludeTags}
+              none={t('ui.hunting.s.noTagSkipped')}
+              onChange={(v) => set('excludeTags', v)}
             />
-            <NumberField
-              help={t('ui.hunting.s.yearHelp')}
-              label={t('ui.hunting.s.maxYear')}
-              min={form.minYear ?? 1800}
-              invalid={invalid.maxYear}
-              value={form.maxYear ?? NaN}
-              onChange={(v) => set('maxYear', Number.isFinite(v) ? v : null)}
+            <IdPicker
+              label={t('ui.hunting.s.profiles')}
+              options={filters.data?.qualityProfiles ?? []}
+              value={form.qualityProfileIds}
+              none={t('ui.hunting.s.anyProfile')}
+              onChange={(v) => set('qualityProfileIds', v)}
             />
-          </div>
+            <div className="flex flex-wrap items-start gap-4">
+              <NumberField
+                help={t('ui.hunting.s.yearHelp')}
+                label={t('ui.hunting.s.minYear')}
+                min={1800}
+                invalid={invalid.minYear}
+                value={form.minYear ?? NaN}
+                onChange={(v) => set('minYear', Number.isFinite(v) ? v : null)}
+              />
+              <NumberField
+                help={t('ui.hunting.s.yearHelp')}
+                label={t('ui.hunting.s.maxYear')}
+                min={form.minYear ?? 1800}
+                invalid={invalid.maxYear}
+                value={form.maxYear ?? NaN}
+                onChange={(v) => set('maxYear', Number.isFinite(v) ? v : null)}
+              />
+            </div>
+          </fieldset>
           {/* Enter in a field saves, like the bar's Save. */}
           <button type="submit" className="sr-only" aria-hidden tabIndex={-1} />
         </form>
-      </Disclosure>
+      </Card>
       <SaveBar
         open={dirty}
         label={t('ui.hunting.unsaved')}
@@ -842,12 +1016,19 @@ function Advanced({ inst }: { inst: HuntInstance }) {
         scope={scope}
         onSave={() => save.mutate()}
         onDiscard={discard}
-        error={
-          save.isError
-            ? { ...loadError(t, 'ui.hunting.err.save', save.error), onRetry: () => save.mutate() }
-            : undefined
+        // Save is the retry: a failed save shows its reason, and no second button.
+        error={save.isError ? loadError(t, 'ui.hunting.err.save', save.error) : undefined}
+      />
+      {/* Leaving the settings (another view, instance or page) asks first; nothing is kept silently. */}
+      <LeaveGuard
+        when={dirty}
+        scope={scope}
+        stays={(next) =>
+          next.pathname === '/hunting' &&
+          next.search.tab === 'settings' &&
+          (next.search.instance ?? inst.instanceId) === inst.instanceId
         }
       />
-    </div>
+    </>
   );
 }

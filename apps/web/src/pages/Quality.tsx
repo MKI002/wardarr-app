@@ -18,13 +18,13 @@ import {
   type ChartTone,
   type Segment,
 } from '../components/charts';
+import { inAppOrder } from '../components/appOrder';
 import { InstanceChips, PageHeader } from '../components/dash';
 import { Dialog } from '../components/Dialog';
 import { ServiceLogo } from '../components/ServiceLogo';
 import {
   Button,
   Card,
-  Disclosure,
   EmptyState,
   InlineError,
   NumberField,
@@ -33,12 +33,12 @@ import {
   Tabs,
   ViewTransition,
   tabId,
-  type Tone,
 } from '../components/ui';
 import { api } from '../lib/api';
 import { errorText, loadError } from '../lib/errors';
 import { useToast } from '../components/Toast';
 import { formatRelative } from '../lib/format';
+import { percent as formatPercent } from '../lib/insights';
 import {
   MAX_SEARCH,
   type Building,
@@ -53,13 +53,21 @@ import {
   type Tier,
 } from '../lib/quality';
 
-// Still getting better is the normal state, so it is neutral; only a penalty is red.
-const TIER_TONE: Record<Tier, Tone> = {
-  perfect: 'ok',
-  target: 'info',
+// A good file is not a status, so it takes the accent, not green; still getting
+// better is the normal state and stays neutral; only a penalty is red.
+const TIER_TONE: Record<Tier, ChartTone> = {
+  perfect: 'accent',
+  target: 'accent',
   upgrading: 'neutral',
   penalised: 'critical',
 };
+const TIER_SHADE: Record<Tier, number> = { perfect: 1, target: 0.45, upgrading: 0.45, penalised: 1 };
+
+/** A share (0..1) in the language's percent format: "49%" in English, "49 %" in German. */
+function usePercent() {
+  const { i18n } = useTranslation();
+  return (share: number) => formatPercent(share, i18n.language);
+}
 
 function useNumber() {
   const { i18n } = useTranslation();
@@ -81,6 +89,8 @@ export function QualityPage() {
   const query = useQuery({
     queryKey: ['quality'],
     queryFn: () => api<{ instances: QualityInstance[] }>('/api/quality'),
+    // A failure shows at once with Try again; the poll below keeps trying in the background.
+    retry: false,
     refetchInterval: (q) => (q.state.data?.instances.some((i) => i.refreshing) ? 2_000 : 5 * 60_000),
   });
   const rescan = useMutation({
@@ -91,19 +101,29 @@ export function QualityPage() {
     onSettled: () => client.invalidateQueries({ queryKey: ['quality'] }),
   });
 
-  const instances = useMemo(() => query.data?.instances ?? [], [query.data]);
+  const instances = useMemo(() => inAppOrder(query.data?.instances ?? [], (i) => i.adapter), [query.data]);
   const current = instances.find((i) => i.instanceId === search.instance);
   const shown = useMemo(() => (current ? [current] : instances), [current, instances]);
   const report = useMemo(() => mergeReports(shown), [shown]);
   const refreshing = rescan.isPending || shown.some((i) => i.refreshing);
   const files = report?.files ?? 0;
+  // The oldest check of the shown apps: the numbers are at least that fresh.
+  const checked = shown
+    .map((i) => i.at)
+    .filter((at): at is string => !!at)
+    .sort()[0];
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         eyebrow={
           report
-            ? t('quality.eyebrow', { count: files + report.unscored, files: num(files + report.unscored) })
+            ? [
+                checked ? t('quality.checkedAt', { when: formatRelative(checked, i18n.language) }) : null,
+                t('quality.eyebrow', { count: files + report.unscored, files: num(files + report.unscored) }),
+              ]
+                .filter(Boolean)
+                .join(' · ')
             : t('quality.eyebrowEmpty')
         }
         title={t('quality.title')}
@@ -132,7 +152,8 @@ export function QualityPage() {
               id: i.instanceId,
               name: i.instanceName,
               adapter: i.adapter,
-              tone: (i.error ? 'warning' : i.report ? 'ok' : 'neutral') as ChartTone,
+              tone: (i.error && i.error !== 'unsupported' ? 'warning' : 'neutral') as ChartTone,
+              markLabel: i.error ? t(`quality.error.${i.error}`, { defaultValue: i.error }) : undefined,
             })),
           ]}
         />
@@ -297,6 +318,8 @@ function Report({
   reading: Building[];
 }) {
   const { t } = useTranslation();
+  const num = useNumber();
+  const pct = usePercent();
   const [tier, setTier] = useState<Tier | null>(null);
   // One answer first, then what files lack, the titles furthest away and the profiles behind it.
   return (
@@ -308,11 +331,8 @@ function Report({
           <h2 id="quality-titles" className="text-lg font-semibold tracking-tight">
             {t('quality.titles.title')}
           </h2>
-          {/* The tick on the meters, explained once. */}
-          <p className="flex items-center gap-2 text-sm text-muted">
-            <span className="h-3.5 w-0.5 shrink-0 rounded-full bg-text" aria-hidden />
-            {t('quality.titles.targetNote')}
-          </p>
+          {/* The tick on the meters, explained once, in words. */}
+          <p className="text-sm text-muted">{t('quality.titles.targetNote')}</p>
         </div>
         <Titles report={report} showOrigin={showOrigin} />
       </section>
@@ -321,7 +341,14 @@ function Report({
           <h2 id="quality-profiles" className="text-lg font-semibold tracking-tight">
             {t('quality.profiles.title')}
           </h2>
-          <p className="text-sm text-muted">{t('quality.profiles.intro')}</p>
+          <p className="max-w-prose text-sm text-muted">
+            {t('quality.profiles.average', {
+              count: report.files,
+              files: num(report.files),
+              percent: pct(report.percentSum / report.files),
+            })}{' '}
+            {t('quality.profiles.intro')}
+          </p>
         </div>
         <Profiles report={report} showOrigin={showOrigin} />
       </section>
@@ -353,6 +380,14 @@ function TitleLink({ title, url, label }: { title: string; url?: string | null; 
 /** A custom format's name without its kind: "Source: Remux" is "Remux". */
 const plain = (name: string) => name.replace(/^[^:]{1,20}:\s*/, '');
 
+/** A format's name for a list: a language says it is the audio ("German audio"). */
+function formatName(
+  t: (k: string, o?: Record<string, unknown>) => string,
+  f: { name: string; category?: string },
+): string {
+  return f.category === 'language' ? t('quality.titles.language', { name: plain(f.name) }) : plain(f.name);
+}
+
 /**
  * The answer: how many files can still get better, with the one action that
  * helps (search the worst ones), and the files by state to open.
@@ -371,13 +406,15 @@ function Answer({
   const { t } = useTranslation();
   const num = useNumber();
   const toast = useToast();
-  const percent = Math.round((report.percentSum / report.files) * 100);
   const below = SEARCHABLE.reduce((n, x) => n + report.tiers[x], 0);
   const max = Math.min(MAX_SEARCH, below);
   const suggested = Math.min(25, max);
   const [asking, setAsking] = useState(false);
   const [count, setCount] = useState(suggested);
   const valid = Number.isInteger(count) && count >= 1 && count <= max;
+  // The dialog names the typed number; while it is not a valid one, it names none.
+  const asked = (key: string) =>
+    valid ? t(`quality.search.${key}`, { count, formatted: num(count) }) : t(`quality.search.${key}Any`);
   const run = useMutation({
     mutationFn: (n: number) =>
       api<QualitySearchResult>('/api/quality/search', { method: 'POST', body: { instance, count: n } }),
@@ -413,8 +450,8 @@ function Answer({
     label: t(`quality.tier.${tier}`),
     value: report.tiers[tier],
     tone: TIER_TONE[tier],
-    // The usual state stays quiet, so the eye goes to the edges.
-    shade: tier === 'upgrading' ? 0.45 : 1,
+    // The usual states stay quiet, so the eye goes to the edges.
+    shade: TIER_SHADE[tier],
   }));
   const parts = segments.filter((x) => x.value > 0);
   return (
@@ -424,17 +461,24 @@ function Answer({
           <p className="text-xl font-semibold text-balance">
             {below === 0
               ? t('quality.answer.none')
-              : t('quality.answer.headline', { count: below, formatted: num(below) })}
-          </p>
-          <p className="max-w-prose text-sm text-muted">
-            {t('quality.answer.average', { percent, files: num(report.files) })}{' '}
-            {report.tiers.penalised > 0
-              ? t('quality.answer.penalised', {
+              : report.files === 1
+                ? t('quality.answer.headlineOnly')
+                : t('quality.answer.headline', {
+                    count: below,
+                    formatted: num(below),
+                    total: num(report.files),
+                  })}
+            {report.tiers.penalised > 0 ? (
+              <>
+                {' '}
+                {t('quality.answer.penalised', {
                   count: report.tiers.penalised,
                   formatted: num(report.tiers.penalised),
-                })
-              : null}
+                })}
+              </>
+            ) : null}
           </p>
+          <p className="max-w-[42rem] text-sm text-muted">{t('quality.answer.body')}</p>
         </div>
         {below > 0 ? (
           <Button
@@ -462,43 +506,44 @@ function Answer({
           label={t('quality.hero.tiers')}
           format={num}
         />
-        <ul
-          className="flex flex-wrap gap-x-5 text-sm"
-          aria-label={`${t('quality.hero.tiers')}. ${t('quality.hero.tiersHint')}`}
-        >
+        <ul className="flex flex-wrap gap-x-5 text-sm" aria-label={t('quality.hero.tiers')}>
           {parts.map((x) => (
             <li key={x.key}>
               <button
                 type="button"
                 onClick={() => onTier(x.key as Tier)}
-                className="group flex min-h-9 items-center gap-2 rounded text-muted hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
+                aria-haspopup="dialog"
+                className="flex min-h-9 items-center gap-2 rounded text-muted hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
               >
                 <span
                   className="size-2.5 shrink-0 rounded-sm"
                   style={{ background: tint(x.tone, (x.shade ?? 1) * 100) }}
                   aria-hidden
                 />
-                <span className="underline decoration-border underline-offset-4 group-hover:decoration-current">
-                  {x.label}
-                </span>
+                {x.label}
                 <span className="font-semibold text-text tabular-nums">{num(x.value)}</span>
+                <svg
+                  viewBox="0 0 24 24"
+                  className="size-3.5 shrink-0"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden
+                >
+                  <path d="m9 6 6 6-6 6" />
+                </svg>
               </button>
             </li>
           ))}
         </ul>
+        <p className="text-xs text-muted">{t('quality.hero.tiersHint')}</p>
       </div>
       {waiting.length > 0 ? <BuildingFiles reading={waiting} compact /> : null}
       <Dialog
         open={asking}
         onOpenChange={(o) => !run.isPending && setAsking(o)}
-        title={t('quality.search.confirmTitle', {
-          count: valid ? count : suggested,
-          formatted: num(valid ? count : suggested),
-        })}
-        description={t('quality.search.confirmBody', {
-          count: valid ? count : suggested,
-          formatted: num(valid ? count : suggested),
-        })}
+        title={asked('confirmTitle')}
+        description={asked('confirmBody')}
       >
         <form
           noValidate
@@ -528,10 +573,7 @@ function Answer({
               {t('ui.common.cancel')}
             </Button>
             <Button type="submit" variant="primary" busy={run.isPending} disabled={!valid}>
-              {t('quality.search.button', {
-                count: valid ? count : suggested,
-                formatted: num(valid ? count : suggested),
-              })}
+              {asked('button')}
             </Button>
           </div>
         </form>
@@ -540,7 +582,7 @@ function Answer({
   );
 }
 
-/** What most files lack, penalties first: one list, the kind in words beside each. */
+/** What costs the most points, penalties first: one list, the kind in words beside each. */
 function Lacks({ report }: { report: MergedReport }) {
   const { t } = useTranslation();
   const num = useNumber();
@@ -562,27 +604,31 @@ function Lacks({ report }: { report: MergedReport }) {
       <Card className="flex flex-col gap-1">
         <ul className="flex flex-col divide-y divide-border">
           {shown.map((f) => (
-            <li key={`${f.penalty ? 'p' : 'm'}:${f.name}`} className="flex flex-col gap-1.5 py-2.5">
-              <div className="flex items-baseline justify-between gap-3 text-sm">
-                <span className="flex min-w-0 items-baseline gap-2">
-                  <span className="truncate font-medium">{plain(f.name)}</span>
-                  <span className={`shrink-0 text-xs ${f.penalty ? 'text-critical' : 'text-muted'}`}>
-                    {f.penalty ? t('quality.lacks.penalty') : t(`quality.category.${f.category}`)}
-                  </span>
+            // Name and kind, then the bar with its count at its end: the eye does not cross the card.
+            <li
+              key={`${f.penalty ? 'p' : 'm'}:${f.name}`}
+              className="flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-center sm:gap-5"
+            >
+              <span className="flex min-w-0 items-baseline gap-2 text-sm sm:w-64 sm:shrink-0">
+                <span className="truncate font-medium">{formatName(t, f)}</span>
+                <span className={`shrink-0 text-xs ${f.penalty ? 'text-critical' : 'text-muted'}`}>
+                  {f.penalty ? t('quality.lacks.penalty') : t(`quality.category.${f.category}`)}
                 </span>
-                <span className="shrink-0 text-xs text-muted tabular-nums">
+              </span>
+              <span className="flex min-w-0 flex-1 items-center gap-3 sm:max-w-[30rem]">
+                <span className="h-1.5 min-w-0 flex-1 rounded-full bg-surface-2" aria-hidden>
+                  <span
+                    // A count, not an action: missing formats are neutral, only a penalty is red.
+                    className={`block h-full rounded-full ${f.penalty ? 'bg-critical' : 'bg-muted'}`}
+                    style={{ width: `${Math.max(1, (f.files / report.files) * 100)}%` }}
+                  />
+                </span>
+                <span className="w-32 shrink-0 text-xs text-muted tabular-nums">
                   {f.penalty
                     ? t('quality.lacks.hasPenalty', { count: f.files, formatted: num(f.files) })
                     : t('quality.lacks.missingIn', { count: f.files, formatted: num(f.files) })}
                 </span>
-              </div>
-              <div className="h-1.5 w-full rounded-full bg-surface-2" aria-hidden>
-                <div
-                  // A count, not an action: missing formats are neutral, only a penalty is red.
-                  className={`h-full rounded-full ${f.penalty ? 'bg-critical' : 'bg-muted'}`}
-                  style={{ width: `${Math.max(1, (f.files / report.files) * 100)}%` }}
-                />
-              </div>
+              </span>
             </li>
           ))}
         </ul>
@@ -612,17 +658,18 @@ function ScoreMeter({
   percent: number;
   target: number | null;
   perfect: number;
-  /** The rounded percent, for the meter's name. */
-  label: number;
+  /** The percent in words, for the meter's name. */
+  label: string;
   delay?: number;
 }) {
   const { t } = useTranslation();
+  const pct = usePercent();
   const calm = useCalm();
   const targetAt = target !== null && perfect > 0 && target < perfect ? Math.max(0, target / perfect) : null;
   // The tick is named in the meter's own label, so it needs no hover.
   const name =
     targetAt !== null
-      ? t('quality.titles.meterTarget', { percent: label, target: Math.round(targetAt * 100) })
+      ? t('quality.titles.meterTarget', { percent: label, target: pct(targetAt) })
       : t('quality.titles.meter', { percent: label });
   return (
     <div className="relative h-2 w-full rounded-full bg-surface-2" role="img" aria-label={name}>
@@ -660,7 +707,7 @@ function LacksLine({
   files,
 }: {
   penalties: Array<{ name: string; files?: number }>;
-  missing: Array<{ name: string }>;
+  missing: Array<{ name: string; category?: string }>;
   /** Files of the title: a penalty in only some of them says in how many. */
   files?: number;
 }) {
@@ -681,7 +728,7 @@ function LacksLine({
     ? t('quality.titles.lacks', {
         count: missing.length,
         list: [
-          ...missing.slice(0, LACKS).map((m) => plain(m.name)),
+          ...missing.slice(0, LACKS).map((m) => formatName(t, m)),
           ...(missing.length > LACKS
             ? [t('quality.titles.lacksMore', { count: missing.length - LACKS })]
             : []),
@@ -689,8 +736,14 @@ function LacksLine({
       })
     : null;
   return (
+    // A penalty is a normal state, so it reads in plain text with a small red mark.
     <span className="line-clamp-2 min-h-[1lh] text-xs text-muted">
-      {penalty ? <span className="text-critical">{penalty}</span> : null}
+      {penalty ? (
+        <span className="text-text">
+          <span className="mr-1.5 inline-block size-1.5 rounded-full bg-critical align-middle" aria-hidden />
+          {penalty}
+        </span>
+      ) : null}
       {penalty && lacks ? <span aria-hidden> · </span> : null}
       {lacks}
     </span>
@@ -709,13 +762,13 @@ function MeterRow({
   perfect: number;
   caption?: string;
 }) {
-  const pct = Math.round(percent * 100);
+  const pct = usePercent()(percent);
   return (
     <div className="flex w-full shrink-0 flex-col gap-1 sm:w-56">
       {caption ? <span className="text-xs text-muted tabular-nums">{caption}</span> : null}
       <div className="flex items-center gap-3">
         <ScoreMeter percent={percent} target={target} perfect={perfect} label={pct} />
-        <span className="w-11 shrink-0 text-right text-sm font-semibold tabular-nums">{pct} %</span>
+        <span className="w-12 shrink-0 text-right text-sm font-semibold tabular-nums">{pct}</span>
       </div>
     </div>
   );
@@ -768,13 +821,16 @@ function Titles({ report, showOrigin }: { report: MergedReport; showOrigin: bool
         ))}
       </ul>
       {titles.length > PAGE ? (
-        <div className="flex justify-center border-t border-border pt-3">
-          <Button variant="ghost" onClick={() => setCount(count >= titles.length ? PAGE : count + PAGE * 2)}>
-            {count >= titles.length
-              ? t('quality.titles.less')
-              : t('quality.titles.more', { count: Math.min(PAGE * 2, titles.length - count) })}
-          </Button>
-        </div>
+        <Button
+          variant="ghost"
+          className="-ml-3.5 self-start"
+          aria-expanded={count >= titles.length}
+          onClick={() => setCount(count >= titles.length ? PAGE : count + PAGE * 2)}
+        >
+          {count >= titles.length
+            ? t('quality.titles.less')
+            : t('quality.titles.more', { count: Math.min(PAGE * 2, titles.length - count) })}
+        </Button>
       ) : null}
     </Card>
   );
@@ -837,6 +893,7 @@ function FilesDialog({
         {/* The states are views of one list, so they are tabs, not a setting. */}
         {tier ? (
           <Tabs
+            variant="pills"
             label={t('quality.hero.tiers')}
             value={tier}
             options={options}
@@ -900,6 +957,7 @@ function FilesDialog({
 function BuildingFiles({ reading, compact = false }: { reading: Building[]; compact?: boolean }) {
   const { t } = useTranslation();
   const num = useNumber();
+  const pct = usePercent();
   const done = reading.reduce((n, r) => n + (r.progress?.done ?? 0), 0);
   const total = reading.reduce((n, r) => n + (r.progress?.total ?? 0), 0);
   const value = total > 0 ? done / total : 0;
@@ -920,7 +978,7 @@ function BuildingFiles({ reading, compact = false }: { reading: Building[]; comp
     <div role="status" className="flex flex-col gap-4">
       <div className="flex items-center gap-4 rounded-lg bg-surface-2 p-4">
         <ProgressRing size={52} value={value} label={t('quality.files.buildingTitle')}>
-          <span className="text-xs font-semibold tabular-nums">{Math.round(value * 100)} %</span>
+          <span className="text-xs font-semibold tabular-nums">{pct(value)}</span>
         </ProgressRing>
         <div className="flex flex-col gap-1">
           <span className="flex items-center gap-2 font-medium">
@@ -986,102 +1044,123 @@ function FileRow({ file, showOrigin }: { file: QualityFile; showOrigin: boolean 
 
 /**
  * The profiles behind the scores, per app: files, how close they come, and
- * where the app stops upgrading. What a perfect file has opens on request;
- * profiles no file uses wait behind one line.
+ * where the app stops upgrading. What the best possible file has opens on
+ * request; profiles no file uses wait behind one "Show" button.
  */
 function Profiles({ report, showOrigin }: { report: MergedReport; showOrigin: boolean }) {
   const { t } = useTranslation();
   const num = useNumber();
+  const pct = usePercent();
   const [recipe, setRecipe] = useState<MergedReport['profiles'][number] | null>(null);
+  const [unusedOpen, setUnusedOpen] = useState(false);
   const used = report.profiles.filter((p) => p.files > 0).sort((a, b) => b.files - a.files);
   const unused = report.profiles.filter((p) => p.files === 0);
+  // Two apps can have a profile of the same name, so the row names its app too.
+  const name = (p: MergedReport['profiles'][number]) =>
+    showOrigin ? `${p.name} · ${p.instanceName}` : p.name;
   const facts = (p: MergedReport['profiles'][number], withFiles: boolean) => (
     <span className="flex items-center gap-1.5 text-xs text-muted">
-      {showOrigin ? (
-        <>
-          <ServiceLogo adapter={p.adapter} name={p.adapterName} size={14} />
-          {p.instanceName} ·
-        </>
-      ) : null}{' '}
+      {showOrigin ? <ServiceLogo adapter={p.adapter} name={p.adapterName} size={14} /> : null}
       {[
         withFiles ? t('quality.profiles.files', { count: p.files, formatted: num(p.files) }) : null,
         p.target === null
           ? t('quality.profiles.noTarget')
-          : // A target at or above the best score means the app never stops upgrading.
+          : // A target at or above the best score means the app upgrades up to the best possible file.
             p.target >= p.perfect
-            ? t('quality.profiles.stopsNever', { perfect: num(p.perfect) })
-            : t('quality.profiles.stops', { target: num(p.target), perfect: num(p.perfect) }),
+            ? t('quality.profiles.stopsNever', { percent: pct(1) })
+            : t('quality.profiles.stops', { percent: pct(Math.max(0, p.target / p.perfect)) }),
       ]
         .filter(Boolean)
         .join(' · ')}
     </span>
   );
-  // A used profile is one button: it opens what a perfect file of it has.
-  const row = (p: MergedReport['profiles'][number]) => {
-    const pct = Math.round((p.percentSum / p.files) * 100);
-    return (
-      <li key={`${p.instanceId}:${p.id}`}>
-        <button
-          type="button"
-          onClick={() => setRecipe(p)}
-          className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-4 rounded-lg px-2 py-3 text-left hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+  // A used profile is one button: it opens what the best possible file of it has.
+  const row = (p: MergedReport['profiles'][number]) => (
+    <li key={`${p.instanceId}:${p.id}`}>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => setRecipe(p)}
+        className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-4 rounded-lg px-2 py-3 text-left hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+      >
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-sm font-medium">{name(p)}</span>
+          {facts(p, true)}
+        </span>
+        <span className="text-sm font-semibold tabular-nums">{pct(p.percentSum / p.files)}</span>
+        <svg
+          viewBox="0 0 24 24"
+          className="size-4 shrink-0 text-muted"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden
         >
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="truncate text-sm font-medium">{p.name}</span>
-            {facts(p, true)}
-          </span>
-          <span className="text-sm font-semibold tabular-nums">
-            {t('quality.profiles.percent', { percent: pct })}
-          </span>
-          <svg
-            viewBox="0 0 24 24"
-            className="size-4 shrink-0 text-muted"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            aria-hidden
-          >
-            <path d="m9 6 6 6-6 6" />
-          </svg>
-        </button>
-      </li>
-    );
-  };
+          <path d="m9 6 6 6-6 6" />
+        </svg>
+      </button>
+    </li>
+  );
   const unusedRow = (p: MergedReport['profiles'][number]) => (
     <li key={`${p.instanceId}:${p.id}`} className="flex min-w-0 flex-col gap-0.5 py-2.5">
-      <span className="truncate text-sm font-medium">{p.name}</span>
+      <span className="truncate text-sm font-medium">{name(p)}</span>
       {facts(p, false)}
     </li>
   );
+  const languages = recipe?.recipe.filter((r) => r.category === 'language').length ?? 0;
   return (
     <Card className="flex flex-col gap-1">
       {used.length ? <ul className="flex flex-col divide-y divide-border">{used.map(row)}</ul> : null}
       {unused.length ? (
-        <Disclosure title={t('quality.profiles.unused', { count: unused.length })}>
-          <ul className="flex flex-col divide-y divide-border">{unused.map(unusedRow)}</ul>
-        </Disclosure>
+        <>
+          {unusedOpen ? (
+            <ul id="quality-unused" className="flex flex-col divide-y divide-border border-t border-border">
+              {unused.map(unusedRow)}
+            </ul>
+          ) : null}
+          <Button
+            variant="ghost"
+            className="-ml-3.5 self-start"
+            aria-expanded={unusedOpen}
+            aria-controls="quality-unused"
+            onClick={() => setUnusedOpen(!unusedOpen)}
+          >
+            {unusedOpen
+              ? t('quality.profiles.unusedHide')
+              : t('quality.profiles.unused', { count: unused.length })}
+          </Button>
+        </>
       ) : null}
       <Dialog
         open={recipe !== null}
         onOpenChange={(o) => !o && setRecipe(null)}
-        title={t('quality.profiles.recipeTitle', { name: recipe?.name ?? '' })}
+        title={t('quality.profiles.recipeTitle', { name: recipe ? name(recipe) : '' })}
         description={
           recipe
             ? t('quality.profiles.recipeBody', { perfect: num(recipe.perfect), app: recipe.instanceName })
             : undefined
         }
       >
-        <ul className="flex flex-col divide-y divide-border text-sm">
-          {recipe?.recipe.map((r) => (
-            <li key={r.name} className="flex items-center justify-between gap-3 py-2">
-              <span className="flex min-w-0 items-baseline gap-2">
-                <span className="truncate">{plain(r.name)}</span>
-                <span className="shrink-0 text-xs text-muted">{t(`quality.category.${r.category}`)}</span>
-              </span>
-              <span className="shrink-0 font-medium tabular-nums">+{num(r.score)}</span>
-            </li>
-          ))}
-        </ul>
+        {/* The list is all there is to read, so focus starts on it, not on Close. */}
+        <div tabIndex={-1} data-autofocus className="flex flex-col gap-3 outline-none">
+          {languages > 1 ? (
+            <p className="text-sm text-muted">{t('quality.profiles.recipeLanguages')}</p>
+          ) : null}
+          <ul
+            className="flex flex-col divide-y divide-border text-sm"
+            aria-label={t('quality.profiles.recipeList')}
+          >
+            {recipe?.recipe.map((r) => (
+              <li key={r.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-2">
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate">{plain(r.name)}</span>
+                  <span className="text-xs text-muted">{t(`quality.category.${r.category}`)}</span>
+                </span>
+                <span className="font-medium tabular-nums">+{num(r.score)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </Dialog>
     </Card>
   );

@@ -229,7 +229,8 @@ function PaletteBody({
           key: `service:${i.id}`,
           kind: 'services',
           label: i.name,
-          hint: t('ui.palette.connection'),
+          // A connection opens its page in Settings, not its spot on the Service map.
+          hint: t('ui.palette.connectionHint'),
           group: t('ui.palette.groups.services'),
           short: i.name,
           icon: { adapter: i.adapter, name: i.name },
@@ -275,8 +276,15 @@ function PaletteBody({
       move(results.length - 1);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      results[active]?.go();
+      if (results[active]) results[active].go();
+      else if (query.trim() && tabs.includes('discover')) searchDiscover();
     }
+  };
+
+  const searchDiscover = () => {
+    onJump();
+    close();
+    void navigate({ to: '/discover', search: { q: query.trim() } });
   };
 
   // Before anything is typed, the list is grouped under its places, settings
@@ -306,7 +314,13 @@ function PaletteBody({
           role="combobox"
           aria-expanded="true"
           aria-controls={listId}
-          aria-activedescendant={activeKey ? optionId(activeKey) : undefined}
+          aria-activedescendant={
+            activeKey
+              ? optionId(activeKey)
+              : query.trim() && tabs.includes('discover')
+                ? optionId('discover-search')
+                : undefined
+          }
           aria-autocomplete="list"
           aria-label={t('ui.palette.title')}
           placeholder={t('ui.palette.placeholder')}
@@ -336,56 +350,81 @@ function PaletteBody({
       </div>
       <ul id={listId} role="listbox" aria-label={t('ui.palette.title')} className="overflow-y-auto p-2">
         {flat.length === 0 ? (
-          <li className="px-3 py-8 text-center text-sm text-muted" role="presentation">
+          <li className="px-3 py-6 text-center text-sm text-muted" role="presentation">
             {t('ui.palette.empty', { query })}
           </li>
         ) : null}
-        {(searching ? [{ kind: null, items: flat }] : grouped).map((g) => (
-          <li key={g.kind ?? 'results'} role="presentation">
-            {/* A place with one page needs no heading over itself ("Calendar › Calendar"). */}
-            {g.kind && !(g.items.length === 1 && g.items[0]!.short === g.kind) ? (
-              <div className="px-3 pt-2 pb-1 text-xs font-medium text-muted" aria-hidden>
-                {g.kind}
-              </div>
-            ) : null}
-            <ul role="group" aria-label={g.kind ?? undefined}>
-              {g.items.map((e) => {
-                const index = visualIndex.get(e.key) ?? 0;
-                const selected = index === active;
-                return (
-                  <li
-                    key={e.key}
-                    id={optionId(e.key)}
-                    role="option"
-                    aria-selected={selected}
-                    onMouseMove={() => setCursor(index)}
-                    onClick={e.go}
-                    aria-current={e.current ? 'page' : undefined}
-                    className={`relative flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-sm pointer-coarse:min-h-11 ${selected ? 'bg-surface-2 text-text' : 'text-text'}`}
-                  >
-                    <span
-                      className={`flex size-6 shrink-0 items-center justify-center ${selected ? 'text-accent' : 'text-muted'}`}
-                    >
-                      {'tab' in e.icon ? (
-                        <NavIcon id={e.icon.tab} className="size-[18px]" />
-                      ) : (
-                        <ServiceLogo adapter={e.icon.adapter} name={e.icon.name} size={18} />
-                      )}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate font-medium">
-                      {searching ? e.label : e.short}
-                    </span>
-                    {e.current ? (
-                      <span className="shrink-0 text-xs text-muted">{t('ui.palette.here')}</span>
-                    ) : e.hint && searching ? (
-                      <span className="shrink-0 text-xs text-muted">{e.hint}</span>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
+        {/* Titles are not pages: a search that finds nothing offers Discover's search. */}
+        {flat.length === 0 && tabs.includes('discover') ? (
+          <li
+            id={optionId('discover-search')}
+            role="option"
+            aria-selected
+            onClick={searchDiscover}
+            className="relative flex min-h-10 cursor-pointer items-center gap-3 rounded-lg bg-surface-2 px-3 py-1.5 text-sm pointer-coarse:min-h-11"
+          >
+            <span className="flex size-6 shrink-0 items-center justify-center text-accent">
+              <NavIcon id="discover" className="size-[18px]" />
+            </span>
+            <span className="min-w-0 flex-1 truncate font-medium">
+              {t('ui.palette.searchDiscover', { query: query.trim() })}
+            </span>
           </li>
-        ))}
+        ) : null}
+        {(searching ? [{ kind: null, items: flat }] : grouped).map((g) => {
+          // A place with one page needs no heading over itself ("Calendar › Calendar"):
+          // a hairline sets it apart from the place above instead.
+          const single = !!g.kind && g.items.length === 1 && g.items[0]!.short === g.kind;
+          return (
+            <li
+              key={g.kind ?? 'results'}
+              role="presentation"
+              className={single ? 'mt-1 border-t border-border pt-1' : ''}
+            >
+              {g.kind && !single ? (
+                <div className="px-3 pt-2 pb-1 text-xs font-medium text-muted" aria-hidden>
+                  {g.kind}
+                </div>
+              ) : null}
+              <ul role="group" aria-label={g.kind ?? undefined}>
+                {g.items.map((e) => {
+                  const index = visualIndex.get(e.key) ?? 0;
+                  const selected = index === active;
+                  return (
+                    <li
+                      key={e.key}
+                      id={optionId(e.key)}
+                      role="option"
+                      aria-selected={selected}
+                      onMouseMove={() => setCursor(index)}
+                      onClick={e.go}
+                      aria-current={e.current ? 'page' : undefined}
+                      className={`relative flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-sm pointer-coarse:min-h-11 ${selected ? 'bg-surface-2 text-text' : 'text-text'}`}
+                    >
+                      <span
+                        className={`flex size-6 shrink-0 items-center justify-center ${selected ? 'text-accent' : 'text-muted'}`}
+                      >
+                        {'tab' in e.icon ? (
+                          <NavIcon id={e.icon.tab} className="size-[18px]" />
+                        ) : (
+                          <ServiceLogo adapter={e.icon.adapter} name={e.icon.name} size={18} />
+                        )}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-medium">
+                        {searching ? e.label : e.short}
+                      </span>
+                      {e.current ? (
+                        <span className="shrink-0 text-xs text-muted">{t('ui.palette.here')}</span>
+                      ) : e.hint && searching ? (
+                        <span className="shrink-0 text-xs text-muted">{e.hint}</span>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          );
+        })}
       </ul>
       <div className="flex items-center gap-4 border-t border-border px-4 py-2 text-[11px] text-muted pointer-coarse:hidden">
         <span>

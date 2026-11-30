@@ -2,9 +2,9 @@
 // the four most used places, and "Menu", a sheet with the other places and
 // their pages.
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { Link } from '@tanstack/react-router';
+import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCalm } from '../charts';
 import { useReturnFocus } from '../Dialog';
@@ -45,7 +45,7 @@ function Dot({ badge }: { badge?: NavBadge }) {
     <>
       <span
         aria-hidden
-        className={`absolute -top-2 left-[calc(50%+10px)] min-w-[18px] rounded-full px-1 text-center text-[11px] leading-[18px] font-semibold tabular-nums ring-2 ring-bg ${COUNT_TONE[badge.tone]}`}
+        className={`absolute -top-1.5 left-[calc(50%+4px)] min-w-[18px] rounded-full px-1 text-center text-[11px] leading-[18px] font-semibold tabular-nums ring-2 ring-bg ${COUNT_TONE[badge.tone]}`}
       >
         {badge.count}
       </span>
@@ -98,28 +98,44 @@ export function BottomBar({
 }) {
   const { t } = useTranslation();
   const pathname = useNavPath(address);
-  const [menu, setMenu] = useState(false);
-  // Back, Forward or a wider window (a tablet turned sideways) closes the sheet,
-  // so it never stays open over another page or as an invisible layer.
-  const [seen, setSeen] = useState(address);
-  if (seen !== address) {
-    setSeen(address);
-    setMenu(false);
-  }
+  // The open sheet is a step in the history, so the system Back closes it
+  // instead of leaving the page. A link in it replaces that step.
+  const router = useRouter();
+  const menu = useRouterState({
+    select: (s) => (s.location.state as { menuSheet?: boolean }).menuSheet === true,
+  });
+  const setMenu = useCallback(
+    (open: boolean) => {
+      const { href, state } = router.history.location;
+      const isOpen = (state as { menuSheet?: boolean }).menuSheet === true;
+      if (open && !isOpen) router.history.push(href, { ...state, menuSheet: true });
+      else if (!open && isOpen) router.history.back();
+    },
+    [router],
+  );
+  // A reload keeps the history step but not the sheet: it starts closed.
+  useEffect(() => {
+    const { href, state } = router.history.location;
+    if ((state as { menuSheet?: boolean }).menuSheet)
+      router.history.replace(href, { ...state, menuSheet: undefined });
+  }, [router]);
+  // A wider window (a tablet turned sideways) closes it, so it never stays as an invisible layer.
   useEffect(() => {
     const wide = window.matchMedia('(min-width: 1024px)');
     const onChange = () => wide.matches && setMenu(false);
     wide.addEventListener('change', onChange);
     return () => wide.removeEventListener('change', onChange);
-  }, []);
+  }, [setMenu]);
   const hubs = hubsFor(tabs);
   const { primary, rest } = phoneHubs(hubs, tabs.includes('settings'));
   // Menu is marked only when one of its places is open (not on an unknown address).
-  const elsewhere =
-    rest &&
-    [...hubs.filter((h) => !primary.includes(h)), { id: 'settings', tabs: ['settings'] }].some((h) =>
-      isHubActive(h, pathname),
-    );
+  const behindMenu = rest
+    ? [...hubs.filter((h) => !primary.includes(h)), { id: 'settings', tabs: ['settings'] }].find((h) =>
+        isHubActive(h, pathname),
+      )
+    : undefined;
+  const elsewhere = !!behindMenu;
+  const elsewhereName = behindMenu ? t(hubLabelKey(behindMenu.id)) : '';
   const restBadge = rest
     ? hubs
         .filter((h) => !primary.includes(h))
@@ -161,6 +177,7 @@ export function BottomBar({
                 onClick={() => setMenu(true)}
                 aria-haspopup="dialog"
                 aria-expanded={menu}
+                aria-current={elsewhere ? 'page' : undefined}
                 data-active={elsewhere || undefined}
                 className={`${ITEM} ${elsewhere ? 'text-text' : 'text-muted'}`}
               >
@@ -169,6 +186,12 @@ export function BottomBar({
                   <Dot badge={restBadge} />
                 </IconPill>
                 {t('ui.nav.menu')}
+                {elsewhere ? (
+                  <span className="sr-only">
+                    {', '}
+                    {t('ui.nav.menuOpenPlace', { place: elsewhereName })}
+                  </span>
+                ) : null}
                 <DotText badge={restBadge} />
               </button>
             </li>
@@ -211,9 +234,9 @@ function MenuSheet({
   // search does; closing without a jump returns focus to Menu.
   const jumped = useRef(false);
   const close = () => onOpenChange(false);
+  // The link replaces the sheet's history step itself; going Back first would race it.
   const jump = () => {
     jumped.current = true;
-    close();
   };
   const returnFocus = useReturnFocus(open);
   const calm = useCalm();
@@ -314,6 +337,7 @@ function MenuSheet({
                           <li key={hub.id} className={apart}>
                             <Link
                               to={hubPath(hub)}
+                              replace
                               activeOptions={{ exact: true }}
                               onClick={jump}
                               aria-current={active ? 'page' : undefined}
@@ -326,9 +350,9 @@ function MenuSheet({
                         );
                       return (
                         <li key={hub.id} className="flex flex-col">
-                          {/* A label, not a row: it looks quieter than the links under it. */}
-                          <h3 className="flex h-9 items-center gap-3 px-3 text-xs font-medium text-muted">
-                            {icon}
+                          {/* A label, not a row: no icon, quieter than the links under it,
+                              which share one left edge with every other row. */}
+                          <h3 className="mt-1 flex h-8 items-end px-3 pb-1 text-xs font-medium text-muted">
                             {t(hubLabelKey(hub.id))}
                             {badge ? <span className="sr-only">{badge.count}</span> : null}
                           </h3>
@@ -339,11 +363,16 @@ function MenuSheet({
                                 <li key={id}>
                                   <Link
                                     to={pathOf(id)}
+                                    replace
                                     activeOptions={{ exact: true }}
                                     onClick={jump}
                                     aria-current={here ? 'page' : undefined}
-                                    className={`${SHEET_ROW} pl-11 font-medium ${here ? 'bg-surface-2 text-accent' : 'text-text'}`}
+                                    className={`${SHEET_ROW} gap-3 font-medium ${here ? 'bg-surface-2 text-accent' : 'text-text'}`}
                                   >
+                                    <NavIcon
+                                      id={id}
+                                      className={`size-5 shrink-0 ${here ? 'text-accent' : 'text-muted'}`}
+                                    />
                                     {t(`ui.tabs.${id}`)}
                                   </Link>
                                 </li>

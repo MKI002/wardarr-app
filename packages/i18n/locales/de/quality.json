@@ -1,7 +1,7 @@
 {
   "eyebrowEmpty": "Sonarr und Radarr",
   "title": "Qualitäts-Score",
-  "intro": "Wie nah jede Datei an das beste Release kommt, das deine Qualitätsprofile erlauben, und was auf dem Weg dorthin fehlt.",
+  "intro": "Wie nah jede Datei an die bestmögliche Datei kommt, die deine Qualitätsprofile erlauben, und was auf dem Weg dorthin fehlt.",
   "rescan": "Jetzt prüfen",
   "all": "Alle",
   "instances": "Sonarr und Radarr",
@@ -14,7 +14,7 @@
   "firstTitle": "Deine Bibliothek wird zum ersten Mal geprüft",
   "firstBody": "Wardarr liest jede Datei mit ihren Custom Formats. Eine große Bibliothek dauert ein paar Minuten; diese Seite füllt sich von selbst.",
   "emptyTitle": "Keine Dateien zu bewerten",
-  "emptyBody": "Keines der Qualitätsprofile gibt Custom Formats eine positive Punktzahl, also gibt es keine perfekte Datei zum Vergleich. Vergib in Sonarr oder Radarr Punkte für Custom Formats und prüfe dann neu.",
+  "emptyBody": "Keines der Qualitätsprofile gibt Custom Formats eine positive Punktzahl, also gibt es keine bestmögliche Datei zum Vergleich. Vergib in Sonarr oder Radarr Punkte für Custom Formats und prüfe dann neu.",
   "failed": "{{name}} konnte nicht gelesen werden: {{reason}}.",
   "unsupported": "{{name}} {{version}} kennt keine Custom-Format-Punkte. Nötig ist Sonarr 4 oder neuer.",
   "error": {
@@ -31,10 +31,10 @@
     "tiersHint": "Wähle einen Zustand, um seine Dateien zu sehen."
   },
   "tier": {
-    "perfect": "Perfekt",
-    "target": "Upgrade-Ziel erreicht",
-    "upgrading": "Kann besser werden",
-    "penalised": "Hat einen Abzug"
+    "perfect": "Bestmöglich",
+    "target": "Ziel erreicht",
+    "upgrading": "Unter dem Ziel",
+    "penalised": "Unter dem Ziel, mit Abzug"
   },
   "category": {
     "language": "Sprache",
@@ -53,14 +53,18 @@
     "files_one": "1 Datei",
     "files_other": "{{formatted}} Dateien",
     "noTarget": "Upgrades aus",
-    "stops": "Upgrade-Ziel {{target}} von {{perfect}} Punkten",
-    "recipeTitle": "Eine perfekte Datei in {{name}}",
-    "recipeBody": "Diese Formate zusammen ergeben {{perfect}} Punkte in {{app}}.",
-    "unused_one": "1 Profil, das keine Datei nutzt",
-    "unused_other": "{{count}} Profile, die keine Datei nutzt",
-    "stopsNever": "Upgrade-Ziel bei perfekt, {{perfect}} Punkte",
-    "intro": "Wie nah die Dateien jedes Profils im Schnitt an eine perfekte Datei kommen. Wähle ein Profil, um zu sehen, was eine perfekte Datei hat.",
-    "percent": "{{percent}} %"
+    "stops": "Upgrade-Ziel bei {{percent}}",
+    "recipeTitle": "Die bestmögliche Datei in {{name}}",
+    "recipeBody": "Diese Formate zusammen ergeben {{perfect}} Punkte in {{app}}: Das sind auf dieser Seite 100 %.",
+    "unused_one": "1 Profil zeigen, das keine Datei nutzt",
+    "unused_other": "{{count}} Profile zeigen, die keine Datei nutzt",
+    "stopsNever": "Upgrade-Ziel bei {{percent}}, der bestmöglichen Datei",
+    "intro": "Wähle ein Profil, um zu sehen, was seine bestmögliche Datei hat.",
+    "recipeLanguages": "Jede Sprache steht für eine Tonspur in dieser Sprache; mehrere Sprachen meinen also eine Datei mit mehreren Tonspuren.",
+    "recipeList": "Formate und ihre Punkte",
+    "unusedHide": "Profile ohne Dateien ausblenden",
+    "average_one": "Die 1 Datei erreicht {{percent}} der bestmöglichen Datei, die ihr Profil zulässt.",
+    "average_other": "Im Schnitt erreichen die {{files}} Dateien {{percent}} der bestmöglichen Datei, die ihr Profil zulässt."
   },
   "files": {
     "title": "Dateien nach Zustand",
@@ -73,16 +77,16 @@
     "season": "Staffel {{season}}",
     "moreMissing": "+{{count}} weitere",
     "introBy": {
-      "perfect": "Dateien, die alles haben, was ihr Profil belohnt.",
+      "perfect": "Dateien, die alles haben, was ihr Profil belohnt: die bestmögliche Datei.",
       "target": "Dateien, die ihr Upgrade-Ziel erreicht haben, die niedrigsten zuerst. Was ihnen noch fehlt, ist freiwillig.",
       "upgrading": "Dateien unter ihrem Upgrade-Ziel, die schlechtesten zuerst, mit dem, was jeder fehlt.",
-      "penalised": "Dateien mit einem Abzug, die schlechtesten zuerst, mit dem, was sie Punkte kostet."
+      "penalised": "Dateien unter ihrem Upgrade-Ziel mit einem Abzug, die schlechtesten zuerst, mit dem, was sie Punkte kostet."
     }
   },
   "search": {
-    "count": "Dateien",
+    "count": "Wie viele Dateien",
     "nothing": "Keine Datei liegt unter ihrem Upgrade-Ziel, es gibt also nichts zu suchen.",
-    "started": "Suche gestartet: {{parts}}. Sonarr und Radarr laden ein besseres Release, sobald sie eins finden.",
+    "started": "Suche gestartet: {{parts}}. Sonarr und Radarr laden ein besseres Release herunter, sobald sie eins finden.",
     "part": "{{count}} in {{name}}",
     "confirmTitle_one": "1 Datei suchen?",
     "confirmTitle_other": "{{formatted}} Dateien suchen?",
@@ -90,45 +94,50 @@
     "confirmBody_other": "Sonarr und Radarr suchen ein besseres Release für die {{formatted}} am schlechtesten bewerteten Dateien unter ihrem Upgrade-Ziel. Jede Suche kostet API-Aufrufe bei deinen Indexern.",
     "button_one": "1 Datei suchen",
     "button_other": "{{formatted}} Dateien suchen",
-    "countHelp": "Die schlechtesten Dateien zuerst, bis zu {{max}}."
+    "countHelp": "Die schlechtesten Dateien zuerst, bis zu {{max}}.",
+    "confirmTitleAny": "Dateien suchen?",
+    "confirmBodyAny": "Sonarr und Radarr suchen ein besseres Release für die am schlechtesten bewerteten Dateien unter ihrem Upgrade-Ziel. Jede Suche kostet API-Aufrufe bei deinen Indexern.",
+    "buttonAny": "Suchen"
   },
   "titles": {
-    "title": "Am weitesten von perfekt entfernt",
+    "title": "Am weitesten von der bestmöglichen Datei entfernt",
     "sub": "{{profile}} · {{files}} Dateien",
     "subOne": "{{profile}} · 1 Datei",
     "open": "In {{app}} öffnen",
     "more": "{{count}} weitere zeigen",
     "less": "Weniger zeigen",
-    "none": "Jeder Titel ist perfekt.",
+    "none": "Jeder Titel hat die bestmögliche Datei.",
     "lacksMore_one": "1 weiteres",
     "lacksMore_other": "{{count}} weitere",
     "penalties": "Abzug: {{list}}",
     "score": "{{score}} von {{perfect}} Punkten",
-    "meter": "zu {{percent}} % perfekt",
+    "meter": "{{percent}} der bestmöglichen Datei",
     "targetMark": "Upgrade-Ziel",
     "missing": "Fehlt",
     "lacks_one": "Es fehlt {{list}}",
     "lacks_other": "Es fehlen {{list}}",
-    "meterTarget": "zu {{percent}} % perfekt, Upgrade-Ziel bei {{target}} %",
-    "targetNote": "Der Strich auf jedem Balken markiert das Upgrade-Ziel: Ab dort hören Sonarr und Radarr mit Upgrades auf.",
+    "meterTarget": "{{percent}} der bestmöglichen Datei, Upgrade-Ziel bei {{target}}",
+    "targetNote": "Jeder Balken reicht bis zur bestmöglichen Datei. Der kurze senkrechte Strich darauf markiert das Upgrade-Ziel: Ab dort hören Sonarr und Radarr mit Upgrades auf.",
     "penaltyPart_one": "{{name}} in 1 von {{files}} Dateien",
     "penaltyPart_other": "{{name}} in {{count}} von {{files}} Dateien",
-    "scoreNegative": "{{score}} Punkte, unter null"
+    "scoreNegative": "{{score}} Punkte, unter null",
+    "language": "Tonspur {{name}}"
   },
   "rescanning": "Wird geprüft…",
   "answer": {
-    "headline_one": "1 Datei liegt unter ihrem Upgrade-Ziel.",
-    "headline_other": "{{formatted}} Dateien liegen unter ihrem Upgrade-Ziel.",
+    "headline_one": "{{formatted}} von {{total}} Dateien liegt unter ihrem Upgrade-Ziel.",
+    "headline_other": "{{formatted}} von {{total}} Dateien liegen unter ihrem Upgrade-Ziel.",
     "none": "Jede Datei hat ihr Upgrade-Ziel erreicht.",
-    "average": "Über alle {{files}} Dateien liegt der Schnitt bei {{percent}} % des besten Releases, das das jeweilige Profil zulässt.",
-    "penalised_one": "1 davon wegen eines Abzugs, etwa für eine Release-Gruppe, die dein Profil meidet.",
-    "penalised_other": "{{formatted}} davon wegen eines Abzugs, etwa für eine Release-Gruppe, die dein Profil meidet.",
+    "penalised_one": "1 davon hat einen Abzug.",
+    "penalised_other": "{{formatted}} davon haben einen Abzug.",
     "search_one": "Die schlechteste Datei suchen",
-    "search_other": "Die schlechtesten {{formatted}} Dateien suchen"
+    "search_other": "Die schlechtesten {{formatted}} Dateien suchen",
+    "body": "Unter dem Upgrade-Ziel nehmen Sonarr und Radarr noch ein besseres Release. Ein Abzug ist ein Format, das dein Profil meidet, etwa eine Release-Gruppe.",
+    "headlineOnly": "Die 1 Datei liegt unter ihrem Upgrade-Ziel."
   },
   "lacks": {
-    "title": "Was den meisten Dateien fehlt",
-    "intro": "Formate, die deine Profile belohnen und die vielen Dateien fehlen, und Abzüge, die Punkte kosten.",
+    "title": "Was die meisten Punkte kostet",
+    "intro": "Abzüge, die Dateien tragen, dann Formate, die deine Profile belohnen und die vielen Dateien fehlen. Eine Datei kann in mehreren Zeilen zählen.",
     "penalty": "Abzug",
     "hasPenalty_one": "in 1 Datei vorhanden",
     "hasPenalty_other": "in {{formatted}} Dateien vorhanden",
@@ -142,7 +151,7 @@
     "rescan": "Die Prüfung konnte nicht starten.",
     "search": "Die Suche konnte nicht starten."
   },
-  "eyebrow_one": "1 Datei geprüft",
-  "eyebrow_other": "{{files}} Dateien geprüft",
+  "eyebrow_one": "1 Datei",
+  "eyebrow_other": "{{files}} Dateien",
   "rescanStarted": "Alle Dateien werden neu geprüft. Die Werte aktualisieren sich hier, sobald es fertig ist."
 }

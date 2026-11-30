@@ -6,17 +6,10 @@ import { formatBytes, formatRelative, formatSpeed } from '../../lib/format';
 import { tm } from '../../lib/i18n';
 import { Drawer } from '../Drawer';
 import { ServiceLogo } from '../ServiceLogo';
-import { Badge, ProgressBar, type Tone } from '../ui';
-import { edgeText } from './StackMapCanvas';
+import { ProgressBar } from '../ui';
+import { hubLabelKey, hubOf } from '../nav/model';
+import { TONE_VAR, edgeText } from './StackMapCanvas';
 import type { MapEdge, MapNode, MapTone, StackMap, StorageMember } from './types';
-
-const BADGE: Record<MapTone, Tone> = {
-  ok: 'ok',
-  warning: 'warning',
-  critical: 'critical',
-  unknown: 'neutral',
-  off: 'neutral',
-};
 
 /** Tabs that show more about a product. */
 const TAB_FOR: Record<
@@ -38,11 +31,32 @@ const TAB_FOR: Record<
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg bg-surface-2 px-3 py-2">
+    <div className="rounded-lg border border-border px-3 py-2">
       <p className="text-xs text-muted">{label}</p>
-      <p className="text-base font-semibold">{value}</p>
+      <p className="text-base font-semibold tabular-nums">{value}</p>
     </div>
   );
+}
+
+/** The state as everywhere else on the map: a dot and a word. */
+function StatusLine({ tone }: { tone: MapTone }) {
+  const { t } = useTranslation();
+  return (
+    <span className="inline-flex items-center gap-1.5 text-sm font-medium">
+      <svg width="10" height="10" aria-hidden className="shrink-0">
+        <circle cx="5" cy="5" r="4" fill={TONE_VAR[tone]} />
+      </svg>
+      {t(`ui.map.status.${tone}`)}
+    </span>
+  );
+}
+
+/** A page of Wardarr named with its place when its own name is not enough ("Indexers › Status"). */
+function tabName(t: (k: string) => string, tab: string) {
+  const hub = hubOf(tab);
+  const page = t(`ui.tabs.${tab}`);
+  const place = hub ? t(hubLabelKey(hub)) : null;
+  return place && place !== page ? `${place} › ${page}` : page;
 }
 
 export function DiskIcon({ size }: { size: number }) {
@@ -123,6 +137,8 @@ export function NodeDetails({
   return (
     <Drawer
       modal={false}
+      // Picking another service on the map or in the list keeps it open; a click elsewhere closes it.
+      keepOpenOn="[data-node], [data-node-peer]"
       // Tab out of the panel goes back to the service on the map.
       onTabOut={() => {
         if (node) document.querySelector<HTMLElement>(`[data-node="${CSS.escape(node.id)}"]`)?.focus();
@@ -182,7 +198,7 @@ function MatchNotes({ notes }: { notes: MatchNote[] }) {
   const { t } = useTranslation();
   if (!notes.length) return null;
   return (
-    <ul className="flex flex-col gap-0.5 text-xs text-muted">
+    <ul className="mt-2 flex flex-col gap-0.5 text-xs text-muted">
       {notes.map((n) => (
         <li key={n.match}>
           {n.all
@@ -200,11 +216,13 @@ function NodeBody({ map, node, onSelect }: { map: StackMap; node: MapNode; onSel
   const links = map.edges.filter((e) => (e.from === node.id || e.to === node.id) && !e.redundant);
   // How the connections were found, said once per way under the list, not per row.
   const peerName = (e: MapEdge) => byId.get(e.from === node.id ? e.to : e.from)?.name ?? '';
+  // A way that found every connection says nothing a reader needs; only the exceptions are named.
   const linkNotes = matchNotes(
     links.filter((e) => e.kind !== 'storage').map((e) => ({ match: e.match, name: peerName(e) })),
     links.length,
-  );
-  const status = t(`ui.map.status.${node.status}`);
+  ).filter((n) => !n.all);
+  const texts = links.map((e) => edgeText(t, e, { failing: node.adapter !== 'prowlarr' }));
+  const sharedText = links.length > 1 && texts.every((x) => x === texts[0]) ? texts[0] : null;
   const l = node.live;
   const stats: Array<[string, string]> = [];
   if (l.queue !== undefined) stats.push([t('ui.map.stat.queue'), String(l.queue)]);
@@ -241,7 +259,7 @@ function NodeBody({ map, node, onSelect }: { map: StackMap; node: MapNode; onSel
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={BADGE[node.status]}>{status}</Badge>
+        <StatusLine tone={node.status} />
         {/* Its open problems are on the Issues page, one tap away. */}
         {node.problem ? (
           <Link
@@ -325,7 +343,11 @@ function NodeBody({ map, node, onSelect }: { map: StackMap; node: MapNode; onSel
 
       {links.length && node.type !== 'storage' ? (
         <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-medium text-muted">{t('ui.map.connections')}</h3>
+          <h3 className="text-sm font-medium text-muted">
+            {t('ui.map.connections')}
+            {/* Every link of the same kind: said once here, not on each row. */}
+            {sharedText ? ` · ${sharedText}` : null}
+          </h3>
           <ul className="flex flex-col gap-2.5 text-sm">
             {links.map((e: MapEdge) => {
               const peer = byId.get(e.from === node.id ? e.to : e.from);
@@ -337,12 +359,15 @@ function NodeBody({ map, node, onSelect }: { map: StackMap; node: MapNode; onSel
                     </span>
                     <Peer node={peer} onSelect={onSelect} />
                   </span>
-                  <span className="pl-5 text-xs text-muted">
-                    {edgeText(t, e, { failing: node.adapter !== 'prowlarr' })}
-                    {e.labels.length && e.labels.some((x) => x !== peer?.name && x !== node.name)
-                      ? ` · ${t('ui.map.edge.as', { name: e.labels.join(', ') })}`
-                      : ''}
-                  </span>
+                  {(() => {
+                    const own = sharedText ? '' : edgeText(t, e, { failing: node.adapter !== 'prowlarr' });
+                    const named =
+                      e.labels.length && e.labels.some((x) => x !== peer?.name && x !== node.name)
+                        ? t('ui.map.edge.as', { name: e.labels.join(', ') })
+                        : '';
+                    const line = [own, named].filter(Boolean).join(' · ');
+                    return line ? <span className="pl-5 text-xs text-muted">{line}</span> : null;
+                  })()}
                 </li>
               );
             })}
@@ -364,7 +389,7 @@ function NodeBody({ map, node, onSelect }: { map: StackMap; node: MapNode; onSel
               }
               className="inline-flex min-h-9 items-center rounded-lg bg-surface-2 px-3 text-sm font-medium hover:bg-border pointer-coarse:min-h-11"
             >
-              {t(`ui.tabs.${tab}`)}
+              {tabName(t, tab)}
             </Link>
           ))}
           {node.webUrl ? (

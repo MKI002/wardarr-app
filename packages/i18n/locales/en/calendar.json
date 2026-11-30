@@ -1,13 +1,13 @@
 {
-  "title": "What's coming",
+  "title": "Calendar",
   "intro": "New episodes, movies and albums from all your services in one calendar.",
   "hero": {
     "today_one": "One of them is today.",
     "today_other": "{{count}} of them are today.",
     "todayNone": "Nothing today.",
     "quiet": "A quiet week: nothing new is expected.",
-    "missing_one": "1 release of the last week has no file yet.",
-    "missing_other": "{{count}} releases of the last week have no file yet.",
+    "missing_one": "1 release of the last week is missing.",
+    "missing_other": "{{count}} releases of the last week are missing.",
     "headline_one": "1 release in the next 7 days: {{list}}.",
     "headline_other": "{{count}} releases in the next 7 days: {{list}}.",
     "showMissing_one": "Show it",
@@ -31,10 +31,10 @@
   },
   "release": {
     "airing": "Airs",
-    "cinema": "in cinemas",
-    "digital": "digital release",
+    "cinema": "In cinemas",
+    "digital": "Digital",
     "physical": "Blu-ray & DVD",
-    "release": "Release"
+    "release": "Album out"
   },
   "premiere": {
     "series": "Series premiere",
@@ -57,23 +57,26 @@
   "filters": {
     "label": "Show",
     "hideDownloaded": "Hide downloaded",
-    "missingOnly": "Only missing"
+    "missingOnly": "Only missing",
+    "earlier": "Last 7 days"
   },
   "day": {
     "today": "Today",
     "tomorrow": "Tomorrow",
-    "yesterday": "Yesterday"
+    "yesterday": "Yesterday",
+    "count_one": "1 release",
+    "count_other": "{{count}} releases"
   },
   "entry": {
     "allDay": "All day",
     "downloaded": "Downloaded",
     "missing": "Missing",
     "from": "From {{instances}}",
-    "minutes": "{{count}} min"
+    "minutes": "{{count}} min",
+    "downloading": "Downloading",
+    "queued": "In queue"
   },
   "agenda": {
-    "earlier": "Show the last 7 days",
-    "hideEarlier": "Hide the last 7 days",
     "later": "Show 4 more weeks"
   },
   "month": {
@@ -81,18 +84,20 @@
     "next": "Next weeks",
     "today": "Today",
     "more": "+{{count}} more",
-    "nothing": "Nothing on this day."
+    "nothingOn": "Nothing on {{day}}"
   },
   "empty": {
     "title": "Nothing on the calendar",
     "body": "Episodes, movies and albums that Sonarr, Radarr or Lidarr expect show up here.",
     "noSources": "Connect Sonarr, Radarr or Lidarr to see what's coming.",
-    "filtered": "Nothing matches the filter."
+    "filtered": "Nothing matches the filter.",
+    "reset": "Show everything",
+    "showEarlier": "Show the last 7 days"
   },
   "sourceError": "{{name}} could not be reached, so its releases are missing.",
   "feed": {
     "title": "Subscribe in a calendar app",
-    "intro": "Subscribe in Google Calendar, Apple Calendar, Outlook or Thunderbird. Calendar apps fetch it about once an hour.",
+    "intro": "Add Wardarr's calendar to Google, Apple, Outlook or Thunderbird; they refresh it about once an hour.",
     "create": "Create a link",
     "rotate": "New link",
     "revoke": "Revoke",
@@ -102,8 +107,8 @@
     "label": "Your calendar link",
     "warning": "Anyone with this link sees the calendar without logging in. Share it only with people who may see it. It is shown only now; make a new link if you lose it.",
     "rotateHint": "A new link replaces the old one, which stops working at once.",
-    "active": "Link created {{created}}, last fetched {{used}}. The link itself was shown once; make a new one if you need it again.",
-    "activeNever": "Link created {{created}}, not fetched yet. The link itself was shown once; make a new one if you need it again.",
+    "active": "Link created {{created}}, last fetched {{used}}. For safety the link is shown only once; make a new one if you need it again.",
+    "activeNever": "Link created {{created}}, not fetched yet. For safety the link is shown only once; make a new one if you need it again.",
     "none": "No link yet.",
     "revoked": "The link was revoked. Calendar apps no longer get updates from it.",
     "household": "Links of other people",
@@ -126,11 +131,19 @@
     "copiedLive": "Link copied to the clipboard."
   },
   "ical": {
-    "downloaded": "Already downloaded.",
-    "notDownloaded": "Not downloaded yet.",
-    "from": "From {{instances}}"
+    "downloaded": "Downloaded.",
+    "from": "From {{instances}}",
+    "missing": "Missing.",
+    "notOut": "Not out yet.",
+    "downloading": "Downloading.",
+    "queued": "In queue."
   },
   "err": {
     "load": "Could not load the calendar."
+  },
+  "releaseShort": {
+    "cinema": "cinema",
+    "digital": "digital",
+    "physical": "disc"
   }
 }

@@ -1,15 +1,17 @@
 // The priority watchdog: once a day it turns indexer scores into priorities
 // in Prowlarr (lower numbers are searched first) and, where Prowlarr does not
-// pass them on, in the apps. One card says what it does and runs it, one
-// table shows what the next run changes, and one list says where each app's
-// priorities are set.
+// pass them on, in the apps. One card says what it does and runs it; below it
+// three views: what the next run changes and where each app's priorities are
+// set (said once, there), the history, and the settings with the save bar.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '../Dialog';
+import { SaveBar, showInvalid, useSettle } from '../SaveBar';
+import { LeaveGuard } from '../settings/LeaveGuard';
 import { useToast } from '../Toast';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
-import { errorText, loadError } from '../../lib/errors';
+import { loadError } from '../../lib/errors';
 import { formatRelative } from '../../lib/format';
 import {
   PRIORITY_MAX,
@@ -27,16 +29,16 @@ import {
   Badge,
   Button,
   Card,
-  Choice,
-  Disclosure,
   InlineError,
   NumberField,
+  RadioCards,
   Skeleton,
   StableLabel,
+  Tabs,
   Toggle,
+  tabId,
 } from '../ui';
 import { findingsByIndexer, isFew, isOff, scoreClass } from './data';
-import { CellLegend, SourceMatrix } from './SourceMatrix';
 
 const KEY = ['indexerInsights', 'priorities'] as const;
 const URL = '/api/indexer-insights/priorities';
@@ -94,7 +96,7 @@ export function usePriorities() {
     onMutate: () => toast(null),
     onSuccess: (fresh, patch) => {
       client.setQueryData(KEY, fresh);
-      // A switch or the mode control shows its new state itself; the range fields do not.
+      // The mode control shows its new state itself; the settings form does not.
       if ('best' in patch) toast({ text: t('insights.priorities.saved') });
     },
     // The controls go back to what holds; the failure stays next to the control that failed.
@@ -118,14 +120,20 @@ export function usePriorities() {
   return { view, save, run, reverts };
 }
 
+export type PrioritiesView = 'plan' | 'history' | 'settings';
+
 export function Priorities({
   state,
   report,
   onOpen,
+  view: tab,
+  onView,
 }: {
   state: ReturnType<typeof usePriorities>;
   report: InsightsReport | undefined;
   onOpen: (key: string) => void;
+  view: PrioritiesView;
+  onView: (v: PrioritiesView) => void;
 }) {
   const { t } = useTranslation();
   const { view, save } = state;
@@ -144,43 +152,46 @@ export function Priorities({
         <p className="text-sm text-muted">{t('insights.priorities.unavailable')}</p>
       </Card>
     );
-  const saving = save.isPending;
   const onSave = (patch: Partial<WatchdogConfig>, done?: () => void) =>
     save.mutate(patch, { onSettled: () => done?.() });
-  const failedOf = (key: keyof WatchdogConfig) =>
-    save.isError && !!save.variables && key in save.variables ? errorText(t, save.error).message : null;
+  const failedOf = (key: keyof WatchdogConfig) => save.isError && !!save.variables && key in save.variables;
   return (
     <div className="flex flex-col gap-6">
-      <ModeCard view={v} state={state} onSave={onSave} failed={failedOf('enabled') ?? failedOf('mode')} />
-      <section className="flex flex-col gap-3">
-        <SectionRule>
-          {v.config.enabled ? t('insights.priorities.plan') : t('insights.priorities.planOff')}
-        </SectionRule>
-        <Plan view={v} report={report} onOpen={onOpen} />
-      </section>
-      <section className="flex flex-col gap-3">
-        <SectionRule>{t('insights.priorities.apps.title')}</SectionRule>
-        <InApps view={v} report={report} saving={saving} failed={failedOf('includeApps')} onSave={onSave} />
-      </section>
-      {/* The details, folded away in one group. */}
-      <div className="flex flex-col divide-y divide-border overflow-hidden rounded-lg border border-border [&>details]:rounded-none [&>details]:border-0">
-        {report && report.apps.some((a) => a.mode !== 'unknown') ? (
-          <Disclosure title={t('insights.matrix.open')}>
-            <div className="flex flex-col gap-4">
-              <CellLegend
-                orphans={report.insights.some((i) => i.kind === 'orphan')}
-                down={report.trackers.some((r) => r.present && r.failing)}
-              />
-              <SourceMatrix report={report} onSelect={onOpen} />
-            </div>
-          </Disclosure>
+      <ModeCard view={v} state={state} onSave={onSave} failed={failedOf('enabled') || failedOf('mode')} />
+      {/* Views inside the page: the pill track, not the place's tab row. */}
+      <Tabs
+        variant="pills"
+        label={t('insights.priorities.views')}
+        panel="priorities-view"
+        value={tab}
+        onChange={onView}
+        options={[
+          ['plan', v.config.enabled ? t('insights.priorities.plan') : t('insights.priorities.planOff')],
+          ['history', t('insights.priorities.log.title')],
+          ['settings', t('insights.priorities.settings')],
+        ]}
+      />
+      <div
+        role="tabpanel"
+        id="priorities-view"
+        aria-labelledby={tabId('priorities-view', tab)}
+        className="flex flex-col gap-6"
+      >
+        {tab === 'plan' ? (
+          <>
+            <Plan view={v} report={report} onOpen={onOpen} />
+            <section className="flex flex-col gap-3">
+              <SectionRule>{t('insights.priorities.apps.title')}</SectionRule>
+              <InApps view={v} report={report} />
+            </section>
+          </>
         ) : null}
-        <Disclosure title={t('insights.priorities.log.title')}>
-          <ChangeLog log={v.log} />
-        </Disclosure>
-        <Disclosure title={t('insights.priorities.tuning.title')}>
-          <Tuning config={v.config} saving={saving} failed={failedOf('best')} onSave={onSave} />
-        </Disclosure>
+        {tab === 'history' ? (
+          <Card>
+            <ChangeLog log={v.log} />
+          </Card>
+        ) : null}
+        {tab === 'settings' ? <Settings view={v} state={state} report={report} /> : null}
       </div>
     </div>
   );
@@ -226,14 +237,19 @@ function ModeCard({
   view: WatchdogView;
   state: ReturnType<typeof usePriorities>;
   onSave: (p: Partial<WatchdogConfig>, done?: () => void) => void;
-  /** Why the last change of the mode failed; it stays until the next try. */
-  failed: string | null;
+  /** Whether the last change of the mode failed; it stays until the next try. */
+  failed: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const { run, reverts } = state;
   const saving = state.save.isPending;
   const mode: Mode = v.config.enabled ? v.config.mode : 'off';
+  // The card moves at once to the pick being saved; the saved mode, or a failed save, takes over again.
+  // It belongs to the saved mode and the reverts it was made under, so either changing drops it.
+  const stamp = `${mode}:${reverts}`;
+  const [pick, setPick] = useState<{ mode: Mode; stamp: string } | null>(null);
+  const picked = pick?.stamp === stamp ? pick.mode : null;
   // Writing priorities changes Prowlarr and the apps, so it asks first.
   const [arming, setArming] = useState(false);
   const [confirmRun, setConfirmRun] = useState(false);
@@ -265,9 +281,8 @@ function ModeCard({
     const id = requestAnimationFrame(() => {
       const a = document.activeElement;
       if (a && a !== document.body && a !== document.getElementById('main')) return;
-      // A run that wrote everything leaves nothing to run: the sentence that says so takes the focus.
-      const button = runButton.current;
-      (button && !button.disabled ? button : headRef.current)?.focus();
+      // The button stays focusable when nothing is left to run, so the focus stays on it.
+      (runButton.current ?? headRef.current)?.focus();
     });
     return () => cancelAnimationFrame(id);
   }, [runs, run.status]);
@@ -301,23 +316,25 @@ function ModeCard({
         busy={run.isPending}
         onConfirm={() => run.mutate(undefined, { onSettled: () => setConfirmRun(false) })}
       />
+      {/* The same control as Stuck downloads: one card per mode, with what it does. */}
       <div ref={box} className="contents">
-        <Choice
+        <RadioCards
           key={reverts}
           manual
           label={t('insights.priorities.mode.label')}
-          value={mode}
-          options={[
-            ['off', t('insights.priorities.mode.off')],
-            ['preview', t('insights.priorities.mode.preview')],
-            ['apply', t('insights.priorities.mode.apply')],
-          ]}
+          value={picked ?? mode}
+          options={(['off', 'preview', 'apply'] as const).map((id) => ({
+            id,
+            title: t(`insights.priorities.mode.${id}`),
+            body: t(`insights.priorities.modeShort.${id}`),
+          }))}
           onChange={(next) => {
             // Setting priorities asks first; the control moves once confirmed.
             if (next === 'apply') {
               setArming(true);
               return false;
             }
+            setPick({ mode: next, stamp });
             onSave(next === 'off' ? { enabled: false } : { enabled: true, mode: next });
           }}
         />
@@ -346,11 +363,16 @@ function ModeCard({
         </div>
         <Button
           ref={runButton}
-          className="shrink-0 self-start"
+          className="shrink-0 self-start aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           busy={run.isPending}
-          // Nothing to write: setting priorities now would do nothing.
-          disabled={applies && changes === 0}
-          onClick={() => (applies ? setConfirmRun(true) : run.mutate())}
+          // Nothing to write: setting priorities now would do nothing. It stays
+          // focusable, so a run that wrote everything keeps the focus here.
+          aria-disabled={(applies && changes === 0) || undefined}
+          onClick={() => {
+            if (applies && changes === 0) return;
+            if (applies) setConfirmRun(true);
+            else run.mutate();
+          }}
         >
           <StableLabel
             shown={
@@ -367,9 +389,16 @@ function ModeCard({
         </Button>
       </div>
       {failed ? (
-        <p role="alert" className="text-sm text-critical">
-          {t('insights.priorities.saveFailed')} {failed}
-        </p>
+        <InlineError
+          {...loadError(t, 'insights.priorities.saveFailed', state.save.error)}
+          // Trying "Set priorities" again asks the same question first.
+          onRetry={() => {
+            const patch = state.save.variables;
+            if (!patch) return;
+            if (patch.mode === 'apply') setArming(true);
+            else onSave(patch);
+          }}
+        />
       ) : null}
       {/* A failed run stays on screen until the next one works. */}
       {run.isError ? (
@@ -442,24 +471,13 @@ function Plan({
         <p className="text-sm text-muted">{t('insights.priorities.noScores')}</p>
       </Card>
     );
-  const appOf = new Map(v.apps.map((a) => [a.instanceId, a]));
   // One group per place a priority is written: Prowlarr, then each app, with why it is set there.
-  const groups: Array<{ id: string; name: string; why: string | null; rows: PriorityItem[] }> = [];
+  const groups: Array<{ id: string; name: string; rows: PriorityItem[] }> = [];
   for (const item of items) {
     const id = `${item.target}:${item.instanceId}`;
     const g = groups.at(-1);
     if (g?.id === id) g.rows.push(item);
-    else {
-      const app = item.target === 'app' ? appOf.get(item.instanceId) : undefined;
-      groups.push({
-        id,
-        name: item.instanceName,
-        why: app
-          ? t(`insights.priorities.why.${app.syncLevel === 'fullSync' ? 'own' : (app.syncLevel ?? 'none')}`)
-          : null,
-        rows: [item],
-      });
-    }
+    else groups.push({ id, name: item.instanceName || 'Prowlarr', rows: [item] });
   }
   const several = groups.length > 1;
   const anyFew = items.some((i) => few.has(i.key));
@@ -476,8 +494,10 @@ function Plan({
                 <th scope="col" className="py-2.5 pr-2 pl-5 text-left font-medium">
                   {t('insights.table.indexer')}
                 </th>
-                <th scope="col" className="px-2 py-2.5 text-right font-medium">
+                {/* The header keeps the marker's slot too, so it ends right above its numbers. */}
+                <th scope="col" className="px-2 py-2.5 text-right font-medium whitespace-nowrap">
                   {t('insights.table.score')}
+                  <span aria-hidden className="inline-block w-2" />
                 </th>
                 <th scope="col" className="py-2.5 pr-5 pl-2 text-right font-medium">
                   {t('insights.priorities.priority')}
@@ -489,8 +509,8 @@ function Plan({
                 {several ? (
                   <tr className="bg-surface-2/40">
                     <th scope="colgroup" colSpan={3} className="py-2 pr-5 pl-5 text-left font-normal">
+                      {/* Why a priority is set here is said once, under "Where priorities are set". */}
                       <span className="text-sm font-semibold">{g.name}</span>
-                      {g.why ? <span className="ml-2 text-xs text-muted">{g.why}</span> : null}
                     </th>
                   </tr>
                 ) : null}
@@ -511,17 +531,13 @@ function Plan({
         </div>
       </Card>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+        {/* The same "show more" button as every other list. */}
         {changing.length > 0 && staying > 0 ? (
-          <button
-            type="button"
-            onClick={() => setAll(!all)}
-            aria-expanded={all}
-            className="-ml-2 rounded-lg px-2 py-1.5 text-sm font-medium text-accent hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
-          >
+          <Button variant="ghost" className="-ml-3.5" onClick={() => setAll(!all)} aria-expanded={all}>
             {all
               ? t('insights.priorities.hideStaying')
               : t('insights.priorities.showStaying', { count: staying })}
-          </button>
+          </Button>
         ) : null}
         {anyFew ? <span>* {t('insights.compare.fewNote')}</span> : null}
       </div>
@@ -574,7 +590,7 @@ function PlanRow({
           <button
             type="button"
             onClick={onOpen}
-            className="rounded text-left font-medium underline decoration-border underline-offset-4 hover:text-accent hover:decoration-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
+            className="rounded text-left font-medium hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
           >
             {item.indexerName}
           </button>
@@ -622,24 +638,8 @@ const NEW_VALUE = 'font-semibold text-accent';
 const linkClass =
   'inline-flex min-h-9 shrink-0 items-center rounded-lg px-2 text-sm font-medium text-accent hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11';
 
-function InApps({
-  view: v,
-  report,
-  saving,
-  failed,
-  onSave,
-}: {
-  view: WatchdogView;
-  report: InsightsReport | undefined;
-  saving: boolean;
-  failed: string | null;
-  onSave: (patch: Partial<WatchdogConfig>, done?: () => void) => void;
-}) {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language;
-  // Switched on while Wardarr sets priorities, the next run writes into the apps: it asks first.
-  const [asking, setAsking] = useState(false);
-  const writes = v.config.enabled && v.config.mode === 'apply';
+function InApps({ view: v, report }: { view: WatchdogView; report: InsightsReport | undefined }) {
+  const { t } = useTranslation();
   const urls = new Map((report?.apps ?? []).map((a) => [a.instanceId, a.url]));
   const sources = new Map((report?.apps ?? []).map((a) => [a.instanceId, a.counts]));
   const count = (id: string, own: boolean) =>
@@ -662,7 +662,6 @@ function InApps({
         : t(`insights.priorities.app.${level}`, { app: a.instanceName, count: own, synced, own });
     return { app: a, text, inApp };
   });
-  const inApps = rows.filter((r) => r.inApp).map((r) => r.app.instanceName);
   // Apps Prowlarr syncs to that Wardarr does not know, and indexers from a Prowlarr it does not know.
   const strangers = (report?.insights ?? []).filter(
     (i) => i.kind === 'unmatchedApp' || i.kind === 'unknownProwlarr',
@@ -718,40 +717,6 @@ function InApps({
           </li>
         ))}
       </ul>
-      {inApps.length ? (
-        // The switch starts at the sentences' edge, past the marks' column.
-        <div className="flex flex-col gap-2 border-t border-border pt-3 pb-2 sm:pl-10">
-          <ConfirmDialog
-            open={asking}
-            onOpenChange={(open) => !saving && setAsking(open)}
-            title={t('insights.priorities.includeTitle')}
-            body={t('insights.priorities.includeBody', { list: list(inApps, lang) })}
-            confirmLabel={t('insights.priorities.includeConfirm')}
-            busy={saving}
-            onConfirm={() => onSave({ includeApps: true }, () => setAsking(false))}
-          />
-          <Toggle
-            wide
-            label={t('insights.priorities.includeApps')}
-            help={t(
-              v.config.includeApps
-                ? 'insights.priorities.includeAppsOn'
-                : 'insights.priorities.includeAppsOff',
-              { list: list(inApps, lang) },
-            )}
-            checked={v.config.includeApps}
-            // Not disabled while it saves, so the focus stays on the switch; a second flip waits.
-            onChange={(includeApps) =>
-              saving ? undefined : includeApps && writes ? setAsking(true) : onSave({ includeApps })
-            }
-          />
-          {failed ? (
-            <p role="alert" className="text-xs text-critical">
-              {t('insights.priorities.saveFailed')} {failed}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
     </Card>
   );
 }
@@ -830,125 +795,186 @@ function ChangeLog({ log }: { log: WatchdogLogEntry[] }) {
   );
 }
 
-// ----------------------------------------------------------------- tuning
+// --------------------------------------------------------------- settings
 
-function Tuning({
-  config,
-  saving,
-  failed,
-  onSave,
+/** The apps a run would also write into, when "Also set them in apps" is on. */
+function appsWritten(v: WatchdogView, report: InsightsReport | undefined): string[] {
+  const sources = new Map((report?.apps ?? []).map((a) => [a.instanceId, a.counts]));
+  return v.apps
+    .filter((a) => {
+      const own =
+        sources.get(a.instanceId)?.direct ??
+        v.items.filter(
+          (i) => i.target === 'app' && i.instanceId === a.instanceId && i.reason !== 'prowlarrSyncs',
+        ).length;
+      const synced =
+        sources.get(a.instanceId)?.synced ??
+        v.items.filter(
+          (i) => i.target === 'app' && i.instanceId === a.instanceId && i.reason === 'prowlarrSyncs',
+        ).length;
+      return own > 0 || (a.syncLevel !== 'fullSync' && synced > 0);
+    })
+    .map((a) => a.instanceName);
+}
+
+type Form = Pick<WatchdogConfig, 'best' | 'worst' | 'step' | 'includeApps'>;
+
+/** The settings of the watchdog: one form, saved with the page's save bar. */
+function Settings({
+  view: v,
+  state,
+  report,
 }: {
-  config: WatchdogConfig;
-  saving: boolean;
-  /** Why the last save of these fields failed; it stays until the next try. */
-  failed: string | null;
-  onSave: (patch: Partial<WatchdogConfig>) => void;
+  view: WatchdogView;
+  state: ReturnType<typeof usePriorities>;
+  report?: InsightsReport;
 }) {
-  const { t } = useTranslation();
-  const [draft, setDraft] = useState({ best: config.best, worst: config.worst, step: config.step });
-  // New saved values (this save, or one from elsewhere) become the fields,
-  // without redrawing the form, so the focus stays where it was.
-  const saved = `${config.best}:${config.worst}:${config.step}`;
-  const [seen, setSeen] = useState(saved);
-  if (seen !== saved) {
-    setSeen(saved);
-    setDraft({ best: config.best, worst: config.worst, step: config.step });
-  }
-  // A failed save stays until the fields change or it is tried again.
-  const [edited, setEdited] = useState(false);
-  const change = (patch: Partial<typeof draft>) => {
-    setEdited(true);
-    setDraft({ ...draft, ...patch });
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const toast = useToast();
+  const config = v.config;
+  const saved: Form = {
+    best: config.best,
+    worst: config.worst,
+    step: config.step,
+    includeApps: config.includeApps,
   };
+  // Unsaved edits live here; leaving the view with them asks first.
+  const [draft, setDraft] = useState<Partial<Form>>({});
+  const form: Form = { ...saved, ...draft };
+  const change = (patch: Partial<Form>) => setDraft({ ...draft, ...patch });
+  const dirty = (Object.keys(form) as Array<keyof Form>).some((k) => form[k] !== saved[k]);
+  const scope = useRef<HTMLFormElement>(null);
+  const settle = useSettle(scope);
   const inRange = (n: number, lo: number, hi: number) => Number.isInteger(n) && n >= lo && n <= hi;
-  const order = draft.best < draft.worst;
+  const order = form.best < form.worst;
   const bad = {
-    best: !inRange(draft.best, PRIORITY_MIN, PRIORITY_MAX) || !order,
-    worst: !inRange(draft.worst, PRIORITY_MIN, PRIORITY_MAX) || !order,
-    step: !inRange(draft.step, 1, 10),
+    best: !inRange(form.best, PRIORITY_MIN, PRIORITY_MAX) || !order,
+    worst: !inRange(form.worst, PRIORITY_MIN, PRIORITY_MAX) || !order,
+    step: !inRange(form.step, 1, 10),
   };
   const valid = !bad.best && !bad.worst && !bad.step;
-  const dirty = draft.best !== config.best || draft.worst !== config.worst || draft.step !== config.step;
-  // One sentence per problem, naming the field.
-  const range = (key: 'best' | 'worst' | 'step', lo: number, hi: number) =>
-    t('insights.priorities.tuning.errors.range', {
-      field: t(`insights.priorities.tuning.${key}`),
-      min: lo,
-      max: hi,
+  // Switched on while Wardarr sets priorities, the next run writes into the apps: it asks first.
+  const [asking, setAsking] = useState(false);
+  const writes = config.enabled && config.mode === 'apply';
+  const inApps = appsWritten(v, report);
+  const { save } = state;
+  const ours = save.isError && !!save.variables && 'best' in save.variables;
+  const send = () =>
+    save.mutate(form, {
+      onSuccess: () => {
+        setDraft({});
+        settle();
+      },
+      onSettled: () => setAsking(false),
     });
-  const problems = [
-    !inRange(draft.best, PRIORITY_MIN, PRIORITY_MAX) ? range('best', PRIORITY_MIN, PRIORITY_MAX) : null,
-    !inRange(draft.worst, PRIORITY_MIN, PRIORITY_MAX) ? range('worst', PRIORITY_MIN, PRIORITY_MAX) : null,
-    !inRange(draft.step, 1, 10) ? range('step', 1, 10) : null,
-    inRange(draft.best, PRIORITY_MIN, PRIORITY_MAX) &&
-    inRange(draft.worst, PRIORITY_MIN, PRIORITY_MAX) &&
-    !order
-      ? t('insights.priorities.tuning.errors.order')
-      : null,
-  ].filter(Boolean);
   const submit = () => {
-    if (!dirty || !valid || saving) return;
-    setEdited(false);
-    onSave(draft);
+    if (!dirty || save.isPending) return;
+    if (!valid) {
+      showInvalid(scope.current);
+      return;
+    }
+    if (form.includeApps && !config.includeApps && writes && inApps.length) setAsking(true);
+    else send();
   };
   return (
-    // Enter in a field saves, like any form.
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit();
-      }}
-    >
-      <p className="text-sm text-muted">
-        {t('insights.priorities.tuning.body', { best: config.best, worst: config.worst, step: config.step })}
-      </p>
-      <div className="grid max-w-xl grid-cols-3 gap-3">
-        <NumberField
-          label={t('insights.priorities.tuning.best')}
-          value={draft.best}
-          min={PRIORITY_MIN}
-          max={PRIORITY_MAX}
-          invalid={bad.best}
-          onChange={(best) => change({ best })}
-        />
-        <NumberField
-          label={t('insights.priorities.tuning.worst')}
-          value={draft.worst}
-          min={PRIORITY_MIN}
-          max={PRIORITY_MAX}
-          invalid={bad.worst}
-          onChange={(worst) => change({ worst })}
-        />
-        <NumberField
-          label={t('insights.priorities.tuning.step')}
-          value={draft.step}
-          min={1}
-          max={10}
-          invalid={bad.step}
-          onChange={(step) => change({ step })}
-        />
-      </div>
-      {problems.length ? (
-        <ul role="alert" className="flex flex-col gap-0.5 text-xs text-critical">
-          {problems.map((p) => (
-            <li key={p}>{p}</li>
-          ))}
-        </ul>
-      ) : null}
-      {failed && !edited ? (
-        <p role="alert" className="text-xs text-critical">
-          {t('insights.priorities.saveFailed')} {failed}
-        </p>
-      ) : null}
-      <div>
-        <Button type="submit" variant="primary" disabled={!dirty || !valid} busy={saving}>
-          <StableLabel
-            shown={saving ? t('ui.common.saving') : t('insights.priorities.tuning.save')}
-            labels={[t('ui.common.saving'), t('insights.priorities.tuning.save')]}
-          />
-        </Button>
-      </div>
-    </form>
+    <>
+      <Card>
+        <form
+          ref={scope}
+          noValidate
+          className="flex flex-col gap-6"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          {inApps.length ? (
+            <Toggle
+              label={t('insights.priorities.includeApps')}
+              help={t(
+                form.includeApps ? 'insights.priorities.includeAppsOn' : 'insights.priorities.includeAppsOff',
+                { list: list(inApps, lang) },
+              )}
+              checked={form.includeApps}
+              onChange={(includeApps) => change({ includeApps })}
+            />
+          ) : null}
+          <fieldset className={`flex flex-col gap-3 ${inApps.length ? 'border-t border-border pt-5' : ''}`}>
+            <legend className="sr-only">{t('insights.priorities.tuning.title')}</legend>
+            <h2 aria-hidden className="text-sm font-semibold">
+              {t('insights.priorities.tuning.title')}
+            </h2>
+            <p className="max-w-prose text-sm text-muted">
+              {t('insights.priorities.tuning.body', { best: form.best, worst: form.worst, step: form.step })}
+            </p>
+            <div className="flex flex-wrap items-start gap-4">
+              <NumberField
+                label={t('insights.priorities.tuning.best')}
+                value={form.best}
+                min={PRIORITY_MIN}
+                max={PRIORITY_MAX}
+                invalid={bad.best}
+                onChange={(best) => change({ best })}
+              />
+              <NumberField
+                label={t('insights.priorities.tuning.worst')}
+                value={form.worst}
+                min={PRIORITY_MIN}
+                max={PRIORITY_MAX}
+                invalid={bad.worst}
+                onChange={(worst) => change({ worst })}
+              />
+              <NumberField
+                label={t('insights.priorities.tuning.step')}
+                value={form.step}
+                min={1}
+                max={10}
+                invalid={bad.step}
+                onChange={(step) => change({ step })}
+              />
+            </div>
+            {/* Only the rule a single field cannot show: the order of the two ends. */}
+            {inRange(form.best, PRIORITY_MIN, PRIORITY_MAX) &&
+            inRange(form.worst, PRIORITY_MIN, PRIORITY_MAX) &&
+            !order ? (
+              <p className="text-xs text-critical">{t('insights.priorities.tuning.errors.order')}</p>
+            ) : null}
+          </fieldset>
+          {/* Enter in a field saves, like the bar's Save. */}
+          <button type="submit" className="sr-only" aria-hidden tabIndex={-1} />
+        </form>
+      </Card>
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={(open) => !save.isPending && setAsking(open)}
+        title={t('insights.priorities.includeTitle')}
+        body={t('insights.priorities.includeBody', { list: list(inApps, lang) })}
+        confirmLabel={t('insights.priorities.includeConfirm')}
+        busy={save.isPending}
+        onConfirm={send}
+      />
+      <SaveBar
+        open={dirty}
+        label={t('insights.priorities.unsaved')}
+        blocked={valid ? undefined : t('insights.priorities.tuning.invalid')}
+        busy={save.isPending}
+        scope={scope}
+        onSave={submit}
+        onDiscard={() => {
+          setDraft({});
+          save.reset();
+          toast(null);
+          settle();
+        }}
+        // Save is the retry: a failed save shows its reason, and no second button.
+        error={ours ? loadError(t, 'insights.priorities.saveFailed', save.error) : undefined}
+      />
+      <LeaveGuard
+        when={dirty}
+        scope={scope}
+        stays={(next) => next.pathname === '/indexer-priorities' && next.search.tab === 'settings'}
+      />
+    </>
   );
 }

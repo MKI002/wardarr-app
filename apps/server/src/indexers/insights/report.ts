@@ -756,7 +756,7 @@ export function buildInsights(report: InsightsReport, ctx: Pick<BuildContext, 'p
       out.push({
         kind: 'blocked',
         tone: percent >= 10 ? 'critical' : 'warning',
-        params: { name: t.name, count: m.caught, percent },
+        params: { name: t.name, count: m.caught, total: m.arrGrabs, percent },
         url: null,
         trackerKey: t.key,
       });

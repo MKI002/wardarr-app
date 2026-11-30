@@ -2,11 +2,13 @@
 // with a preview and a backup, and a guard per instance that watches for
 // changes in the guide and in the instance.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionMenu } from '../components/ActionMenu';
+import { inAppOrder } from '../components/appOrder';
 import { PageHeader } from '../components/dash';
+import { LeaveGuard } from '../components/settings/LeaveGuard';
 import { SaveBar, showInvalid, useSettle } from '../components/SaveBar';
 import { useToast } from '../components/Toast';
 import { ConfirmDialog } from '../components/Dialog';
@@ -80,7 +82,8 @@ function instanceBadge(i: TrashInstance): { tone: Tone; key: string; count?: num
   if (local) return { tone: 'warning', key: 'driftLocal', count: local };
   if (guide) return { tone: 'warning', key: 'driftGuide', count: guide };
   if (!s.checkedAt) return { tone: 'neutral', key: 'unchecked' };
-  return { tone: 'ok', key: 'inSync' };
+  // Matching the template is the normal state: said in plain words, not in green.
+  return { tone: 'neutral', key: 'inSync' };
 }
 
 /** Whether an instance waits for the person: a difference, a first sync, a pause or an error. */
@@ -129,13 +132,24 @@ function GuideHeader({ data }: { data: TrashOverview }) {
   const g = data.guide;
   const withTemplate = data.instances.filter((i) => i.templateId).length;
   const flagged = data.instances.filter(needsLook);
-  const names = new Intl.ListFormat(i18n.language).format(flagged.map((i) => i.name));
+  const list = new Intl.ListFormat(i18n.language);
+  const names = list.format(flagged.map((i) => i.name));
+  const loose = data.instances.filter((i) => !i.templateId).map((i) => i.name);
+  // Where the guides come from, said once and truthfully: a folder on the server or GitHub.
+  const source =
+    g.source === 'directory'
+      ? t('trash.guide.fromFolder', { hours: data.settings.refreshHours })
+      : t('trash.guide.fromGithub', {
+          repo: data.settings.repo,
+          branch: data.settings.branch,
+          hours: data.settings.refreshHours,
+        });
   const meta = [
+    source,
     g.date ? t('trash.guide.published', { when: formatRelative(g.date, i18n.language) }) : null,
     t('trash.guide.checked', {
       when: g.checkedAt ? formatRelative(g.checkedAt, i18n.language) : t('ui.common.never'),
     }),
-    g.skipped.length ? t('trash.guide.skipped', { count: g.skipped.length }) : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -143,8 +157,11 @@ function GuideHeader({ data }: { data: TrashOverview }) {
     <Card className="flex flex-col gap-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="flex items-center gap-2 text-base font-medium text-balance">
-            <StatusDot tone={withTemplate === 0 ? 'neutral' : flagged.length ? 'warning' : 'ok'} label="" />
+          {/* The dot sits on the first line, however many lines the sentence takes. */}
+          <p className="flex items-start gap-2 text-base font-medium text-balance">
+            <span className="flex h-[1lh] items-center">
+              <StatusDot tone={withTemplate > 0 && flagged.length ? 'warning' : 'neutral'} label="" />
+            </span>
             {/* Says why, not only who: each instance that waits gets its reason. */}
             <span>
               {withTemplate === 0
@@ -154,27 +171,42 @@ function GuideHeader({ data }: { data: TrashOverview }) {
                   : flagged.length
                     ? flagged.map((i) => whyText(t, i)).join(' ')
                     : t('trash.hero.allGood')}
+              {withTemplate > 0 && loose.length
+                ? ` ${t('trash.hero.noTemplate', { count: loose.length, names: list.format(loose) })}`
+                : null}
             </span>
           </p>
-          <p
-            className="text-xs text-muted"
-            title={
-              g.version ? [shortVersion(g.version), ...g.skipped.map((x) => x.path)].join('\n') : undefined
-            }
-          >
+          <p className="text-xs text-muted" title={g.version ? shortVersion(g.version) : undefined}>
             {g.version ? meta : t('trash.guide.none')}
+            {' · '}
+            <a
+              className="text-accent underline-offset-4 hover:underline"
+              href="https://trash-guides.info/"
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              {t('trash.guide.site')}
+            </a>
           </p>
+          {g.skipped.length ? (
+            // Which files, so the reader can tell whether it matters.
+            <div className="text-xs text-muted">
+              <p>{t('trash.guide.skipped', { count: g.skipped.length })}</p>
+              <ul className="mt-0.5 flex flex-col">
+                {g.skipped.slice(0, 3).map((x) => (
+                  <li key={x.path} className="truncate font-mono" title={x.reason}>
+                    {x.path}
+                  </li>
+                ))}
+                {g.skipped.length > 3 ? (
+                  <li>{t('trash.guide.skippedMore', { count: g.skipped.length - 3 })}</li>
+                ) : null}
+              </ul>
+            </div>
+          ) : null}
           {g.error ? <p className="text-xs text-warning">{t('trash.errors.guideFetchFailed')}</p> : null}
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-3">
-          <a
-            className="inline-flex items-center text-sm text-accent underline-offset-4 hover:underline pointer-coarse:min-h-11"
-            href="https://trash-guides.info/"
-            target="_blank"
-            rel="noreferrer noopener"
-          >
-            trash-guides.info
-          </a>
           <Button busy={refresh.isPending} onClick={() => refresh.mutate()}>
             <StableLabel
               shown={refresh.isPending ? t('trash.guide.refreshing') : t('trash.guide.refresh')}
@@ -282,6 +314,9 @@ function InstanceCard({
   });
   const own = templates.filter((x) => x.product === instance.product);
   const badge = instanceBadge(instance);
+  const stateText = badge
+    ? t(`trash.badge.${badge.key}`, { count: badge.count ?? 0, instance: instance.name })
+    : '';
   const s = instance.state;
   // Every failure shows, each naming its action, until that action works.
   const failures = [
@@ -309,7 +344,6 @@ function InstanceCard({
       ? { key: 'resume', ...loadError(t, 'trash.err.resume', resume.error), retry: () => resume.mutate() }
       : null,
   ].filter((x) => x !== null);
-  const waits = needsLook(instance) && !!instance.templateId;
 
   return (
     <Card as="li" className={`flex min-w-0 flex-col gap-4 ${focused ? 'ring-2 ring-accent' : ''}`}>
@@ -317,38 +351,44 @@ function InstanceCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <h3 className="truncate font-semibold">{instance.name}</h3>
+          {/* The state on the meta line: a quiet state in words, one that waits as a badge. */}
           <p className="text-xs text-muted">
             {[
               instance.version ? `v${instance.version.replace(/^v/i, '')}` : null,
               instance.lastSyncAt
                 ? t('trash.instances.lastSync', { when: formatRelative(instance.lastSyncAt, i18n.language) })
                 : null,
+              badge && badge.tone === 'neutral' ? stateText : null,
+              !instance.templateId ? t('trash.badge.notManaged') : null,
             ]
               .filter(Boolean)
               .join(' · ')}
           </p>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
-          {badge ? (
-            <Badge tone={badge.tone}>
-              {t(`trash.badge.${badge.key}`, { count: badge.count ?? 0, instance: instance.name })}
-            </Badge>
-          ) : null}
-          {/* Rarely needed once a template is set: in the menu, not beside Sync. */}
-          {instance.templateId ? (
-            <ActionMenu
-              label={t('trash.instances.more', { name: instance.name })}
-              actions={[
-                {
-                  label: t('trash.instances.suggest', { name: instance.name }),
-                  disabled: suggest.isPending,
-                  onSelect: () => suggest.mutate(),
-                },
-              ]}
-            />
-          ) : null}
-        </div>
+        {/* Rarely needed once a template is set: in the menu, not beside Sync. */}
+        {instance.templateId ? (
+          <ActionMenu
+            label={t('trash.instances.more', { name: instance.name })}
+            actions={[
+              {
+                label: t('trash.instances.check'),
+                disabled: check.isPending,
+                onSelect: () => check.mutate(),
+              },
+              {
+                label: t('trash.instances.suggest', { name: instance.name }),
+                disabled: suggest.isPending,
+                onSelect: () => suggest.mutate(),
+              },
+            ]}
+          />
+        ) : null}
       </div>
+      {badge && badge.tone !== 'neutral' ? (
+        <p>
+          <Badge tone={badge.tone}>{stateText}</Badge>
+        </p>
+      ) : null}
       {s.pause ? (
         <div className="flex flex-wrap items-center gap-3 rounded-lg bg-warning-bg px-3 py-2 text-sm text-warning">
           <span className="flex-1">
@@ -365,6 +405,7 @@ function InstanceCard({
         {/* Changes only when a template is chosen from the list, never on a stray arrow key. */}
         <MenuSelect
           ref={select}
+          startOnChecked
           label={t('trash.instances.template')}
           value={instance.templateId ?? ''}
           onChange={(v) => (v || null) !== instance.templateId && assign.mutate({ templateId: v || null })}
@@ -391,26 +432,13 @@ function InstanceCard({
           />
         ) : null}
       </div>
-      {/* Two lines kept for every mode, so neighbouring cards stay level. */}
-      {instance.templateId ? (
-        <p className="min-h-[2lh] text-xs text-pretty text-muted">
-          {t(`trash.guardHelp.${instance.guardMode}`)}
-        </p>
-      ) : null}
       {failures.map((f) => (
         <InlineError key={f.key} message={f.message} next={f.next} onRetry={f.retry} />
       ))}
       <div className="mt-auto flex flex-wrap gap-2">
+        {/* One action per card, the same emphasis on every card; comparing again is in the menu. */}
         {instance.templateId ? (
-          <>
-            {/* Filled only where something waits, so one card at a time asks for it. */}
-            <Button variant={waits ? 'primary' : 'secondary'} onClick={() => setPreview(true)}>
-              {t('trash.instances.preview')}
-            </Button>
-            <Button variant="ghost" busy={check.isPending} onClick={() => check.mutate()}>
-              {t('trash.instances.check')}
-            </Button>
-          </>
+          <Button onClick={() => setPreview(true)}>{t('trash.instances.preview')}</Button>
         ) : null}
         {!instance.templateId ? (
           <Button busy={suggest.isPending} onClick={() => suggest.mutate()}>
@@ -457,7 +485,7 @@ function InstancesTab({
       </Card>
     );
   }
-  const products: TrashProduct[] = ['radarr', 'sonarr'];
+  const managed = data.instances.some((i) => i.templateId);
   return (
     <div className="flex flex-col gap-6">
       {data.templates.length === 0 ? (
@@ -473,19 +501,44 @@ function InstancesTab({
           </Button>
         </Card>
       ) : null}
-      {/* One list, Radarr first: every card names its instance, a heading per app would repeat it. */}
+      {/* What each choice of "When something changes" does, said once for every card. */}
+      {managed ? (
+        <section aria-labelledby="trash-modes" className="flex flex-col gap-2">
+          <h2 id="trash-modes" className="text-sm font-medium">
+            {t('trash.instances.guard')}
+          </h2>
+          <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+            {GUARD_MODES.map((m) => (
+              <div key={m} className="flex gap-2">
+                <dt className="shrink-0 font-medium">{t(`trash.guard.${m}`)}:</dt>
+                <dd className="text-muted">
+                  {m === 'notify' ? (
+                    <>
+                      {t('trash.guardHelp.notify')}{' '}
+                      <Link to="/issues" className="text-accent underline-offset-4 hover:underline">
+                        {t('trash.guardHelp.notifyLink')}
+                      </Link>
+                    </>
+                  ) : (
+                    t(`trash.guardHelp.${m}`)
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ) : null}
+      {/* One list in the app order: every card names its connection, a heading per app would repeat it. */}
       <ul className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        {products
-          .flatMap((p) => data.instances.filter((i) => i.product === p))
-          .map((i) => (
-            <InstanceCard
-              key={i.id}
-              instance={i}
-              focused={i.id === focus}
-              templates={data.templates}
-              onEditTemplate={onEditTemplate}
-            />
-          ))}
+        {inAppOrder(data.instances, (i) => i.product).map((i) => (
+          <InstanceCard
+            key={i.id}
+            instance={i}
+            focused={i.id === focus}
+            templates={data.templates}
+            onEditTemplate={onEditTemplate}
+          />
+        ))}
       </ul>
       {/* Shown once the guide has changed since Wardarr first read it. */}
       {data.changelog.length === 0 ? null : (
@@ -512,11 +565,7 @@ function InstancesTab({
                       <ul className="flex flex-col gap-0.5 text-sm">
                         {changes.map((c) => (
                           <li key={`${c.kind}:${c.id}`} className="flex flex-wrap items-center gap-2">
-                            <Badge
-                              tone={
-                                c.change === 'added' ? 'ok' : c.change === 'removed' ? 'critical' : 'info'
-                              }
-                            >
+                            <Badge tone={c.change === 'removed' ? 'critical' : 'neutral'}>
                               {t(`trash.changelog.${c.change}`)}
                             </Badge>
                             <span>{c.name}</span>
@@ -542,51 +591,58 @@ function InstancesTab({
 function TemplatesTab({ data, onEdit }: { data: TrashOverview; onEdit: (i: EditorInput) => void }) {
   const { t, i18n } = useTranslation();
   const users = (id: string) => data.instances.filter((i) => i.templateId === id).map((i) => i.name);
+  const create = () =>
+    onEdit({ name: '', product: data.instances[0]?.product ?? 'radarr', config: emptyConfig() });
+  if (data.templates.length === 0)
+    return (
+      <Card>
+        <EmptyState
+          title={t('trash.templates.none')}
+          body={t('trash.templates.noneBody')}
+          action={
+            <Button variant="primary" onClick={create}>
+              {t('trash.templates.new')}
+            </Button>
+          }
+        />
+      </Card>
+    );
   return (
+    // The view's one action sits in the view, so the row of views never moves.
     <div className="flex flex-col gap-4">
-      {data.templates.length === 0 ? (
-        <Card>
-          <EmptyState
-            title={t('trash.templates.none')}
-            body={t('trash.templates.noneBody')}
-            action={
-              <Button
-                variant="primary"
-                onClick={() =>
-                  onEdit({ name: '', product: data.instances[0]?.product ?? 'radarr', config: emptyConfig() })
-                }
-              >
-                {t('trash.templates.new')}
-              </Button>
-            }
-          />
-        </Card>
-      ) : (
-        <ul className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <div className="flex justify-end">
+        <Button variant="primary" onClick={create}>
+          {t('trash.templates.new')}
+        </Button>
+      </div>
+      {/* One row per template, like the other lists of settings. */}
+      <Card className="flex flex-col">
+        <ul className="flex flex-col divide-y divide-border">
           {data.templates.map((tpl) => (
-            <Card as="li" key={tpl.id} className="flex flex-col gap-2">
-              <div className="min-w-0">
-                <h3 className="font-semibold">{tpl.name}</h3>
+            <li
+              key={tpl.id}
+              className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+            >
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <h3 className="truncate font-medium">{tpl.name}</h3>
                 <p className="text-xs text-muted">
-                  {t(`trash.product.${tpl.product}`)} ·{' '}
-                  {t('trash.templates.updated', { when: formatRelative(tpl.updatedAt, i18n.language) })}
+                  {[
+                    t(`trash.product.${tpl.product}`),
+                    t('trash.templates.summary', { count: tpl.config.profiles.length }),
+                    Object.keys(tpl.config.naming).length ? t('trash.templates.withNaming') : null,
+                    users(tpl.id).length
+                      ? t('trash.templates.usedBy', {
+                          names: new Intl.ListFormat(i18n.language).format(users(tpl.id)),
+                        })
+                      : t('trash.templates.unused'),
+                    t('trash.templates.updated', { when: formatRelative(tpl.updatedAt, i18n.language) }),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </p>
               </div>
-              <p className="text-sm text-muted">
-                {[
-                  t('trash.templates.summary', { count: tpl.config.profiles.length }),
-                  Object.keys(tpl.config.naming).length ? t('trash.templates.withNaming') : null,
-                  users(tpl.id).length
-                    ? t('trash.templates.usedBy', {
-                        names: new Intl.ListFormat(i18n.language).format(users(tpl.id)),
-                      })
-                    : t('trash.templates.unused'),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
               <Button
-                className="self-start"
+                className="shrink-0"
                 aria-label={t('trash.templates.editName', { name: tpl.name })}
                 onClick={() =>
                   onEdit({ id: tpl.id, name: tpl.name, product: tpl.product, config: tpl.config })
@@ -594,10 +650,10 @@ function TemplatesTab({ data, onEdit }: { data: TrashOverview; onEdit: (i: Edito
               >
                 {t('ui.common.edit')}
               </Button>
-            </Card>
+            </li>
           ))}
         </ul>
-      )}
+      </Card>
     </div>
   );
 }
@@ -687,7 +743,7 @@ function HistoryTab({ data }: { data: TrashOverview }) {
                 {e.error ? <span className="text-xs text-critical">{e.error}</span> : null}
               </div>
               {e.kind === 'sync' && e.hasBackup && !e.rolledBackAt ? (
-                <Button variant="ghost" className="-mr-3.5 shrink-0" onClick={() => setRollback(e)}>
+                <Button className="shrink-0" onClick={() => setRollback(e)}>
                   {t('trash.history.undo')}
                 </Button>
               ) : null}
@@ -737,6 +793,8 @@ function ReleaseTestTab({ data }: { data: TrashOverview }) {
   const { t } = useTranslation();
   const [instance, setInstance] = useState(data.instances[0]?.id ?? '');
   const [title, setTitle] = useState('');
+  const [tried, setTried] = useState(false);
+  const short = title.trim().length < 3;
   const test = useMutation({
     mutationFn: () =>
       api<ReleaseResult>(`/api/trash/instances/${enc(instance)}/release-test`, {
@@ -761,14 +819,17 @@ function ReleaseTestTab({ data }: { data: TrashOverview }) {
             className="flex items-start gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              if (instance && title.trim().length >= 3) test.mutate();
+              // Too short: the field says so, instead of nothing happening.
+              setTried(true);
+              if (instance && !short) test.mutate();
             }}
           >
             <TextField
               className="flex-1"
               label={t('trash.test.release')}
-              placeholder="Example.Film.2021.1080p.BluRay.x264-GROUP"
+              placeholder="Film.2021.1080p.BluRay.x264-GROUP"
               help={t('trash.test.releaseHelp')}
+              error={tried && short ? t('trash.test.tooShort') : undefined}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
             />
@@ -777,7 +838,7 @@ function ReleaseTestTab({ data }: { data: TrashOverview }) {
               variant="primary"
               className="mt-[1.625rem] min-h-10"
               busy={test.isPending}
-              disabled={!instance || title.trim().length < 3}
+              disabled={!instance}
             >
               {t('trash.test.run')}
             </Button>
@@ -809,7 +870,7 @@ function ReleaseTestTab({ data }: { data: TrashOverview }) {
               {(r.parsed.customFormats ?? []).map((f) => f.name).join(', ') || t('trash.test.noFormats')}
             </span>
           </Card>
-          <ul className="grid gap-4 lg:grid-cols-2">
+          <ul className="flex flex-col gap-4">
             {r.profiles.map((p) => (
               <Card as="li" key={p.id} className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-3">
@@ -824,17 +885,18 @@ function ReleaseTestTab({ data }: { data: TrashOverview }) {
                   <span className="text-lg font-semibold tabular-nums">{p.total}</span>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Badge tone={p.accepted ? 'ok' : 'critical'}>
+                  {/* Accepted is the normal answer: neutral; only a rejection is red. */}
+                  <Badge tone={p.accepted ? 'neutral' : 'critical'}>
                     {p.accepted ? t('trash.test.accepted') : t('trash.test.rejected')}
                   </Badge>
-                  {p.meetsCutoff ? <Badge tone="ok">{t('trash.test.cutoff')}</Badge> : null}
+                  {p.meetsCutoff ? <Badge tone="neutral">{t('trash.test.cutoff')}</Badge> : null}
                 </div>
                 <ul className="text-sm">
                   {p.formats.map((f) => (
                     <li key={f.id} className="flex justify-between gap-3 border-t border-border py-1">
                       <span>{f.name}</span>
                       <span
-                        className={`tabular-nums ${f.score < 0 ? 'text-critical' : f.score > 0 ? 'text-ok' : 'text-muted'}`}
+                        className={`tabular-nums ${f.score < 0 ? 'text-critical' : f.score > 0 ? 'text-text' : 'text-muted'}`}
                       >
                         {f.score}
                       </span>
@@ -850,20 +912,12 @@ function ReleaseTestTab({ data }: { data: TrashOverview }) {
   );
 }
 
-/** Unsaved settings, kept when the person switches tabs and comes back. */
-let keptSettings: TrashSettings | null = null;
-
 function SettingsTab({ data }: { data: TrashOverview }) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const toast = useToast();
-  const [s, setState] = useState<TrashSettings>(() => keptSettings ?? data.settings);
-  const setS = (next: TrashSettings | ((x: TrashSettings) => TrashSettings)) =>
-    setState((x) => {
-      const value = typeof next === 'function' ? next(x) : next;
-      keptSettings = JSON.stringify(value) === JSON.stringify(data.settings) ? null : value;
-      return value;
-    });
+  // Unsaved changes are never kept silently: leaving the view asks first (see LeaveGuard).
+  const [s, setS] = useState<TrashSettings>(data.settings);
   const scope = useRef<HTMLFormElement>(null);
   const settle = useSettle(scope);
   const dirty = JSON.stringify(s) !== JSON.stringify(data.settings);
@@ -877,7 +931,6 @@ function SettingsTab({ data }: { data: TrashOverview }) {
     mutationFn: () => api<{ settings: TrashSettings }>('/api/trash/settings', { method: 'PUT', body: s }),
     onMutate: () => toast(null),
     onSuccess: async () => {
-      keptSettings = null;
       await client.invalidateQueries({ queryKey: ['trash'] });
       toast({ text: t('trash.settings.savedToast') });
       settle();
@@ -897,9 +950,8 @@ function SettingsTab({ data }: { data: TrashOverview }) {
       }}
     >
       <Card className="flex flex-col gap-5">
-        {local ? (
-          <p className="text-sm text-muted">{t('trash.settings.local')}</p>
-        ) : (
+        {/* Where the guides come from is said once, in the status above; here only what can be set. */}
+        {local ? null : (
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
               label={t('trash.settings.repo')}
@@ -946,6 +998,7 @@ function SettingsTab({ data }: { data: TrashOverview }) {
           <NumberField
             label={t('trash.settings.backups')}
             help={t('trash.settings.backupsHelp')}
+            unit={t('trash.settings.backupsUnit')}
             min={1}
             max={100}
             invalid={bad(s.backupsPerInstance, 100)}
@@ -971,11 +1024,12 @@ function SettingsTab({ data }: { data: TrashOverview }) {
           save.reset();
           settle();
         }}
-        error={
-          save.isError
-            ? { ...loadError(t, 'trash.err.save', save.error), onRetry: () => save.mutate() }
-            : undefined
-        }
+        error={save.isError ? loadError(t, 'trash.err.save', save.error) : undefined}
+      />
+      <LeaveGuard
+        when={dirty}
+        scope={scope}
+        stays={(next) => next.pathname === '/trash' && next.search.tab === 'settings'}
       />
     </form>
   );
@@ -1000,7 +1054,7 @@ export function TrashPage() {
     opener.current = document.activeElement as HTMLElement | null;
     setEditing(input);
     setOpened((n) => n + 1);
-    void navigate({ search: { ...search, editing: '1' } });
+    void navigate({ search: { ...search, editing: true } });
   };
   const closeEditor = () => {
     if (search.editing) router.history.back();
@@ -1046,39 +1100,20 @@ export function TrashPage() {
         ) : (
           <>
             <GuideHeader data={data.data} />
-            <div className="flex items-end gap-3">
-              <div className="min-w-0 flex-1">
-                <Tabs
-                  label={t('ui.tabs.trash')}
-                  value={tab}
-                  onChange={setTab}
-                  panel="trash-view"
-                  options={[
-                    ['instances', t('trash.tabs.instances'), data.data.instances.length],
-                    ['templates', t('trash.tabs.templates'), data.data.templates.length],
-                    ['history', t('trash.tabs.history')],
-                    ['test', t('trash.tabs.test')],
-                    ['settings', t('trash.tabs.settings')],
-                  ]}
-                />
-              </div>
-              {/* The view's one action sits on the row of views. */}
-              {tab === 'templates' && data.data.templates.length > 0 ? (
-                <Button
-                  variant="primary"
-                  className="mb-1 shrink-0"
-                  onClick={() =>
-                    openEditor({
-                      name: '',
-                      product: data.data.instances[0]?.product ?? 'radarr',
-                      config: emptyConfig(),
-                    })
-                  }
-                >
-                  {t('trash.templates.new')}
-                </Button>
-              ) : null}
-            </div>
+            <Tabs
+              variant="pills"
+              label={t('trash.views')}
+              value={tab}
+              onChange={setTab}
+              panel="trash-view"
+              options={[
+                ['instances', t('trash.tabs.instances'), data.data.instances.length],
+                ['templates', t('trash.tabs.templates'), data.data.templates.length],
+                ['history', t('trash.tabs.history')],
+                ['test', t('trash.tabs.test')],
+                ['settings', t('trash.tabs.settings')],
+              ]}
+            />
             <div id="trash-view" role="tabpanel" aria-labelledby={tabId('trash-view', tab)}>
               {tab === 'instances' ? (
                 <InstancesTab data={data.data} focus={search.instance} onEditTemplate={openEditor} />

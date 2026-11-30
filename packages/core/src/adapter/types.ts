@@ -423,9 +423,15 @@ export interface ArrIndexerInfo {
   tags: number[];
 }
 
-/** A title on a Discover list (Seerr). Music is never included. */
-export type MediaAvailability = 'unknown' | 'requested' | 'processing' | 'partial' | 'available';
+/**
+ * Where a title stands for one quality. `declined` and `failed` come from its
+ * latest request when nothing of it is in the library, so Discover says the
+ * same as Requests; a new request is still possible then.
+ */
+export type MediaAvailability =
+  'unknown' | 'requested' | 'processing' | 'partial' | 'available' | 'declined' | 'failed';
 
+/** A title on a Discover list (Seerr). Music is never included. */
 export interface DiscoverItem {
   /** TMDB id. */
   tmdbId: number;

@@ -13,7 +13,11 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 15_000,
       refetchInterval: 60_000,
-      retry: (count, err) => !(err instanceof ApiError && err.status < 500) && count < 2,
+      // One quick second try for a server or network error, so a failed page says so
+      // within about a second instead of after several attempts of skeleton.
+      // One retry for a server error or no answer; an answer that says no (4xx) is final.
+      retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 1,
+      retryDelay: 700,
     },
   },
 });

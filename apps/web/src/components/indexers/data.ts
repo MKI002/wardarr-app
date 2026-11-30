@@ -243,9 +243,9 @@ export function byScore(a: TrackerRow, b: TrackerRow): number {
 }
 
 /** The text colour for a score: green from 80, amber below 60, plain between. */
+/** A score is plain text; only a weak one gets the warning colour. A good score is not a status. */
 export function scoreClass(score: number | null): string {
   if (score === null) return 'text-muted';
-  if (score >= 80) return 'text-ok';
   if (score < 60) return 'text-warning';
   return 'text-text';
 }

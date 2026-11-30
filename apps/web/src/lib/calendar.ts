@@ -22,6 +22,8 @@ export interface CalendarItem {
   network: string | null;
   overview: string | null;
   instances: Array<{ id: string; name: string; adapter: string }>;
+  /** In an app's download queue: on its way, not missing. */
+  queue?: 'downloading' | 'queued';
 }
 
 export interface CalendarSource {
@@ -77,7 +79,8 @@ export function itemTime(item: Pick<CalendarItem, 'date' | 'allDay'>): number {
 
 /** Released, but without a file. Cinema releases cannot be downloaded yet. */
 export function isMissing(item: CalendarItem, now: number): boolean {
-  if (item.hasFile || item.release === 'cinema') return false;
+  // A release in the download queue is on its way: the calendar says "Downloading" or "In queue".
+  if (item.hasFile || item.queue || item.release === 'cinema') return false;
   const end = item.allDay
     ? itemTime(item) + 86_400_000
     : itemTime(item) + (item.runtimeMinutes ?? 30) * 60_000;

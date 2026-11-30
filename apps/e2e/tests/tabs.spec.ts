@@ -137,27 +137,27 @@ test('the indexer pages show sources, numbers, what needs a look and priorities'
   await table.getByRole('button', { name: 'ExampleIndexer', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'ExampleIndexer' });
   await expect(panel.getByRole('heading', { name: 'Score', exact: true })).toBeVisible();
+  // Where an indexer comes from, per app, lives in its details: Radarr gets it from Prowlarr.
+  await expect(panel.getByRole('listitem').filter({ hasText: 'From Prowlarr' }).first()).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
+  // The one added by hand in Radarr 4K says so in its details.
+  await table.getByRole('button', { name: 'Example Extra', exact: true }).click();
+  const extra = page.getByRole('dialog', { name: 'Example Extra' });
+  await expect(extra.getByRole('listitem').filter({ hasText: 'Radarr 4K' })).toContainText(
+    'Added in the app',
+  );
+  await page.keyboard.press('Escape');
+  await expect(extra).toHaveCount(0);
 
   // The priority watchdog starts off and plans priorities from the scores.
   await pages.getByRole('link', { name: 'Priorities', exact: true }).click();
 
-  // Where the indexers come from: a mixed setup is explained per app, and the
-  // matrix shows Radarr taking its indexer from Prowlarr while Radarr 4K also has
-  // one added in the app.
+  // Where the indexers come from: a mixed setup is explained per app, once.
   await expect(main.getByText(/Gets 1 from Prowlarr and has 1 added in the app/)).toBeVisible();
-  await main.getByText('Every indexer per app').click();
-  const matrix = page.getByRole('table', { name: 'Which app gets which indexer, and how' });
-  await expect(matrix.getByRole('columnheader', { name: /^Radarr 4K/ })).toContainText(
-    'Prowlarr and the app',
-  );
-  await expect(matrix.getByRole('img', { name: 'ExampleIndexer in Radarr: From Prowlarr' })).toBeVisible();
-  await expect(
-    matrix.getByRole('img', { name: 'Example Extra in Radarr 4K: Added in the app' }),
-  ).toBeVisible();
 
-  const off = page.getByRole('radio', { name: 'Off', exact: true });
+  // The mode is a radio card with what it does; its name starts with the title.
+  const off = page.getByRole('radio', { name: /^Off\b/ });
   await expect(off).toBeChecked();
   await expect(
     main.getByRole('row', { name: /^ExampleIndexer, score \d+: priority 25 becomes 10( \(.*\))?$/ }).first(),

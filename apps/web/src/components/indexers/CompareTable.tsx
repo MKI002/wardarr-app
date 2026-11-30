@@ -7,7 +7,8 @@ import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SCORE_WEIGHTS } from '@wardarr/core';
 import { useTranslation } from 'react-i18next';
 import { ms, number, percent, type InsightsReport, type TrackerRow } from '../../lib/insights';
-import { Card, Disclosure, StatusDot } from '../ui';
+import { toneColor } from '../charts';
+import { Card, Disclosure, MenuSelect } from '../ui';
 import {
   STATE_TONE,
   byScore,
@@ -25,7 +26,7 @@ import {
   type ScorePart,
 } from './data';
 
-type Col =
+export type Col =
   | 'score'
   | 'searches'
   | 'grabs'
@@ -151,8 +152,8 @@ function useFit(enabled: boolean, deps: unknown) {
   return [ref, enabled ? fit : METRICS.length] as const;
 }
 
-/** "Answered 22 %, answer time 13 % …": what the score weighs, in one line. */
-function weightLine(t: (k: string, o?: Record<string, unknown>) => string, lang: string) {
+/** What the score weighs per part, as a formatted share: "22%" in English, "22 %" in German. */
+function weightsOf(lang: string): Partial<Record<Col, string>> {
   const weights: Array<[string, number]> = [
     ['success', SCORE_WEIGHTS.successRate],
     ['speed', SCORE_WEIGHTS.response],
@@ -165,14 +166,49 @@ function weightLine(t: (k: string, o?: Record<string, unknown>) => string, lang:
   const shares = sharePercents(
     weights.map(([key, w]) => ({ key, part: 1, share: w / total, cost: 0 }) as unknown as ScorePart),
   );
-  const fmt = new Intl.NumberFormat(lang, { style: 'percent' });
-  return weights.map(([key], i) => `${t(`insights.part.${key}`)} ${fmt.format(shares[i]! / 100)}`).join(', ');
+  const col: Record<string, Col> = {
+    success: 'success',
+    speed: 'response',
+    uptime: 'uptime',
+    yield: 'yield',
+    imports: 'imports',
+    clean: 'clean',
+  };
+  return Object.fromEntries(weights.map(([key], i) => [col[key], percent(shares[i]! / 100, lang)]));
 }
 
-export function CompareTable({ report, onOpen }: { report: InsightsReport; onOpen: (key: string) => void }) {
+/** The order of the table, kept in the address: the column, and whether the weakest come first. */
+export interface CompareSort {
+  col: Col;
+  best: boolean;
+}
+
+export const COMPARE_COLS = new Set<string>([
+  'score',
+  'searches',
+  'grabs',
+  'imported',
+  'yield',
+  'success',
+  'response',
+  'uptime',
+  'imports',
+  'clean',
+]);
+
+export function CompareTable({
+  report,
+  onOpen,
+  sort: chosenSort,
+  onSort: setSort,
+}: {
+  report: InsightsReport;
+  onOpen: (key: string) => void;
+  sort: CompareSort;
+  onSort: (s: CompareSort) => void;
+}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const [chosenSort, setSort] = useState<{ col: Col; best: boolean }>({ col: 'score', best: true });
   // A phone has room for the name, the score and one measure, chosen here.
   const [phoneCol, setPhoneCol] = useState<Col>('imported');
   const phone = usePhone();
@@ -284,6 +320,7 @@ export function CompareTable({ report, onOpen }: { report: InsightsReport; onOpe
     );
   };
   const anyFew = rows.some(fewOf);
+  const weights = weightsOf(lang);
   // Sorted by score, the scores on little data and the rows without one follow
   // the full ones under a line that says so.
   const firstFew =
@@ -296,21 +333,14 @@ export function CompareTable({ report, onOpen }: { report: InsightsReport; onOpe
   return (
     <div className="flex flex-col gap-3">
       {phone ? (
-        <label className="flex items-center gap-2 text-sm sm:max-w-sm">
-          <span className="text-muted">{t('insights.compare.phoneColumn')}</span>
-          <select
-            value={phoneCol}
-            // Only the column changes; the ranking stays the one Status uses.
-            onChange={(e) => setPhoneCol(e.target.value as Col)}
-            className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-bg px-3 text-sm outline-none focus:border-accent"
-          >
-            {METRICS.map((c) => (
-              <option key={c} value={c}>
-                {label(c)}
-              </option>
-            ))}
-          </select>
-        </label>
+        // The app's own select; only the column changes, the ranking stays the one Status uses.
+        <MenuSelect
+          className="sm:max-w-sm"
+          label={t('insights.compare.phoneColumn')}
+          value={phoneCol}
+          onChange={(v) => setPhoneCol(v as Col)}
+          options={METRICS.map((c) => ({ value: c, label: label(c) }))}
+        />
       ) : null}
       <Card className="overflow-hidden !p-0">
         <div ref={scroller} className="overflow-x-auto">
@@ -342,7 +372,11 @@ export function CompareTable({ report, onOpen }: { report: InsightsReport; onOpe
                 </tr>
               )}
               <tr className="border-b border-border">
-                <th scope="col" className={`${NAME_CELL} py-1.5 pr-2 pl-9 text-left font-medium`}>
+                {/* Every header sits on the bottom line, above its column. */}
+                <th
+                  scope="col"
+                  className={`${NAME_CELL} py-1.5 pr-2 pl-9 text-left align-bottom font-medium`}
+                >
                   {t('insights.table.indexer')}
                 </th>
                 {header('score', '')}
@@ -384,6 +418,8 @@ export function CompareTable({ report, onOpen }: { report: InsightsReport; onOpe
                           {r.name}
                         </span>
                       </button>
+                      {/* The state is its own element after the name, so "Lantern, needs a look" is read, not "Needs a lookLantern". */}
+                      <RowState state={stateOf(r, findings.get(r.key))} />
                     </th>
                     {cell(r, 'score', 'font-semibold')}
                     {shown.map((c) => cell(r, c, edge(c)))}
@@ -394,22 +430,36 @@ export function CompareTable({ report, onOpen }: { report: InsightsReport; onOpe
           </table>
         </div>
       </Card>
-      <p className="-mt-1 text-xs text-muted">
-        {hidden.length
-          ? `${t('insights.compare.hidden', { count: hidden.length, list: hidden.map(label).join(', ') })} `
-          : ''}
-        {t('insights.compare.weights', { list: weightLine(t, lang) })}
-        {anyFew ? ` * ${t('insights.compare.fewNote')}` : ''}
-      </p>
-      {/* The column hints, readable on touch too: what each measure counts. */}
+      {/* One line for the marker and the columns left out; the weights live in the column notes below. */}
+      {hidden.length || anyFew ? (
+        <p className="-mt-1 text-xs text-muted">
+          {hidden.length
+            ? `${t('insights.compare.hidden', { count: hidden.length, list: hidden.map(label).join(', ') })} `
+            : ''}
+          {anyFew ? (
+            <>
+              <span aria-hidden>* </span>
+              {t('insights.compare.fewNote')}
+            </>
+          ) : null}
+        </p>
+      ) : null}
+      {/* The column hints, readable on touch too: what each measure counts, and what the score weighs. */}
       <Disclosure title={t('insights.compare.legend')}>
         <dl className="flex flex-col gap-1.5 text-xs">
           {(['score', ...METRICS] as Col[]).map((c) => (
             <div key={c} className="flex gap-3">
               <dt className="w-28 shrink-0 font-medium text-text">{label(c)}</dt>
-              <dd className="text-muted">{t(`insights.columnHint.${c}`)}</dd>
+              <dd className="text-muted">
+                {t(`insights.columnHint.${c}`)}
+                {c === 'yield' ? ` ${t('insights.compare.yieldFull')}` : null}
+                {weights[c] ? (
+                  <span className="text-text"> · {t('insights.compare.weight', { share: weights[c] })}</span>
+                ) : null}
+              </dd>
             </div>
           ))}
+
           <div className="flex gap-3">
             <dt className="w-28 shrink-0 font-medium text-text">–</dt>
             <dd className="text-muted">{t('insights.compare.dash')}</dd>
@@ -423,15 +473,24 @@ export function CompareTable({ report, onOpen }: { report: InsightsReport; onOpe
 /** The name takes what the measures leave; long names are cut, never the numbers. */
 const NAME_CELL = 'w-full max-w-0 md:min-w-36';
 
+/** The dot is only a picture; the state is said by RowState. */
 function RowDot({ state }: { state: ReturnType<typeof stateOf> }) {
-  const { t } = useTranslation();
   if (state === 'ok' || state === 'off') return <span className="size-2.5 shrink-0" aria-hidden />;
   return (
-    <span className="flex shrink-0">
-      <StatusDot
-        tone={STATE_TONE[state]}
-        label={state === 'down' ? t('insights.table.failing') : t('insights.overview.needsALook')}
-      />
+    <span
+      aria-hidden
+      className="size-2.5 shrink-0 rounded-full"
+      style={{ background: toneColor(STATE_TONE[state]) }}
+    />
+  );
+}
+
+function RowState({ state }: { state: ReturnType<typeof stateOf> }) {
+  const { t } = useTranslation();
+  if (state === 'ok' || state === 'off') return null;
+  return (
+    <span className="sr-only">
+      , {state === 'down' ? t('insights.table.failing') : t('insights.overview.needsALook')}
     </span>
   );
 }

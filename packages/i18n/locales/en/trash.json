@@ -2,7 +2,7 @@
   "title": "Profiles",
   "subtitle": "Push quality profiles, custom formats, sizes and naming from the TRaSH Guides to Sonarr and Radarr, and keep them in sync.",
   "tabs": {
-    "instances": "Instances",
+    "instances": "Connections",
     "templates": "Templates",
     "history": "History",
     "test": "Release test",
@@ -16,31 +16,37 @@
     "none": "No guide data yet",
     "published": "Guide published {{when}}",
     "checked": "checked {{when}}",
-    "skipped_one": "{{count}} guide file could not be read; Wardarr uses the rest.",
-    "skipped_other": "{{count}} guide files could not be read; Wardarr uses the rest.",
+    "skipped_one": "{{count}} guide file could not be read; Wardarr uses the rest. A template that needs it shows a warning.",
+    "skipped_other": "{{count}} guide files could not be read; Wardarr uses the rest. A template that needs one shows a warning.",
     "refresh": "Check for updates",
     "updated": "New guide version loaded. Instances with a template are checked now.",
     "upToDate": "The guide is up to date.",
     "refreshing": "Checking…",
     "upToDateSkipped_one": "The guide is up to date, but {{count}} of its files could not be read.",
-    "upToDateSkipped_other": "The guide is up to date, but {{count}} of its files could not be read."
+    "upToDateSkipped_other": "The guide is up to date, but {{count}} of its files could not be read.",
+    "fromFolder": "Guides from a folder on the Wardarr server, read every {{hours}} h",
+    "fromGithub": "Guides from GitHub, {{repo}} ({{branch}}), checked every {{hours}} h",
+    "site": "About the TRaSH Guides",
+    "skippedMore_one": "and 1 more",
+    "skippedMore_other": "and {{count}} more"
   },
   "badge": {
     "noTemplate": "No template",
-    "unsupported": "Not supported",
+    "unsupported": "not supported",
     "unreachable": "Not reachable",
     "paused": "Waits for you",
     "failed": "Last sync failed",
     "neverSynced": "Not synced yet",
-    "guardOff": "Not compared",
+    "guardOff": "not compared",
     "drift_one": "{{count}} difference",
     "drift_other": "{{count}} differences",
-    "unchecked": "Not checked yet",
-    "inSync": "In sync",
+    "unchecked": "not compared yet",
+    "inSync": "matches its template",
     "driftLocal_one": "1 change made in {{instance}}",
     "driftLocal_other": "{{count}} changes made in {{instance}}",
     "driftGuide_one": "1 change from the guide or template",
-    "driftGuide_other": "{{count}} changes from the guide or template"
+    "driftGuide_other": "{{count}} changes from the guide or template",
+    "notManaged": "not managed by Wardarr"
   },
   "instances": {
     "none": "No Sonarr or Radarr connected",
@@ -49,7 +55,7 @@
     "template": "Template",
     "noTemplate": "No template",
     "guard": "When something changes",
-    "lastSync": "synced {{when}}",
+    "lastSync": "last sync {{when}}",
     "paused": "Wardarr waits for you: {{reasons}}",
     "resume": "Continue",
     "preview": "Preview and sync",
@@ -72,10 +78,11 @@
     "strict": "Enforce"
   },
   "guardHelp": {
-    "off": "Wardarr does not compare this instance with its template.",
-    "notify": "Wardarr compares regularly and reports differences under Issues. Nothing changes without you.",
-    "auto": "Guide and template changes are applied automatically, each with a backup. Changes made in the instance are only reported.",
-    "strict": "Guide and template changes are applied automatically, and changes made in the instance are set back to the template, each with a backup."
+    "off": "Wardarr does not compare the connection with its template.",
+    "notify": "Wardarr compares regularly and reports differences; nothing changes without you.",
+    "auto": "Changes from the guide and the template are applied with a backup; changes made in the app are only reported.",
+    "strict": "Like Apply, and changes made in the app are set back to the template, with a backup.",
+    "notifyLink": "See Issues"
   },
   "arm": {
     "title": "Turn on “{{mode}}” for {{instance}}?",
@@ -108,8 +115,8 @@
     "backupNote": "Wardarr backs up everything it changes first. You can roll the sync back in History.",
     "apply_one": "Sync {{count}} change",
     "apply_other": "Sync {{count}} changes",
-    "done_one": "{{count}} object synced.",
-    "done_other": "{{count}} objects synced.",
+    "done_one": "{{count}} change written. You can roll it back in History.",
+    "done_other": "{{count}} changes written. You can roll them back in History.",
     "backupKept": "The backup is in the history.",
     "moreFields_one": "1 more field",
     "moreFields_other": "{{count}} more fields",
@@ -175,7 +182,7 @@
     "unknownGroup": "The guide no longer has a format group of this template ({{id}}).",
     "conflict": "{{profile}} combines formats the guide says not to combine: {{formats}}.",
     "unknownQualitySize": "The guide no longer has the chosen quality sizes ({{id}}).",
-    "unknownNaming": "The guide no longer has the “{{variant}}” scheme for {{setting}}. A sync leaves {{setting}} in the instance as it is; pick another scheme in the template."
+    "unknownNaming": "The guide no longer offers the naming style “{{variant}}” (setting: {{setting}}). A sync leaves this setting in the app as it is; pick another style in the template."
   },
   "status": {
     "ok": "Done",
@@ -197,7 +204,7 @@
     "updated": "changed {{when}}",
     "summary_one": "1 quality profile",
     "summary_other": "{{count}} quality profiles",
-    "withNaming": "naming set",
+    "withNaming": "includes file naming",
     "usedBy": "used by {{names}}",
     "unused": "not used yet",
     "editName": "Edit {{name}}"
@@ -257,7 +264,8 @@
     "category": "TRaSH category: {{name}}",
     "noProfiles": "Add a TRaSH profile to see what a sync sets.",
     "saveNeeds": "Give the template a name and add a profile to save it.",
-    "formats": "Formats of {{group}}"
+    "formats": "Formats of {{group}}",
+    "back": "Back to templates"
   },
   "history": {
     "none": "No syncs yet",
@@ -267,7 +275,7 @@
     "what": "What",
     "by": "By",
     "result": "Result",
-    "sync": "Sync: {{create}} new, {{update}} changed, {{remove}} removed",
+    "sync": "Sync: {{create}} added, {{update}} changed, {{remove}} removed (custom formats, profiles, sizes, naming)",
     "rollback_one": "Rollback: {{count}} object restored",
     "rollback_other": "Rollback: {{count}} objects restored",
     "rolledBack": "Rolled back",
@@ -280,7 +288,7 @@
   },
   "test": {
     "intro": "Enter a release name. The instance itself parses it, so you see exactly which custom formats match and which score it gets in each profile.",
-    "instance": "Instance",
+    "instance": "Connection",
     "release": "Release name",
     "run": "Test",
     "quality": "Quality",
@@ -292,26 +300,27 @@
     "accepted": "Accepted",
     "rejected": "Below minimum score",
     "cutoff": "Reaches the upgrade target",
-    "releaseHelp": "At least 3 characters, for example Example.Film.2021.1080p.BluRay.x264-GROUP."
+    "releaseHelp": "At least 3 characters.",
+    "tooShort": "Enter at least 3 characters."
   },
   "settings": {
-    "local": "Wardarr reads the TRaSH Guides from a folder on its server instead of downloading them.",
     "repo": "Repository",
     "repoHelp": "owner/name on GitHub, for example a fork of TRaSH-Guides/Guides.",
     "branch": "Branch",
     "refreshHours": "Check for guide updates every",
-    "guardHours": "Compare instances every",
+    "guardHours": "Compare connections every",
     "hours": "hours",
-    "maxAutoChanges": "Ask me before changing more than",
+    "maxAutoChanges": "Ask me before more changes than",
     "maxAutoChangesHelp": "Larger changes wait for you.",
-    "backups": "Backups per instance",
+    "backups": "Keep per connection",
     "backupsHelp": "Older syncs stay in the history without a backup.",
     "license": "The TRaSH Guides are published by the TRaSH Guides team under the MIT license. Wardarr downloads them at run time and does not ship them.",
-    "objects": "settings",
+    "objects": "changes",
     "savedToast": "Profile sync settings saved.",
     "unsaved": "Not saved yet",
     "invalid": "Fix the fields marked red first.",
-    "licenseLocal": "The TRaSH Guides are published by the TRaSH Guides team under the MIT license. Wardarr does not ship them."
+    "licenseLocal": "The TRaSH Guides are published by the TRaSH Guides team under the MIT license. Wardarr does not ship them.",
+    "backupsUnit": "backups"
   },
   "errors": {
     "guideMissing": "The TRaSH Guides have not been downloaded yet.",
@@ -326,8 +335,8 @@
     "productFixed": "A template stays with the app it was made for."
   },
   "hero": {
-    "allGood": "Every instance matches its template.",
-    "none": "No instance has a template yet.",
+    "allGood": "Every connection with a template matches it.",
+    "none": "No connection has a template yet.",
     "attentionNames_one": "{{names}} needs a look.",
     "attentionNames_other": "{{names}} need a look.",
     "why": {
@@ -337,7 +346,9 @@
       "paused": "{{name}} waits for you.",
       "failed": "The last sync of {{name}} failed.",
       "unreachable": "{{name}} is not reachable."
-    }
+    },
+    "noTemplate_one": "{{names}} has no template, so Wardarr leaves it alone.",
+    "noTemplate_other": "{{names}} have no template, so Wardarr leaves them alone."
   },
   "err": {
     "load": "Could not load profile sync.",
@@ -362,5 +373,6 @@
     "movie": "Movies",
     "series": "Series",
     "anime": "Anime"
-  }
+  },
+  "views": "Profile sync views"
 }
