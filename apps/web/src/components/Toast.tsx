@@ -1,7 +1,8 @@
 // Short confirmations after an action ("Request approved", "Muted for 7 days"),
 // with an optional Undo. One at a time, bottom centre, above the phone's
 // bottom bar; read out politely by screen readers. Errors that need a decision
-// stay on the page instead.
+// stay on the page instead. While a dialog is open a toast waits: it never
+// lies over the dialog, and a click on it can never close the dialog.
 import { AnimatePresence, motion } from 'motion/react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouterState } from '@tanstack/react-router';
@@ -29,9 +30,28 @@ interface Shown extends ToastInput {
 }
 
 const ToastContext = createContext<(t: ToastInput | null) => void>(() => {});
+const HoldContext = createContext<(on: boolean) => void>(() => {});
 
 /** `toast({ text, undo? })` from any page inside the app shell; `toast(null)` clears the one shown. */
 export const useToast = () => useContext(ToastContext);
+
+/** A dialog calls this with its `open`: while one is open, toasts wait until it closes. */
+export function useHoldToasts(open: boolean) {
+  const hold = useContext(HoldContext);
+  useEffect(() => {
+    if (!open) return;
+    hold(true);
+    return () => hold(false);
+  }, [open, hold]);
+}
+
+/** Puts the focus on `target`, or on the page itself; a plain element can take it without a ring. */
+function focusOn(target: HTMLElement | null | undefined) {
+  const el = target?.isConnected ? target : document.getElementById('main');
+  if (!el) return;
+  if (!el.matches('a[href], button, input, select, textarea, [tabindex]')) el.setAttribute('tabindex', '-1');
+  el.focus({ preventScroll: el.id === 'main' });
+}
 
 export function ToastProvider({
   children,
@@ -54,17 +74,33 @@ export function ToastProvider({
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const next = useRef(0);
   const close = useCallback(() => setShown(null), []);
-  // A button of the toast had the focus and goes with it: the focus lands where the toast says.
-  const land = (input: Shown) =>
-    requestAnimationFrame(() => {
-      const a = document.activeElement;
-      if (a && a !== document.body) return;
-      const target = input.focusAfter?.() ?? document.getElementById('main');
-      if (!target) return;
-      if (!target.matches('a[href], button, input, select, textarea, [tabindex]'))
-        target.setAttribute('tabindex', '-1');
-      target.focus({ preventScroll: target.id === 'main' });
-    });
+  const box = useRef<HTMLDivElement>(null);
+  // Where the focus goes when the toast leaves with it, kept until the toast is gone.
+  const landing = useRef<ToastInput['focusAfter']>(undefined);
+  // A button of the toast has the focus and goes with it: the focus moves to
+  // where the toast says before the toast leaves, so it never sits on a
+  // removed node, and once more after it left in case the page re-rendered.
+  const leave = (input: Shown, run?: () => void) => {
+    const a = document.activeElement;
+    const had = !a || a === document.body || !!box.current?.contains(a);
+    if (had) {
+      landing.current = input.focusAfter ?? (() => null);
+      focusOn(input.focusAfter?.());
+    }
+    run?.();
+    close();
+  };
+  const landed = () => {
+    const after = landing.current;
+    landing.current = undefined;
+    if (!after) return;
+    const a = document.activeElement;
+    if (a && a !== document.body) return;
+    focusOn(after());
+  };
+  // Dialogs open right now; a toast waits while there is one.
+  const [held, setHeld] = useState(0);
+  const holdFor = useCallback((on: boolean) => setHeld((n) => Math.max(0, n + (on ? 1 : -1))), []);
   const show = useCallback(
     (input: ToastInput | null) =>
       setShown(input ? { ...input, id: ++next.current, path: here.current } : null),
@@ -72,12 +108,12 @@ export function ToastProvider({
   );
 
   useEffect(() => {
-    if (!shown) return;
+    if (!shown || held) return;
     // Long enough to read and reach Undo; paused while hovered or focused.
     // A failure stays long enough to read it twice.
     timer.current = setTimeout(close, shown.tone === 'critical' ? 10000 : shown.undo ? 7000 : 4000);
     return () => clearTimeout(timer.current);
-  }, [shown, close]);
+  }, [shown, held, close]);
 
   const hold = () => clearTimeout(timer.current);
   const resume = () => {
@@ -87,16 +123,18 @@ export function ToastProvider({
 
   return (
     <ToastContext.Provider value={show}>
-      {children}
+      <HoldContext.Provider value={holdFor}>{children}</HoldContext.Provider>
       {/* While a save bar is open the toast rises above it instead of covering it. */}
       <div
         aria-live="polite"
         className={`pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 lg:bottom-6 [body:has([data-save-bar])_&]:bottom-[calc(11rem+env(safe-area-inset-bottom))] [body:has([data-save-bar])_&]:lg:bottom-28 ${inset}`}
       >
-        <AnimatePresence>
-          {shown ? (
+        <AnimatePresence onExitComplete={landed}>
+          {shown && !held ? (
             <motion.div
               key={shown.id}
+              ref={box}
+              data-toast
               initial={calm ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 12 }}
@@ -111,11 +149,7 @@ export function ToastProvider({
               {shown.undo ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    shown.undo?.();
-                    close();
-                    land(shown);
-                  }}
+                  onClick={() => leave(shown, shown.undo)}
                   className="-my-1 min-h-9 shrink-0 rounded-lg px-2.5 font-medium text-accent hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
                 >
                   {t('ui.common.undo')}
@@ -123,10 +157,7 @@ export function ToastProvider({
               ) : null}
               <button
                 type="button"
-                onClick={() => {
-                  close();
-                  land(shown);
-                }}
+                onClick={() => leave(shown)}
                 aria-label={t('ui.common.close')}
                 className="-my-1 -mr-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:size-11"
               >

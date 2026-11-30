@@ -33,7 +33,7 @@ export function NotFoundPage() {
         </p>
         <Link
           to="/"
-          onClick={focusPageTitle}
+          onClick={() => focusPageTitle({ leaving: true })}
           className="mt-2 inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-contrast hover:brightness-110 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg focus-visible:outline-none"
         >
           {t('ui.notFound.home')}

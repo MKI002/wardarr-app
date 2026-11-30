@@ -209,15 +209,42 @@ export function PageTabRow({
 }
 
 /**
- * After a jump from an overlay (search, the phone menu), focus goes to the new
- * page's title, so the next Tab starts at the top of that page.
+ * After a jump from an overlay (search, the phone menu), after signing in and
+ * after a link to another page, focus goes to the new page's title, so the
+ * next Tab starts at the top of that page. From a link the old page is still
+ * on screen for a moment: `leaving` waits for a title that is not its one.
  */
-export function focusPageTitle() {
+export function focusPageTitle(options?: { leaving?: boolean }) {
+  const before = options?.leaving ? document.querySelector<HTMLElement>('main h1') : null;
   let tries = 0;
   const attempt = () => {
     const title = document.querySelector<HTMLElement>('main h1');
-    if (title) title.focus({ preventScroll: true });
-    else if (tries++ < 20) requestAnimationFrame(attempt);
+    // A place keeps its title between its pages: after a while that one is it.
+    if (title && (title !== before || tries >= 20)) title.focus({ preventScroll: true });
+    else if (tries++ < 30) requestAnimationFrame(attempt);
   };
   requestAnimationFrame(attempt);
+}
+
+/** Set before the app shell appears (signed in, setup finished): it then focuses the page's title. */
+let titleOnArrival = false;
+export function focusTitleOnArrival() {
+  titleOnArrival = true;
+}
+/** Called once by the app shell when it appears. */
+export function takeArrivalFocus() {
+  if (!titleOnArrival) return;
+  titleOnArrival = false;
+  focusPageTitle();
+  // The first page can still change its title while the navigation loads (its own
+  // title gives way to the place's): a title that leaves with the focus hands it on.
+  const onOut = (e: FocusEvent) => {
+    if (!(e.target instanceof HTMLHeadingElement) || e.relatedTarget) return;
+    requestAnimationFrame(() => {
+      const now = document.activeElement;
+      if (!now || now === document.body) focusPageTitle();
+    });
+  };
+  document.addEventListener('focusout', onOut);
+  window.setTimeout(() => document.removeEventListener('focusout', onOut), 2000);
 }

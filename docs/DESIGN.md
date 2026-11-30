@@ -137,6 +137,7 @@ themes. Never use a literal colour in a component.
 | `--accent`                                     | selection, focus, links, the primary button, a single highlighted mark |
 | `--ok`, `--warning`, `--critical`, `--info`    | status **text** (badges, labels), only for actual states               |
 | `--warning-mark`                               | warning as a **mark** (dots, bars); brighter than the text colour      |
+| `--critical-fill`, `--critical-contrast`       | a solid deep red (the confirming Delete button) and the text on it     |
 | `--*-bg`                                       | tinted backgrounds for status badges and icons                         |
 | `--glow-opacity`                               | strength of the ambient night glow behind the app                      |
 

@@ -56,8 +56,19 @@ export function useEdgeFade<T extends HTMLElement>(
     }
     update();
     el.addEventListener('scroll', update, { passive: true });
-    const observer = new ResizeObserver(update);
+    // The row's content can grow after the first paint (a font, a language),
+    // while the row itself keeps its width: both are watched.
+    const observer = new ResizeObserver(() => {
+      const now = el.querySelector<HTMLElement>(selector);
+      if (now && el.scrollWidth > el.clientWidth) {
+        const box = now.getBoundingClientRect();
+        const frame = el.getBoundingClientRect();
+        if (box.right > frame.right - 24) el.scrollLeft += box.right - (frame.right - 24);
+      }
+      update();
+    });
     observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
     return () => {
       el.removeEventListener('scroll', update);
       observer.disconnect();
@@ -106,7 +117,9 @@ const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'bg-accent text-accent-contrast hover:opacity-90',
   secondary: 'border border-border bg-surface text-text hover:bg-surface-2',
   ghost: 'text-muted hover:text-text hover:bg-surface-2',
-  danger: 'bg-critical-bg text-critical hover:opacity-90',
+  // A clear, deep red: solid, so it never reads as switched off, and never
+  // brighter than the primary in the dark theme.
+  danger: 'bg-critical-fill text-critical-contrast hover:opacity-90',
 };
 
 /** The look of a Button, for links that sit among buttons. */
@@ -134,14 +147,21 @@ export const Button = forwardRef<
       className={`relative inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-medium transition-colors pointer-coarse:min-h-11 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-wait aria-disabled:opacity-60 ${VARIANTS[variant]} ${className}`}
       {...rest}
     >
-      {/* The busy mark sits in the padding, so the button keeps its width. */}
-      {busy ? (
-        <span
-          className="absolute top-1/2 left-1 size-1.5 -translate-y-1/2 animate-pulse rounded-full bg-current"
-          aria-hidden
-        />
-      ) : null}
-      {children}
+      {/* The busy mark sits right before the label, out of the flow, so the
+          button keeps its width however wide it is. */}
+      {busy === undefined ? (
+        children
+      ) : (
+        <span className="relative inline-flex items-center gap-2">
+          {busy ? (
+            <span
+              className="absolute top-1/2 right-full mr-1.5 size-1.5 -translate-y-1/2 animate-pulse rounded-full bg-current"
+              aria-hidden
+            />
+          ) : null}
+          {children}
+        </span>
+      )}
     </button>
   );
 });
@@ -172,6 +192,33 @@ export function Card({
     </As>
   );
 }
+
+/** The plus before an "Add …" label; every add button carries it. */
+export function PlusIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="size-4 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.25"
+      strokeLinecap="round"
+      aria-hidden
+    >
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+/**
+ * The one list style in Settings: one card, rows from edge to edge with
+ * full-width dividers (`listRow` gives a row its padding). A heading or a
+ * note in the card uses the same side padding.
+ */
+export function ListCard({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <Card className={`overflow-hidden !p-0 ${className}`}>{children}</Card>;
+}
+export const listRow = 'px-4 py-3 sm:px-5';
 
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
@@ -400,7 +447,7 @@ export function InlineError({
     >
       <span>
         {message}
-        {next ? <span className="text-text"> {next}</span> : null}
+        {next ? ` ${next}` : null}
       </span>
       {onRetry ? (
         <Button onClick={onRetry} className="ml-auto">
@@ -419,6 +466,10 @@ export function TextField({
   ...rest
 }: InputHTMLAttributes<HTMLInputElement> & { label: string; help?: string; error?: string }) {
   const id = useId();
+  // An error that already says what the help says ("Use at least 10
+  // characters." under "At least 10 characters.") stands alone.
+  const hint =
+    help && error && error.toLowerCase().includes(help.toLowerCase().replace(/\.$/, '')) ? undefined : help;
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
       <label htmlFor={id} className="text-sm font-medium">
@@ -426,14 +477,24 @@ export function TextField({
       </label>
       <input
         id={id}
-        aria-describedby={help || error ? `${id}-hint` : undefined}
+        aria-describedby={
+          [error ? `${id}-error` : '', hint ? `${id}-hint` : ''].filter(Boolean).join(' ') || undefined
+        }
         aria-invalid={error ? true : undefined}
-        className="min-h-10 rounded-lg border border-border bg-bg px-3 text-sm outline-none placeholder:text-muted focus:border-accent pointer-coarse:min-h-11"
+        // A field that breaks a rule keeps its red edge while focused, and
+        // scrolls clear of a sticky header or save bar when it is jumped to.
+        className={`min-h-10 scroll-mt-24 scroll-mb-40 rounded-lg border bg-bg px-3 text-sm outline-none placeholder:text-muted pointer-coarse:min-h-11 ${error ? 'border-critical focus:ring-1 focus:ring-critical' : 'border-border focus:border-accent'}`}
         {...rest}
       />
-      {error || help ? (
-        <p id={`${id}-hint`} className={`text-xs ${error ? 'text-critical' : 'text-muted'}`}>
-          {error ?? help}
+      {/* The error says what to fix; the help stays under it, it is what helps fixing it. */}
+      {error ? (
+        <p id={`${id}-error`} className="text-xs text-critical">
+          {error}
+        </p>
+      ) : null}
+      {hint ? (
+        <p id={`${id}-hint`} className="text-xs text-muted">
+          {hint}
         </p>
       ) : null}
     </div>
@@ -979,8 +1040,19 @@ export const MenuSelect = forwardRef<
     placeholder?: string;
     disabled?: boolean;
     className?: string;
+    /** For a row that already says what the menu is for: the label is read out, not shown. */
+    hideLabel?: boolean;
+    /** Marks a pick being saved, without dropping the keyboard focus. */
+    busy?: boolean;
+    /** What the closed menu shows, when it says the value shorter than the option does. */
+    shown?: string;
+    /** Why it is disabled: on hover, and read out with the menu. */
+    hint?: string;
   }
->(function MenuSelect({ label, value, options, onChange, placeholder, disabled, className = '' }, ref) {
+>(function MenuSelect(
+  { label, value, options, onChange, placeholder, disabled, className = '', hideLabel, busy, shown, hint },
+  ref,
+) {
   const id = useId();
   const current = options.find((o) => o.value === value);
   const groups: Array<[string | undefined, MenuOption[]]> = [];
@@ -990,20 +1062,27 @@ export const MenuSelect = forwardRef<
     else groups.push([o.group, [o]]);
   }
   return (
-    <div className={`flex min-w-0 flex-col gap-1.5 ${className}`}>
-      <span id={`${id}-label`} className="text-sm font-medium">
+    <div className={`flex min-w-0 flex-col gap-1.5 ${className}`} title={hint}>
+      <span id={`${id}-label`} className={hideLabel ? 'sr-only' : 'text-sm font-medium'}>
         {label}
       </span>
+      {hint ? (
+        <span id={`${id}-hint`} className="sr-only">
+          {hint}
+        </span>
+      ) : null}
       <DropdownMenu.Root>
         <DropdownMenu.Trigger
           ref={ref}
           id={`${id}-trigger`}
           disabled={disabled}
+          aria-busy={busy || undefined}
           aria-labelledby={`${id}-label ${id}-trigger`}
+          aria-describedby={hint ? `${id}-hint` : undefined}
           className="flex min-h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-border bg-bg px-3 text-left text-sm outline-none focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent disabled:opacity-50 data-[state=open]:border-accent pointer-coarse:min-h-11"
         >
           <span className={`truncate ${current ? '' : 'text-muted'}`}>
-            {current?.label ?? placeholder ?? ''}
+            {shown ?? current?.label ?? placeholder ?? ''}
           </span>
           <svg
             viewBox="0 0 24 24"
@@ -1070,6 +1149,7 @@ export function Checkbox({
   onChange,
   disabled,
   note,
+  invalid,
 }: {
   label: string;
   checked: boolean;
@@ -1077,6 +1157,8 @@ export function Checkbox({
   disabled?: boolean;
   /** A quiet word after the label, such as "always on". */
   note?: string;
+  /** Marks a box that must be ticked first; a held-back save jumps to it. */
+  invalid?: boolean;
 }) {
   return (
     <label
@@ -1087,11 +1169,12 @@ export function Checkbox({
         className="peer sr-only"
         checked={checked}
         disabled={disabled}
+        aria-invalid={invalid || undefined}
         onChange={(e) => onChange(e.target.checked)}
       />
       <span
         aria-hidden
-        className={`grid size-4 shrink-0 place-items-center rounded border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface ${checked ? 'border-accent bg-accent' : 'border-muted bg-bg'} ${disabled ? 'opacity-60' : ''}`}
+        className={`grid size-4 shrink-0 place-items-center rounded border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface ${checked ? 'border-accent bg-accent' : invalid ? 'border-critical bg-bg' : 'border-muted bg-bg'} ${disabled ? 'opacity-60' : ''}`}
       >
         {checked ? (
           <svg

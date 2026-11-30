@@ -33,7 +33,7 @@ async function addInstanceInWizard(name: string | null, product: string, path: s
 
 test('setup wizard creates the admin and two Sonarr instances', async () => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Welcome to Wardarr' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Set up Wardarr' })).toBeVisible();
   await page.getByLabel('User name').fill(ADMIN.username);
   await page.getByLabel('Password', { exact: true }).fill(ADMIN.password);
   await page.getByLabel('Repeat password').fill('something-else-1');
@@ -58,21 +58,23 @@ test('setup wizard creates the admin and two Sonarr instances', async () => {
   await page.getByRole('button', { name: 'Add connection' }).click();
 
   // Second Sonarr: the suggested name avoids the clash.
-  await page.getByRole('button', { name: /Add a service/ }).click();
+  await page.getByRole('button', { name: /Add a connection/ }).click();
   await page
     .getByRole('button', { name: /^Sonarr/ })
     .first()
     .click();
   await expect(page.getByLabel('Name')).toHaveValue('Sonarr 2');
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
   await addInstanceInWizard('Sonarr 4K', 'Sonarr', 'sonarr-4k');
 
   const added = page.getByRole('list', { name: 'Connected' });
   await expect(added.getByText('Sonarr 4K')).toBeVisible();
   await expect(added.getByRole('listitem')).toHaveCount(2);
-  await page.getByRole('button', { name: 'Finish setup' }).click();
-  await page.getByRole('button', { name: 'Open overview' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Go to Home' }).click();
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).first()).toBeVisible();
+  // The overview takes the focus at its title, not the window's top.
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeFocused();
 });
 
 test('more instances via the API, grouped per product on the overview', async () => {
@@ -183,4 +185,28 @@ test('logout, wrong password, login', async () => {
   await page.getByLabel('Password').fill(ADMIN.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Needs a look' })).toBeVisible();
+});
+
+test('signed in, /login and /setup lead on instead of showing a missing page', async () => {
+  await page.goto('/login?redirect=%2Fsettings%3Fsection%3Dusers');
+  await expect(page).toHaveURL(/\/settings\?section=users$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await page.goto('/setup?setup=services');
+  await expect(page.getByRole('heading', { name: 'Set up Wardarr' })).toBeVisible();
+  await page.goto('/setup');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { name: 'Needs a look' })).toBeVisible();
+  await expect(page.getByText('Page not found')).toHaveCount(0);
+});
+
+test('signing in at /login opens the page it was asked for, with the focus on its title', async () => {
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await page.goto('/login?redirect=%2Fissues');
+  await page.getByLabel('User name').fill(ADMIN.username);
+  await page.getByLabel('Password').fill(ADMIN.password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/issues$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeFocused();
 });

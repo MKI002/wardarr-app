@@ -1,7 +1,7 @@
-// Settings → Backups: smart retention with one slider, the timeline it keeps,
-// and the stored backups with download, restore and upload.
-import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+// Settings → Backups: what is stored, the retention slider with the timeline
+// it keeps, and the stored backups with download, restore and upload.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useBlocker, useLocation } from '@tanstack/react-router';
 import {
   planRetention,
   retentionPolicy,
@@ -12,15 +12,30 @@ import {
   type RetentionPolicy,
 } from '@wardarr/core';
 import { motion } from 'motion/react';
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, apiBinary, ApiError } from '../lib/api';
-import { errorText } from '../lib/errors';
+import { loadError } from '../lib/errors';
 import { formatBytes, formatRelative } from '../lib/format';
-import { tint, toneColor, useCalm, useWidth } from './charts';
-import { InsightRow, Odometer, SectionRule } from './dash';
-import { ConfirmDialog, Dialog } from './Dialog';
-import { Badge, Button, Card, EmptyState, Guardian, InlineError, Skeleton, TextField, spring } from './ui';
+import { ActionMenu } from './ActionMenu';
+import { toneColor, useCalm, useWidth } from './charts';
+import { ConfirmDialog, Dialog, DialogFooter } from './Dialog';
+import { SaveBar, showInvalid, useSettle } from './SaveBar';
+import { useToast } from './Toast';
+import {
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  EmptyState,
+  Guardian,
+  InlineError,
+  ListCard,
+  listRow,
+  Skeleton,
+  TextField,
+  spring,
+} from './ui';
 
 // ------------------------------------------------------------------- types
 
@@ -74,6 +89,20 @@ function useReach() {
     if (days < 540) return t('backups.retention.reach.months', { count: Math.round(days / 30.4) });
     return t('backups.retention.reach.years', { count: Math.round(days / 365) });
   };
+}
+
+/** A failure that trying again cannot fix (the demo has no server for it) offers no Try again. */
+const retryable = (err: unknown) => !(err instanceof ApiError && err.code === 'demo');
+
+/** Fetches a file the way the API answers it, so a failure is an error, not a page. */
+async function fetchFile(path: string): Promise<{ blob: Blob; filename: string | null }> {
+  const res = await fetch(path, { credentials: 'same-origin' });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new ApiError(res.status, data.error ?? 'unknown');
+  }
+  const filename = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? null;
+  return { blob: await res.blob(), filename };
 }
 
 function saveBlob(blob: Blob, name: string) {
@@ -278,7 +307,12 @@ function Timeline({ policy }: { policy: RetentionPolicy }) {
           </div>
         ) : null}
       </div>
-      <p className="text-xs text-muted">{t('backups.retention.timelineHint')}</p>
+      {/* Only where a joined mark can show its number. */}
+      <p className="text-xs text-muted">
+        {pills.some((p) => p.x1 - p.x0 + PILL_W >= 30)
+          ? t('backups.retention.timelineHint')
+          : t('backups.retention.timelineHintPlain')}
+      </p>
     </div>
   );
 }
@@ -295,9 +329,18 @@ function RetentionCard({ data }: { data: BackupOverview }) {
   const client = useQueryClient();
   const reach = useReach();
   const sliderId = useId();
+  const card = useRef<HTMLDivElement>(null);
+  const settle = useSettle(card);
   const [stopsRef, stopsWidth] = useWidth<HTMLDivElement>();
   const narrow = stopsWidth > 0 && (stopsWidth - 24) / 4 < 96;
   const [level, setLevel] = useState<RetentionLevel>(data.level);
+  // The saved level changed (a save, a refresh): the slider follows it, and
+  // stays mounted, so the focus stays where it was.
+  const [base, setBase] = useState(data.level);
+  if (data.level !== base) {
+    setBase(data.level);
+    setLevel(data.level);
+  }
   const dirty = level !== data.level;
   const info = data.levels.find((l) => l.level === level) ?? data.levels[2]!;
   const policy = retentionPolicy(level);
@@ -307,330 +350,335 @@ function RetentionCard({ data }: { data: BackupOverview }) {
     return new Set(planRetention(data.backups, policy, new Date()).remove);
   }, [dirty, data.backups, policy]);
 
+  const toast = useToast();
   const save = useMutation({
     mutationFn: () => api<BackupOverview>('/api/backups/settings', { method: 'PUT', body: { level } }),
-    onSuccess: (next) => client.setQueryData(['backups'], next),
+    onMutate: () => toast(null),
+    onSuccess: (next) => {
+      client.setQueryData(['backups'], next);
+      settle();
+      toast({ text: t('backups.toast.retention', { level: t(`backups.retention.level.${level}`) }) });
+    },
   });
 
-  const stats: Array<[string, string]> =
-    level === 0
-      ? []
-      : [
-          [t('backups.retention.statCount'), t('backups.retention.about', { value: info.count })],
-          [t('backups.retention.statReach'), t('backups.retention.about', { value: reach(info.reachDays) })],
-          [
-            t('backups.retention.statSize'),
-            t('backups.retention.about', { value: formatBytes(info.estimatedBytes) }),
-          ],
-        ];
+  // Leaving the tab or the page with an unsaved level asks first, as every form does.
+  const here = useLocation({ select: (l) => l.pathname });
+  const blocker = useBlocker({
+    shouldBlockFn: ({ next }) =>
+      dirty &&
+      (next.pathname !== here || (next.search as { section?: string } | undefined)?.section !== 'backups'),
+    enableBeforeUnload: () => dirty,
+    withResolver: true,
+  });
 
   return (
-    <Card className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <h2 className="font-semibold">{t('backups.retention.title')}</h2>
-        <p className="max-w-prose text-sm text-muted">{t('backups.retention.intro')}</p>
-      </div>
+    <>
+      {/* Two layers: the slider and the one sentence that says what it does. The
+          picture of what it keeps over time waits behind a disclosure. */}
+      <Card>
+        <div ref={card} className="flex flex-col gap-4">
+          <h2 className="font-semibold">{t('backups.retention.title')}</h2>
 
-      <div className="flex flex-col gap-3">
-        <label htmlFor={sliderId} className="sr-only">
-          {t('backups.retention.slider')}
-        </label>
-        <div className="px-6">
-          <input
-            id={sliderId}
-            type="range"
-            min={0}
-            max={4}
-            step={1}
-            value={level}
-            aria-valuetext={`${t(`backups.retention.level.${level}`)}: ${t(`backups.retention.levelHint.${level}`)}`}
-            onChange={(e) => setLevel(Number(e.target.value) as RetentionLevel)}
-            className="retention-slider block w-full"
-            style={{ ['--stop' as string]: level / 4 }}
-          />
-          {/* Each label sits exactly under its stop: the thumb is 24px wide, so stop
-              i is at 12px + (width - 24px) * i / 4. On narrow screens only the
-              chosen level is named, so the names never run into each other. */}
-          <div ref={stopsRef} className="relative h-10 text-xs">
-            {LEVELS.map((l) => (
-              <button
-                key={l}
-                type="button"
-                onClick={() => setLevel(l)}
-                className={`absolute top-0 flex w-max min-w-8 -translate-x-1/2 flex-col items-center gap-1.5 px-1 text-center leading-tight ${l === level ? 'font-semibold text-text' : 'text-muted hover:text-text'}`}
-                style={{ left: `calc(12px + (100% - 24px) * ${l / 4})` }}
-              >
-                <span className={`h-1.5 w-px ${l <= level ? 'bg-accent' : 'bg-border'}`} aria-hidden />
-                <span className={narrow && l !== level ? 'sr-only' : undefined}>
-                  {t(`backups.retention.level.${l}`)}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-4 rounded-xl bg-surface-2 p-4">
-        <p className="text-sm leading-relaxed">{retentionSentence(t, policy)}</p>
-        {stats.length ? (
-          <dl className="grid grid-cols-3 gap-3">
-            {stats.map(([label, value]) => (
-              <div key={label} className="flex flex-col gap-0.5">
-                <dt className="text-xs text-muted">{label}</dt>
-                <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+          <div className="flex flex-col gap-2">
+            <label htmlFor={sliderId} className="sr-only">
+              {t('backups.retention.slider')}
+            </label>
+            <div className="px-1 sm:px-6">
+              <input
+                id={sliderId}
+                type="range"
+                min={0}
+                max={4}
+                step={1}
+                value={level}
+                aria-valuetext={`${t(`backups.retention.level.${level}`)}: ${t(`backups.retention.levelHint.${level}`)}`}
+                // A tap on a phone does not focus a slider by itself: it does here, so
+                // the save bar that opens keeps clear of it.
+                onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}
+                onChange={(e) => setLevel(Number(e.target.value) as RetentionLevel)}
+                className="retention-slider block w-full scroll-mb-40"
+                style={{ ['--stop' as string]: level / 4 }}
+              />
+              {/* Each label sits exactly under its stop: the thumb is 24px wide, so stop
+                  i is at 12px + (width - 24px) * i / 4. On narrow screens only the
+                  chosen level is named, so the names never run into each other. The
+                  labels are a pointer shortcut; the slider is the one keyboard stop. */}
+              <div ref={stopsRef} className="relative h-10 text-xs">
+                {LEVELS.map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => setLevel(l)}
+                    className={`absolute top-0 flex min-h-10 w-max min-w-11 -translate-x-1/2 flex-col items-center gap-1.5 px-1 text-center leading-tight ${l === level ? 'font-semibold text-text' : 'text-muted hover:text-text'}`}
+                    style={{ left: `calc(12px + (100% - 24px) * ${l / 4})` }}
+                  >
+                    <span className={`h-1.5 w-px ${l <= level ? 'bg-accent' : 'bg-border'}`} aria-hidden />
+                    <span className={narrow && l !== level ? 'sr-only' : undefined}>
+                      {t(`backups.retention.level.${l}`)}
+                    </span>
+                  </button>
+                ))}
               </div>
-            ))}
-          </dl>
-        ) : null}
-      </div>
-
-      {policy.intervalHours !== null ? <Timeline policy={policy} /> : null}
-
-      {dirty ? (
-        <motion.div
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={spring}
-          className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"
-        >
-          <p className={`text-sm ${removing.size ? 'text-warning' : 'text-muted'}`} role="status">
-            {removing.size ? t('backups.retention.willRemove', { count: removing.size }) : null}
-          </p>
-          <div className="flex gap-2">
-            <Button variant="ghost" onClick={() => setLevel(data.level)}>
-              {t('backups.retention.reset')}
-            </Button>
-            <Button variant="primary" busy={save.isPending} onClick={() => save.mutate()}>
-              {t('backups.retention.save')}
-            </Button>
+            </div>
           </div>
-        </motion.div>
-      ) : null}
-      {save.error ? <InlineError message={errorText(t, save.error).message} /> : null}
-    </Card>
+
+          {/* What the level does, in one sentence: the rule, and what it keeps in the long run. */}
+          <p className="max-w-prose text-sm text-muted">
+            {retentionSentence(t, policy)}{' '}
+            {level === 0
+              ? null
+              : t('backups.retention.forecast', {
+                  count: info.count,
+                  reach: reach(info.reachDays),
+                  size: formatBytes(info.estimatedBytes),
+                })}
+          </p>
+
+          {policy.intervalHours !== null ? (
+            <details className="group">
+              <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded text-sm font-medium text-accent hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11">
+                {t('backups.retention.timelineTitle')}
+                <svg
+                  viewBox="0 0 24 24"
+                  className="size-4 transition-transform group-open:rotate-180"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </summary>
+              <div className="pt-3">
+                <Timeline policy={policy} />
+              </div>
+            </details>
+          ) : null}
+        </div>
+        <ConfirmDialog
+          open={blocker.status === 'blocked'}
+          onOpenChange={(o) => !o && blocker.reset?.()}
+          title={t('ui.instance.leaveTitle')}
+          body={t('backups.retention.leaveBody')}
+          confirmLabel={t('ui.instance.leaveConfirm')}
+          danger
+          onConfirm={() => blocker.proceed?.()}
+        />
+      </Card>
+      {/* At the page's bottom like every save bar, never inside the card. */}
+      <SaveBar
+        open={dirty}
+        label={
+          removing.size
+            ? t('backups.retention.willRemove', { count: removing.size })
+            : t('backups.retention.unsaved')
+        }
+        labelOnPhone={
+          removing.size ? t('backups.retention.willRemoveShort', { count: removing.size }) : undefined
+        }
+        scope={card}
+        busy={save.isPending}
+        onSave={() => save.mutate()}
+        onDiscard={() => {
+          setLevel(data.level);
+          save.reset();
+          settle();
+        }}
+        error={
+          save.error
+            ? { ...loadError(t, 'backups.err.retention', save.error), onRetry: () => save.mutate() }
+            : undefined
+        }
+      />
+    </>
   );
 }
 
 // -------------------------------------------------------------------- hero
 
-function Hero({ data, onUpload }: { data: BackupOverview; onUpload: () => void }) {
+/** What is stored and when the next one comes; the two ways to add a backup; their failures. */
+function Hero({
+  data,
+  onUpload,
+  onCreate,
+  uploading,
+  creating,
+  error,
+}: {
+  data: BackupOverview;
+  onUpload: () => void;
+  onCreate: () => void;
+  uploading: boolean;
+  creating: boolean;
+  error: { message: string; next?: string; onRetry?: () => void } | null;
+}) {
   const { t, i18n } = useTranslation();
-  const client = useQueryClient();
-  const create = useMutation({
-    mutationFn: () => api<BackupInfo>('/api/backups', { method: 'POST', body: {} }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ['backups'] }),
-  });
   const latest = data.backups[0];
   const failed = data.lastRun && !data.lastRun.ok ? data.lastRun : null;
+  // Counted from the list itself, so the count and the size always move together.
+  const used = formatBytes(data.backups.reduce((sum, b) => sum + b.size, 0));
   const rel = (iso: string) => formatRelative(iso, i18n.language);
 
-  let sentence: string;
-  if (failed) {
-    sentence = t(failed.error === 'lowDisk' ? 'backups.hero.lowDisk' : 'backups.hero.failed', {
-      when: rel(failed.at),
-    });
-  } else if (!latest) sentence = t('backups.hero.none');
-  else if (!data.nextRunAt) sentence = t('backups.hero.okNoSchedule', { last: rel(latest.createdAt) });
-  else sentence = t('backups.hero.ok', { last: rel(latest.createdAt), next: rel(data.nextRunAt) });
+  const headline = failed
+    ? t(failed.error === 'lowDisk' ? 'backups.hero.lowDisk' : 'backups.hero.failed', { when: rel(failed.at) })
+    : latest
+      ? t('backups.hero.summary', { count: data.backups.length, used })
+      : t('backups.hero.none');
+  const facts = [
+    failed && latest ? t('backups.hero.summary', { count: data.backups.length, used }) : null,
+    latest ? t('backups.hero.last', { when: rel(latest.createdAt) }) : null,
+    data.nextRunAt ? t('backups.hero.next', { when: rel(data.nextRunAt) }) : t('backups.hero.noSchedule'),
+    data.storage.freeBytes !== null
+      ? t('backups.hero.free', { free: formatBytes(data.storage.freeBytes) })
+      : null,
+  ].filter(Boolean);
 
   return (
-    <Card className="flex flex-wrap items-end justify-between gap-6">
-      <div className="flex min-w-0 items-center gap-5">
-        <Guardian size={64} happy={!failed} glance />
+    <Card className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-sm font-medium text-muted">{t('backups.hero.eyebrow')}</span>
-          <p className="flex items-baseline gap-2">
-            <Odometer text={String(data.backups.length)} className="text-6xl font-bold tracking-tight" />
-            <span className="text-lg font-semibold text-muted">
-              {t('backups.hero.count', { count: data.backups.length })}
-            </span>
+          <p className={`text-lg font-medium text-pretty sm:text-xl ${failed ? 'text-warning' : ''}`}>
+            {headline}
           </p>
-          <p className={`max-w-prose text-sm ${failed ? 'text-warning' : 'text-muted'}`}>{sentence}</p>
+          <p className="max-w-prose text-sm text-pretty text-muted">{facts.join(' ')}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" busy={uploading} onClick={onUpload}>
+            {t('backups.hero.upload')}
+          </Button>
+          <Button variant="primary" busy={creating} onClick={onCreate}>
+            {t('backups.hero.backupNow')}
+          </Button>
         </div>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={onUpload}>
-          {t('backups.hero.upload')}
-        </Button>
-        <Button variant="primary" busy={create.isPending} onClick={() => create.mutate()}>
-          {t('backups.hero.backupNow')}
-        </Button>
-      </div>
-      {create.error ? <InlineError message={errorText(t, create.error).message} /> : null}
+      {data.storage.sameDiskAsData ? (
+        // A compact callout with its own tint, at a reading width.
+        <p className="flex max-w-prose items-start gap-2 rounded-lg bg-warning-bg px-3 py-2 text-sm text-warning">
+          <svg
+            viewBox="0 0 24 24"
+            className="mt-0.5 size-4 shrink-0"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="M12 9v4M12 17h.01" />
+            <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+          </svg>
+          <span>{t('backups.insight.sameDisk')}</span>
+        </p>
+      ) : null}
+      {/* Both buttons fail in one place, one failure at a time. */}
+      {error ? <InlineError {...error} /> : null}
     </Card>
   );
 }
 
 // -------------------------------------------------------------------- list
 
-function KindIcon({ kind }: { kind: BackupKind }) {
-  const paths: Record<BackupKind, ReactNode> = {
-    scheduled: (
-      <>
-        <circle cx="12" cy="12" r="8" />
-        <path d="M12 8v4l2.5 2" />
-      </>
-    ),
-    manual: <path d="M12 5v14M5 12h14" />,
-    'pre-migration': (
-      <>
-        <path d="M12 19V7" />
-        <path d="m7 11 5-5 5 5" />
-      </>
-    ),
-    'pre-restore': (
-      <>
-        <path d="M4 12a8 8 0 1 0 2.3-5.6" />
-        <path d="M4 4v4h4" />
-      </>
-    ),
-    uploaded: (
-      <>
-        <path d="M12 15V5" />
-        <path d="m8 9 4-4 4 4" />
-        <path d="M5 19h14" />
-      </>
-    ),
-  };
-  const auto = kind === 'scheduled';
-  return (
-    <span
-      className="grid size-9 shrink-0 place-items-center rounded-full"
-      style={{
-        background: tint(auto ? 'accent' : 'neutral', 16),
-        color: toneColor(auto ? 'accent' : 'neutral'),
-      }}
-      aria-hidden
-    >
-      <svg
-        viewBox="0 0 24 24"
-        className="size-4.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        {paths[kind]}
-      </svg>
-    </span>
-  );
-}
-
 function BackupRow({
   backup,
-  index,
+  showSize,
   onRestore,
   onExport,
+  onDownload,
   onDelete,
 }: {
   backup: BackupInfo;
-  index: number;
+  /** Off when every backup has the same size: the summary says it once. */
+  showSize: boolean;
   onRestore: () => void;
   onExport: () => void;
+  onDownload: () => void;
   onDelete: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
   const date = useLocaleDate();
+  const toast = useToast();
+  const trigger = () =>
+    document.querySelector<HTMLElement>(
+      `main [data-backup="${CSS.escape(backup.id)}"] [data-backup-actions]`,
+    );
   const pin = useMutation({
-    mutationFn: (pinned: boolean) =>
+    mutationFn: ({ pinned }: { pinned: boolean; quiet?: boolean }) =>
       api(`/api/backups/${encodeURIComponent(backup.id)}/pin`, { method: 'PUT', body: { pinned } }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ['backups'] }),
+    onMutate: () => toast(null),
+    onSuccess: (_, { pinned, quiet }) => {
+      void client.invalidateQueries({ queryKey: ['backups'] });
+      // An Undo puts it back and says nothing more.
+      if (quiet) return;
+      toast({
+        text: t(pinned ? 'backups.toast.pinned' : 'backups.toast.unpinned', { date: date(backup.createdAt) }),
+        undo: () => pin.mutate({ pinned: !pinned, quiet: true }),
+        focusAfter: trigger,
+      });
+    },
   });
   const restorable = backup.compatibility === 'current' || backup.compatibility === 'older';
+  // Only what sets this backup apart: most are automatic and of this version.
+  // Every row has the same two lines: the date with its marks, then when and what else.
+  const meta = [
+    formatRelative(backup.createdAt, i18n.language),
+    backup.compatibility === 'current' ? null : t('backups.list.version', { version: backup.appVersion }),
+    backup.keep.length === 0 ? t('backups.list.goesSoon') : null,
+  ].filter(Boolean);
 
   return (
-    <InsightRow
-      index={index}
-      icon={<KindIcon kind={backup.kind} />}
-      action={
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
-            <button
-              type="button"
-              aria-label={t('backups.list.actions')}
-              className="grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-text"
-            >
-              <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
-                <circle cx="5" cy="12" r="1.8" />
-                <circle cx="12" cy="12" r="1.8" />
-                <circle cx="19" cy="12" r="1.8" />
-              </svg>
-            </button>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              align="end"
-              sideOffset={4}
-              className="menu-pop z-50 min-w-56 rounded-xl border border-border bg-surface p-1 shadow-lg"
-            >
-              {restorable ? <MenuItem onSelect={onRestore}>{t('backups.list.restore')}</MenuItem> : null}
-              <MenuItem
-                onSelect={() => {
-                  window.location.href = `/api/backups/${encodeURIComponent(backup.id)}/download`;
-                }}
-              >
-                {t('backups.list.download')}
-              </MenuItem>
-              {!backup.encrypted ? (
-                <MenuItem onSelect={onExport}>{t('backups.list.downloadProtected')}</MenuItem>
-              ) : null}
-              <MenuItem onSelect={() => pin.mutate(!backup.pinned)}>
-                {backup.pinned ? t('backups.list.unpin') : t('backups.list.pin')}
-              </MenuItem>
-              <DropdownMenu.Separator className="my-1 h-px bg-border" />
-              <MenuItem onSelect={onDelete} danger>
-                {t('backups.list.delete')}
-              </MenuItem>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
-      }
+    <li
+      data-backup={backup.id}
+      className={`grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1 ${listRow}`}
     >
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="font-medium">{date(backup.createdAt)}</span>
-        <span className="text-xs text-muted">{formatRelative(backup.createdAt, i18n.language)}</span>
-        {backup.pinned ? <Badge tone="neutral">{t('backups.badge.pinned')}</Badge> : null}
-        {backup.encrypted ? <Badge tone="neutral">{t('backups.badge.encrypted')}</Badge> : null}
-        {backup.compatibility === 'older' ? <Badge tone="info">{t('backups.badge.older')}</Badge> : null}
-        {backup.compatibility === 'newer' ? <Badge tone="critical">{t('backups.badge.newer')}</Badge> : null}
-        {backup.compatibility === 'foreign' ? (
-          <Badge tone="critical">{t('backups.badge.foreign')}</Badge>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="font-medium">{date(backup.createdAt)}</span>
+          {backup.kind !== 'scheduled' ? (
+            <Badge tone="neutral">{t(`backups.kind.${backup.kind}`)}</Badge>
+          ) : null}
+          {backup.pinned ? <Badge tone="neutral">{t('backups.badge.pinned')}</Badge> : null}
+          {backup.encrypted ? <Badge tone="neutral">{t('backups.badge.encrypted')}</Badge> : null}
+          {backup.compatibility === 'older' ? <Badge tone="info">{t('backups.badge.older')}</Badge> : null}
+          {backup.compatibility === 'newer' ? (
+            <Badge tone="critical">{t('backups.badge.newer')}</Badge>
+          ) : null}
+          {backup.compatibility === 'foreign' ? (
+            <Badge tone="critical">{t('backups.badge.foreign')}</Badge>
+          ) : null}
+          {backup.key === 'foreign' ? <Badge tone="warning">{t('backups.badge.otherKey')}</Badge> : null}
+        </div>
+        <p className="mt-0.5 text-xs text-muted">{meta.join(' · ')}</p>
+        {pin.error ? (
+          <div className="mt-2">
+            <InlineError
+              {...loadError(t, 'backups.err.pin', pin.error)}
+              onRetry={() => pin.mutate({ pinned: pin.variables?.pinned ?? !backup.pinned })}
+            />
+          </div>
         ) : null}
-        {backup.key === 'foreign' ? <Badge tone="warning">{t('backups.badge.otherKey')}</Badge> : null}
       </div>
-      <p className="mt-0.5 text-xs text-muted">
-        {[
-          t(`backups.kind.${backup.kind}`),
-          formatBytes(backup.size),
-          t('backups.list.version', { version: backup.appVersion }),
-          backup.keep.length === 0 ? t('backups.list.goesSoon') : null,
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-      </p>
-      {pin.error ? <InlineError message={errorText(t, pin.error).message} /> : null}
-    </InsightRow>
-  );
-}
-
-function MenuItem({
-  children,
-  onSelect,
-  danger,
-}: {
-  children: ReactNode;
-  onSelect: () => void;
-  danger?: boolean;
-}) {
-  return (
-    <DropdownMenu.Item
-      onSelect={onSelect}
-      className={`cursor-pointer rounded-lg px-3 py-2 text-sm outline-none data-[highlighted]:bg-surface-2 ${danger ? 'text-critical' : ''}`}
-    >
-      {children}
-    </DropdownMenu.Item>
+      {showSize ? (
+        <span className="text-xs text-muted tabular-nums">{formatBytes(backup.size)}</span>
+      ) : (
+        <span />
+      )}
+      <ActionMenu
+        label={t('backups.list.actionsFor', { date: date(backup.createdAt) })}
+        triggerProps={{ 'data-backup-actions': backup.id }}
+        actions={[
+          ...(restorable ? [{ label: t('backups.list.restore'), onSelect: onRestore }] : []),
+          { label: t('backups.list.download'), onSelect: onDownload },
+          ...(!backup.encrypted ? [{ label: t('backups.list.downloadProtected'), onSelect: onExport }] : []),
+          {
+            label: backup.pinned ? t('backups.list.unpin') : t('backups.list.pin'),
+            onSelect: () => pin.mutate({ pinned: !backup.pinned }),
+          },
+          { label: t('backups.list.delete'), danger: true, onSelect: onDelete },
+        ]}
+      />
+    </li>
   );
 }
 
@@ -642,6 +690,8 @@ function RestoreDialog({ backup, onClose }: { backup: BackupInfo | null; onClose
   const [passphrase, setPassphrase] = useState('');
   const [acceptForeign, setAcceptForeign] = useState(false);
   const [restarting, setRestarting] = useState<{ cleared: number } | null>(null);
+  const [tried, setTried] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
 
   const restore = useMutation({
     mutationFn: () =>
@@ -697,7 +747,18 @@ function RestoreDialog({ backup, onClose }: { backup: BackupInfo | null; onClose
   }
 
   const needsAccept = backup?.key === 'foreign';
-  const blocked = (backup?.encrypted && passphrase.length === 0) || (needsAccept && !acceptForeign);
+  const errors = {
+    passphrase:
+      backup?.encrypted && passphrase.length === 0 ? t('backups.errors.passphraseRequired') : undefined,
+    accept: needsAccept && !acceptForeign ? t('backups.restore.acceptNeeded') : undefined,
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    // A missing passphrase or tick is named at its field; the button never just stays grey.
+    if (errors.passphrase || errors.accept) requestAnimationFrame(() => showInvalid(form.current));
+    else restore.mutate();
+  };
   return (
     <Dialog
       open={backup !== null}
@@ -706,13 +767,7 @@ function RestoreDialog({ backup, onClose }: { backup: BackupInfo | null; onClose
       description={backup ? t('backups.restore.body', { date: date(backup.createdAt) }) : undefined}
     >
       {backup ? (
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!blocked) restore.mutate();
-          }}
-        >
+        <form ref={form} className="flex flex-col gap-4" onSubmit={submit} noValidate>
           {backup.compatibility === 'older' ? (
             <p className="text-sm text-info">{t('backups.restore.older')}</p>
           ) : null}
@@ -723,32 +778,30 @@ function RestoreDialog({ backup, onClose }: { backup: BackupInfo | null; onClose
               autoComplete="off"
               value={passphrase}
               onChange={(e) => setPassphrase(e.target.value)}
-              required
+              error={tried ? errors.passphrase : undefined}
             />
           ) : null}
           {needsAccept ? (
             <div className="flex flex-col gap-2 rounded-xl bg-warning-bg p-3 text-sm">
               <p className="text-warning">{t('backups.restore.foreignKey')}</p>
-              <label className="flex items-start gap-2">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 accent-[var(--accent)]"
-                  checked={acceptForeign}
-                  onChange={(e) => setAcceptForeign(e.target.checked)}
-                />
-                <span>{t('backups.restore.acceptForeign')}</span>
-              </label>
+              <Checkbox
+                label={t('backups.restore.acceptForeign')}
+                checked={acceptForeign}
+                onChange={setAcceptForeign}
+                invalid={tried && !!errors.accept}
+              />
+              {tried && errors.accept ? <p className="text-xs text-critical">{errors.accept}</p> : null}
             </div>
           ) : null}
-          {restore.error ? <InlineError message={errorText(t, restore.error).message} /> : null}
-          <div className="flex justify-end gap-2">
+          {restore.error ? <InlineError {...loadError(t, 'backups.err.restore', restore.error)} /> : null}
+          <DialogFooter className="sm:justify-end">
             <Button variant="ghost" onClick={onClose}>
               {t('ui.common.cancel')}
             </Button>
-            <Button type="submit" variant="primary" busy={restore.isPending} disabled={blocked}>
+            <Button type="submit" variant="primary" busy={restore.isPending}>
               {t('backups.restore.confirm')}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       ) : null}
     </Dialog>
@@ -759,7 +812,13 @@ function ExportDialog({ backup, onClose }: { backup: BackupInfo | null; onClose:
   const { t } = useTranslation();
   const [first, setFirst] = useState('');
   const [second, setSecond] = useState('');
-  const mismatch = second.length > 0 && first !== second;
+  const [tried, setTried] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const errors = {
+    first:
+      first.length < PASSPHRASE_MIN ? t('ui.errors.passwordTooShort', { count: PASSPHRASE_MIN }) : undefined,
+    second: first !== second ? t('backups.export.mismatch') : undefined,
+  };
   const run = useMutation({
     mutationFn: () =>
       apiBinary(`/api/backups/${encodeURIComponent(backup!.id)}/export`, {
@@ -771,6 +830,12 @@ function ExportDialog({ backup, onClose }: { backup: BackupInfo | null; onClose:
       onClose();
     },
   });
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (errors.first || errors.second) requestAnimationFrame(() => showInvalid(form.current));
+    else run.mutate();
+  };
   return (
     <Dialog
       open={backup !== null}
@@ -778,22 +843,15 @@ function ExportDialog({ backup, onClose }: { backup: BackupInfo | null; onClose:
       title={t('backups.export.title')}
       description={t('backups.export.body')}
     >
-      <form
-        className="flex flex-col gap-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (first.length >= PASSPHRASE_MIN && first === second) run.mutate();
-        }}
-      >
+      <form ref={form} className="flex flex-col gap-3" onSubmit={submit} noValidate>
         <TextField
           label={t('backups.export.passphrase')}
           type="password"
           autoComplete="new-password"
-          minLength={PASSPHRASE_MIN}
           value={first}
           onChange={(e) => setFirst(e.target.value)}
           help={t('backups.export.help', { count: PASSPHRASE_MIN })}
-          required
+          error={tried ? errors.first : undefined}
         />
         <TextField
           label={t('backups.export.repeat')}
@@ -801,23 +859,18 @@ function ExportDialog({ backup, onClose }: { backup: BackupInfo | null; onClose:
           autoComplete="new-password"
           value={second}
           onChange={(e) => setSecond(e.target.value)}
-          required
+          // A mismatch shows as soon as the second one is typed out.
+          error={tried || (second.length > 0 && second.length >= first.length) ? errors.second : undefined}
         />
-        {mismatch ? <p className="text-sm text-critical">{t('backups.export.mismatch')}</p> : null}
-        {run.error ? <InlineError message={errorText(t, run.error).message} /> : null}
-        <div className="flex justify-end gap-2">
+        {run.error ? <InlineError {...loadError(t, 'backups.err.export', run.error)} /> : null}
+        <DialogFooter className="sm:justify-end">
           <Button variant="ghost" onClick={onClose}>
             {t('ui.common.cancel')}
           </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            busy={run.isPending}
-            disabled={first.length < PASSPHRASE_MIN || first !== second}
-          >
+          <Button type="submit" variant="primary" busy={run.isPending}>
             {t('backups.export.submit')}
           </Button>
-        </div>
+        </DialogFooter>
       </form>
     </Dialog>
   );
@@ -835,28 +888,108 @@ export function BackupsSection() {
   const [exporting, setExporting] = useState<BackupInfo | null>(null);
   const [deleting, setDeleting] = useState<BackupInfo | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const toast = useToast();
+  // The row that takes a deleted row's place, for the focus.
+  const nextRow = useRef<string | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const afterDelete = () =>
+    (nextRow.current
+      ? document.querySelector<HTMLElement>(
+          `main [data-backup="${CSS.escape(nextRow.current)}"] [data-backup-actions]`,
+        )
+      : null) ?? heading.current;
 
+  const create = useMutation({
+    mutationFn: () => api<BackupInfo>('/api/backups', { method: 'POST', body: {} }),
+    onMutate: () => {
+      toast(null);
+      upload.reset();
+    },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['backups'] });
+      toast({ text: t('backups.toast.created') });
+    },
+  });
   const upload = useMutation({
     mutationFn: (file: File) => apiBinary('/api/backups/upload', { method: 'POST', body: file }),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ['backups'] }),
+    onMutate: () => {
+      toast(null);
+      create.reset();
+    },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['backups'] });
+      toast({ text: t('backups.uploaded') });
+    },
+  });
+  const download = useMutation({
+    mutationFn: (b: BackupInfo) => fetchFile(`/api/backups/${encodeURIComponent(b.id)}/download`),
+    onMutate: () => toast(null),
+    onSuccess: (res, b) => saveBlob(res.blob, res.filename ?? `${b.id}.wbak`),
+    // From a menu that has closed: the failure is a toast that names the backup.
+    onError: (err, b) => {
+      const why = loadError(t, 'backups.err.download', err);
+      toast({
+        tone: 'critical',
+        text: `${t('backups.err.downloadOf', { date: date(b.createdAt) })} ${why.next ?? ''}`.trim(),
+      });
+    },
   });
   const remove = useMutation({
-    mutationFn: (id: string) => api(`/api/backups/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-    onSuccess: () => {
+    mutationFn: (b: BackupInfo) => api(`/api/backups/${encodeURIComponent(b.id)}`, { method: 'DELETE' }),
+    onSuccess: (_, b) => {
+      const rows = backups.data?.backups ?? [];
+      const at = rows.findIndex((r) => r.id === b.id);
+      nextRow.current = (rows[at + 1] ?? rows[at - 1])?.id ?? null;
+      // The row goes at once, so the closing dialog hands the focus to the next one.
+      client.setQueryData<BackupOverview>(['backups'], (d) =>
+        d
+          ? {
+              ...d,
+              backups: d.backups.filter((r) => r.id !== b.id),
+              storage: { ...d.storage, usedBytes: Math.max(0, d.storage.usedBytes - b.size) },
+            }
+          : d,
+      );
       setDeleting(null);
       void client.invalidateQueries({ queryKey: ['backups'] });
+      toast({ text: t('backups.toast.deleted', { date: date(b.createdAt) }), focusAfter: afterDelete });
     },
   });
 
   if (backups.isError)
-    return <InlineError message={t('ui.errors.loadFailed')} onRetry={() => void backups.refetch()} />;
+    return (
+      <InlineError
+        {...loadError(t, 'backups.err.load', backups.error)}
+        onRetry={() => void backups.refetch()}
+      />
+    );
   if (!backups.data) return <Skeleton className="h-64 rounded-[var(--radius-card)]" />;
   const data = backups.data;
+  const actionError = create.error
+    ? {
+        ...loadError(t, 'backups.err.create', create.error),
+        onRetry: retryable(create.error) ? () => create.mutate() : undefined,
+      }
+    : upload.error
+      ? upload.error instanceof ApiError && upload.error.status === 413
+        ? { message: t('backups.errors.tooLarge') }
+        : loadError(t, 'backups.err.upload', upload.error)
+      : null;
+  const rows = showAll ? data.backups : data.backups.slice(0, COLLAPSED);
+  // The same size on every row says nothing: it is said once, over the list.
+  const sameSize = new Set(data.backups.map((b) => formatBytes(b.size))).size <= 1;
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="max-w-xl text-sm text-muted">{t('backups.intro')}</p>
-      <Hero data={data} onUpload={() => fileInput.current?.click()} />
+      <p className="max-w-prose text-sm text-muted">{t('backups.intro')}</p>
+      <Hero
+        data={data}
+        onUpload={() => fileInput.current?.click()}
+        onCreate={() => create.mutate()}
+        uploading={upload.isPending}
+        creating={create.isPending}
+        error={actionError}
+      />
       <input
         ref={fileInput}
         type="file"
@@ -868,98 +1001,75 @@ export function BackupsSection() {
           e.target.value = '';
         }}
       />
-      {upload.error ? (
-        <InlineError
-          message={
-            upload.error instanceof ApiError && upload.error.status === 413
-              ? t('backups.errors.tooLarge')
-              : errorText(t, upload.error).message
-          }
-        />
-      ) : null}
-      {upload.isSuccess ? (
-        <p role="status" className="text-sm text-ok">
-          {t('backups.uploaded')}
-        </p>
-      ) : null}
 
-      <RetentionCard key={data.level} data={data} />
+      <RetentionCard data={data} />
 
-      <SectionRule>{t('backups.list.title')}</SectionRule>
-      <Card className="flex flex-col gap-1 py-2">
+      <ListCard>
+        <div className="px-4 pt-4 pb-3 sm:px-5">
+          <h2 ref={heading} tabIndex={-1} className="text-base font-semibold outline-none">
+            {t('backups.list.title')}
+          </h2>
+          {data.backups.length > 0 ? (
+            <p className="mt-0.5 text-xs text-muted">
+              {sameSize
+                ? t('backups.list.captionSize', { size: formatBytes(data.backups[0]!.size) })
+                : t('backups.list.caption')}
+            </p>
+          ) : null}
+        </div>
         {data.backups.length === 0 ? (
-          <EmptyState title={t('backups.list.empty')} body={t('backups.list.emptyBody')} />
+          <div className="border-t border-border">
+            <EmptyState title={t('backups.list.empty')} body={t('backups.list.emptyBody')} />
+          </div>
         ) : (
-          <ul className="divide-y divide-border">
-            {(showAll ? data.backups : data.backups.slice(0, COLLAPSED)).map((b, i) => (
+          <ul className="divide-y divide-border border-t border-border">
+            {rows.map((b) => (
               <BackupRow
                 key={b.id}
                 backup={b}
-                index={i}
+                showSize={!sameSize}
                 onRestore={() => setRestoring(b)}
                 onExport={() => setExporting(b)}
+                onDownload={() => download.mutate(b)}
                 onDelete={() => setDeleting(b)}
               />
             ))}
           </ul>
         )}
         {data.backups.length > COLLAPSED ? (
-          <Button variant="ghost" className="self-center" onClick={() => setShowAll(!showAll)}>
-            {showAll ? t('backups.list.showLess') : t('backups.list.showAll', { count: data.backups.length })}
-          </Button>
+          <div className="border-t border-border">
+            <button
+              type="button"
+              onClick={() => setShowAll(!showAll)}
+              className="flex min-h-11 w-full items-center justify-center text-sm font-medium text-accent hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset"
+            >
+              {showAll
+                ? t('backups.list.showLess')
+                : t('backups.list.showAll', { count: data.backups.length })}
+            </button>
+          </div>
         ) : null}
-        <ul className="border-t border-border pt-1">
-          {data.storage.sameDiskAsData ? (
-            <InsightRow icon={<StorageIcon tone="warning" />} index={0}>
-              <span className="text-muted">{t('backups.insight.sameDisk')}</span>
-            </InsightRow>
-          ) : null}
-          <InsightRow icon={<StorageIcon tone="accent" />} index={1}>
-            <span className="text-muted">
-              {t('backups.insight.storage', {
-                used: formatBytes(data.storage.usedBytes),
-                free: formatBytes(data.storage.freeBytes),
-              })}
-            </span>
-          </InsightRow>
-        </ul>
-      </Card>
+      </ListCard>
 
       <RestoreDialog key={`r-${restoring?.id}`} backup={restoring} onClose={() => setRestoring(null)} />
       <ExportDialog key={`e-${exporting?.id}`} backup={exporting} onClose={() => setExporting(null)} />
       <ConfirmDialog
         open={deleting !== null}
-        onOpenChange={(open) => !open && setDeleting(null)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleting(null);
+            remove.reset();
+          }
+        }}
         title={t('backups.delete.title')}
         body={deleting ? t('backups.delete.body', { date: date(deleting.createdAt) }) : ''}
         confirmLabel={t('backups.delete.confirm')}
-        onConfirm={() => deleting && remove.mutate(deleting.id)}
+        onConfirm={() => deleting && remove.mutate(deleting)}
         busy={remove.isPending}
+        error={remove.isError ? loadError(t, 'backups.err.delete', remove.error) : null}
         danger
+        returnFocusTo={afterDelete}
       />
     </div>
-  );
-}
-
-function StorageIcon({ tone }: { tone: 'warning' | 'accent' }) {
-  return (
-    <span
-      className="grid size-9 shrink-0 place-items-center rounded-full"
-      style={{ background: tint(tone, 16), color: toneColor(tone) }}
-      aria-hidden
-    >
-      <svg
-        viewBox="0 0 24 24"
-        className="size-4.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      >
-        <ellipse cx="12" cy="6" rx="7" ry="3" />
-        <path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6" />
-        <path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3" />
-      </svg>
-    </span>
   );
 }

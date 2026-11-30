@@ -1,25 +1,24 @@
 {
   "title": "Backups",
-  "intro": "Wardarr backs up its own data: services, users, settings and history. Your media and the services themselves are not part of it.",
+  "intro": "Wardarr backs up its own data: connections, users, settings and history. Your media and the apps themselves are not part of it.",
   "hero": {
-    "eyebrow": "Smart retention",
-    "count_one": "backup",
-    "count_other": "backups",
     "none": "No backup yet. The first one runs in a few minutes, or make one now.",
-    "ok": "The last one is from {{last}}, the next one follows {{next}}.",
-    "okNoSchedule": "The last one is from {{last}}. Automatic backups are off; Wardarr still backs up before every database update.",
     "lowDisk": "The last automatic backup was skipped {{when}}: the backup disk is almost full.",
     "failed": "The last automatic backup failed {{when}}. Check Wardarr's log.",
     "backupNow": "Back up now",
-    "upload": "Upload backup"
+    "upload": "Upload backup",
+    "summary_one": "{{count}} backup stored, {{used}} in all.",
+    "summary_other": "{{count}} backups stored, {{used}} in all.",
+    "last": "Last backup {{when}}.",
+    "next": "Next automatic backup {{when}}.",
+    "noSchedule": "Automatic backups are off; Wardarr still backs up before every database update.",
+    "free": "{{free}} free on the backup disk."
   },
   "insight": {
-    "sameDisk": "Backups are on the same disk as Wardarr's data. Download important backups, or set WARDARR_BACKUP_DIR to another disk.",
-    "storage": "{{used}} used by backups, {{free}} free on the backup disk."
+    "sameDisk": "Backups are on the same disk as Wardarr's data. Download important backups, or set WARDARR_BACKUP_DIR to another disk."
   },
   "retention": {
-    "title": "How long backups are kept",
-    "intro": "One slider decides everything: how often Wardarr backs up and how the history thins out with age, like a careful person would do it.",
+    "title": "Retention",
     "slider": "Retention",
     "level": {
       "0": "Updates only",
@@ -38,10 +37,6 @@
     "none": "No automatic backups. Wardarr still keeps the last {{count}} backups made before a database update or a restore.",
     "every_one": "A backup every hour.",
     "every_other": "A backup every {{count}} hours.",
-    "statCount": "Backups",
-    "statReach": "Reaches back",
-    "statSize": "Space",
-    "about": "about {{value}}",
     "reach": {
       "days_one": "{{count}} day",
       "days_other": "{{count}} days",
@@ -54,31 +49,39 @@
     },
     "willRemove_one": "Saving removes {{count}} older backup that this level no longer keeps.",
     "willRemove_other": "Saving removes {{count}} older backups that this level no longer keeps.",
-    "save": "Save",
-    "reset": "Undo",
     "today": "Today",
     "thinning": "Every recent backup is kept; the further back, the fewer remain.",
     "timelineLabel_one": "Timeline: {{count}} backup kept over {{reach}}, close together now and thinning out with age.",
     "timelineLabel_other": "Timeline: {{count}} backups kept over {{reach}}, close together now and thinning out with age.",
-    "timelineHint": "Each pill is a backup, as it looks once this level has run for a while. Close together, they join into one longer pill.",
+    "timelineHint": "Each mark is a backup this level keeps. Marks close together join into one, and the number in it says how many.",
     "groupTip_one": "{{count}} backup, {{from}} to {{to}}",
-    "groupTip_other": "{{count}} backups, {{from}} to {{to}}"
+    "groupTip_other": "{{count}} backups, {{from}} to {{to}}",
+    "forecast_one": "Once it has run for a while, this level keeps about {{count}} backup reaching back {{reach}}, about {{size}} in all.",
+    "forecast_other": "Once it has run for a while, this level keeps about {{count}} backups reaching back {{reach}}, about {{size}} in all.",
+    "unsaved": "The new retention level is not saved yet.",
+    "leaveBody": "The new retention level is not saved yet.",
+    "willRemoveShort_one": "Removes {{count}}",
+    "willRemoveShort_other": "Removes {{count}}",
+    "timelineTitle": "What this level keeps over time",
+    "timelineHintPlain": "Each mark is a backup this level keeps."
   },
   "list": {
     "title": "Stored backups",
     "empty": "No backups yet",
     "emptyBody": "The first automatic backup runs a few minutes after the start. Backups you make or upload show up here.",
-    "actions": "Actions for this backup",
     "restore": "Restore…",
     "download": "Download",
     "downloadProtected": "Download with passphrase…",
     "pin": "Keep forever",
-    "unpin": "Let smart retention decide",
+    "unpin": "Let retention decide",
     "delete": "Delete…",
     "goesSoon": "removed at the next cleanup",
     "version": "Wardarr {{version}}",
     "showAll": "Show all {{count}}",
-    "showLess": "Show fewer"
+    "showLess": "Show fewer",
+    "actionsFor": "Actions for the backup of {{date}}",
+    "caption": "Made automatically unless marked.",
+    "captionSize": "Made automatically unless marked; each is {{size}}."
   },
   "kind": {
     "scheduled": "Automatic",
@@ -97,7 +100,7 @@
   },
   "restore": {
     "title": "Restore this backup?",
-    "body": "Wardarr goes back to the state of {{date}}. Everything changed since then is replaced. Wardarr first backs up the current state, so you can go back, and then restarts. Everyone has to sign in again.",
+    "body": "Wardarr restarts with the state of {{date}}, and everyone signs in again. Everything changed since then is replaced; Wardarr backs up the current state first, so you can go back.",
     "older": "This backup is from an older Wardarr version. Wardarr updates it after the restore.",
     "passphrase": "Passphrase of this backup",
     "foreignKey": "This backup comes from another installation. Wardarr cannot read the API keys and passwords of your services in it.",
@@ -106,11 +109,12 @@
     "restarting": "Wardarr restarts with the backup…",
     "restartingBody": "This takes a few seconds. The page reloads by itself.",
     "cleared_one": "Enter the credentials of {{count}} service again after signing in.",
-    "cleared_other": "Enter the credentials of {{count}} services again after signing in."
+    "cleared_other": "Enter the credentials of {{count}} services again after signing in.",
+    "acceptNeeded": "Tick this to restore a backup from another installation."
   },
   "export": {
     "title": "Download with a passphrase",
-    "body": "The file is encrypted with this passphrase and also carries the key for your stored credentials. With it, a new installation restores everything, including the API keys of your services. Without the passphrase the file cannot be opened; nobody can recover it.",
+    "body": "The file is encrypted with this passphrase and also carries the key for your stored credentials. With it, a new installation restores everything, including the API keys of your connections. Without the passphrase the file cannot be opened; nobody can recover it.",
     "passphrase": "Passphrase",
     "repeat": "Repeat passphrase",
     "help": "At least {{count}} characters.",
@@ -136,5 +140,24 @@
     "backupUnavailable": "Backups are not available right now. Try again in a moment.",
     "tooLarge": "This file is too large for an upload.",
     "demo": "Not available in the demo."
+  },
+  "toast": {
+    "retention": "Retention set to {{level}}.",
+    "created": "Backup made.",
+    "pinned": "The backup of {{date}} is kept forever.",
+    "unpinned": "Retention decides about the backup of {{date}} again.",
+    "deleted": "Deleted the backup of {{date}}."
+  },
+  "err": {
+    "load": "Could not load the backups.",
+    "retention": "Could not save the retention level.",
+    "create": "Could not make a backup.",
+    "pin": "Could not change the backup.",
+    "restore": "Could not restore the backup.",
+    "export": "Could not prepare the download.",
+    "upload": "Could not upload the backup.",
+    "delete": "Could not delete the backup.",
+    "download": "Could not download the backup.",
+    "downloadOf": "Could not download the backup of {{date}}."
   }
 }

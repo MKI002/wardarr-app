@@ -76,7 +76,10 @@ export function Drawer({
               asChild
               forceMount
               onCloseAutoFocus={returnFocus}
-              onInteractOutside={blocking ? undefined : (e) => e.preventDefault()}
+              // A click on a toast never closes it either.
+              onInteractOutside={(e) => {
+                if (!blocking || (e.target as Element | null)?.closest?.('[data-toast]')) e.preventDefault();
+              }}
             >
               <motion.div
                 onKeyDownCapture={

@@ -1,25 +1,24 @@
 {
   "title": "Backups",
-  "intro": "Wardarr sichert seine eigenen Daten: Dienste, Benutzer, Einstellungen und Verlauf. Deine Medien und die Dienste selbst gehören nicht dazu.",
+  "intro": "Wardarr sichert seine eigenen Daten: Verbindungen, Benutzer, Einstellungen und Verlauf. Deine Medien und die Apps selbst gehören nicht dazu.",
   "hero": {
-    "eyebrow": "Smart Retention",
-    "count_one": "Backup",
-    "count_other": "Backups",
     "none": "Noch kein Backup. Das erste läuft in ein paar Minuten, oder du erstellst jetzt eines.",
-    "ok": "Das letzte ist von {{last}}, das nächste folgt {{next}}.",
-    "okNoSchedule": "Das letzte ist von {{last}}. Automatische Backups sind aus; vor jedem Datenbank-Update sichert Wardarr trotzdem.",
     "lowDisk": "Das letzte automatische Backup wurde {{when}} übersprungen: Das Backup-Laufwerk ist fast voll.",
     "failed": "Das letzte automatische Backup ist {{when}} fehlgeschlagen. Sieh im Log von Wardarr nach.",
     "backupNow": "Jetzt sichern",
-    "upload": "Backup hochladen"
+    "upload": "Backup hochladen",
+    "summary_one": "{{count}} Backup gespeichert, zusammen {{used}}.",
+    "summary_other": "{{count}} Backups gespeichert, zusammen {{used}}.",
+    "last": "Letztes Backup {{when}}.",
+    "next": "Nächstes automatisches Backup {{when}}.",
+    "noSchedule": "Automatische Backups sind aus; vor jedem Datenbank-Update sichert Wardarr trotzdem.",
+    "free": "{{free}} frei auf dem Backup-Laufwerk."
   },
   "insight": {
-    "sameDisk": "Die Backups liegen auf demselben Laufwerk wie die Daten von Wardarr. Lade wichtige Backups herunter oder lege WARDARR_BACKUP_DIR auf ein anderes Laufwerk.",
-    "storage": "{{used}} belegen die Backups, {{free}} sind auf dem Backup-Laufwerk frei."
+    "sameDisk": "Die Backups liegen auf demselben Laufwerk wie die Daten von Wardarr. Lade wichtige Backups herunter oder lege WARDARR_BACKUP_DIR auf ein anderes Laufwerk."
   },
   "retention": {
-    "title": "Wie lange Backups bleiben",
-    "intro": "Ein Regler entscheidet alles: wie oft Wardarr sichert und wie der Verlauf mit dem Alter ausdünnt, so wie es ein sorgfältiger Mensch tun würde.",
+    "title": "Aufbewahrung",
     "slider": "Aufbewahrung",
     "level": {
       "0": "Nur Updates",
@@ -38,10 +37,6 @@
     "none": "Keine automatischen Backups. Wardarr behält trotzdem die letzten {{count}} Backups vor einem Datenbank-Update oder einer Wiederherstellung.",
     "every_one": "Jede Stunde ein Backup.",
     "every_other": "Alle {{count}} Stunden ein Backup.",
-    "statCount": "Backups",
-    "statReach": "Reicht zurück",
-    "statSize": "Platz",
-    "about": "etwa {{value}}",
     "reach": {
       "days_one": "{{count}} Tag",
       "days_other": "{{count}} Tage",
@@ -54,31 +49,39 @@
     },
     "willRemove_one": "Beim Speichern entfernt Wardarr {{count}} älteres Backup, das diese Stufe nicht mehr behält.",
     "willRemove_other": "Beim Speichern entfernt Wardarr {{count}} ältere Backups, die diese Stufe nicht mehr behält.",
-    "save": "Speichern",
-    "reset": "Zurücksetzen",
     "today": "Heute",
-    "thinning": "Jedes neue Backup bleibt, je weiter zurück, desto weniger.",
+    "thinning": "Jedes neue Backup bleibt; je weiter zurück, desto weniger.",
     "timelineLabel_one": "Zeitleiste: {{count}} Backup über {{reach}}, jetzt dicht beieinander und mit dem Alter immer seltener.",
     "timelineLabel_other": "Zeitleiste: {{count}} Backups über {{reach}}, jetzt dicht beieinander und mit dem Alter immer seltener.",
-    "timelineHint": "Jede Pille ist ein Backup, so wie es aussieht, wenn diese Stufe eine Weile gelaufen ist. Dicht beieinander verschmelzen sie zu einer längeren Pille.",
+    "timelineHint": "Jeder Strich ist ein Backup, das diese Stufe behält. Dicht beieinander verschmelzen sie, die Zahl darin sagt, wie viele.",
     "groupTip_one": "{{count}} Backup, {{from}} bis {{to}}",
-    "groupTip_other": "{{count}} Backups, {{from}} bis {{to}}"
+    "groupTip_other": "{{count}} Backups, {{from}} bis {{to}}",
+    "forecast_one": "Ist sie eine Weile gelaufen, behält diese Stufe etwa {{count}} Backup über {{reach}}, zusammen etwa {{size}}.",
+    "forecast_other": "Ist sie eine Weile gelaufen, behält diese Stufe etwa {{count}} Backups über {{reach}}, zusammen etwa {{size}}.",
+    "unsaved": "Die neue Aufbewahrungsstufe ist noch nicht gespeichert.",
+    "leaveBody": "Die neue Aufbewahrungsstufe ist noch nicht gespeichert.",
+    "willRemoveShort_one": "Entfernt {{count}}",
+    "willRemoveShort_other": "Entfernt {{count}}",
+    "timelineTitle": "Was diese Stufe mit der Zeit behält",
+    "timelineHintPlain": "Jeder Strich ist ein Backup, das diese Stufe behält."
   },
   "list": {
     "title": "Gespeicherte Backups",
     "empty": "Noch keine Backups",
     "emptyBody": "Das erste automatische Backup läuft ein paar Minuten nach dem Start. Backups, die du erstellst oder hochlädst, erscheinen hier.",
-    "actions": "Aktionen für dieses Backup",
     "restore": "Wiederherstellen…",
     "download": "Herunterladen",
-    "downloadProtected": "Mit Passwort herunterladen…",
+    "downloadProtected": "Mit Passphrase herunterladen…",
     "pin": "Für immer behalten",
-    "unpin": "Smart Retention entscheiden lassen",
+    "unpin": "Die Aufbewahrung entscheiden lassen",
     "delete": "Löschen…",
     "goesSoon": "fällt bei der nächsten Aufräumrunde weg",
     "version": "Wardarr {{version}}",
     "showAll": "Alle {{count}} anzeigen",
-    "showLess": "Weniger anzeigen"
+    "showLess": "Weniger anzeigen",
+    "actionsFor": "Aktionen für das Backup vom {{date}}",
+    "caption": "Automatisch erstellt, wenn nicht anders markiert.",
+    "captionSize": "Automatisch erstellt, wenn nicht anders markiert; je {{size}}."
   },
   "kind": {
     "scheduled": "Automatisch",
@@ -88,8 +91,8 @@
     "uploaded": "Hochgeladen"
   },
   "badge": {
-    "pinned": "Für immer",
-    "encrypted": "Passwort",
+    "pinned": "Für immer behalten",
+    "encrypted": "Passphrase",
     "older": "Ältere Version",
     "newer": "Neuere Version",
     "foreign": "Andere Installation",
@@ -97,24 +100,25 @@
   },
   "restore": {
     "title": "Dieses Backup wiederherstellen?",
-    "body": "Wardarr kehrt zum Stand vom {{date}} zurück. Alles, was sich seitdem geändert hat, wird ersetzt. Vorher sichert Wardarr den aktuellen Stand, damit du zurück kannst, und startet dann neu. Alle müssen sich neu anmelden.",
+    "body": "Wardarr startet mit dem Stand vom {{date}} neu, und alle melden sich neu an. Alles, was sich seitdem geändert hat, wird ersetzt; vorher sichert Wardarr den aktuellen Stand, damit du zurück kannst.",
     "older": "Dieses Backup stammt von einer älteren Wardarr-Version. Wardarr bringt es nach dem Wiederherstellen auf den neuen Stand.",
-    "passphrase": "Passwort dieses Backups",
+    "passphrase": "Passphrase dieses Backups",
     "foreignKey": "Dieses Backup stammt von einer anderen Installation. Wardarr kann die API-Schlüssel und Passwörter deiner Dienste darin nicht lesen.",
     "acceptForeign": "Trotzdem wiederherstellen; ich gebe die Zugangsdaten der Dienste neu ein",
     "confirm": "Wiederherstellen und neu starten",
     "restarting": "Wardarr startet mit dem Backup neu…",
     "restartingBody": "Das dauert ein paar Sekunden. Die Seite lädt von selbst neu.",
     "cleared_one": "Gib nach der Anmeldung die Zugangsdaten von {{count}} Dienst neu ein.",
-    "cleared_other": "Gib nach der Anmeldung die Zugangsdaten von {{count}} Diensten neu ein."
+    "cleared_other": "Gib nach der Anmeldung die Zugangsdaten von {{count}} Diensten neu ein.",
+    "acceptNeeded": "Setze den Haken, um ein Backup einer anderen Installation wiederherzustellen."
   },
   "export": {
-    "title": "Mit Passwort herunterladen",
-    "body": "Die Datei wird mit diesem Passwort verschlüsselt und enthält auch den Schlüssel für deine gespeicherten Zugangsdaten. Damit stellt eine neue Installation alles wieder her, auch die API-Schlüssel deiner Dienste. Ohne das Passwort lässt sich die Datei nicht öffnen; niemand kann es wiederherstellen.",
-    "passphrase": "Passwort",
-    "repeat": "Passwort wiederholen",
+    "title": "Mit Passphrase herunterladen",
+    "body": "Die Datei wird mit dieser Passphrase verschlüsselt und enthält auch den Schlüssel für deine gespeicherten Zugangsdaten. Damit stellt eine neue Installation alles wieder her, auch die API-Schlüssel deiner Verbindungen. Ohne die Passphrase lässt sich die Datei nicht öffnen; niemand kann sie wiederherstellen.",
+    "passphrase": "Passphrase",
+    "repeat": "Passphrase wiederholen",
     "help": "Mindestens {{count}} Zeichen.",
-    "mismatch": "Die Passwörter stimmen nicht überein.",
+    "mismatch": "Die Passphrasen stimmen nicht überein.",
     "submit": "Herunterladen"
   },
   "delete": {
@@ -128,13 +132,32 @@
     "notABackup": "Diese Datei ist kein Wardarr-Backup.",
     "backupCorrupt": "Dieses Backup ist beschädigt und lässt sich nicht verwenden.",
     "backupTooNew": "Dieses Backup stammt von einer neueren Wardarr-Version. Aktualisiere zuerst Wardarr.",
-    "passphraseRequired": "Gib das Passwort dieses Backups ein.",
-    "wrongPassphrase": "Das Passwort ist falsch.",
+    "passphraseRequired": "Gib die Passphrase dieses Backups ein.",
+    "wrongPassphrase": "Die Passphrase ist falsch.",
     "keyMismatch": "Dieses Backup stammt von einer anderen Installation. Bestätige, dass du die Zugangsdaten neu eingibst.",
-    "alreadyEncrypted": "Dieses Backup ist schon mit einem Passwort geschützt.",
+    "alreadyEncrypted": "Dieses Backup ist schon mit einer Passphrase geschützt.",
     "restartUnavailable": "Wardarr kann sich hier nicht selbst neu starten. Starte den Container neu, um abzuschließen.",
     "backupUnavailable": "Backups sind gerade nicht verfügbar. Versuche es gleich noch einmal.",
     "tooLarge": "Diese Datei ist zu groß zum Hochladen.",
     "demo": "In der Demo nicht verfügbar."
+  },
+  "toast": {
+    "retention": "Aufbewahrung auf {{level}} gestellt.",
+    "created": "Backup erstellt.",
+    "pinned": "Das Backup vom {{date}} bleibt für immer.",
+    "unpinned": "Über das Backup vom {{date}} entscheidet wieder die Aufbewahrung.",
+    "deleted": "Backup vom {{date}} gelöscht."
+  },
+  "err": {
+    "load": "Die Backups konnten nicht geladen werden.",
+    "retention": "Die Aufbewahrungsstufe konnte nicht gespeichert werden.",
+    "create": "Das Backup konnte nicht erstellt werden.",
+    "pin": "Das Backup konnte nicht geändert werden.",
+    "restore": "Das Backup konnte nicht wiederhergestellt werden.",
+    "export": "Der Download konnte nicht vorbereitet werden.",
+    "upload": "Das Backup konnte nicht hochgeladen werden.",
+    "delete": "Das Backup konnte nicht gelöscht werden.",
+    "download": "Das Backup konnte nicht heruntergeladen werden.",
+    "downloadOf": "Das Backup vom {{date}} konnte nicht heruntergeladen werden."
   }
 }

@@ -1,5 +1,6 @@
 // Gate: setup wizard, login, or the app shell.
 import { useQueryClient } from '@tanstack/react-query';
+import { useRouterState } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { connectEvents } from '../lib/events';
@@ -24,6 +25,16 @@ export function Root() {
   const [wizard, setWizard] = useState(false);
   const needsSetup = setup.data?.needsSetup === true;
   if (needsSetup && !wizard) setWizard(true);
+  // A reload in the middle of the wizard (its step is in the address) picks it
+  // up again for the admin who made the account, instead of dropping it.
+  const step = useRouterState({
+    select: (s) => String((s.location.search as Record<string, unknown>).setup ?? ''),
+  });
+  const [resumed, setResumed] = useState(false);
+  if (!resumed && me.data && !me.isPending) {
+    setResumed(true);
+    if (me.data.user.role === 'admin' && (step === 'services' || step === 'done')) setWizard(true);
+  }
 
   if (setup.isError || me.isError) {
     return (
@@ -44,7 +55,7 @@ export function Root() {
       </main>
     );
   }
-  if (needsSetup || wizard) return <SetupWizard onDone={() => setWizard(false)} />;
+  if (needsSetup || wizard) return <SetupWizard signedIn={!!me.data} onDone={() => setWizard(false)} />;
   if (!me.data) return <LoginPage />;
   return (
     <SessionProvider me={me.data}>
