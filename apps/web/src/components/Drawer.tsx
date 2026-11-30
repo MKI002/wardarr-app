@@ -26,6 +26,8 @@ export function Drawer({
   title,
   description,
   actions,
+  modal = true,
+  onTabOut,
   children,
 }: {
   open: boolean;
@@ -35,6 +37,16 @@ export function Drawer({
   description?: ReactNode;
   /** Buttons beside the close button. */
   actions?: ReactNode;
+  /**
+   * False keeps the page usable beside the panel on wide screens (no dimming,
+   * clicks outside do not close it), for example to pick another node on a map.
+   */
+  modal?: boolean;
+  /**
+   * Beside the page (not modal), Tab past the panel's last control (or
+   * Shift+Tab before its first) leaves it here instead of looping inside.
+   */
+  onTabOut?: () => void;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -42,22 +54,49 @@ export function Drawer({
   const calm = useCalm();
   const returnFocus = useReturnFocus(open);
   const away = wide ? { x: '100%' } : { y: '100%' };
+  // A phone always gets the dimmed sheet: there is no page beside it.
+  const blocking = modal || !wide;
   return (
-    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+    <RadixDialog.Root open={open} onOpenChange={onOpenChange} modal={blocking}>
       <AnimatePresence>
         {open ? (
           <RadixDialog.Portal forceMount>
-            <RadixDialog.Overlay asChild forceMount>
+            {blocking ? (
+              <RadixDialog.Overlay asChild forceMount>
+                <motion.div
+                  className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]"
+                  initial={calm ? false : { opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0, transition: { duration: calm ? 0 : 0.12 } }}
+                  transition={{ duration: 0.15 }}
+                />
+              </RadixDialog.Overlay>
+            ) : null}
+            <RadixDialog.Content
+              asChild
+              forceMount
+              onCloseAutoFocus={returnFocus}
+              onInteractOutside={blocking ? undefined : (e) => e.preventDefault()}
+            >
               <motion.div
-                className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px]"
-                initial={calm ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0, transition: { duration: calm ? 0 : 0.12 } }}
-                transition={{ duration: 0.15 }}
-              />
-            </RadixDialog.Overlay>
-            <RadixDialog.Content asChild forceMount onCloseAutoFocus={returnFocus}>
-              <motion.div
+                onKeyDownCapture={
+                  blocking || !onTabOut
+                    ? undefined
+                    : (e) => {
+                        if (e.key !== 'Tab') return;
+                        const all = [
+                          ...e.currentTarget.querySelectorAll<HTMLElement>(
+                            'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])',
+                          ),
+                        ].filter((el) => el.offsetParent !== null);
+                        const edge = e.shiftKey ? all[0] : all.at(-1);
+                        if (document.activeElement !== edge) return;
+                        // Stops the panel's own loop as well.
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onTabOut();
+                      }
+                }
                 className="fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] flex-col rounded-t-2xl border border-border bg-surface shadow-2xl md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-[30rem] md:rounded-none md:rounded-l-2xl"
                 initial={calm ? false : away}
                 animate={{ x: 0, y: 0 }}
@@ -74,7 +113,13 @@ export function Drawer({
                     so the description keeps the width and does not wrap. */}
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-border px-5 pt-4 pb-3">
                   <div className="min-w-0 flex-1">
-                    <RadixDialog.Title className="truncate text-lg font-semibold">{title}</RadixDialog.Title>
+                    <RadixDialog.Title
+                      data-drawer-title
+                      tabIndex={-1}
+                      className="truncate text-lg font-semibold outline-none"
+                    >
+                      {title}
+                    </RadixDialog.Title>
                     {description ? (
                       <RadixDialog.Description className="mt-0.5 text-sm text-muted">
                         {description}

@@ -34,37 +34,39 @@
     "titleLongTerm": "{{indexer}} seit mehr als 6 Stunden nicht erreichbar",
     "explanation_one": "Eine App meldet, dass {{indexer}} immer wieder ausfällt. Suchen über diesen Indexer liefern nichts, bis er wieder funktioniert.",
     "explanation_other": "{{count}} Apps melden, dass {{indexer}} immer wieder ausfällt. Suchen über diesen Indexer liefern nichts, bis er wieder funktioniert.",
-    "fix": "Teste den Indexer in Prowlarr und prüfe den Status des Anbieters"
+    "fix": "Teste den Indexer in Prowlarr und prüfe den Status des Anbieters.",
+    "explanationIn_one": "{{apps}} meldet, dass {{indexer}} in {{prowlarr}} immer wieder scheitert. Suchen darüber bringen nichts, bis er wieder geht.",
+    "explanationIn_other": "{{apps}} melden, dass {{indexer}} in {{prowlarr}} immer wieder scheitert. Suchen darüber bringen nichts, bis er wieder geht."
   },
   "allIndexersUnavailable": {
     "title": "Alle Indexer von {{instance}} fallen aus",
     "explanation": "{{instance}} kann gerade nichts suchen und nichts laden.",
-    "fix": "Prüfe die Netzwerkverbindung von {{instance}} und teste dann die Indexer"
+    "fix": "Prüfe die Netzwerkverbindung von {{instance}} und teste dann die Indexer."
   },
   "indexerSearch": {
     "titleRss": "{{instance}} hat keinen Indexer für die RSS-Synchronisierung",
     "titleSearch": "{{instance}} hat keinen Indexer für Suchen",
     "explanationRss": "Neue Releases werden nicht automatisch geladen.",
     "explanationSearch": "Automatische und manuelle Suchen liefern keine Ergebnisse.",
-    "fix": "Aktiviere RSS und Suche bei mindestens einem Indexer in {{instance}}"
+    "fix": "Aktiviere RSS und Suche bei mindestens einem Indexer in {{instance}}."
   },
   "downloadClient": {
     "title": "{{client}} ist nicht verfügbar",
     "titleNone": "Kein Download-Client in {{instance}} verfügbar",
     "explanation": "Die Apps können keine Downloads an {{client}} schicken und seinen Status nicht lesen.",
     "explanationNone": "Nichts kann geladen werden, bis ein Download-Client funktioniert.",
-    "fix": "Prüfe, ob {{client}} läuft und von den Apps erreichbar ist, und prüfe dann erneut",
-    "fixNone": "Füge einen Download-Client hinzu oder aktiviere einen, und prüfe dann erneut"
+    "fix": "Prüfe, ob {{client}} läuft und von den Apps erreichbar ist, und prüfe dann erneut.",
+    "fixNone": "Füge einen Download-Client hinzu oder aktiviere einen, und prüfe dann erneut."
   },
   "downloaderOffline": {
     "title": "{{instance}} hat keine Netzwerkverbindung",
     "explanation": "{{instance}} meldet, dass es keine Verbindung hat, also wird nichts geladen oder geseedet. Meist ist das VPN ausgefallen, hinter dem der Client läuft, oder die Netzwerkschnittstelle fehlt, an die er gebunden ist.",
-    "fix": "Prüfe den VPN-Container und die Netzwerkschnittstelle in den Verbindungseinstellungen des Clients und starte den Client dann neu"
+    "fix": "Prüfe den VPN-Container und die Netzwerkschnittstelle in den Verbindungseinstellungen des Clients und starte den Client dann neu."
   },
   "downloaderPortClosed": {
     "title": "Eingehender Port von {{instance}} ist geschlossen",
     "explanation": "Andere Peers können sich nicht mit dem Client verbinden, nur er sich mit ihnen. Downloads laufen weiter, finden aber weniger Peers, und Seeden klappt kaum, was auf privaten Trackern Ratio kostet.",
-    "fix": "Leite den Port im Router oder beim VPN weiter und trage denselben Port in den Verbindungseinstellungen des Clients ein"
+    "fix": "Leite den Port im Router oder beim VPN weiter und trage denselben Port in den Verbindungseinstellungen des Clients ein."
   },
   "trackerErrors": {
     "title_one": "1 Torrent in {{instance}} hat einen Tracker-Fehler",
@@ -73,33 +75,33 @@
     "affected_other": "{{count}} Torrents",
     "explanation": "Der Tracker antwortet bei diesen Torrents mit einem Fehler. Sie bekommen keine neuen Peers, bis der Tracker sie wieder annimmt.",
     "explanationUnregistered": "Mindestens einen dieser Torrents kennt der Tracker nicht mehr. Meist wurde er entfernt oder durch ein besseres Release ersetzt, und er wird nie wieder laden oder seeden.",
-    "fix": "Prüfe die Meldung des Trackers in {{instance}}. Entferne nicht mehr registrierte Torrents; bei anderen Fehlern prüfe den Status des Trackers und deinen Passkey",
+    "fix": "Prüfe die Meldung des Trackers in {{instance}}. Entferne nicht mehr registrierte Torrents; bei anderen Fehlern prüfe den Status des Trackers und deinen Passkey.",
     "reason": "{{reason}}"
   },
   "downloaderPaused": {
     "title": "Downloads in {{instance}} sind pausiert",
     "explanation": "Der Client ist ohne Zeitschaltung pausiert, neue Downloads warten deshalb in der Warteschlange.",
-    "fix": "Setze die Downloads in {{instance}} fort. Pausiert ein Zeitplan den Client mit Absicht, schalte dieses Problem stumm"
+    "fix": "Setze die Downloads in {{instance}} fort. Pausiert ein Zeitplan den Client mit Absicht, schalte dieses Problem stumm."
   },
   "downloaderQuota": {
     "title": "Download-Kontingent von {{instance}} ist aufgebraucht",
     "explanation": "Der Client lädt erst weiter, wenn der nächste Zeitraum des Kontingents beginnt.",
-    "fix": "Erhöhe das Kontingent oder warte auf den nächsten Zeitraum"
+    "fix": "Erhöhe das Kontingent oder warte auf den nächsten Zeitraum."
   },
   "rootFolder": {
     "title": "Stammordner fehlt in {{instance}}",
     "affected_one": "1 Ordner: {{folders}}",
     "affected_other": "{{count}} Ordner: {{folders}}",
     "explanation": "In einen fehlenden Ordner lassen sich keine neuen Dateien importieren.",
-    "fix": "Prüfe das Volume-Mount und die Rechte des Ordners, und prüfe dann erneut"
+    "fix": "Prüfe das Volume-Mount und die Rechte des Ordners, und prüfe dann erneut."
   },
   "remotePath": {
     "title": "Download-Pfade passen in {{instance}} nicht zusammen",
     "explanation": "Der Download-Client meldet Pfade, die die App nicht sieht, deshalb scheitern Importe.",
-    "fix": "Bring die Download-Pfade von App und Download-Client in Einklang",
+    "fix": "Bring die Download-Pfade von App und Download-Client in Einklang.",
     "step1": "Vergleiche den Download-Ordner des Clients mit dem Pfad, den die App in ihrem Container sieht.",
     "step2": "Binde denselben Ordner in beiden Containern unter demselben Pfad ein, oder lege eine Remote-Path-Zuordnung an.",
-    "step3": "Prüfe dieses Problem erneut."
+    "step3": "Drücke Jetzt prüfen."
   },
   "diskFilling": {
     "titleForecast": "Platte {{disk}} läuft voll",
@@ -108,22 +110,22 @@
     "affectedForecast_other": "Voll in etwa {{count}} Tagen · {{free, bytes}} frei",
     "affectedLow": "Nur noch {{free, bytes}} frei ({{percent}} %)",
     "explanation": "Ist {{disk}} voll, bleiben Downloads stehen und {{apps}} können nichts mehr importieren oder verbessern.",
-    "fix": "Platz schaffen oder Speicher erweitern, bevor die Platte voll ist",
-    "step1": "Öffne die Platte in der Speicher-Ansicht von Wardarr: Dort siehst du, wie schnell sie voll läuft und welche Apps sie nutzen.",
+    "fix": "Platz schaffen oder Speicher erweitern, bevor die Platte voll ist.",
+    "step1": "Sieh in der Speicher-Ansicht nach, wie schnell die Platte voll läuft und welche Apps sie nutzen.",
     "step2": "Entferne, was niemand mehr schaut, räume fertige Downloads auf oder verschiebe einen Stammordner auf eine andere Platte.",
-    "step3": "Wächst die Platte weiter in diesem Tempo, erweitere den Speicher und prüfe das Problem dann erneut."
+    "step3": "Wächst die Platte weiter in diesem Tempo, erweitere den Speicher und drücke dann Jetzt prüfen."
   },
   "update": {
     "title": "Update verfügbar für {{instances}}",
     "explanation": "Version {{version}} ist verfügbar.",
     "explanationNoVersion": "Eine neue Version ist verfügbar.",
-    "fix": "Installiere das Update, wenn es dir passt"
+    "fix": "Installiere das Update, wenn es dir passt."
   },
   "downloadsFailed": {
     "title_one": "1 Download in {{instance}} fehlgeschlagen",
     "title_other": "{{count}} Downloads in {{instance}} fehlgeschlagen",
     "explanation": "Der Download-Client hat diese Downloads als fehlgeschlagen gemeldet.",
-    "fix": "Wardarr räumt das von selbst auf, oder du handelst jetzt"
+    "fix": "Ist der Queue Cleaner an, entfernt Wardarr sie und sucht beim nächsten Lauf neu. Willst du sofort handeln, öffne Hängende Downloads, dort stehen auch fehlgeschlagene."
   },
   "mediaKind": {
     "episode_one": "1 Folge",
@@ -143,12 +145,12 @@
     "title": "{{instance}} ist nicht erreichbar",
     "explanation": "Wardarr kann keine Verbindung zu dieser Instanz aufbauen.",
     "explanationTimeout": "Die Instanz hat nicht rechtzeitig geantwortet.",
-    "fix": "Prüfe, ob {{instance}} läuft und ob die Adresse in Wardarr stimmt"
+    "fix": "Prüfe, ob {{instance}} läuft und ob die Adresse in Wardarr stimmt."
   },
   "unauthorized": {
     "title": "{{instance}} lehnt die Zugangsdaten ab",
     "explanation": "Der in Wardarr gespeicherte API-Schlüssel oder Login wird nicht akzeptiert.",
-    "fix": "Trage den aktuellen API-Schlüssel oder Login in den Einstellungen der Instanz ein"
+    "fix": "Trage den aktuellen API-Schlüssel oder Login in den Einstellungen der Instanz ein."
   },
   "mediaCache": {
     "title": "Wardarr kann den Cache von {{instance}} nicht aktualisieren",
@@ -158,14 +160,14 @@
     "affectedLibraries_other": "{{count}} Bibliotheken",
     "affectedStale": "Cache seit {{days}} Tagen veraltet",
     "explanation": "Die Bibliotheksstatistik von {{instance}} ist nicht aktuell.",
-    "fix": "Prüfe Erreichbarkeit und Antwortzeit von {{instance}}, und lade dann neu"
+    "fix": "Prüfe Erreichbarkeit und Antwortzeit von {{instance}}, und lade dann neu."
   },
   "unknown": {
     "title_one": "Unbekannte Meldung von {{instances}}",
     "title_other": "{{count}} unbekannte Meldungen von {{instances}}",
     "explanation_one": "Wardarr hat für diese Meldung noch keine Regel. Der Originaltext steht in den Details.",
     "explanation_other": "Wardarr hat für diese Meldungen noch keine Regel. Jeder Originaltext steht in den Details.",
-    "fix": "Öffne die Instanz und folge ihrer Dokumentation zu dieser Meldung"
+    "fix": "Öffne die Instanz und folge ihrer Dokumentation zu dieser Meldung."
   },
   "usenetEncrypted": {
     "title_one": "1 Download in {{instance}} war passwortgeschützt",
@@ -210,7 +212,7 @@
     "affected_one": "1 Download",
     "affected_other": "{{count}} Downloads",
     "explanation": "Der automatische Import ist stehen geblieben, aber die Importvorschau findet für jede Datei ein Ziel. Wardarr importiert nie von selbst: Es wartet bis zu einer Woche auf dich und verteilt keine Verwarnungen.",
-    "fix": "Öffne „Import prüfen“, kontrolliere die Ziele und bestätige"
+    "fix": "Öffne „Import prüfen“, kontrolliere die Ziele und bestätige."
   },
   "attemptsExhausted": {
     "title_one": "1 Titel in {{instance}} wird nicht mehr gesucht",
@@ -218,7 +220,7 @@
     "affected_one": "1 Titel",
     "affected_other": "{{count}} Titel",
     "explanation": "Wardarr hat für jeden dieser Titel {{attempts}}-mal einen schlechten Download entfernt. Um deine Indexer zu schonen, sucht es sie nicht mehr, und die Auto-Suche überspringt sie auch.",
-    "fix": "Prüfe das Qualitätsprofil oder das Release, und setze dann die Versuche unter Hängende Downloads zurück"
+    "fix": "Prüfe das Qualitätsprofil oder das Release, und setze dann die Versuche unter Hängende Downloads zurück."
   },
   "noReleasesLeft": {
     "title_one": "1 Titel in {{instance}} hat keine Releases mehr zum Ausprobieren",
@@ -226,7 +228,7 @@
     "affected_one": "1 Titel",
     "affected_other": "{{count}} Titel",
     "explanation": "Nach jedem schlechten Download hat Wardarr das Release gesperrt und das nächste ausprobiert. Die Indexer bieten für diese Titel kein Release mehr an, das nicht gesperrt oder abgelehnt ist. Die Auto-Suche sucht sie in ihrer normalen Runde weiter und nimmt ein neues Release, sobald eines erscheint.",
-    "fix": "Prüfe das Qualitätsprofil und die abgelehnten Releases in {{instance}}, oder nutze „Neu suchen“ unter Hängende Downloads"
+    "fix": "Prüfe das Qualitätsprofil und die abgelehnten Releases in {{instance}}, oder nutze „Neu suchen“ unter Hängende Downloads."
   },
   "orphans": {
     "title_one": "1 Download in {{instance}} gehört zu keiner *arr-Instanz",
@@ -234,26 +236,28 @@
     "affected_one": "1 Download",
     "affected_other": "{{count}} Downloads",
     "explanation": "Keine der verbundenen *arr-Instanzen kennt diese Downloads. Vielleicht wurden sie von Hand oder von einem Dienst hinzugefügt, der nicht mit Wardarr verbunden ist. Wardarr löscht sie nie von selbst.",
-    "fix": "Prüfe die Downloads und lösche nur die, die du nicht brauchst"
+    "fix": "Prüfe die Downloads und lösche nur die, die du nicht brauchst."
   },
   "apiCompat": {
     "title": "{{instance}} läuft mit {{product}} {{version}} im Kompatibilitätsmodus",
     "affected": "API {{api}}",
     "explanation": "Wardarr wurde mit {{product}} {{version}} noch nicht getestet. Es nutzt weiter API {{api}}, die diese Version noch anbietet.",
     "explanationNewer": "{{product}} {{version}} bietet API {{newest}} an. Wardarr nutzt weiter API {{api}}, die diese Version noch anbietet, daher funktioniert alles weiter.",
-    "fix": "Gerade nichts zu tun. Aktualisiere Wardarr, wenn eine neue Version erscheint; es wechselt dann von selbst"
+    "fix": "Gerade nichts zu tun. Aktualisiere Wardarr, wenn eine neue Version erscheint; es wechselt dann von selbst."
   },
   "trashGuideDrift": {
     "title": "TRaSH Guides für {{instance}} geändert",
-    "affected": "{{count}} Einstellungen",
     "explanation": "Die TRaSH Guides oder die Vorlage „{{template}}“ haben sich seit dem letzten Abgleich geändert. Die Instanz hat noch die alten Werte.",
-    "fix": "Vorschau öffnen, Änderungen prüfen und abgleichen"
+    "fix": "Vorschau öffnen, Änderungen prüfen und abgleichen.",
+    "affected_one": "1 Einstellung",
+    "affected_other": "{{count}} Einstellungen"
   },
   "trashLocalDrift": {
     "title": "Einstellungen von {{instance}} weichen von der Vorlage ab",
-    "affected": "{{count}} Einstellungen",
     "explanation": "In {{instance}} wurden Einstellungen geändert, die Wardarr mit der Vorlage „{{template}}“ verwaltet. Wardarr lässt sie, bis du entscheidest.",
-    "fix": "Abgleichen, um die Vorlage wiederherzustellen, oder die Änderung als eigenen Score in die Vorlage übernehmen"
+    "fix": "Abgleichen, um die Vorlage wiederherzustellen, oder die Änderung als eigenen Score in die Vorlage übernehmen.",
+    "affected_one": "1 Einstellung",
+    "affected_other": "{{count}} Einstellungen"
   },
   "trashSyncPaused": {
     "title": "Guard von {{instance}} pausiert",
@@ -265,35 +269,35 @@
       "pingPong": "Eine Einstellung wird immer wieder zurückgeändert"
     },
     "explanation": "Der Guard gleicht selbst ab, aber diese Änderung ist zu groß oder kommt immer wieder, deshalb wartet er auf dich. Vielleicht verwaltet ein anderes Werkzeug wie Recyclarr dieselben Einstellungen.",
-    "fix": "Vorschau prüfen und von Hand abgleichen oder den Guard fortsetzen"
+    "fix": "Vorschau prüfen und von Hand abgleichen oder den Guard fortsetzen."
   },
   "trashSyncFailed": {
     "title": "Abgleich von {{instance}} fehlgeschlagen",
     "affected": "{{message}}",
     "explanation": "Der Abgleich hat beim ersten Fehler angehalten. Alles, was er vorher geändert hat, steckt im Backup.",
-    "fix": "Prüfen, ob die Instanz erreichbar ist, dann erneut abgleichen oder im Verlauf zurückrollen"
+    "fix": "Prüfen, ob die Instanz erreichbar ist, dann erneut abgleichen oder im Verlauf zurückrollen."
   },
   "trashUnsupported": {
     "title": "{{instance}} kennt keine Custom Formats",
     "affected": "Version zu alt",
     "explanation": "{{instance}} läuft mit einer Version ohne Custom Formats, deshalb lassen sich die TRaSH Guides nicht anwenden.",
-    "fix": "Auf Sonarr v4 oder neuer aktualisieren"
+    "fix": "Auf Sonarr v4 oder neuer aktualisieren."
   },
   "trashGuideFetch": {
     "title": "TRaSH Guides konnten nicht aktualisiert werden",
     "affected": "{{count}} Instanzen",
     "explanation": "Wardarr konnte die TRaSH Guides nicht herunterladen. Es arbeitet mit dem letzten Stand weiter.",
-    "fix": "Internetzugang von Wardarr prüfen oder das Repository in den TRaSH-Guides-Einstellungen"
+    "fix": "Internetzugang von Wardarr prüfen oder das Repository in den TRaSH-Guides-Einstellungen."
   },
   "transcodeNodeOffline": {
-    "title": "Tdarr-Node {{node}} ist offline",
-    "explanation": "{{node}} war mit {{instance}} verbunden und ist jetzt weg. Seine Worker stehen still, Dateien warten länger oder gar nicht.",
-    "fix": "Prüfe, ob {{node}} läuft und den Tdarr-Server erreicht. Wenn du ihn absichtlich entfernt hast, löst sich das nach 7 Tagen von selbst"
+    "title": "Tdarr-Knoten {{node}} ist offline",
+    "explanation": "{{node}} war mit {{instance}} verbunden und ist jetzt weg. Seine Worker stehen still, seine Dateien warten, bis er zurück ist oder ein anderer Knoten sie übernimmt.",
+    "fix": "Prüfe, ob {{node}} läuft und den Tdarr-Server erreicht. Wenn du ihn absichtlich entfernt hast, löst sich das nach 7 Tagen von selbst."
   },
   "transcodeNoNodes": {
-    "title": "An {{instance}} ist kein Node verbunden",
-    "explanation": "Tdarr transkodiert und prüft Dateien nur auf seinen Nodes. Ohne Node tut {{instance}} nichts.",
-    "fix": "Starte einen Tdarr-Node oder schalte den im Server eingebauten Node ein"
+    "title": "An {{instance}} ist kein Knoten verbunden",
+    "explanation": "Tdarr transkodiert und prüft Dateien nur auf seinen Knoten. Ohne Knoten tut {{instance}} nichts.",
+    "fix": "Starte einen Tdarr-Knoten oder schalte den im Server eingebauten Knoten ein."
   },
   "transcodeFailures": {
     "title_one": "1 Datei in {{instance}} fehlgeschlagen",
@@ -302,12 +306,13 @@
     "titleBurst_other": "{{count}} neue Fehler in {{instance}} heute",
     "affectedTranscode_one": "1 Transkodierung",
     "affectedTranscode_other": "{{count}} Transkodierungen",
-    "affectedHealthCheck_one": "1 Health-Check",
-    "affectedHealthCheck_other": "{{count}} Health-Checks",
-    "affectedBoth": "{{transcode}} Transkodierungen, {{healthCheck}} Health-Checks",
+    "affectedHealthCheck_one": "1 Dateiprüfung",
+    "affectedHealthCheck_other": "{{count}} Dateiprüfungen",
+    "affectedBoth": "{{transcode}} Transkodierungen, {{healthCheck}} Dateiprüfungen",
     "explanation": "Tdarr konnte diese Dateien nicht transkodieren. Die Originale bleiben unverändert, werden aber auch nicht kleiner.",
-    "explanationHealth": "Tdarr hat Dateien gefunden, die den Health-Check nicht bestehen. Oft heißt das: Die Datei ist beschädigt oder unvollständig. Eventuell sind auch Transkodierungen fehlgeschlagen.",
-    "fix": "Öffne in Tdarr die Fehlerliste, lies den Job-Bericht einer Datei, behebe das genannte Plugin, den Flow oder den Node und stelle die Dateien neu in die Warteschlange"
+    "explanationHealth": "Tdarr hat Dateien gefunden, die die Dateiprüfung nicht bestehen. Oft heißt das: Die Datei ist beschädigt oder unvollständig.",
+    "fix": "Öffne in Tdarr die Fehlerliste, lies den Job-Bericht einer Datei, behebe das genannte Plugin, den Flow oder den Knoten und stelle die Dateien neu in die Warteschlange.",
+    "explanationBoth": "Tdarr konnte einige Dateien nicht transkodieren, andere bestehen die Dateiprüfung nicht, was oft auf eine beschädigte oder unvollständige Datei hinweist. Die Originale bleiben unverändert."
   },
   "transcodeStuck": {
     "title_one": "1 Job in {{instance}} scheint zu hängen",
@@ -315,7 +320,7 @@
     "affected_one": "1 Job, seit {{minutes}} Min. ohne Fortschritt",
     "affected_other": "{{count}} Jobs, bis zu {{minutes}} Min. ohne Fortschritt",
     "explanation": "Der Fortschritt dieser Jobs bewegt sich seit langem nicht. Ein hängender Encoder oder eine volle Cache-Platte hält den Worker fest und blockiert die Warteschlange.",
-    "fix": "Sieh dir den Worker in Tdarr an. Brich den Job ab, wenn er hängt, und prüfe den freien Platz des Transcode-Caches",
+    "fix": "Sieh dir den Worker in Tdarr an. Brich den Job ab, wenn er hängt, und prüfe den freien Platz des Transkodier-Caches.",
     "item": "auf {{node}}, seit {{minutes}} Min. ohne Fortschritt"
   }
 }

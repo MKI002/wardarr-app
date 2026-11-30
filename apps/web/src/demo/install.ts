@@ -177,6 +177,91 @@ function setIssue(fp: string, change: (issue: Record<string, Json>) => Record<st
   return changed;
 }
 
+/**
+ * After a mute or an unmute the overview and the map follow the issue list,
+ * the way the server derives them: open, unmuted warnings and criticals.
+ */
+function syncIssueViews() {
+  const now = Date.now();
+  const issues = list(body('/api/issues?status=all')).map(obj);
+  const muted = (i: Record<string, Json>) =>
+    i.muted === true ||
+    i.mutedForever === true ||
+    (typeof i.mutedUntil === 'string' && Date.parse(i.mutedUntil) > now);
+  const rank = (i: Record<string, Json>) => (obj(i.group).severity === 'critical' ? 0 : 1);
+  const open = issues
+    .filter((i) => i.status === 'open' && !muted(i))
+    .sort((a, b) => rank(a) - rank(b) || String(a.fingerprint).localeCompare(String(b.fingerprint)));
+  const attention = open.filter((i) => obj(i.group).severity !== 'info');
+  const problems = new Map<string, { tone: Json; fingerprint: Json; title: Json }>();
+  for (const i of attention) {
+    const g = obj(i.group);
+    const ids = list(g.instances)
+      .map((r) => obj(r).id)
+      .filter((id): id is string => typeof id === 'string');
+    for (const id of ids)
+      if (!problems.has(id))
+        problems.set(id, { tone: g.severity!, fingerprint: i.fingerprint!, title: g.title! });
+  }
+  const overview = obj(body('/api/overview'));
+  if (overview.issues) {
+    const counts = { critical: 0, warning: 0, info: 0 } as Record<string, number>;
+    for (const i of open)
+      counts[String(obj(i.group).severity)] = (counts[String(obj(i.group).severity)] ?? 0) + 1;
+    answers.set(
+      '/api/overview',
+      ok({
+        ...overview,
+        instances: list(overview.instances).map((x) => {
+          const inst = obj(x);
+          const p = problems.get(String(inst.id));
+          return { ...inst, problem: p?.tone ?? null, problemTitle: p?.title ?? null };
+        }),
+        issues: {
+          ...obj(overview.issues),
+          counts,
+          needsAttention: attention.slice(0, 6).map((i) => {
+            const g = obj(i.group);
+            return {
+              fingerprint: i.fingerprint!,
+              severity: g.severity!,
+              origin: g.origin!,
+              title: g.title!,
+              affected: g.affected!,
+            };
+          }),
+          wardarr: open.filter((i) => obj(i.group).origin === 'wardarr' && obj(i.group).severity !== 'info')
+            .length,
+          more: Math.max(0, attention.length - 6),
+        },
+      }),
+    );
+  }
+  const topology = obj(body('/api/topology'));
+  if (topology.nodes) {
+    answers.set(
+      '/api/topology',
+      ok({
+        ...topology,
+        nodes: list(topology.nodes).map((x) => {
+          const n = obj(x);
+          if (n.type !== 'instance') return n;
+          const p = problems.get(String(n.instanceId));
+          const own = n.instanceStatus;
+          const reachable = own === 'ok' || own === 'degraded';
+          return {
+            ...n,
+            status: reachable ? (p?.tone ?? 'ok') : n.status!,
+            problem: p?.tone ?? null,
+            problemIssue: p?.fingerprint ?? null,
+            problemTitle: p?.title ?? null,
+          };
+        }),
+      }),
+    );
+  }
+}
+
 /** Backups in the demo: the slider, pins and deleting work in memory. */
 function backupMutation(method: string, path: string, input: Record<string, Json>): Answer {
   const overview = obj(body('/api/backups'));
@@ -355,6 +440,7 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
           ? { ...i, muted: true, mutedUntil: until, mutedForever: !until }
           : { ...i, muted: false, mutedUntil: null, mutedForever: false },
     );
+    if (action !== 'recheck') syncIssueViews();
     return changed ? ok(changed) : notFound();
   }
 

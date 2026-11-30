@@ -1,11 +1,12 @@
 // Drill-in for one node of the stack map: status, live figures, every
 // connection with how Wardarr found it, and links to the matching tabs.
 import { Link } from '@tanstack/react-router';
-import { motion } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { formatBytes, formatRelative, formatSpeed } from '../../lib/format';
+import { tm } from '../../lib/i18n';
+import { Drawer } from '../Drawer';
 import { ServiceLogo } from '../ServiceLogo';
-import { Badge, Card, ProgressBar, spring, type Tone } from '../ui';
+import { Badge, ProgressBar, type Tone } from '../ui';
 import { edgeText } from './StackMapCanvas';
 import type { MapEdge, MapNode, MapTone, StackMap, StorageMember } from './types';
 
@@ -44,7 +45,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function DiskIcon({ size }: { size: number }) {
+export function DiskIcon({ size }: { size: number }) {
   return (
     <span
       aria-hidden
@@ -73,7 +74,7 @@ function Peer({ node, onSelect }: { node: MapNode | undefined; onSelect: (id: st
     <button
       type="button"
       onClick={() => onSelect(node.id)}
-      className="inline-flex min-w-0 items-center gap-2 rounded-md font-medium hover:text-accent"
+      className="inline-flex min-h-8 min-w-0 items-center gap-2 rounded-md font-medium hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
     >
       {node.type === 'storage' ? (
         <DiskIcon size={20} />
@@ -103,6 +104,10 @@ function groupMembers(members: StorageMember[]) {
   return [...groups.values()];
 }
 
+/**
+ * A service or disk of the map in the side panel (a bottom sheet on a phone):
+ * the map keeps its size and place while it is open.
+ */
 export function NodeDetails({
   map,
   node,
@@ -110,13 +115,95 @@ export function NodeDetails({
   onClose,
 }: {
   map: StackMap;
-  node: MapNode;
+  node: MapNode | undefined;
   onSelect: (id: string) => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
+  return (
+    <Drawer
+      modal={false}
+      // Tab out of the panel goes back to the service on the map.
+      onTabOut={() => {
+        if (node) document.querySelector<HTMLElement>(`[data-node="${CSS.escape(node.id)}"]`)?.focus();
+      }}
+      open={!!node}
+      onOpenChange={(open) => !open && onClose()}
+      title={
+        node ? (
+          <span className="flex items-center gap-2.5">
+            {node.type === 'storage' ? (
+              <DiskIcon size={28} />
+            ) : (
+              <ServiceLogo adapter={node.adapter ?? ''} name={node.name} size={28} />
+            )}
+            <span className="truncate">{node.name || t('ui.map.storage.name')}</span>
+          </span>
+        ) : (
+          ''
+        )
+      }
+      description={
+        node
+          ? node.type === 'storage'
+            ? t('ui.map.storage.title')
+            : // The product, unless the name already says it, and the version.
+              [
+                node.adapterName && node.adapterName !== node.name ? node.adapterName : null,
+                node.version ? `v${node.version.replace(/^v/i, '')}` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+          : null
+      }
+    >
+      {node ? <NodeBody key={node.id} map={map} node={node} onSelect={onSelect} /> : <span />}
+    </Drawer>
+  );
+}
+
+interface MatchNote {
+  match: string;
+  names: string[];
+  all: boolean;
+}
+
+/** Groups "how it was found" by the way, so each way is said once. */
+function matchNotes(items: Array<{ match: string; name: string }>, total: number): MatchNote[] {
+  const by = new Map<string, string[]>();
+  for (const i of items) {
+    if (i.match === 'self') continue;
+    by.set(i.match, [...(by.get(i.match) ?? []), i.name]);
+  }
+  return [...by].map(([match, names]) => ({ match, names, all: names.length === total && total > 1 }));
+}
+
+function MatchNotes({ notes }: { notes: MatchNote[] }) {
+  const { t } = useTranslation();
+  if (!notes.length) return null;
+  return (
+    <ul className="flex flex-col gap-0.5 text-xs text-muted">
+      {notes.map((n) => (
+        <li key={n.match}>
+          {n.all
+            ? t('ui.map.matchNote', { how: t(`ui.map.match.${n.match}`) })
+            : t('ui.map.matchFor', { how: t(`ui.map.match.${n.match}`), names: n.names.join(', ') })}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function NodeBody({ map, node, onSelect }: { map: StackMap; node: MapNode; onSelect: (id: string) => void }) {
   const { t, i18n } = useTranslation();
   const byId = new Map(map.nodes.map((n) => [n.id, n]));
-  const links = map.edges.filter((e) => e.from === node.id || e.to === node.id);
+  const links = map.edges.filter((e) => (e.from === node.id || e.to === node.id) && !e.redundant);
+  // How the connections were found, said once per way under the list, not per row.
+  const peerName = (e: MapEdge) => byId.get(e.from === node.id ? e.to : e.from)?.name ?? '';
+  const linkNotes = matchNotes(
+    links.filter((e) => e.kind !== 'storage').map((e) => ({ match: e.match, name: peerName(e) })),
+    links.length,
+  );
   const status = t(`ui.map.status.${node.status}`);
   const l = node.live;
   const stats: Array<[string, string]> = [];
@@ -131,179 +218,176 @@ export function NodeDetails({
     stats.push([t('ui.map.stat.indexers'), String(l.indexers)]);
     stats.push([t('ui.map.stat.failing'), String(l.failingIndexers ?? 0)]);
   }
-  if (l.issues) stats.push([t('ui.map.stat.issues'), String(l.issues)]);
 
   const s = node.storage;
+  const groups = s ? groupMembers(s.members) : [];
+  const storageNotes = matchNotes(
+    groups.map((g) => ({ match: g.match, name: byId.get(g.instanceId)?.name ?? '' })),
+    groups.length,
+  );
+  // Why a disk needs a look: a folder out of reach, or little space left.
+  const blockedFolder = s?.members.some((m) => m.accessible === false);
+  const share = s?.totalBytes && s.freeBytes !== null ? s.freeBytes / s.totalBytes : null;
+  const diskWhy =
+    node.type !== 'storage' || node.status === 'ok'
+      ? null
+      : blockedFolder
+        ? t('ui.map.storage.why.blocked')
+        : share !== null
+          ? t(share < 0.03 ? 'ui.map.storage.why.veryLow' : 'ui.map.storage.why.low')
+          : null;
   const used = s?.totalBytes && s.freeBytes !== null ? 1 - s.freeBytes / s.totalBytes : null;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, x: 16, scale: 0.98 }}
-      animate={{ opacity: 1, x: 0, scale: 1 }}
-      transition={spring}
-      key={node.id}
-    >
-      <Card className="flex flex-col gap-4">
-        <div className="flex items-start gap-3">
-          {node.type === 'storage' ? (
-            <DiskIcon size={40} />
-          ) : (
-            <ServiceLogo adapter={node.adapter ?? ''} name={node.name} size={40} />
-          )}
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate text-lg font-semibold">{node.name || t('ui.map.storage.name')}</h2>
-            <p className="text-sm text-muted">
-              {node.type === 'storage'
-                ? t('ui.map.storage.title')
-                : [node.adapterName, node.version ? `v${node.version.replace(/^v/i, '')}` : null]
-                    .filter(Boolean)
-                    .join(' · ')}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('ui.common.close')}
-            className="flex size-8 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-text"
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone={BADGE[node.status]}>{status}</Badge>
+        {/* Its open problems are on the Issues page, one tap away. */}
+        {node.problem ? (
+          <Link
+            to="/issues"
+            search={node.problemIssue ? { focus: node.problemIssue } : {}}
+            className="inline-flex min-h-8 items-center rounded-lg px-2 text-sm font-medium text-accent hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
           >
-            <svg
-              viewBox="0 0 24 24"
-              className="size-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden
+            {t('ui.map.openIssues')}
+          </Link>
+        ) : null}
+        {node.checkedAt ? (
+          <span className="text-xs text-muted">
+            {t('ui.map.checked', { when: formatRelative(node.checkedAt, i18n.language) })}
+          </span>
+        ) : null}
+      </div>
+      {/* Why it needs a look, in the words of its issue. */}
+      {node.problemTitle && (node.status === 'warning' || node.status === 'critical') ? (
+        <p className="-mt-2 text-sm text-pretty">{tm(t, node.problemTitle)}</p>
+      ) : diskWhy ? (
+        <p className="-mt-2 text-sm text-pretty">{diskWhy}</p>
+      ) : null}
+
+      {stats.length ? (
+        // Three tiles sit in one row; otherwise two per row.
+        <div className={`grid gap-2 ${stats.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          {stats.map(([label, value], i) => (
+            <div
+              key={label}
+              className={stats.length % 2 && stats.length !== 3 && i === stats.length - 1 ? 'col-span-2' : ''}
             >
-              <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
-            </svg>
-          </button>
+              <Stat label={label} value={value} />
+            </div>
+          ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={BADGE[node.status]}>{status}</Badge>
-          {node.checkedAt ? (
-            <span className="text-xs text-muted">
-              {t('ui.map.checked', { when: formatRelative(node.checkedAt, i18n.language) })}
-            </span>
+      ) : null}
+
+      {s ? (
+        <div className="flex flex-col gap-2">
+          {s.freeBytes !== null ? (
+            <p className="text-sm">
+              {s.totalBytes
+                ? t('ui.map.storage.freeOf', {
+                    free: formatBytes(s.freeBytes),
+                    total: formatBytes(s.totalBytes),
+                  })
+                : t('ui.map.storage.free', { free: formatBytes(s.freeBytes) })}
+            </p>
+          ) : (
+            <p className="text-sm text-muted">{t('ui.map.storage.noSpaceBody')}</p>
+          )}
+          {used !== null ? (
+            <ProgressBar
+              value={used}
+              tone={node.status === 'ok' ? 'accent' : 'warning'}
+              label={t('ui.map.storage.used')}
+            />
+          ) : null}
+          <ul className="mt-1 flex flex-col gap-3 text-sm">
+            {groups.map((g) => (
+              <li key={g.instanceId} className="flex flex-col gap-0.5">
+                <span className="flex items-center gap-2">
+                  <Peer node={byId.get(g.instanceId)} onSelect={onSelect} />
+                  <span className="text-xs text-muted">{t(`ui.map.storage.use.${g.use}`)}</span>
+                </span>
+                {g.members.map((m) => (
+                  <code key={m.path} className="truncate pl-7 text-xs text-muted" title={m.path}>
+                    {m.path}
+                    {m.name ? ` (${m.name})` : ''}
+                    {m.accessible === false ? (
+                      <span className="ml-1 font-sans text-critical">{t('ui.map.storage.inaccessible')}</span>
+                    ) : null}
+                  </code>
+                ))}
+              </li>
+            ))}
+          </ul>
+          <MatchNotes notes={storageNotes} />
+        </div>
+      ) : null}
+
+      {links.length && node.type !== 'storage' ? (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium text-muted">{t('ui.map.connections')}</h3>
+          <ul className="flex flex-col gap-2.5 text-sm">
+            {links.map((e: MapEdge) => {
+              const peer = byId.get(e.from === node.id ? e.to : e.from);
+              return (
+                <li key={e.id} className="flex flex-col gap-0.5">
+                  <span className="flex items-center gap-2">
+                    <span aria-hidden className="text-muted">
+                      {e.from === node.id ? '→' : '←'}
+                    </span>
+                    <Peer node={peer} onSelect={onSelect} />
+                  </span>
+                  <span className="pl-5 text-xs text-muted">
+                    {edgeText(t, e, { failing: node.adapter !== 'prowlarr' })}
+                    {e.labels.length && e.labels.some((x) => x !== peer?.name && x !== node.name)
+                      ? ` · ${t('ui.map.edge.as', { name: e.labels.join(', ') })}`
+                      : ''}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <MatchNotes notes={linkNotes} />
+        </div>
+      ) : node.type === 'instance' ? (
+        <p className="text-sm text-muted">{t('ui.map.noLinks')}</p>
+      ) : null}
+
+      {node.type === 'instance' ? (
+        <div className="flex flex-wrap gap-2">
+          {(TAB_FOR[node.adapter ?? ''] ?? []).map((tab) => (
+            <Link
+              key={tab}
+              to={`/${tab}`}
+              search={
+                tab === 'cleaner' || tab === 'hunting' || tab === 'tdarr' ? { instance: node.instanceId } : {}
+              }
+              className="inline-flex min-h-9 items-center rounded-lg bg-surface-2 px-3 text-sm font-medium hover:bg-border pointer-coarse:min-h-11"
+            >
+              {t(`ui.tabs.${tab}`)}
+            </Link>
+          ))}
+          {node.webUrl ? (
+            <a
+              href={node.webUrl}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="inline-flex min-h-9 items-center rounded-lg bg-surface-2 px-3 text-sm font-medium hover:bg-border pointer-coarse:min-h-11"
+            >
+              {t('ui.map.open', { name: node.adapterName ?? node.name })} ↗
+            </a>
           ) : null}
         </div>
-
-        {stats.length ? (
-          <div className="grid grid-cols-2 gap-2">
-            {stats.map(([label, value]) => (
-              <Stat key={label} label={label} value={value} />
-            ))}
-          </div>
-        ) : null}
-
-        {s ? (
-          <div className="flex flex-col gap-2">
-            {s.freeBytes !== null ? (
-              <p className="text-sm">
-                {s.totalBytes
-                  ? t('ui.map.storage.freeOf', {
-                      free: formatBytes(s.freeBytes),
-                      total: formatBytes(s.totalBytes),
-                    })
-                  : t('ui.map.storage.free', { free: formatBytes(s.freeBytes) })}
-              </p>
-            ) : (
-              <p className="text-sm text-muted">{t('ui.map.storage.noSpaceBody')}</p>
-            )}
-            {used !== null ? (
-              <ProgressBar
-                value={used}
-                tone={node.status === 'ok' ? 'accent' : 'warning'}
-                label={t('ui.map.storage.used')}
-              />
-            ) : null}
-            <ul className="mt-1 flex flex-col gap-3 text-sm">
-              {groupMembers(s.members).map((g) => (
-                <li key={g.instanceId} className="flex flex-col gap-0.5">
-                  <span className="flex items-center gap-2">
-                    <Peer node={byId.get(g.instanceId)} onSelect={onSelect} />
-                    <span className="text-xs text-muted">{t(`ui.map.storage.use.${g.use}`)}</span>
-                  </span>
-                  {g.members.map((m) => (
-                    <code key={m.path} className="truncate pl-7 text-xs text-muted" title={m.path}>
-                      {m.path}
-                      {m.name ? ` (${m.name})` : ''}
-                      {m.accessible === false ? (
-                        <span className="ml-1 font-sans text-critical">
-                          {t('ui.map.storage.inaccessible')}
-                        </span>
-                      ) : null}
-                    </code>
-                  ))}
-                  {g.match !== 'self' ? (
-                    <span className="pl-7 text-xs text-muted">{t(`ui.map.match.${g.match}`)}</span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-
-        {links.length && node.type !== 'storage' ? (
-          <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium text-muted">{t('ui.map.connections')}</h3>
-            <ul className="flex flex-col gap-2.5 text-sm">
-              {links.map((e: MapEdge) => {
-                const peer = byId.get(e.from === node.id ? e.to : e.from);
-                return (
-                  <li key={e.id} className="flex flex-col gap-0.5">
-                    <span className="flex items-center gap-2">
-                      <span aria-hidden className="text-muted">
-                        {e.from === node.id ? '→' : '←'}
-                      </span>
-                      <Peer node={peer} onSelect={onSelect} />
-                    </span>
-                    <span className="pl-5 text-xs text-muted">
-                      {edgeText(t, e)}
-                      {e.labels.length && e.labels.some((x) => x !== peer?.name)
-                        ? ` · ${t('ui.map.edge.as', { name: e.labels.join(', ') })}`
-                        : ''}
-                    </span>
-                    {e.kind !== 'storage' && e.match !== 'self' ? (
-                      <span className="pl-5 text-xs text-muted">{t(`ui.map.match.${e.match}`)}</span>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ) : node.type === 'instance' ? (
-          <p className="text-sm text-muted">{t('ui.map.noLinks')}</p>
-        ) : null}
-
-        {node.type === 'instance' ? (
-          <div className="flex flex-wrap gap-2">
-            {(TAB_FOR[node.adapter ?? ''] ?? []).map((tab) => (
-              <Link
-                key={tab}
-                to={`/${tab}`}
-                search={
-                  tab === 'cleaner' || tab === 'hunting' || tab === 'tdarr'
-                    ? { instance: node.instanceId }
-                    : {}
-                }
-                className="rounded-lg bg-surface-2 px-3 py-1.5 text-sm font-medium hover:bg-border"
-              >
-                {t(`ui.tabs.${tab}`)}
-              </Link>
-            ))}
-            {node.webUrl ? (
-              <a
-                href={node.webUrl}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="rounded-lg bg-surface-2 px-3 py-1.5 text-sm font-medium hover:bg-border"
-              >
-                {t('ui.map.open', { name: node.adapterName ?? node.name })} ↗
-              </a>
-            ) : null}
-          </div>
-        ) : null}
-      </Card>
-    </motion.div>
+      ) : node.type === 'storage' ? (
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to="/storage"
+            className="inline-flex min-h-9 items-center rounded-lg bg-surface-2 px-3 text-sm font-medium hover:bg-border pointer-coarse:min-h-11"
+          >
+            {t('ui.tabs.storage')}
+          </Link>
+        </div>
+      ) : null}
+    </div>
   );
 }

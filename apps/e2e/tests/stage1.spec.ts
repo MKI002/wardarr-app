@@ -97,13 +97,10 @@ test('more instances via the API, grouped per product on the overview', async ()
     await request.post(`/api/instances/${i.id}/poll`, { headers: { 'x-csrf-token': token } });
 
   await page.goto('/');
-  const services = page.locator('section', { has: page.getByRole('heading', { name: 'Services' }) });
-  const sonarr = services.locator('div.rounded-xl', { hasText: 'Sonarr' }).first();
-  await expect(sonarr.getByText('2 connections')).toBeVisible();
-  await expect(sonarr.getByText('Sonarr 4K')).toBeVisible();
-  await expect(
-    services.locator('div.rounded-xl', { hasText: 'Radarr' }).first().getByText('2 connections'),
-  ).toBeVisible();
+  // Every service is listed by name under what it does.
+  const services = page.getByRole('region', { name: 'Services' });
+  await expect(services.getByText('Sonarr 4K', { exact: true })).toBeVisible();
+  await expect(services.getByText('Radarr', { exact: true }).first()).toBeVisible();
 });
 
 test('issue center groups causes like the specification example', async () => {
@@ -112,29 +109,29 @@ test('issue center groups causes like the specification example', async () => {
   // "To do" holds warnings and critical issues; the update notice waits under "Notes".
   await expect(cards).toHaveCount(2);
   await expect(page.getByRole('radio', { name: 'Notes 1' })).toBeAttached();
-  await expect(cards.nth(0)).toContainText('ExampleIndexer unreachable for more than 6 hours');
-  await expect(cards.nth(0)).toContainText('Sonarr, Radarr, Radarr 4K');
+  // Same severity sorts by cause, like the overview, so find the card by its title.
+  const indexer = cards.filter({ hasText: 'ExampleIndexer unreachable for more than 6 hours' });
+  await expect(indexer).toHaveCount(1);
+  // The services are named once, as chips; no second line repeats them.
+  await expect(indexer).toContainText('SonarrRadarrRadarr 4K');
+  await expect(indexer).not.toContainText('Sonarr, Radarr, Radarr 4K');
   await expect(page.getByText('3 downloads failed in Lidarr')).toBeVisible();
   await expect(page.getByText('3 albums')).toBeVisible();
 
   // Expand the indexer issue: explanation, fix and actions in this order.
-  await cards.nth(0).locator('button[aria-expanded]').click();
-  await expect(cards.nth(0).getByText('What happened')).toBeVisible();
-  const actions = cards
-    .nth(0)
-    .getByRole('button')
-    .filter({ hasNotText: /ExampleIndexer/ });
+  await indexer.locator('button[aria-expanded]').click();
+  await expect(indexer.getByText('What happened')).toBeVisible();
+  const actions = indexer.getByRole('button').filter({ hasNotText: /ExampleIndexer/ });
   await expect(actions.filter({ hasText: 'Test indexer' })).toBeVisible();
   await expect(
-    cards
-      .nth(0)
+    indexer
       .getByRole('button', { name: 'Open in Prowlarr' })
-      .or(cards.nth(0).getByRole('link', { name: 'Open in Prowlarr' })),
+      .or(indexer.getByRole('link', { name: 'Open in Prowlarr' })),
   ).toBeVisible();
 
   // A safe action runs on click and reports the result.
-  await cards.nth(0).getByRole('button', { name: 'Test indexer' }).click();
-  await expect(cards.nth(0).getByText(/That did not work: Unable to connect to indexer/)).toBeVisible();
+  await indexer.getByRole('button', { name: 'Test indexer' }).click();
+  await expect(indexer.getByText(/That did not work: Unable to connect to indexer/)).toBeVisible();
 });
 
 test('mute hides an issue and unmute brings it back', async () => {
@@ -185,5 +182,5 @@ test('logout, wrong password, login', async () => {
   await expect(page.getByText('User name or password is wrong.')).toBeVisible();
   await page.getByLabel('Password').fill(ADMIN.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Worth a look' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Needs a look' })).toBeVisible();
 });

@@ -119,6 +119,8 @@ export interface RuleOutput {
   fix: Msg;
   items?: IssueItem[];
   actions: IssueAction[];
+  /** Further services this problem lives in, beyond the ones that reported it. */
+  related?: InstanceRef[];
 }
 
 export interface RuleContext {
@@ -128,7 +130,7 @@ export interface RuleContext {
     target?: { kind: 'indexer' | 'queue' | 'settings' | 'system'; id?: string | number },
   ): string | undefined;
   /** Finds an indexer by name on a connected Prowlarr instance. */
-  findIndexer(name: string): { instanceId: string; indexerId: number } | undefined;
+  findIndexer(name: string): { instanceId: string; indexerId: number; instance?: InstanceRef } | undefined;
 }
 
 /**

@@ -17,6 +17,7 @@ import {
   type Signal,
   type StorageThresholds,
 } from '@wardarr/core';
+import { formatBytes } from '@wardarr/i18n';
 import { and, asc, desc, eq, gte, lt } from 'drizzle-orm';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Db } from '../db/index.js';
@@ -272,27 +273,30 @@ export class StorageService {
         reason,
       });
       if (level === 'ok' || !reason) continue;
-      const owner = members[0]!;
-      signals.push({
-        origin: 'service',
-        instance: { id: owner.instanceId, name: owner.instanceName, adapter: owner.adapter },
-        kind: 'storage',
-        source: 'Storage.disk',
-        channel: 'storage',
-        level: level === 'critical' ? 'error' : 'warning',
-        message: `${d.label}: ${d.freeBytes} of ${d.totalBytes} bytes free`,
-        data: {
-          disk: d.key,
-          label: d.label,
-          level,
-          reason,
-          freeBytes: d.freeBytes,
-          totalBytes: d.totalBytes,
-          percentFree: d.totalBytes > 0 ? (d.freeBytes / d.totalBytes) * 100 : 0,
-          daysLeft: forecast.daysLeft ?? 0,
-          apps: [...new Set(members.map((m) => m.instanceName))].sort().join(', '),
-        },
-      });
+      // One signal per app on the disk, so the issue names every app it
+      // concerns; they share the disk's key and become one issue.
+      const owners = [...new Map(members.map((m) => [m.instanceId, m])).values()];
+      for (const owner of owners)
+        signals.push({
+          origin: 'service',
+          instance: { id: owner.instanceId, name: owner.instanceName, adapter: owner.adapter },
+          kind: 'storage',
+          source: 'Storage.disk',
+          channel: 'storage',
+          level: level === 'critical' ? 'error' : 'warning',
+          message: `${d.label}: ${formatBytes(d.freeBytes, 'en')} free of ${formatBytes(d.totalBytes, 'en')}`,
+          data: {
+            disk: d.key,
+            label: d.label,
+            level,
+            reason,
+            freeBytes: d.freeBytes,
+            totalBytes: d.totalBytes,
+            percentFree: d.totalBytes > 0 ? (d.freeBytes / d.totalBytes) * 100 : 0,
+            daysLeft: forecast.daysLeft ?? 0,
+            apps: [...new Set(members.map((m) => m.instanceName))].sort().join(', '),
+          },
+        });
     }
     const order: Record<DiskLevel, number> = { critical: 0, warning: 1, ok: 2 };
     views.sort(

@@ -6,14 +6,14 @@ import type { IssueAction } from '@wardarr/core';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Columns, SegmentBar, BarRow } from '../components/charts';
-import { Odometer, PageHeader, SectionRule } from '../components/dash';
+import { PageHeader, SectionRule } from '../components/dash';
 import { ConfirmDialog } from '../components/Dialog';
 import { IssueIcon } from '../components/IssueIcon';
 import { ServiceLogo } from '../components/ServiceLogo';
+import { useToast } from '../components/Toast';
 import {
-  Badge,
   Button,
+  buttonClass,
   Card,
   Choice,
   EmptyState,
@@ -23,18 +23,36 @@ import {
   type Tone,
 } from '../components/ui';
 import { api, type IssueView } from '../lib/api';
-import { errorText } from '../lib/errors';
+import { errorText, loadError } from '../lib/errors';
 import { formatRelative } from '../lib/format';
 import { tm } from '../lib/i18n';
 
 type View = 'open' | 'notes' | 'muted' | 'resolved';
 
 const SEVERITY_TONE: Record<string, Tone> = { critical: 'critical', warning: 'warning', info: 'info' };
-const SEVERITY_BAR: Record<string, string> = {
-  critical: 'bg-critical',
-  warning: 'bg-warning-mark',
-  info: 'bg-info',
-};
+
+/** Focuses an issue's card once it is back in the list (after an Undo). */
+function focusIssueWhenShown(fp: string) {
+  let tries = 0;
+  const look = () => {
+    const el = document.querySelector<HTMLElement>(`[data-issue="${CSS.escape(fp)}"] [data-issue-toggle]`);
+    if (el) el.focus();
+    else if (++tries < 20) window.setTimeout(look, 100);
+  };
+  look();
+}
+
+/** The same message from several services once, with every service named. */
+function sameMessages(details: IssueView['group']['details']) {
+  const out: Array<{ names: string[]; source: string | null | undefined; message: string }> = [];
+  for (const d of details) {
+    const same = out.find((o) => o.source === d.source && o.message === d.message);
+    if (same) {
+      if (!same.names.includes(d.instance.name)) same.names.push(d.instance.name);
+    } else out.push({ names: [d.instance.name], source: d.source, message: d.message });
+  }
+  return out;
+}
 
 const MUTE_OPTIONS: Array<{ id: 'hour' | 'day' | 'week' | 'forever'; minutes?: number }> = [
   { id: 'hour', minutes: 60 },
@@ -117,7 +135,7 @@ function MuteMenu({ onMute, busy }: { onMute: (minutes?: number) => void; busy: 
             <DropdownMenu.Item
               key={o.id}
               onSelect={() => onMute(o.minutes)}
-              className="cursor-pointer rounded-lg px-3 py-2 text-sm outline-none data-[highlighted]:bg-surface-2"
+              className="flex cursor-pointer items-center rounded-lg px-3 py-2 text-sm outline-none data-[highlighted]:bg-surface-2 pointer-coarse:min-h-11"
             >
               {t(`ui.issues.muteFor.${o.id}`)}
             </DropdownMenu.Item>
@@ -129,12 +147,48 @@ function MuteMenu({ onMute, busy }: { onMute: (minutes?: number) => void; busy: 
 }
 
 function IssueActions({ issue }: { issue: IssueView }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const m = useIssueMutations(issue.fingerprint);
   const [steps, setSteps] = useState<IssueAction | null>(null);
   const [confirm, setConfirm] = useState<IssueAction | null>(null);
-  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string; error?: boolean } | null>(null);
+  const toast = useToast();
+  const title = tm(t, issue.group.title);
+  const mute = (minutes?: number) => {
+    setFeedback(null);
+    const id = MUTE_OPTIONS.find((o) => o.minutes === minutes)?.id ?? 'forever';
+    m.mute.mutate(minutes, {
+      onSuccess: () =>
+        toast({
+          text: t(`ui.issues.mutedToastFor.${id}`, { title }),
+          // Undo brings the card back and puts the focus on it again.
+          // The card is gone by then, so the promise (not a callback of its
+          // own) brings the focus back once the card is shown again.
+          undo: () =>
+            void m.unmute
+              .mutateAsync()
+              .then(() => focusIssueWhenShown(issue.fingerprint))
+              .catch((err: unknown) =>
+                toast({
+                  text: `${t('ui.issues.unmuteFailed')} ${errorText(t, err).message}`,
+                  tone: 'critical',
+                }),
+              ),
+        }),
+      onError: (err) =>
+        toast({ text: `${t('ui.issues.muteFailed')} ${errorText(t, err).message}`, tone: 'critical' }),
+    });
+  };
+  const unmute = () => {
+    setFeedback(null);
+    m.unmute.mutate(undefined, {
+      // Replaces a "muted" toast that may still be up.
+      onSuccess: () => toast({ text: t('ui.issues.unmutedToast', { title }) }),
+      onError: (err) =>
+        toast({ text: `${t('ui.issues.unmuteFailed')} ${errorText(t, err).message}`, tone: 'critical' }),
+    });
+  };
 
   const run = (a: IssueAction) => {
     setFeedback(null);
@@ -144,14 +198,23 @@ function IssueActions({ issue }: { issue: IssueView }) {
           setFeedback(
             next.status === 'resolved'
               ? { ok: true, text: t('ui.issues.recheckResolved') }
-              : { ok: false, text: t('ui.issues.recheckStill') },
+              : {
+                  ok: false,
+                  text: t('ui.issues.recheckStill', {
+                    time: new Date().toLocaleTimeString(i18n.language, {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    }),
+                  }),
+                },
           ),
-        onError: (err) => setFeedback({ ok: false, text: errorText(t, err).message }),
+        onError: (err) =>
+          setFeedback({
+            ok: false,
+            error: true,
+            text: t('ui.issues.recheckFailed', { reason: errorText(t, err).message }),
+          }),
       });
-      return;
-    }
-    if (a.kind === 'openWardarr' && a.href) {
-      void navigate({ href: a.href });
       return;
     }
     if (a.kind === 'guide') {
@@ -172,12 +235,17 @@ function IssueActions({ issue }: { issue: IssueView }) {
         onSuccess: (r) =>
           setFeedback(
             r.ok
-              ? { ok: true, text: t('ui.issues.actionOk') }
-              : { ok: false, text: t('ui.issues.actionFailed', { reason: r.message ?? '' }) },
+              ? {
+                  ok: true,
+                  // The issue stays until the next check sees it gone; say how to see that now.
+                  text: `${t('ui.issues.actionOkNamed', { action: tm(t, a.label) })}${r.message ? ` ${r.message}` : ''} ${t('ui.issues.actionOkNext')}`,
+                }
+              : { ok: false, error: true, text: t('ui.issues.actionFailed', { reason: r.message ?? '' }) },
           ),
         onError: (err) =>
           setFeedback({
             ok: false,
+            error: true,
             text: t('ui.issues.actionFailed', { reason: errorText(t, err).message }),
           }),
         onSettled: () => setConfirm(null),
@@ -192,11 +260,11 @@ function IssueActions({ issue }: { issue: IssueView }) {
         {issue.group.actions.map((a, index) => {
           if (a.kind === 'mute') {
             return issue.muted ? (
-              <Button key={a.id} variant="ghost" busy={m.unmute.isPending} onClick={() => m.unmute.mutate()}>
+              <Button key={a.id} variant="ghost" busy={m.unmute.isPending} onClick={unmute}>
                 {t('ui.issues.unmute')}
               </Button>
             ) : (
-              <MuteMenu key={a.id} busy={m.mute.isPending} onMute={(minutes) => m.mute.mutate(minutes)} />
+              <MuteMenu key={a.id} busy={m.mute.isPending} onMute={mute} />
             );
           }
           if (a.kind === 'openLink' && a.href) {
@@ -206,7 +274,7 @@ function IssueActions({ issue }: { issue: IssueView }) {
                 href={a.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium hover:bg-border"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-surface-2 px-3.5 text-sm font-medium hover:bg-border focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
               >
                 {tm(t, a.label)}
                 <svg
@@ -222,6 +290,25 @@ function IssueActions({ issue }: { issue: IssueView }) {
               </a>
             );
           }
+          if (a.kind === 'openWardarr' && a.href) {
+            // A real link: it opens in a new tab on a middle click, and the
+            // router takes over a plain click.
+            const href = a.href;
+            return (
+              <a
+                key={a.id}
+                href={href}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  void navigate({ href });
+                }}
+                className={buttonClass(index === 0 ? 'primary' : 'secondary')}
+              >
+                {tm(t, a.label)}
+              </a>
+            );
+          }
           const busy =
             (a.kind === 'recheck' && m.recheck.isPending) ||
             (m.action.isPending && m.action.variables?.id === a.id);
@@ -233,7 +320,11 @@ function IssueActions({ issue }: { issue: IssueView }) {
               onClick={() => run(a)}
               aria-expanded={a.kind === 'guide' ? steps?.id === a.id : undefined}
             >
-              {a.kind === 'recheck' && busy ? t('ui.issues.rechecking') : tm(t, a.label)}
+              {a.kind === 'recheck' && busy
+                ? t('ui.issues.rechecking')
+                : a.kind === 'guide' && steps?.id === a.id
+                  ? t('ui.issues.hideSteps')
+                  : tm(t, a.label)}
             </Button>
           );
         })}
@@ -246,7 +337,7 @@ function IssueActions({ issue }: { issue: IssueView }) {
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className={`text-sm ${feedback.ok ? 'text-ok' : 'text-muted'}`}
+            className={`text-sm ${feedback.ok ? 'text-ok' : feedback.error ? 'text-critical' : 'text-muted'}`}
           >
             {feedback.text}
           </motion.p>
@@ -270,7 +361,7 @@ function IssueActions({ issue }: { issue: IssueView }) {
         onOpenChange={(open) => !open && setConfirm(null)}
         title={confirm ? tm(t, confirm.label) : ''}
         body={confirm?.confirm ? tm(t, confirm.confirm) : ''}
-        confirmLabel={t('ui.common.confirm')}
+        confirmLabel={confirm ? tm(t, confirm.label) : t('ui.common.confirm')}
         busy={m.action.isPending}
         onConfirm={() => confirm && runServer(confirm)}
       />
@@ -285,24 +376,53 @@ function IssueCard({ issue, focused }: { issue: IssueView; focused: boolean }) {
   const g = issue.group;
   const bodyId = `issue-${g.fingerprint.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
 
+  // When the card was drawn: enough to tell a mute that ends today from a longer one.
+  const [now] = useState(() => Date.now());
   const [wasFocused, setWasFocused] = useState(focused);
   if (focused !== wasFocused) {
     setWasFocused(focused);
     if (focused) setOpen(true);
   }
   useEffect(() => {
-    if (focused) ref.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (!focused) return;
+    // After the page's own scroll to the top on arrival, so it is not undone.
+    const id = window.setTimeout(() => {
+      ref.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      ref.current?.querySelector<HTMLElement>('[data-issue-toggle]')?.focus({ preventScroll: true });
+    }, 120);
+    return () => window.clearTimeout(id);
   }, [focused]);
 
   const affected = tm(t, g.affected);
+  // The service chips below already name the services; a line that only
+  // repeats them is left out.
+  const names = g.instances.map((i) => i.name);
+  const repeats = names.length > 0 && affected.split(/\s*[,/·]\s*/).every((part) => names.includes(part));
+  const lang = i18n.language;
   const when =
     issue.status === 'resolved'
-      ? t('ui.issues.resolvedAt', { when: formatRelative(issue.resolvedAt, i18n.language) })
+      ? t('ui.issues.resolvedAt', { when: formatRelative(issue.resolvedAt, lang) })
       : issue.muted
         ? issue.mutedForever
           ? t('ui.issues.mutedForever')
-          : t('ui.issues.mutedUntil', { when: formatRelative(issue.mutedUntil, i18n.language) })
-        : t('ui.issues.since', { when: formatRelative(issue.firstSeenAt, i18n.language) });
+          : Date.parse(issue.mutedUntil!) - now < 20 * 3600_000
+            ? // Within the day the time says it; a date only for longer mutes.
+              t('ui.issues.mutedUntilTime', {
+                time: new Intl.DateTimeFormat(lang, { timeStyle: 'short' }).format(
+                  new Date(issue.mutedUntil!),
+                ),
+              })
+            : t('ui.issues.mutedUntil', {
+                when: new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(
+                  new Date(issue.mutedUntil!),
+                ),
+              })
+        : // "Noticed just now" on every fresh card says nothing; an old one says since when.
+          now - Date.parse(issue.firstSeenAt) > 3600_000
+          ? t('ui.issues.since', { when: formatRelative(issue.firstSeenAt, lang) })
+          : null;
+  const live = issue.status === 'open' && !issue.muted;
+  const tone: Tone = live ? (SEVERITY_TONE[g.severity] ?? 'neutral') : 'neutral';
 
   return (
     <motion.li
@@ -310,36 +430,31 @@ function IssueCard({ issue, focused }: { issue: IssueView; focused: boolean }) {
       layout
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, x: 40, transition: { duration: 0.25 } }}
+      exit={{ opacity: 0, height: 0, transition: { duration: 0.2, ease: 'easeOut' } }}
       transition={spring}
       data-issue={issue.fingerprint}
-      className={`relative overflow-hidden rounded-[var(--radius-card)] border bg-surface ${focused ? 'border-accent' : 'border-border'}`}
+      className={`relative scroll-mt-24 overflow-hidden ${focused ? 'z-10 ring-2 ring-accent ring-inset' : ''}`}
     >
-      <span
-        className={`absolute inset-y-0 left-0 w-1 ${SEVERITY_BAR[g.severity] ?? 'bg-muted'} ${issue.status !== 'open' ? 'opacity-30' : ''}`}
-        aria-hidden
-      />
-      <button
-        type="button"
-        data-issue-toggle
-        className="flex w-full items-start gap-3 rounded-[inherit] py-4 pr-4 pl-5 text-left focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-controls={bodyId}
-      >
-        <IssueIcon
-          fingerprint={g.fingerprint}
-          tone={
-            issue.status === 'open' && !issue.muted ? (SEVERITY_TONE[g.severity] ?? 'neutral') : 'neutral'
-          }
-          label={t(`ui.issues.severity.${g.severity}`)}
-        />
+      {/* The title is the button; the whole row answers a click through it,
+          and the lines under the title stay plain text. */}
+      <div className="relative flex items-start gap-3 p-4 hover:bg-surface-2/50">
+        <IssueIcon fingerprint={g.fingerprint} tone={tone} label={t(`ui.issues.severity.${g.severity}`)} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h3 className="font-semibold">{tm(t, g.title)}</h3>
-          <p className="text-sm text-muted">
-            <span className="sr-only">{t('ui.issues.affected')}: </span>
-            {affected}
-          </p>
+          <h3 className="font-semibold">
+            <button
+              type="button"
+              data-issue-toggle
+              onClick={() => setOpen(!open)}
+              aria-expanded={open}
+              aria-controls={bodyId}
+              className="text-left after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-accent focus-visible:after:ring-inset"
+            >
+              {tm(t, g.title)}
+            </button>
+          </h3>
+          {/* One line under the title: the services, what is affected unless the
+              chips already say it, and since when. The icon's colour and its
+              label carry the severity. */}
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
             {g.instances.map((i) => (
               <span
@@ -350,10 +465,15 @@ function IssueCard({ issue, focused }: { issue: IssueView; focused: boolean }) {
                 {i.name}
               </span>
             ))}
-            <span>{when}</span>
+            {repeats ? null : (
+              <span>
+                <span className="sr-only">{t('ui.issues.affected')}: </span>
+                {affected}
+              </span>
+            )}
+            {when ? <span>{when}</span> : null}
           </p>
         </div>
-        <Badge tone={SEVERITY_TONE[g.severity] ?? 'neutral'}>{t(`ui.issues.severity.${g.severity}`)}</Badge>
         <motion.svg
           animate={{ rotate: open ? 180 : 0 }}
           transition={spring}
@@ -366,8 +486,7 @@ function IssueCard({ issue, focused }: { issue: IssueView; focused: boolean }) {
         >
           <path d="m6 9 6 6 6-6" />
         </motion.svg>
-        <span className="sr-only">{open ? t('ui.issues.collapse') : t('ui.issues.expand')}</span>
-      </button>
+      </div>
       <AnimatePresence initial={false}>
         {open ? (
           <motion.div
@@ -379,7 +498,8 @@ function IssueCard({ issue, focused }: { issue: IssueView; focused: boolean }) {
             transition={{ type: 'spring', stiffness: 380, damping: 34 }}
             className="overflow-hidden"
           >
-            <div className="flex flex-col gap-4 border-t border-border py-4 pr-4 pl-5">
+            {/* The body starts where the title starts. */}
+            <div className="flex flex-col gap-4 pr-4 pb-4 pl-4 sm:pl-16">
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <h4 className="mb-1 text-sm font-medium text-muted">{t('ui.issues.why')}</h4>
@@ -405,15 +525,28 @@ function IssueCard({ issue, focused }: { issue: IssueView; focused: boolean }) {
               ) : null}
               <IssueActions issue={issue} />
               {g.details.length > 0 ? (
-                <details className="text-sm">
-                  <summary className="cursor-pointer text-muted hover:text-text">
+                <details className="group text-sm">
+                  <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 rounded text-muted hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
                     {t('ui.issues.original')}
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="size-4 transition-transform group-open:rotate-180"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
                   </summary>
                   <ul className="mt-2 space-y-1.5">
-                    {g.details.map((d, i) => (
+                    {sameMessages(g.details).map((d, i) => (
                       <li key={i} className="rounded-lg bg-surface-2 px-3 py-2">
-                        <span className="font-medium">{d.instance.name}</span>
-                        {d.source ? <span className="text-muted"> · {d.source}</span> : null}
+                        <span className="font-medium">{d.names.join(', ')}</span>
+                        {/* Check names of the services, not Wardarr's own ids ("Storage.disk"). */}
+                        {d.source && !d.source.includes('.') ? (
+                          <span className="text-muted"> · {d.source}</span>
+                        ) : null}
                         <p className="mt-0.5 break-words text-muted">{d.message}</p>
                       </li>
                     ))}
@@ -428,28 +561,42 @@ function IssueCard({ issue, focused }: { issue: IssueView; focused: boolean }) {
   );
 }
 
-function IssueList({ issues, focus }: { issues: IssueView[]; focus?: string }) {
-  const list = useRef<HTMLUListElement>(null);
+/**
+ * When muting or resolving takes a card away, focus moves to the card that
+ * takes its place, or to the view switch when it was the last one, instead
+ * of falling back to the page. It lives on the page, which stays when the
+ * last list goes.
+ */
+function useKeepFocus(shown: IssueView[]) {
   const before = useRef<string[]>([]);
-  // When muting or resolving takes a card away, focus moves to the card that
-  // takes its place instead of falling back to the page.
+  const key = shown.map((i) => i.fingerprint).join('|');
   useEffect(() => {
-    const now = issues.map((i) => i.fingerprint);
+    const now = key ? key.split('|') : [];
     const gone = before.current.findIndex((fp) => !now.includes(fp));
     before.current = now;
-    const el = list.current;
-    if (gone < 0 || !el) return;
+    if (gone < 0) return;
     const active = document.activeElement;
-    if (active && active !== document.body && !el.contains(active)) return;
-    const next = now[Math.min(gone, now.length - 1)];
-    const target = next
-      ? el.querySelector<HTMLElement>(`[data-issue="${CSS.escape(next)}"] [data-issue-toggle]`)
-      : null;
-    target?.focus();
-  }, [issues]);
+    const inList = !!active?.closest?.('[data-issue]');
+    if (active && active !== document.body && !inList) return;
+    // The card leaves with a short fold; focus moves once it is gone.
+    const id = window.setTimeout(() => {
+      const still = document.activeElement;
+      if (still && still !== document.body && !still.closest('[data-issue]')) return;
+      const next = now[Math.min(gone, now.length - 1)];
+      const target = next
+        ? document.querySelector<HTMLElement>(`[data-issue="${CSS.escape(next)}"] [data-issue-toggle]`)
+        : document.querySelector<HTMLElement>('[data-view-switch] input:checked');
+      target?.focus();
+    }, 250);
+    return () => window.clearTimeout(id);
+  }, [key]);
+}
+
+function IssueList({ issues, focus }: { issues: IssueView[]; focus?: string }) {
   return (
-    <ul ref={list} className="flex flex-col gap-3">
-      <AnimatePresence initial={false} mode="popLayout">
+    // One card with dividers instead of a box per issue.
+    <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
+      <AnimatePresence initial={false}>
         {issues.map((i) => (
           <IssueCard key={i.fingerprint} issue={i} focused={focus === i.fingerprint} />
         ))}
@@ -459,116 +606,6 @@ function IssueList({ issues, focus }: { issues: IssueView[]; focus?: string }) {
 }
 
 const SEVERITY_RANK: Record<string, number> = { critical: 0, warning: 1, info: 2 };
-const SEVERITIES = ['critical', 'warning', 'info'] as const;
-
-interface TimelineDay {
-  day: string;
-  critical: number;
-  warning: number;
-  info: number;
-}
-
-const tzOffset = () => -new Date().getTimezoneOffset();
-
-/** Open issues at a glance: how many, how bad, since when and where. */
-function IssuesHero({ issues }: { issues: IssueView[] }) {
-  const { t, i18n } = useTranslation();
-  const timeline = useQuery({
-    queryKey: ['issues', 'timeline'],
-    queryFn: () => api<{ days: TimelineDay[] }>(`/api/issues/timeline?days=14&tz=${tzOffset()}`),
-  });
-  const open = issues.filter((i) => viewOf(i) === 'open' || viewOf(i) === 'notes');
-  const counts = { critical: 0, warning: 0, info: 0 };
-  for (const i of open) counts[i.group.severity]++;
-  const [fortnight] = useState(() => Date.now() - 14 * 86_400_000);
-  const resolved = issues.filter((i) => i.resolvedAt && Date.parse(i.resolvedAt) >= fortnight).length;
-  const sentence =
-    open.length === 0
-      ? t('ui.issues.heroClear')
-      : counts.critical > 0
-        ? t('ui.issues.heroCritical', { count: counts.critical })
-        : t('ui.issues.heroCalm');
-
-  // Which services report the most open issues.
-  const perInstance = new Map<string, { name: string; adapter: string; count: number }>();
-  for (const i of open)
-    for (const inst of i.group.instances) {
-      const e = perInstance.get(inst.id) ?? { name: inst.name, adapter: inst.adapter, count: 0 };
-      e.count++;
-      perInstance.set(inst.id, e);
-    }
-  const top = [...perInstance.values()].sort((a, b) => b.count - a.count).slice(0, 4);
-  const dayLabel = (day: string) =>
-    new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short' }).format(
-      new Date(`${day}T12:00:00`),
-    );
-
-  return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
-      <Card className="grid gap-8 lg:grid-cols-[1fr_1.6fr_1fr] lg:p-7">
-        <div className="flex flex-col gap-3">
-          <span className="text-sm font-medium text-muted">{t('ui.issues.open')}</span>
-          <span className="text-6xl leading-none font-bold tracking-tight">
-            <Odometer text={String(counts.critical + counts.warning)} />
-          </span>
-          <p className="font-medium text-balance">{sentence}</p>
-          <div className="mt-auto pt-2">
-            <SegmentBar
-              tall
-              label={t('ui.issues.bySeverity')}
-              segments={SEVERITIES.map((s) => ({
-                key: s,
-                label: t(`ui.issues.severity.${s}`),
-                value: counts[s],
-                tone: s,
-              }))}
-            />
-          </div>
-        </div>
-        <div className="flex min-w-0 flex-col gap-3">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-sm font-medium text-muted">{t('ui.issues.newPerDay')}</span>
-            <span className="text-xs text-muted">{t('ui.issues.resolvedRecently', { count: resolved })}</span>
-          </div>
-          <Columns
-            height={150}
-            label={t('ui.issues.newPerDay')}
-            emptyLabel={t('ui.issues.noneNew')}
-            data={(timeline.data?.days ?? []).map((d) => ({
-              key: d.day,
-              label: dayLabel(d.day),
-              parts: SEVERITIES.map((s) => ({ tone: s, value: d[s], label: t(`ui.issues.severity.${s}`) })),
-            }))}
-          />
-        </div>
-        <div className="flex flex-col gap-3">
-          <span className="text-sm font-medium text-muted">{t('ui.issues.byService')}</span>
-          {top.length === 0 ? (
-            <p className="text-sm text-muted">{t('ui.issues.noneAffected')}</p>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {top.map((e, i) => (
-                <BarRow
-                  key={e.name}
-                  delay={0.1 + i * 0.05}
-                  label={
-                    <span className="inline-flex items-center gap-1.5">
-                      <ServiceLogo adapter={e.adapter} name={e.name} size={14} />
-                      {e.name}
-                    </span>
-                  }
-                  value={e.count}
-                  max={top[0]?.count ?? 1}
-                  display={e.count}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      </Card>
-    </motion.div>
-  );
-}
 
 export function IssuesPage() {
   const { t } = useTranslation();
@@ -585,8 +622,11 @@ export function IssuesPage() {
     .sort((a, b) =>
       view === 'resolved'
         ? 0
-        : (SEVERITY_RANK[a.group.severity] ?? 3) - (SEVERITY_RANK[b.group.severity] ?? 3),
+        : // The same order as on the overview: worst first, then by cause.
+          (SEVERITY_RANK[a.group.severity] ?? 3) - (SEVERITY_RANK[b.group.severity] ?? 3) ||
+          a.fingerprint.localeCompare(b.fingerprint),
     );
+  useKeepFocus(shown);
   const services = shown.filter((i) => i.group.origin === 'service');
   const wardarr = shown.filter((i) => i.group.origin === 'wardarr');
 
@@ -598,24 +638,31 @@ export function IssuesPage() {
         title={t('ui.issues.title')}
         intro={t('ui.issues.intro')}
         actions={
-          <Choice
-            hideLabel
-            label={t('ui.issues.show')}
-            value={view}
-            options={tabs.map((id) => [id, `${t(`ui.issues.${id}`)} ${counts[id]}`])}
-            onChange={(id) =>
-              void navigate({ search: { view: id === 'open' ? undefined : id }, replace: true })
-            }
-          />
+          // Without the list there is nothing to switch between.
+          issues.isError && !issues.data ? undefined : (
+            <div data-view-switch className="max-w-full">
+              <Choice
+                hideLabel
+                label={t('ui.issues.show')}
+                value={view}
+                options={tabs.map((id) => [
+                  id,
+                  issues.data && counts[id] > 0
+                    ? `${t(`ui.issues.${id}`)} ${counts[id]}`
+                    : t(`ui.issues.${id}`),
+                ])}
+                onChange={(id) =>
+                  void navigate({ search: { view: id === 'open' ? undefined : id }, replace: true })
+                }
+              />
+            </div>
+          )
         }
       />
 
-      {issues.data ? <IssuesHero issues={all} /> : null}
-
       {issues.isError ? (
         <InlineError
-          message={t('ui.errors.loadFailed')}
-          next={t('ui.errors.loadFailedNext')}
+          {...loadError(t, 'ui.issues.loadFailed', issues.error)}
           onRetry={() => void issues.refetch()}
         />
       ) : null}
@@ -630,11 +677,25 @@ export function IssuesPage() {
       {issues.data && shown.length === 0 ? (
         <Card>
           {view === 'open' ? (
-            <EmptyState title={t('ui.issues.allClear')} body={t('ui.issues.allClearBody')} />
+            <EmptyState
+              title={t('ui.issues.allClear')}
+              body={
+                counts.muted > 0
+                  ? t('ui.issues.allClearMuted', { count: counts.muted })
+                  : t('ui.issues.allClearBody')
+              }
+            />
           ) : (
-            <p className="py-6 text-center text-sm text-muted">
-              {view === 'muted' ? t('ui.issues.noMuted') : t('ui.issues.noResolved')}
-            </p>
+            <EmptyState
+              title={t(`ui.issues.emptyTitle.${view}`)}
+              body={
+                view === 'muted'
+                  ? t('ui.issues.noMuted')
+                  : view === 'notes'
+                    ? t('ui.issues.noNotes')
+                    : t('ui.issues.noResolved')
+              }
+            />
           )}
         </Card>
       ) : null}

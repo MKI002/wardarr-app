@@ -133,9 +133,12 @@ export const transcodeFailures: IssueRule<FailedParams> = {
       },
       affected,
       explanation: {
-        key: healthCheck
-          ? 'issues.transcodeFailures.explanationHealth'
-          : 'issues.transcodeFailures.explanation',
+        key:
+          transcode && healthCheck
+            ? 'issues.transcodeFailures.explanationBoth'
+            : healthCheck
+              ? 'issues.transcodeFailures.explanationHealth'
+              : 'issues.transcodeFailures.explanation',
       },
       fix: { key: 'issues.transcodeFailures.fix' },
       actions: actions(instance.id, instance.name, ctx),

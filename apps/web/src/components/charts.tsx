@@ -762,7 +762,7 @@ export function ProgressRing({
           transition={{ duration: 0.6, ease: 'easeOut' }}
         />
       </svg>
-      <span className="absolute inset-0 grid place-items-center text-[10px] font-semibold tabular-nums">
+      <span className="absolute inset-0 grid place-items-center text-[11px] font-semibold tabular-nums">
         {children}
       </span>
     </span>

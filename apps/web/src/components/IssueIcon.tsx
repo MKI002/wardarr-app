@@ -90,7 +90,9 @@ export function IssueIcon({
   label: string;
   size?: 'sm' | 'md';
 }) {
-  const kind = issueKind(fingerprint);
+  const found = issueKind(fingerprint);
+  // A note is not a warning: without a kind of its own it gets the info mark.
+  const kind = found === 'alert' && tone === 'info' ? 'info' : found;
   return (
     <span
       className={`inline-grid shrink-0 place-items-center rounded-lg ${TINT[tone]} ${size === 'sm' ? 'size-7' : 'size-9'}`}

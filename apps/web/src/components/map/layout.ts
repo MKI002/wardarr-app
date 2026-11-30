@@ -33,7 +33,7 @@ export const NODE_R = 26;
 export const LABEL_H = 38;
 
 const SPACING = {
-  horizontal: { main: 184, real: 120, dummy: 30, marginMain: 76, marginCross: 46 },
+  horizontal: { main: 184, real: 108, dummy: 30, marginMain: 76, marginCross: 40 },
   vertical: { main: 140, real: 108, dummy: 10, marginMain: 46, marginCross: 54 },
 } as const;
 

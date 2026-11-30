@@ -53,6 +53,7 @@ export function registerOverviewRoutes(
   app.get('/api/overview', async () => {
     const now = new Date();
     const snapshots = deps.runtime.snapshots();
+    const problems = deps.issues.instanceProblems();
     const instances = snapshots.map(({ row, def, snapshot }) => ({
       id: row.id,
       name: row.name,
@@ -64,6 +65,9 @@ export function registerOverviewRoutes(
       version: snapshot.connection?.version ?? null,
       checkedAt: snapshot.checkedAt,
       errorKind: snapshot.errorKind,
+      // Its worst open problem in Wardarr's issue list, if any.
+      problem: problems.get(row.id)?.tone ?? null,
+      problemTitle: problems.get(row.id)?.title ?? null,
     }));
     const streams = snapshots.flatMap(({ row, snapshot }) =>
       (snapshot.sessions ?? []).map((s) => ({ ...s, instanceId: row.id, instanceName: row.name })),
@@ -97,7 +101,9 @@ export function registerOverviewRoutes(
           title: i.group.title,
           affected: i.group.affected,
         })),
-        wardarr: open.filter((i) => i.group.origin === 'wardarr').length,
+        // Only what needs the person; Wardarr's own notes wait on the Issues page.
+        wardarr: open.filter((i) => i.group.origin === 'wardarr' && i.group.severity !== 'info').length,
+        more: Math.max(0, attention.length - 6),
       },
       stats: {
         instancesOnline: instances.filter((i) => i.status === 'ok' || i.status === 'degraded').length,

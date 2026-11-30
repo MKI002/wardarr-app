@@ -59,6 +59,12 @@ function uniqueInstances(signals: Signal[]): InstanceRef[] {
   return [...seen.values()];
 }
 
+function withRelated(instances: InstanceRef[], related: InstanceRef[] | undefined): InstanceRef[] {
+  if (!related?.length) return instances;
+  const seen = new Set(instances.map((i) => i.id));
+  return [...instances, ...related.filter((r) => !seen.has(r.id) && seen.add(r.id))];
+}
+
 function details(signals: Signal[]): IssueDetail[] {
   const seen = new Set<string>();
   const out: IssueDetail[] = [];
@@ -117,7 +123,7 @@ export function groupSignals(
       affected: out.affected,
       explanation: out.explanation,
       fix: out.fix,
-      instances: uniqueInstances(signalsOfGroup),
+      instances: withRelated(uniqueInstances(signalsOfGroup), out.related),
       sources: [...new Set(signalsOfGroup.map(signalSourceKey))].sort(),
       details: details(signalsOfGroup),
       items: out.items ?? [],

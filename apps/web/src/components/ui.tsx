@@ -108,6 +108,11 @@ const VARIANTS: Record<ButtonVariant, string> = {
   danger: 'bg-critical-bg text-critical hover:opacity-90',
 };
 
+/** The look of a Button, for links that sit among buttons. */
+export function buttonClass(variant: ButtonVariant = 'secondary'): string {
+  return `inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-medium transition-colors pointer-coarse:min-h-11 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${VARIANTS[variant]}`;
+}
+
 export const Button = forwardRef<
   HTMLButtonElement,
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; busy?: boolean }
