@@ -83,6 +83,14 @@ export function Layout() {
         <div className="min-h-dvh pb-20 lg:pb-0">
           <a
             href="#main"
+            // The page itself takes the focus, so the next Tab and a screen reader start there.
+            onClick={(e) => {
+              const main = document.getElementById('main');
+              if (!main) return;
+              e.preventDefault();
+              main.focus();
+              main.scrollIntoView({ block: 'start' });
+            }}
             className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2"
           >
             {t('ui.nav.skip')}
@@ -101,7 +109,11 @@ export function Layout() {
           <div
             className={`overflow-x-clip transition-[padding] duration-150 ease-out ${rail ? 'lg:pl-[4.5rem]' : 'lg:pl-60'}`}
           >
-            <main id="main" className="mx-auto max-w-6xl px-4 py-6 outline-none lg:px-8 lg:py-8">
+            <main
+              id="main"
+              tabIndex={-1}
+              className="mx-auto max-w-6xl px-4 py-6 outline-none lg:px-8 lg:py-8"
+            >
               <PlaceHeader />
               <ViewTransition view={pathname.split('/')[1] ?? ''}>
                 <Outlet />

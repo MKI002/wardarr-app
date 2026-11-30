@@ -13,7 +13,7 @@
     "tbaWaiting": "Wartet auf Titel",
     "tbaExpired": "Titel fehlt weiterhin",
     "importReady": "Bereit zum Import",
-    "importReadyExpired": "Import nicht bestätigt",
+    "importReadyExpired": "Import nicht geprüft",
     "importBlocked": "Import angehalten",
     "failed": "Fehlgeschlagen",
     "stalled": "Kein Fortschritt",
@@ -45,8 +45,8 @@
     "paused": "Pausiert: {{kind}}",
     "tbaWaiting": "Der Folgentitel ist noch unbekannt; Wardarr wartet ohne Verwarnung",
     "tbaExpired": "Der Titel ist nach der Wartezeit immer noch unbekannt",
-    "importReady": "Nichts wird importiert, bevor du es angesehen hast",
-    "importReadyExpired": "Niemand hat den Import innerhalb der Wartezeit bestätigt",
+    "importReady": "Nichts wird importiert, bevor du es geprüft hast",
+    "importReadyExpired": "Niemand hat den Import innerhalb der Wartezeit geprüft",
     "importBlocked": "Verwarnung {{strikes}} von {{max}}",
     "failed": "Verwarnung {{strikes}} von {{max}}",
     "stalled": "Verwarnung {{strikes}} von {{max}}",
@@ -67,10 +67,16 @@
     "manualIgnore": "Von Hand ignoriert",
     "manualUnignore": "Nicht mehr ignoriert",
     "manualReset": "Versuche von Hand zurückgesetzt",
-    "manualImport_one": "1 Datei nach Bestätigung importiert",
-    "manualImport_other": "{{count}} Dateien nach Bestätigung importiert",
+    "manualImport_one": "1 Datei nach Prüfung importiert",
+    "manualImport_other": "{{count}} Dateien nach Prüfung importiert",
     "orphanDeleted": "Nach Bestätigung gelöscht",
     "armed": "Hängende Downloads werden ab jetzt entfernt",
     "disarmed": "Hängende Downloads werden ab jetzt nur in der Vorschau gezeigt"
+  },
+  "reasonWould": {
+    "removeInLibrary": "Schon in der Bibliothek: würde ohne Sperre und Suche entfernen",
+    "removeUnmatched": "Kein Treffer in der Bibliothek: würde entfernen und sperren",
+    "removeExhausted": "Alle {{attempts}} Versuche verbraucht: würde entfernen und sperren, keine neue Suche",
+    "removeSearch": "Würde entfernen und sperren; das nächste Release würde folgen (Versuch {{attempt}})"
   }
 }

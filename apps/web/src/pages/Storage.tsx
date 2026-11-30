@@ -4,12 +4,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBlocker, useNavigate, useSearch } from '@tanstack/react-router';
 import { formatBytes } from '@wardarr/i18n';
 import { motion } from 'motion/react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { tint, toneColor, useCalm, type ChartTone } from '../components/charts';
 import { BIG_NUMBER, MiniBars, Odometer, PageHeader } from '../components/dash';
 import { ServiceLogo } from '../components/ServiceLogo';
-import { ForecastChart } from '../components/storage/ForecastChart';
+import { ForecastChart, RANGE_FILL } from '../components/storage/ForecastChart';
 import {
   Button,
   Card,
@@ -23,6 +23,7 @@ import {
   Skeleton,
   StatusDot,
   spring,
+  useLoadError,
   type Tone,
 } from '../components/ui';
 import { api } from '../lib/api';
@@ -105,13 +106,25 @@ export function StoragePage() {
   });
   const client = useQueryClient();
   const toast = useToast();
+  // "Check now" says "Checking…" until the server has read every disk again,
+  // then "Checked just now.", the one sentence every Check now ends with.
+  const asked = useRef(false);
   const refresh = useMutation({
     mutationFn: () => api('/api/storage/refresh', { method: 'POST' }),
-    onMutate: () => toast(null),
-    onSuccess: () => toast({ text: t('ui.storage.checkingToast'), tone: 'info' }),
+    onMutate: () => {
+      toast(null);
+      asked.current = true;
+    },
+    onError: () => (asked.current = false),
     onSettled: () => client.invalidateQueries({ queryKey: ['storage'] }),
   });
   const checking = refresh.isPending || !!query.data?.refreshing;
+  useEffect(() => {
+    if (checking || !asked.current || query.isFetching) return;
+    asked.current = false;
+    toast({ text: t('ui.common.checkedToast') });
+  }, [checking, query.isFetching, toast, t]);
+  const failed = useLoadError(query);
 
   return (
     <div className="flex flex-col gap-6">
@@ -121,7 +134,7 @@ export function StoragePage() {
         // When it was last read, next to the button that reads it again.
         eyebrow={
           query.data?.refreshedAt
-            ? t('ui.storage.checked', { when: formatRelative(query.data.refreshedAt, i18n.language) })
+            ? t('ui.common.checkedWhen', { when: formatRelative(query.data.refreshedAt, i18n.language) })
             : undefined
         }
         actions={
@@ -133,7 +146,7 @@ export function StoragePage() {
               onChange={(v) => setDays(Number(v))}
               options={RANGES.map((d) => [String(d), t('ui.storage.days', { count: d })])}
             />
-            {query.isError && !query.data ? null : (
+            {failed.error && !query.data ? null : (
               <Button onClick={() => refresh.mutate()} busy={checking}>
                 <StableLabel
                   shown={checking ? t('ui.storage.checking') : t('ui.storage.refresh')}
@@ -144,10 +157,11 @@ export function StoragePage() {
           </>
         }
       />
-      {query.isError ? (
+      {failed.error ? (
         <InlineError
-          {...loadError(t, 'ui.storage.err.load', query.error)}
+          {...loadError(t, 'ui.storage.err.load', failed.error)}
           onRetry={() => void query.refetch()}
+          busy={failed.retrying}
         />
       ) : null}
       {refresh.isError ? (
@@ -156,11 +170,7 @@ export function StoragePage() {
           onRetry={() => refresh.mutate()}
         />
       ) : null}
-      {query.data ? (
-        <StorageBody data={query.data} days={days} />
-      ) : query.isError ? null : (
-        <StorageSkeleton />
-      )}
+      {query.data ? <StorageBody data={query.data} days={days} /> : failed.error ? null : <StorageSkeleton />}
     </div>
   );
 }
@@ -239,7 +249,7 @@ function StorageBody({ data, days }: { data: StorageData; days: number }) {
       ) : null}
 
       {/* The answer first, full width; the disks below it pick which one it shows. */}
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-6">
         <div ref={heroRef} className="scroll-mt-24">
           {selected ? (
             <Hero disk={selected} data={data} days={days} isWorst={selected.key === disks[0]?.key} />
@@ -272,6 +282,22 @@ function StorageBody({ data, days }: { data: StorageData; days: number }) {
       <ThresholdSettings settings={data.settings} />
     </>
   );
+}
+
+/**
+ * The one phrasing of when a filling disk is full, on the chart and in the
+ * list alike: "Full in about 25 days (around Dec 25)".
+ */
+function useFullIn() {
+  const { t } = useTranslation();
+  const f = useFormat();
+  return (disk: DiskView) => {
+    const days = Math.max(0, Math.round(disk.forecast.daysLeft ?? 0));
+    const at = disk.forecast.fullAt
+      ? Date.parse(disk.forecast.fullAt)
+      : Date.parse(disk.lastSeenAt) + days * 86_400_000;
+    return t('ui.storage.fullIn', { count: days, date: f.date(at) });
+  };
 }
 
 /** One plain sentence for the state of a disk. */
@@ -315,6 +341,7 @@ function Hero({
   const { t } = useTranslation();
   const f = useFormat();
   const sentence = useSentence();
+  const fullIn = useFullIn();
   const fc = disk.forecast;
   const filling = fc.status === 'filling' && fc.daysLeft !== null;
   const daysLeft = filling ? Math.max(0, Math.round(fc.daysLeft!)) : 0;
@@ -323,24 +350,24 @@ function Hero({
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
       <Card as="div" className="flex flex-col gap-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-3">
-            <span className="flex items-center gap-2 text-sm font-medium text-muted">
+        {/* The one big-number shape: the number with its unit, what it means under it. */}
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <Odometer
+            text={filling ? t('ui.storage.daysValue', { count: daysLeft }) : f.bytes(disk.freeBytes)}
+            className={BIG_NUMBER}
+          />
+          <span className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
+            {/* A disk that needs a look says so with its mark; a healthy one carries no colour. */}
+            {disk.level !== 'ok' ? (
               <StatusDot tone={tone} label={t(`ui.storage.level.${disk.level}`)} />
-              {isWorst ? t('ui.storage.tightest') : t('ui.storage.selected')} · {disk.label}
-            </span>
-            <div className="flex items-baseline gap-3">
-              <Odometer text={filling ? String(daysLeft) : f.bytes(disk.freeBytes)} className={BIG_NUMBER} />
-              <span className="text-lg text-muted">
-                {filling
-                  ? t('ui.storage.daysUntilFull', { count: daysLeft })
-                  : t('ui.storage.freeOf', { total: f.bytes(disk.totalBytes) })}
-              </span>
-            </div>
-            {filling ? null : (
-              <p className="max-w-prose text-base font-medium text-balance">{sentence(disk)}</p>
-            )}
-          </div>
+            ) : null}
+            {filling
+              ? t(isWorst ? 'ui.storage.untilFullTightest' : 'ui.storage.untilFull', { disk: disk.label })
+              : t('ui.storage.freeOn', { total: f.bytes(disk.totalBytes), disk: disk.label })}
+          </span>
+          {filling ? null : (
+            <p className="mt-2 max-w-prose text-base font-medium text-balance">{sentence(disk)}</p>
+          )}
         </div>
         <ForecastChart
           input={{
@@ -358,8 +385,7 @@ function Hero({
             chart: `${t('ui.storage.chartLabel', { disk: disk.label })} ${sentence(disk)}`,
             today: t('ui.storage.today'),
             capacity: t('ui.storage.capacity'),
-            fullOn: (date) => t('ui.storage.fullOn', { date }),
-            fullLater: (count) => t('ui.storage.fullLater', { count }),
+            full: filling ? fullIn(disk) : '',
             used: t('ui.storage.used'),
             free: t('ui.storage.free'),
             projected: t('ui.storage.projected'),
@@ -387,7 +413,7 @@ function Legend({ forecast }: { forecast: Forecast }) {
           x2="15"
           y1="2"
           y2="2"
-          stroke={tint('accent', 70)}
+          stroke={tint('accent', 80)}
           strokeWidth="2"
           strokeDasharray="5 3"
           strokeLinecap="round"
@@ -404,7 +430,11 @@ function Legend({ forecast }: { forecast: Forecast }) {
   if (spread >= 2 * 86_400_000)
     items.push([
       t('ui.storage.legendRange'),
-      <span key="r" className="size-2.5 rounded-sm" style={{ background: tint('accent', 24) }} />,
+      <span
+        key="r"
+        className="size-2.5 rounded-sm"
+        style={{ background: RANGE_FILL, boxShadow: `inset 0 0 0 1px ${tint('accent', 40)}` }}
+      />,
     ]);
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
@@ -471,8 +501,9 @@ function DiskRow({
         onClick={onSelect}
         aria-pressed={active}
         title={apps.map((m) => m.instanceName).join(', ')}
-        // The disk the card above shows: an accent edge, as a selected row has elsewhere.
-        className={`flex w-full flex-col gap-1.5 rounded-xl border-l-2 py-2.5 pr-2 pl-2 text-left transition-colors ${active ? 'border-accent bg-surface-2' : 'border-transparent hover:bg-surface-2'}`}
+        // The disk the card above shows: a tinted surface with an accent border all
+        // round; every row has the border, so the bars line up whichever is picked.
+        className={`flex w-full flex-col gap-1.5 rounded-xl border p-2 text-left transition-colors ${active ? 'border-accent bg-surface-2' : 'border-transparent hover:bg-surface-2'}`}
       >
         <span className="flex items-center gap-2 text-sm">
           <span className="min-w-0 flex-1 truncate font-medium">{disk.label}</span>
@@ -510,11 +541,10 @@ function DiskRow({
 
 function ForecastChip({ disk }: { disk: DiskView }) {
   const { t } = useTranslation();
+  const fullIn = useFullIn();
   const fc = disk.forecast;
   const text =
-    fc.status === 'filling' && fc.daysLeft !== null
-      ? t('ui.storage.chipDays', { count: Math.max(0, Math.round(fc.daysLeft)) })
-      : t(`ui.storage.chip.${fc.status}`);
+    fc.status === 'filling' && fc.daysLeft !== null ? fullIn(disk) : t(`ui.storage.chip.${fc.status}`);
   return (
     <span className={`flex items-center gap-1.5 ${disk.level === 'ok' ? '' : 'font-medium text-text'}`}>
       {disk.level !== 'ok' ? (
@@ -635,23 +665,27 @@ function ThresholdSettings({ settings }: { settings: Settings }) {
   const days = t('ui.storage.orderDays');
   const percent = t('ui.storage.orderPercent');
   const rules = (v: Settings) => {
-    // A critical level above its warning level makes no sense: both fields turn red.
+    // A critical level looser than its warning level makes no sense. Only the
+    // critical field says so: the warning level is what it is measured against.
     const daysOrder = v.criticalDays > v.warnDays;
     const percentOrder = v.criticalPercent > v.warnPercent;
     return {
-      warnDays: out(v.warnDays, 1, 365) || (daysOrder && days),
+      warnDays: out(v.warnDays, 1, 365),
       criticalDays: out(v.criticalDays, 0, 365) || (daysOrder && days),
-      warnPercent: out(v.warnPercent, 0, 50) || (percentOrder && percent),
+      warnPercent: out(v.warnPercent, 0, 50),
       criticalPercent: out(v.criticalPercent, 0, 50) || (percentOrder && percent),
       lookbackDays: out(v.lookbackDays, 7, 180),
     };
   };
   const now = rules(draft);
   const before = rules(checked);
+  // A field is marked once the person has left it with the value that breaks
+  // the rule; the save bar only complains about what is marked.
   const invalid = Object.fromEntries(
     Object.entries(now).map(([k, v]) => [k, v && before[k as keyof typeof before] ? v : false]),
   ) as typeof now;
   const anyInvalid = Object.values(now).some(Boolean);
+  const anyMarked = Object.values(invalid).some(Boolean);
   const changed = JSON.stringify(draft) !== JSON.stringify(settings);
   // Leaving with unsaved warning levels asks first; the range and disk switches stay on the page.
   const blocker = useBlocker({
@@ -660,7 +694,9 @@ function ThresholdSettings({ settings }: { settings: Settings }) {
     withResolver: true,
   });
   return (
-    <div className="flex flex-col gap-2">
+    // Its own card under the disks, so the open fields never sit loose on the page;
+    // room at the bottom keeps the last field clear of the save bar.
+    <Card as="div" className={`flex flex-col gap-2 ${changed ? 'mb-16' : ''}`}>
       <Disclosure title={t('ui.storage.settingsTitle')}>
         <form
           ref={scope}
@@ -675,7 +711,8 @@ function ThresholdSettings({ settings }: { settings: Settings }) {
           }}
         >
           <p className="text-sm text-muted">{t('ui.storage.settingsIntro')}</p>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Two rows: the days and how far the forecast looks back, then the percents. */}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <NumberField
               label={t('ui.storage.warnDays')}
               value={draft.warnDays}
@@ -692,6 +729,16 @@ function ThresholdSettings({ settings }: { settings: Settings }) {
               min={0}
               max={365}
               invalid={invalid.criticalDays}
+              unit={t('ui.storage.unitDays')}
+            />
+            <NumberField
+              label={t('ui.storage.lookback')}
+              help={t('ui.storage.lookbackHelp')}
+              value={draft.lookbackDays}
+              onChange={set('lookbackDays')}
+              min={7}
+              max={180}
+              invalid={invalid.lookbackDays}
               unit={t('ui.storage.unitDays')}
             />
             <NumberField
@@ -713,26 +760,21 @@ function ThresholdSettings({ settings }: { settings: Settings }) {
               unit="%"
             />
           </div>
-          <NumberField
-            label={t('ui.storage.lookback')}
-            help={t('ui.storage.lookbackHelp')}
-            value={draft.lookbackDays}
-            onChange={set('lookbackDays')}
-            min={7}
-            max={180}
-            invalid={invalid.lookbackDays}
-            unit={t('ui.storage.unitDays')}
-          />
           <button type="submit" className="sr-only" aria-hidden tabIndex={-1} />
         </form>
       </Disclosure>
       <SaveBar
         open={changed}
         label={t('ui.storage.unsaved')}
-        blocked={anyInvalid ? t('ui.storage.invalidFields') : undefined}
+        blocked={anyMarked ? t('ui.storage.invalidFields') : undefined}
         busy={save.isPending}
         scope={scope}
-        onSave={() => save.mutate(draft)}
+        // A value that breaks a rule but is not marked yet: Save marks it and goes there.
+        onSave={() => {
+          if (!anyInvalid) return save.mutate(draft);
+          setChecked(draft);
+          requestAnimationFrame(() => showInvalid(scope.current));
+        }}
         onDiscard={() => {
           setDraft(settings);
           setChecked(settings);
@@ -754,6 +796,6 @@ function ThresholdSettings({ settings }: { settings: Settings }) {
         danger
         onConfirm={() => blocker.proceed?.()}
       />
-    </div>
+    </Card>
   );
 }

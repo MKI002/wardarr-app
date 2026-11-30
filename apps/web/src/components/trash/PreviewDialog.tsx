@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
-import { errorText } from '../../lib/errors';
+import { loadError } from '../../lib/errors';
 import {
   ORIGIN_TONE,
   STATUS_TONE,
@@ -18,7 +18,7 @@ import {
 } from '../../lib/trash';
 import { Dialog, DialogFooter } from '../Dialog';
 import { useToast } from '../Toast';
-import { Badge, Button, InlineError, Skeleton, Toggle, type Tone } from '../ui';
+import { Button, InlineError, Skeleton, StateLabel, Toggle, type Tone } from '../ui';
 
 type ObjectPlan = SyncPlan['objects'][number];
 
@@ -63,12 +63,15 @@ function ObjectRow({ o }: { o: ObjectPlan }) {
         disabled={fields === 0}
         className="flex min-h-9 w-full items-center gap-3 px-3 py-2 text-left text-sm pointer-coarse:min-h-11"
       >
-        <Badge tone={ACTION_TONE[o.action]}>{t(`trash.action.${o.action}`)}</Badge>
+        {/* A state is a dot and a word in a column of its own, so every name starts at one edge. */}
+        <StateLabel tone={ACTION_TONE[o.action]} className="w-24 shrink-0 whitespace-normal">
+          {t(`trash.action.${o.action}`)}
+        </StateLabel>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-medium">{label}</span>
           {what ? <span className="truncate text-xs text-muted">{what}</span> : null}
         </span>
-        {o.adopted ? <Badge tone="neutral">{t('trash.preview.adopted')}</Badge> : null}
+        {o.adopted ? <span className="shrink-0 text-xs text-muted">{t('trash.preview.adopted')}</span> : null}
         {fields ? (
           <svg
             viewBox="0 0 24 24"
@@ -100,7 +103,7 @@ function ObjectRow({ o }: { o: ObjectPlan }) {
                   <td className="max-w-64 px-3 py-1.5 break-words text-muted">{showValue(c.before)}</td>
                   <td className="max-w-64 px-3 py-1.5 break-words">{showValue(c.after)}</td>
                   <td className="px-3 py-1.5">
-                    <Badge tone={ORIGIN_TONE[c.origin]}>{t(`trash.origin.${c.origin}`)}</Badge>
+                    <StateLabel tone={ORIGIN_TONE[c.origin]}>{t(`trash.origin.${c.origin}`)}</StateLabel>
                   </td>
                 </tr>
               ))}
@@ -124,6 +127,7 @@ export function PreviewDialog({
   const { t } = useTranslation();
   const client = useQueryClient();
   const toast = useToast();
+  // Writing to the app cannot be taken back in one step: the dialog starts on Cancel, like a delete.
   const primary = useRef<HTMLButtonElement>(null);
   const [removals, setRemovals] = useState(false);
   const [showUnchanged, setShowUnchanged] = useState(false);
@@ -150,6 +154,8 @@ export function PreviewDialog({
   });
   const plan = preview.data?.plan;
   const pending = plan ? plan.counts.create + plan.counts.update + (removals ? plan.counts.remove : 0) : 0;
+  // Nothing to write: the dialog says it matches and offers only Close, never a disabled "Sync 0".
+  const inSync = !!plan && pending === 0 && !plan.counts.remove;
   const result = sync.data?.entry;
   // The plan arrives after the dialog opened: the focus moves to what it asks for.
   const ready = !!plan;
@@ -179,12 +185,18 @@ export function PreviewDialog({
       <div className="flex flex-col gap-4">
         {preview.isPending ? <Skeleton className="h-48" /> : null}
         {preview.isError ? (
-          <InlineError {...errorText(t, preview.error)} onRetry={() => void preview.refetch()} />
+          <InlineError
+            {...loadError(t, 'trash.err.preview', preview.error)}
+            message={t('trash.err.preview', { instance: instance.name })}
+            onRetry={() => void preview.refetch()}
+          />
         ) : null}
         {result ? (
           <div className="flex flex-col gap-2 rounded-lg bg-surface-2 p-3 text-sm" role="status">
-            <div className="flex items-center gap-2">
-              <Badge tone={STATUS_TONE[result.status]}>{t(`trash.status.${result.status}`)}</Badge>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <StateLabel tone={result.status === 'ok' ? 'neutral' : STATUS_TONE[result.status]}>
+                {t(`trash.status.${result.status}`)}
+              </StateLabel>
               <span>
                 {t('trash.preview.done', {
                   count:
@@ -194,6 +206,22 @@ export function PreviewDialog({
                 })}
               </span>
             </div>
+            {/* What was written, in the words of the preview. */}
+            <p className="text-muted">
+              {[
+                result.summary.counts?.create
+                  ? t('trash.preview.countCreate', { count: result.summary.counts.create })
+                  : null,
+                result.summary.counts?.update
+                  ? t('trash.preview.countUpdate', { count: result.summary.counts.update })
+                  : null,
+                result.summary.counts?.remove
+                  ? t('trash.preview.countRemove', { count: result.summary.counts.remove })
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
             {result.error ? <p className="text-critical">{result.error}</p> : null}
             {result.hasBackup ? <p className="text-muted">{t('trash.preview.backupKept')}</p> : null}
           </div>
@@ -233,8 +261,10 @@ export function PreviewDialog({
                 })}
               </p>
             ) : null}
-            {pending === 0 && !plan.counts.remove ? (
-              <p className="rounded-lg bg-surface-2 px-3 py-2 text-sm">{t('trash.preview.inSync')}</p>
+            {inSync ? (
+              <p className="rounded-lg bg-surface-2 px-3 py-2 text-sm" role="status">
+                {t('trash.preview.inSync', { instance: instance.name })}
+              </p>
             ) : null}
             {KINDS.map((kind) => {
               const list = plan.objects.filter(
@@ -266,31 +296,45 @@ export function PreviewDialog({
             ) : null}
             {plan.counts.remove ? (
               <Toggle
+                wide
                 label={t('trash.preview.removals')}
                 help={t('trash.preview.removalsHelp')}
                 checked={removals}
                 onChange={setRemovals}
               />
             ) : null}
+            {/* What failed and why; the Sync button below is the one way to try again. */}
             {sync.isError ? (
-              <InlineError {...errorText(t, sync.error)} onRetry={() => sync.mutate()} />
+              <InlineError
+                {...loadError(t, 'trash.err.sync', sync.error)}
+                message={t('trash.err.sync', { instance: instance.name })}
+              />
             ) : null}
-            <p className="text-xs text-muted">{t('trash.preview.backupNote')}</p>
-            {/* The shared footer: stays in view, and stacks the buttons on a phone like every confirm. */}
-            <DialogFooter className="sm:justify-end">
-              <Button variant="ghost" onClick={() => onOpenChange(false)}>
-                {t('ui.common.cancel')}
-              </Button>
-              <Button
-                ref={primary}
-                variant="primary"
-                disabled={pending === 0}
-                busy={sync.isPending}
-                onClick={() => sync.mutate()}
-              >
-                {t('trash.preview.apply', { count: pending })}
-              </Button>
-            </DialogFooter>
+            {inSync ? (
+              <DialogFooter className="sm:justify-end">
+                <Button ref={primary} variant="primary" onClick={() => onOpenChange(false)}>
+                  {t('ui.common.close')}
+                </Button>
+              </DialogFooter>
+            ) : (
+              <>
+                <p className="text-xs text-muted">{t('trash.preview.backupNote')}</p>
+                {/* The shared footer: stays in view, and stacks the buttons on a phone like every confirm. */}
+                <DialogFooter className="sm:justify-end">
+                  <Button ref={primary} variant="ghost" onClick={() => onOpenChange(false)}>
+                    {t('ui.common.cancel')}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    disabled={pending === 0}
+                    busy={sync.isPending}
+                    onClick={() => sync.mutate()}
+                  >
+                    {t('trash.preview.apply', { count: pending })}
+                  </Button>
+                </DialogFooter>
+              </>
+            )}
           </>
         ) : null}
         {result ? (

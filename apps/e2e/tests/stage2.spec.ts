@@ -53,10 +53,11 @@ test('the Queue Cleaner starts with preview only and changes nothing', async () 
 
 test('the history explains each decision', async () => {
   await page.getByRole('tab', { name: 'History' }).click();
-  const entry = page.locator('main li', { hasText: 'Example Film 2021' }).first();
+  const entry = page.locator('main li', { hasText: 'Example Film · 2021' }).first();
   // A strike names its rule and which strike it was.
   await expect(entry).toContainText('Failed');
-  await expect(entry).toContainText('only noted');
+  // Preview only is said once above the list, not on every row.
+  await expect(page.getByText('Preview only: removals here were only noted')).toBeVisible();
   await expect(entry).toContainText('Strike 1 of 4');
 });
 
@@ -111,8 +112,10 @@ test('arming is a deliberate step, then the cleaner removes and grabs the next r
 });
 
 test('Hunting shows what comes next, searches and excludes', async () => {
-  await page.goto(`/hunting?instance=${instanceId}`);
+  // The pace is a setting: it lives in the Settings view with the other ones.
+  await page.goto(`/hunting?instance=${instanceId}&tab=settings`);
   await expect(page.getByRole('radio', { name: 'Normal' })).toBeChecked();
+  await page.getByRole('tab', { name: 'Searches' }).click();
   // The run for the whole instance: "Search Radarr 4K now".
   await page.getByRole('button', { name: /^Search .+ now$/ }).click();
   await expect(page.locator('section', { hasText: 'Results' }).locator('li').first()).toBeVisible();

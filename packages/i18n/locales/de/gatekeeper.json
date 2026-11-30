@@ -17,7 +17,9 @@
     "fullIn": "Gesperrt in {{names}}.",
     "partlyIn_one": "Teilweise in {{names}}, das nicht jeden Typ der Liste sperren kann.",
     "partlyIn_other": "Teilweise in {{names}}, die nicht jeden Typ der Liste sperren können.",
-    "offIn": "Aus in {{names}}."
+    "offIn": "Aus in {{names}}.",
+    "offInArr_one": "Aus in {{names}}; die eingebaute Prüfung auf ausführbare und gefährliche Dateien läuft dort weiter.",
+    "offInArr_other": "Aus in {{names}}; die eingebaute Prüfung auf ausführbare und gefährliche Dateien läuft dort weiter."
   },
   "setup": {
     "title": "Leg fest, welche Dateien nie durchkommen",
@@ -28,7 +30,7 @@
   },
   "map": {
     "title": "Woher sie kamen",
-    "noGrabs": "keine Downloads bekannt",
+    "noGrabs": "keine Grabs bekannt",
     "unknownIndexer": "Indexer unbekannt",
     "unknownExt": "Typ unbekannt",
     "other": "Andere",
@@ -38,8 +40,8 @@
     "blocked_other": "{{count}} gesperrt",
     "scoreNote": "Jeder gesperrte Download senkt die Bewertung des Indexers, der ihn geliefert hat.",
     "scoreLink": "Zu den Indexer-Bewertungen",
-    "ofDownloads_one": "{{blocked}} von {{total}} Download · {{share}}",
-    "ofDownloads_other": "{{blocked}} von {{total}} Downloads · {{share}}"
+    "ofDownloads_one": "{{blocked}} von {{total}} Grab · {{share}}",
+    "ofDownloads_other": "{{blocked}} von {{total}} Grabs · {{share}}"
   },
   "list": {
     "title": "Gesperrte Dateitypen",
@@ -156,7 +158,9 @@
     },
     "showAll": "Alle {{count}} zeigen",
     "showFewer": "Weniger zeigen",
-    "caughtBy": "erkannt von {{names}}"
+    "caughtBy": "erkannt von {{names}}",
+    "caughtByOwn": "erkannt von der eingebauten Prüfung in {{names}}",
+    "outcomeHint": "Abgebrochen: Der Download-Client hat den Download gestoppt, bevor die Datei ankam. Als fehlgeschlagen markiert: Die App hat den Import abgelehnt und kann ein anderes Release suchen."
   },
   "redownload": {
     "off": "Redownload Failed ist aus: {{name}} behält den fehlgeschlagenen Download und sucht kein anderes Release.",
@@ -180,7 +184,7 @@
   "savedNotAll": "Gespeichert. Noch nicht eingetragen in {{names}}.",
   "views": "Ansichten von Gesperrte Dateien",
   "view": {
-    "overview": "Was draußen blieb",
+    "overview": "Gesperrt",
     "settings": "Einstellungen"
   },
   "openSettings": "Einstellungen öffnen",

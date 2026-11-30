@@ -83,13 +83,15 @@ export function createTdarr({ now = Date.now(), version = '3.06.00', apiKey = ''
         'w-cpu-1': worker(
           'w-cpu-1',
           'transcodecpu',
-          `${movies}/The Great Train Robbery (1903)/The Great Train Robbery (1903) Bluray-1080p.mkv`,
-          18.2,
+          // An episode long in the library: what still downloads is never transcoded yet, and a
+          // file that failed is not running again.
+          `${tv}/Lanternfall/Season 01/Lanternfall S01E05.mkv`,
+          46.4,
           27,
-          '0:24:10',
-          9,
+          '0:21:30',
+          19,
           2.1,
-          0.8,
+          0.9,
           now,
         ),
       },
@@ -170,8 +172,9 @@ export function createTdarr({ now = Date.now(), version = '3.06.00', apiKey = ''
         'transcode',
       ),
       file(
-        `${movies}/Nanook of the North (1922)/Nanook of the North (1922) DVD.mkv`,
-        3_900,
+        // Not Nanook: its request still waits for approval, so it has no file to fail.
+        `${tv}/Kestrel Station/Season 01/Kestrel Station S01E03.mkv`,
+        3_200,
         'Transcode error',
         1_800,
         'transcode',

@@ -195,4 +195,58 @@ describe('priority plan', () => {
       reason: 'close',
     });
   });
+
+  it('never asks an unreachable indexer sooner', () => {
+    // Nightjar's days before the outage still score well: its target is earlier than 40.
+    const good = new Map<string, number | null>([
+      ['p:p:1', 95],
+      ['p:p:2', 90],
+      ['p:p:4', 50],
+    ]);
+    const down: ProwlarrSide = {
+      ...prowlarr,
+      indexers: prowlarr.indexers.map((ix) => (ix.id === 2 ? { ...ix, failing: true } : ix)),
+    };
+    const items = planPriorities({ analysis, prowlarrs: [down], scores: good, config: cfg });
+    expect(find(items, 'prowlarr', 'p', 'Nightjar')).toMatchObject({
+      current: 40,
+      planned: 40,
+      reason: 'down',
+    });
+    // The others move as before.
+    expect(find(items, 'prowlarr', 'p', 'Lantern')).toMatchObject({ planned: 10, reason: 'change' });
+    // The same holds for its copy in an app, and for a site the caller knows is down.
+    const inApps = planPriorities({
+      analysis,
+      prowlarrs: [down],
+      scores: new Map([...good, ['d:tunes', 99]]),
+      config: { ...cfg, includeApps: true },
+      down: new Set(['d:tunes']),
+    });
+    expect(find(inApps, 'app', 'r', 'Tunes')).toMatchObject({ current: 25, planned: 25, reason: 'down' });
+  });
+
+  it('still moves an unreachable indexer later', () => {
+    const items = planPriorities({
+      analysis,
+      prowlarrs: [
+        {
+          ...prowlarr,
+          indexers: prowlarr.indexers.map((ix) =>
+            ix.id === 1 ? { ...ix, failing: true, priority: 10 } : ix,
+          ),
+        },
+      ],
+      scores: new Map<string, number | null>([
+        ['p:p:1', 40],
+        ['p:p:2', 95],
+      ]),
+      config: cfg,
+    });
+    expect(find(items, 'prowlarr', 'p', 'Lantern')).toMatchObject({
+      current: 10,
+      planned: 40,
+      reason: 'change',
+    });
+  });
 });

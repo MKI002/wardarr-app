@@ -2,12 +2,12 @@
 // scores, quality sizes and naming. The summary on the right is resolved by
 // the server against the current guide, so it shows exactly what a sync sets.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useBlocker } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
 import { loadError } from '../../lib/errors';
-import { SaveBar } from '../SaveBar';
+import { SaveBar, useSettle } from '../SaveBar';
+import { LeaveGuard } from '../settings/LeaveGuard';
 import { useToast } from '../Toast';
 import {
   currentWarnings,
@@ -43,7 +43,12 @@ export interface EditorInput {
   name: string;
   product: TrashProduct;
   config: TemplateConfig;
+  /** A new template suggested from this connection: the address names it, so a reload can make it again. */
+  from?: string;
 }
+
+/** What the address says for an open editor: the template, a new one from a connection, or a new one. */
+export const editorKey = (input: EditorInput) => input.id ?? (input.from ? `new:${input.from}` : 'new');
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
@@ -98,7 +103,9 @@ function ProfileEditor({
   if (!profile) {
     return (
       <Card className="flex items-center justify-between gap-3">
-        <p className="text-sm text-warning">{t('trash.editor.profileGone')}</p>
+        <p id={profileHeadingId(value.trashId)} tabIndex={-1} className="text-sm text-warning outline-none">
+          {t('trash.editor.profileGone')}
+        </p>
         <Button variant="danger" onClick={onRemove}>
           {t('trash.editor.removeProfile')}
         </Button>
@@ -288,6 +295,7 @@ export function TemplateEditor({
   const [switchTo, setSwitchTo] = useState<TrashProduct | null>(null);
   const toast = useToast();
   const heading = useRef<HTMLHeadingElement>(null);
+  const addSelect = useRef<HTMLButtonElement>(null);
   // The editor takes the place of the page: the focus starts on its heading.
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
@@ -296,14 +304,12 @@ export function TemplateEditor({
     name !== input.name ||
     product !== input.product ||
     JSON.stringify(config) !== JSON.stringify(input.config);
-  // Every way out (its Back button, the browser's Back, a link) asks first while there are changes.
+  // Every way out (its Back button, the browser's Back, a link) asks first while there are changes,
+  // with the one leave question of the app. Saving or deleting lets it go without asking.
   const allow = useRef(false);
-  const blocker = useBlocker({
-    shouldBlockFn: ({ next }) =>
-      dirty && !allow.current && (next.pathname !== '/trash' || !(next.search as { editing?: true }).editing),
-    enableBeforeUnload: () => dirty && !allow.current,
-    withResolver: true,
-  });
+  const scope = useRef<HTMLDivElement>(null);
+  // Discard puts the focus back on the field it came from, never on the page.
+  const settle = useSettle(scope);
   const leave = () => onClose();
   // A profile was added: the focus goes to its heading.
   useEffect(() => {
@@ -382,7 +388,7 @@ export function TemplateEditor({
     : t('trash.editor.noProfiles');
 
   return (
-    <div className="flex flex-col gap-5">
+    <div ref={scope} className="flex flex-col gap-5">
       {/* The app's one back link: an arrow and where it goes, above the heading. */}
       <div className="flex flex-col gap-2">
         <button
@@ -450,13 +456,22 @@ export function TemplateEditor({
                   onChange={(next) =>
                     setConfig((c) => ({ ...c, profiles: c.profiles.map((x, j) => (j === i ? next : x)) }))
                   }
-                  onRemove={() =>
-                    setConfig((c) => ({ ...c, profiles: c.profiles.filter((_, j) => j !== i) }))
-                  }
+                  onRemove={() => {
+                    // The card goes away: the focus moves to the next profile, the one before, or Add.
+                    const near = config.profiles[i + 1] ?? config.profiles[i - 1];
+                    setConfig((c) => ({ ...c, profiles: c.profiles.filter((_, j) => j !== i) }));
+                    requestAnimationFrame(() =>
+                      (
+                        (near && document.getElementById(profileHeadingId(near.trashId))) ||
+                        addSelect.current
+                      )?.focus(),
+                    );
+                  }}
                 />
               ))}
               <Card className="flex flex-wrap items-end gap-2">
                 <MenuSelect
+                  ref={addSelect}
                   className="min-w-60 flex-1"
                   label={t('trash.editor.addProfile')}
                   value={adding}
@@ -556,12 +571,14 @@ export function TemplateEditor({
         label={t('trash.settings.unsaved')}
         blocked={canSave ? undefined : t('trash.editor.saveNeeds')}
         busy={save.isPending}
+        scope={scope}
         onSave={() => save.mutate()}
         onDiscard={() => {
           setName(input.name);
           setProduct(input.product);
           setConfig(input.config);
           save.reset();
+          settle();
         }}
         error={save.isError ? loadError(t, 'trash.err.templateSave', save.error) : undefined}
       />
@@ -576,14 +593,11 @@ export function TemplateEditor({
         error={remove.isError ? loadError(t, 'trash.err.templateDelete', remove.error) : null}
         onConfirm={() => remove.mutate()}
       />
-      <ConfirmDialog
-        open={blocker.status === 'blocked'}
-        onOpenChange={(o) => !o && blocker.reset?.()}
-        title={t('trash.editor.leaveTitle')}
+      <LeaveGuard
+        when={dirty}
+        scope={scope}
         body={t('trash.editor.leaveBody')}
-        confirmLabel={t('trash.editor.leaveConfirm')}
-        danger
-        onConfirm={() => blocker.proceed?.()}
+        stays={(next) => allow.current || (next.pathname === '/trash' && !!next.search.editing)}
       />
       <ConfirmDialog
         open={switchTo !== null}

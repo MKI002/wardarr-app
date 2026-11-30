@@ -6,13 +6,15 @@ import { PageHeader } from '../components/dash';
 import { SCORE_RANGE, useInsights, useLive, useOpenIndexer } from '../components/indexers/data';
 import { IndexerDrawer } from '../components/indexers/IndexerDrawer';
 import { Priorities, usePriorities } from '../components/indexers/Priorities';
-import { InlineError } from '../components/ui';
+import { InlineError, useLoadError } from '../components/ui';
 import { loadError } from '../lib/errors';
 
 export function IndexerPrioritiesPage() {
   const { t } = useTranslation();
   const state = usePriorities();
   const report = useInsights(SCORE_RANGE);
+  const scoresFailed = useLoadError(report);
+  const viewFailed = useLoadError(state.view);
   const live = useLive();
   const [open, setOpen] = useOpenIndexer();
   const search = useSearch({ from: '/indexer-priorities' });
@@ -22,10 +24,11 @@ export function IndexerPrioritiesPage() {
       <PageHeader title={t('ui.tabs.indexerPriorities')} intro={t('insights.priorities.intro')} />
       {/* Without the details the names do not open; it says so.
           When the priorities failed too, their error says enough on its own. */}
-      {report.isError && !report.data && !state.view.isError ? (
+      {scoresFailed.error && !report.data && !viewFailed.error ? (
         <InlineError
-          {...loadError(t, 'insights.errors.scores', report.error)}
+          {...loadError(t, 'insights.errors.scores', scoresFailed.error)}
           onRetry={() => void report.refetch()}
+          busy={scoresFailed.retrying}
         />
       ) : null}
       <Priorities

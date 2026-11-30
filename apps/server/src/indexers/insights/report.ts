@@ -67,7 +67,7 @@ export interface TrackerMetrics {
   imported: number;
   failedDownloads: number;
   pending: number;
-  /** imported / (imported + failed), null with fewer than 3 finished grabs. */
+  /** imported / arrGrabs, null without grabs. */
   importRate: number | null;
   medianImportMinutes: number | null;
   grabbedBytes: number;
@@ -484,7 +484,6 @@ export function buildReport(db: Db, ctx: BuildContext): InsightsReport {
   const appGrabs = new Map<string, { total: number; imported: number; failed: number }>();
   let arrGrabs = 0;
   let imported = 0;
-  let failedDownloads = 0;
   // The gatekeeper's catches count once it is set up; until then scores stay as they were.
   const watching = !!db.select({ id: gatekeeperSettings.id }).from(gatekeeperSettings).get();
   const caughtIds = watching
@@ -519,7 +518,6 @@ export function buildReport(db: Db, ctx: BuildContext): InsightsReport {
     } else if (g.failedAt) {
       m.failedDownloads++;
       a.failed++;
-      failedDownloads++;
     } else m.pending++;
     appGrabs.set(g.instanceId, a);
   }
@@ -534,7 +532,9 @@ export function buildReport(db: Db, ctx: BuildContext): InsightsReport {
     m.grabRate = m.queries >= 20 ? (grabbed / m.queries) * 100 : null;
     m.averageResponseMs = weightedAverage(responses.get(row.key) ?? []);
     m.averageGrabResponseMs = weightedAverage(grabResponses.get(row.key) ?? []);
-    m.importRate = rate(m.imported, m.imported + m.failedDownloads, 3);
+    // One base with the grabs every page shows next to it: imported of all
+    // grabs ("93 of 103"); a grab still downloading counts as not imported yet.
+    m.importRate = rate(m.imported, m.arrGrabs);
     const mins = median(importMinutes.get(row.key) ?? []);
     m.medianImportMinutes = mins === null ? null : Math.round(mins);
     // Availability alone says nothing about an indexer nobody used.
@@ -582,7 +582,7 @@ export function buildReport(db: Db, ctx: BuildContext): InsightsReport {
     averageResponseMs: roundOrNull(weightedAverage([...responses.values()].flat())),
     arrGrabs,
     imported,
-    importRate: rate(imported, imported + failedDownloads, 3),
+    importRate: rate(imported, arrGrabs),
     failing: trackerList.filter((r) => r.failing).length,
     previous: {
       queries: prev.queries,
@@ -761,7 +761,7 @@ export function buildInsights(report: InsightsReport, ctx: Pick<BuildContext, 'p
         trackerKey: t.key,
       });
     }
-    if (m.importRate !== null && m.importRate < 0.5 && m.imported + m.failedDownloads >= 5) {
+    if (m.importRate !== null && m.importRate < 0.5 && m.arrGrabs >= 5) {
       out.push({
         kind: 'lowImport',
         tone: 'warning',

@@ -37,3 +37,15 @@ export function formatRelative(iso: string | null, locale: string): string {
   if (abs < 86400) return rtf.format(Math.round(diff / 3600), 'hour');
   return rtf.format(Math.round(diff / 86400), 'day');
 }
+
+/**
+ * A time of day the way the language writes it: "9:00 PM" in English,
+ * "21:00" in German. Every clock in the app uses this one format.
+ */
+export function formatClock(date: Date | number | string, lang: string, withWeekday = false): string {
+  return new Intl.DateTimeFormat(lang, {
+    ...(withWeekday ? { weekday: 'short' as const } : {}),
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(date));
+}

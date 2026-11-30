@@ -9,7 +9,7 @@
     "manual": "Von Hand gesucht"
   },
   "notice": {
-    "indexer": "Einige Indexer fallen aus. Die Auto-Suche sucht mit den anderen weiter."
+    "indexer": "Einige Indexer sind nicht erreichbar. Die Auto-Suche sucht mit den anderen weiter."
   },
   "pause": {
     "off": "Die Auto-Suche ist aus",
@@ -29,10 +29,10 @@
     "gentle": "Sanft",
     "normal": "Normal",
     "fast": "Schnell",
-    "custom": "Eigenes Tempo"
+    "custom": "Frei"
   },
   "list": {
     "missing": "Fehlend",
-    "cutoff": "Upgrades"
+    "cutoff": "Upgrade"
   }
 }

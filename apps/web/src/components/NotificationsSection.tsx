@@ -14,7 +14,6 @@ import { moveInGrid } from './InstanceForm';
 import { showInvalid } from './SaveBar';
 import { useToast } from './Toast';
 import {
-  Badge,
   Button,
   Card,
   Choice,
@@ -26,9 +25,11 @@ import {
   PlusIcon,
   Skeleton,
   StableLabel,
+  StateLabel,
   TextField,
   Toggle,
   spring,
+  useLoadError,
 } from './ui';
 
 type Kind = 'webhook' | 'discord' | 'ntfy' | 'gotify' | 'telegram' | 'email';
@@ -152,14 +153,16 @@ export function NotificationsSection() {
     },
   });
 
-  if (data.isPending) return <Skeleton className="h-40 rounded-[var(--radius-card)]" />;
-  if (data.isError)
+  const failed = useLoadError(data);
+  if (failed.error)
     return (
       <InlineError
-        {...loadError(t, 'ui.notifications.err.load', data.error)}
+        {...loadError(t, 'ui.notifications.err.load', failed.error)}
         onRetry={() => void data.refetch()}
+        busy={failed.retrying}
       />
     );
+  if (!data.data) return <Skeleton className="h-40 rounded-[var(--radius-card)]" />;
 
   return (
     <div className="flex flex-col gap-4">
@@ -301,17 +304,18 @@ function ChannelRow({
             >
               {c.name}
             </button>
-            {!c.enabled ? <Badge tone="neutral">{t('ui.notifications.off')}</Badge> : null}
+            {!c.enabled ? <StateLabel tone="neutral">{t('ui.notifications.off')}</StateLabel> : null}
           </p>
           <p className="text-xs text-pretty text-muted">
             {t(`ui.notifications.kind.${c.kind}`)} ·{' '}
-            {events.length ? events.join(' · ') : t('ui.notifications.nothing')} ·{' '}
-            <span
-              role="status"
-              className={status.tone === 'ok' ? 'text-ok' : status.tone === 'critical' ? 'text-critical' : ''}
-            >
-              {status.text}
-            </span>
+            {events.length ? events.join(' · ') : t('ui.notifications.nothing')}
+          </p>
+          {/* What was last sent, on its own line so it never reads as one more trigger; only a failure is red. */}
+          <p
+            role="status"
+            className={`text-xs ${status.tone === 'critical' ? 'text-critical' : 'text-muted'}`}
+          >
+            {status.text}
           </p>
         </div>
         <Button

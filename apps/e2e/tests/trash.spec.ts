@@ -42,7 +42,7 @@ test('a template is synced to Radarr, drift is found and the sync is rolled back
   await page.getByLabel('Add a TRaSH profile').click();
   await page.getByRole('menuitemradio', { name: 'Example HD Bluray + WEB', exact: true }).click();
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByLabel('Name in the instance')).toBeVisible();
+  await expect(page.getByLabel('Name in the app')).toBeVisible();
   await page.getByLabel('Quality sizes').click();
   await page.getByRole('menuitemradio', { name: 'Movies', exact: true }).click();
   await expect(page.getByText(/^1 quality profile with \d+ custom formats$/)).toBeVisible();

@@ -1,6 +1,6 @@
 {
   "name": "wardarr",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Self-hosted control center for the *arr stack, download clients, media servers and Seerr.",
   "license": "MIT",

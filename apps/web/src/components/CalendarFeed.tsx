@@ -3,7 +3,7 @@
 // Admins also see every link in the household and can revoke each one.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../lib/api';
 import { loadError } from '../lib/errors';
@@ -36,6 +36,9 @@ export function CalendarFeedCard() {
   const client = useQueryClient();
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // The browser would not copy: the link is selected and the card says to copy it by hand.
+  const [byHand, setByHand] = useState(false);
+  const copyButton = useRef<HTMLButtonElement>(null);
   // Replacing or revoking breaks the link in every calendar app that has it: both ask first.
   const [asking, setAsking] = useState<'rotate' | 'revoke' | null>(null);
   const toast = useToast();
@@ -52,6 +55,7 @@ export function CalendarFeedCard() {
       setAsking(null);
       setLink(absolute(data));
       setCopied(false);
+      setByHand(false);
       void refresh();
       void client.invalidateQueries({ queryKey: ['calendar', 'feeds'] });
     },
@@ -71,14 +75,34 @@ export function CalendarFeedCard() {
 
   const copy = async () => {
     if (!link) return;
+    const field = document.getElementById('calendar-feed-link') as HTMLInputElement | null;
+    let done = false;
+    // The clipboard API exists only on https and localhost; a plain http address on the
+    // home network has none, so the browser's older copy of the selected text steps in.
     try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-      // Back to "Copy" after a moment, so a second copy is announced too.
-      setTimeout(() => setCopied(false), 2500);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(link);
+        done = true;
+      }
     } catch {
-      setCopied(false);
+      done = false;
     }
+    if (!done && field) {
+      field.focus();
+      field.select();
+      try {
+        done = document.execCommand('copy');
+      } catch {
+        done = false;
+      }
+      if (done) copyButton.current?.focus();
+    }
+    setByHand(!done);
+    setCopied(done);
+    // Back to "Copy" after a moment, so a second copy is announced too.
+    if (done) setTimeout(() => setCopied(false), 2500);
+    // Nothing could copy it: the link stays selected for the person to copy.
+    else field?.select();
   };
 
   const info = feed.data?.feed ?? null;
@@ -129,14 +153,14 @@ export function CalendarFeedCard() {
                   className="min-h-9 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 font-mono text-xs"
                 />
                 <div className="flex gap-2">
-                  <Button variant="primary" onClick={() => void copy()}>
+                  <Button ref={copyButton} variant="primary" onClick={() => void copy()}>
                     <StableLabel
                       shown={copied ? t('calendar.feed.copied') : t('calendar.feed.copy')}
                       labels={[t('calendar.feed.copied'), t('calendar.feed.copy')]}
                     />
                   </Button>
                   <span className="sr-only" aria-live="polite">
-                    {copied ? t('calendar.feed.copiedLive') : ''}
+                    {copied ? t('calendar.feed.copiedLive') : byHand ? t('calendar.feed.copyByHand') : ''}
                   </span>
                   <a
                     href={link.replace(/^https?:/, 'webcal:')}
@@ -146,6 +170,9 @@ export function CalendarFeedCard() {
                   </a>
                 </div>
               </div>
+              {byHand ? (
+                <p className="text-xs font-medium text-text">{t('calendar.feed.copyByHand')}</p>
+              ) : null}
               <p className="text-xs text-muted">{t('calendar.feed.warning')}</p>
             </motion.div>
           ) : null}
@@ -180,7 +207,8 @@ export function CalendarFeedCard() {
                 {info ? t('calendar.feed.rotate') : t('calendar.feed.create')}
               </Button>
               {info ? (
-                <Button variant="secondary" onClick={() => setAsking('revoke')}>
+                // Quiet, and red as the removal it is: not a twin of "New link".
+                <Button variant="ghost" className="text-critical" onClick={() => setAsking('revoke')}>
                   {t('calendar.feed.revoke')}
                 </Button>
               ) : null}
@@ -199,6 +227,8 @@ export function CalendarFeedCard() {
             body={asking === 'revoke' ? t('calendar.feed.revokeBody') : t('calendar.feed.rotateHint')}
             confirmLabel={asking === 'revoke' ? t('calendar.feed.revoke') : t('calendar.feed.rotate')}
             danger={asking === 'revoke'}
+            // A new link ends the old one at once: it starts on Cancel too.
+            irreversible={asking === 'rotate'}
             busy={create.isPending || revoke.isPending}
             error={asking ? error : null}
             onConfirm={() => (asking === 'revoke' ? revoke.mutate() : create.mutate())}

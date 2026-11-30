@@ -153,8 +153,10 @@ function HubTabs({
         const active = isActive(id, pathname);
         return (
           <li key={id}>
+            {/* Switching pages of one place replaces the history step, like the Settings sections. */}
             <Link
               to={pathOf(id)}
+              replace
               activeOptions={{ exact: true }}
               aria-current={active ? 'page' : undefined}
               className={placeTab(active)}

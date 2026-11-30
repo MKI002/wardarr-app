@@ -9,7 +9,11 @@ import {
   useTransform,
 } from 'motion/react';
 import {
+  Children,
+  createContext,
   forwardRef,
+  isValidElement,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -111,6 +115,13 @@ export function ViewTransition({
   );
 }
 
+/**
+ * A row's title link that covers its whole row on a touch screen, so the
+ * target is never just a line of text. The row is `relative`; any other
+ * control in it sits above with `relative z-[1]`.
+ */
+export const ROW_TARGET = 'pointer-coarse:after:absolute pointer-coarse:after:inset-0';
+
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 const VARIANTS: Record<ButtonVariant, string> = {
@@ -136,6 +147,7 @@ export const Button = forwardRef<
 ) {
   // While busy the button stays focusable (aria-disabled, clicks ignored), so
   // the keyboard focus is still on it when the work is done.
+  const labelled = Children.toArray(children).some((c) => isValidElement(c) && c.type === StableLabel);
   return (
     <button
       ref={ref}
@@ -148,23 +160,32 @@ export const Button = forwardRef<
       {...rest}
     >
       {/* The busy mark sits right before the label, out of the flow, so the
-          button keeps its width however wide it is. */}
+          button keeps its width however wide it is. A StableLabel reserves the
+          width of its longest label: it draws the mark itself, next to the
+          label that shows, so the mark never floats apart from the words. */}
       {busy === undefined ? (
         children
       ) : (
         <span className="relative inline-flex items-center gap-2">
-          {busy ? (
-            <span
-              className="absolute top-1/2 right-full mr-1.5 size-1.5 -translate-y-1/2 animate-pulse rounded-full bg-current"
-              aria-hidden
-            />
-          ) : null}
-          {children}
+          {busy && !labelled ? <BusyDot /> : null}
+          {labelled ? <BusyMark.Provider value={busy}>{children}</BusyMark.Provider> : children}
         </span>
       )}
     </button>
   );
 });
+
+/** Inside a busy Button: a StableLabel puts the busy mark next to its shown label. */
+const BusyMark = createContext(false);
+
+function BusyDot() {
+  return (
+    <span
+      className="absolute top-1/2 right-full mr-1.5 size-1.5 -translate-y-1/2 animate-pulse rounded-full bg-current"
+      aria-hidden
+    />
+  );
+}
 
 /** Moves a card's soft highlight to the pointer (see .card-glow). */
 function glowAt(e: PointerEvent<HTMLElement>) {
@@ -251,7 +272,8 @@ export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
 
 /**
  * A state in a word with a dot in its colour: one look for every state of a
- * title or a request, on Discover's posters (`onImage`) as on Requests.
+ * title or a request, on Discover's posters (`onImage`) as on Requests. A
+ * neutral state has no dot: a grey dot would be a colour that says nothing.
  */
 export function StatusChip({
   tone,
@@ -273,7 +295,7 @@ export function StatusChip({
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${onImage ? 'bg-black/65 text-white backdrop-blur-sm' : 'bg-surface-2 text-text'}`}
     >
-      <span className={`size-2 shrink-0 rounded-full ${dot}`} aria-hidden />
+      {tone === 'neutral' ? null : <span className={`size-2 shrink-0 rounded-full ${dot}`} aria-hidden />}
       {children}
     </span>
   );
@@ -437,6 +459,31 @@ export function EmptyState({ title, body, action }: { title: string; body?: stri
 const FOCUSABLE =
   'button:not([disabled]), a[href], input:not([disabled]), select, [tabindex]:not([tabindex="-1"])';
 
+/** Drawn and not hidden away: a control in a folded section or a visually hidden radio is not. */
+const shown = (el: HTMLElement) =>
+  el.getClientRects().length > 0 && el.getBoundingClientRect().width > 1 && !el.closest('[aria-hidden=true]');
+
+/** Whether `el` comes after `mark` in the page (or anywhere, without a mark). */
+const after = (el: Element, mark: Element | null) =>
+  !mark || !!(mark.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+/**
+ * A load that failed keeps its error on screen while "Try again" runs, so the
+ * box (and the focus on its button) does not vanish for the second it takes;
+ * `retrying` makes the button busy. A first load without data otherwise drops
+ * its error the moment it starts again.
+ */
+export function useLoadError(q: { error: unknown; isFetching: boolean }): {
+  error: unknown;
+  retrying: boolean;
+} {
+  const [kept, setKept] = useState<unknown>(null);
+  if (q.error && q.error !== kept) setKept(q.error);
+  if (!q.error && !q.isFetching && kept) setKept(null);
+  const error = q.error ?? (q.isFetching ? kept : null);
+  return { error, retrying: !!error && q.isFetching };
+}
+
 /** The red mark of a failure: the colour sits on the icon, the words stay readable. */
 export function ErrorMark({ className = '' }: { className?: string }) {
   return (
@@ -460,28 +507,69 @@ export function InlineError({
   message,
   next,
   onRetry,
+  busy,
 }: {
   message: string;
   next?: string;
   onRetry?: () => void;
+  /** "Try again" runs: the button says so and keeps the focus (see `useLoadError`). */
+  busy?: boolean;
 }) {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   const focused = useRef(false);
-  // "Try again" worked and the error went away with the focus in it: the
-  // focus moves to the first control where the error stood, never to the
-  // top of the page.
+  // Where the box stands, kept while it is on screen: once it is gone, the
+  // focus goes to what came in its place.
+  const place = useRef<{ parent: HTMLElement | null; before: Element | null }>({
+    parent: null,
+    before: null,
+  });
   useLayoutEffect(() => {
-    const parent = box.current?.parentElement;
+    place.current = {
+      parent: box.current?.parentElement ?? null,
+      before: box.current?.previousElementSibling ?? null,
+    };
+  });
+  // A page's load that failed shows its retry busy (see `useLoadError`).
+  const loading = useRef(busy);
+  useLayoutEffect(() => {
+    loading.current = busy;
+  });
+  // "Try again" worked and the error went away with the focus in it: a page
+  // that loaded at last hands the focus to its heading, as every page does;
+  // any other box to the first heading of what took its place (or, without
+  // one, the first control after it). Never the top of the page or a control
+  // nobody can see.
+  useLayoutEffect(() => {
     const had = focused;
+    const wasLoading = loading;
     return () => {
-      if (!had.current || !parent) return;
+      if (!had.current) return;
+      const { parent, before } = place.current;
+      const page = wasLoading.current;
       requestAnimationFrame(() => {
         const a = document.activeElement;
         if (a && a !== document.body) return;
-        // Nothing to focus where it stood (a list that loaded): the card itself takes it.
-        const target = parent.querySelector<HTMLElement>(FOCUSABLE) ?? parent;
-        if (target === parent && !parent.hasAttribute('tabindex')) parent.setAttribute('tabindex', '-1');
+        const title = page
+          ? (document.querySelector<HTMLElement>('#main h1') ?? document.querySelector<HTMLElement>('h1'))
+          : null;
+        if (title) {
+          if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1');
+          title.focus({ preventScroll: true });
+          return;
+        }
+        // The whole page was swapped (a first load): look in the page instead.
+        const scope = parent?.isConnected ? parent : document.getElementById('main');
+        if (!scope) return;
+        const mark = before?.isConnected ? before : null;
+        const pick = (selector: string) =>
+          [...scope.querySelectorAll<HTMLElement>(selector)].find((el) => after(el, mark) && shown(el));
+        const heading = pick('h2, h3');
+        const target = heading ?? pick(FOCUSABLE) ?? scope;
+        if (target === heading || target === scope) {
+          if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+          target.classList.add('outline-none');
+        }
         target.focus({ preventScroll: true });
       });
     };
@@ -490,6 +578,7 @@ export function InlineError({
     <div
       ref={box}
       role="alert"
+      aria-busy={busy || undefined}
       onFocusCapture={() => (focused.current = true)}
       onBlurCapture={() => (focused.current = false)}
       // A neutral box with a red mark: the words stay as readable as any other text.
@@ -503,8 +592,11 @@ export function InlineError({
         </span>
       </span>
       {onRetry ? (
-        <Button onClick={onRetry} className="ml-auto">
-          {t('ui.common.retry')}
+        <Button onClick={onRetry} busy={!!busy} className="ml-auto">
+          <StableLabel
+            shown={busy ? t('ui.common.retrying') : t('ui.common.retry')}
+            labels={[t('ui.common.retrying'), t('ui.common.retry')]}
+          />
         </Button>
       ) : null}
     </div>
@@ -868,6 +960,7 @@ export function NumberField({
   max,
   unit,
   invalid = false,
+  placeholder,
 }: {
   label: string;
   help?: string;
@@ -876,6 +969,8 @@ export function NumberField({
   min?: number;
   max?: number;
   unit?: string;
+  /** What an empty field means ("Any"), for a field that may stay empty. */
+  placeholder?: string;
   /** Marks the field that breaks a rule; a text says which rule when it is not the range. */
   invalid?: boolean | string;
 }) {
@@ -904,6 +999,7 @@ export function NumberField({
           min={min}
           max={max}
           value={Number.isFinite(value) ? value : ''}
+          placeholder={placeholder}
           onChange={(e) => onChange(e.target.value === '' ? NaN : Number(e.target.value))}
           aria-describedby={hint ? `${id}-hint` : undefined}
           aria-invalid={invalid ? true : undefined}
@@ -1004,8 +1100,9 @@ export function Tabs<T extends string>({
   /** The id of the element that shows the chosen view; each tab names it, and it names the tab. */
   panel?: string;
   /**
-   * `pills`: views inside a page that sits under a place's tab row. A smaller
-   * track, so the two rows never look alike; tab semantics stay the same.
+   * `pills`: views inside a page that sits under a place's tab row. Separate
+   * outlined pills with the accent on the chosen one: unlike the underlined
+   * place tabs above and unlike a `Choice`, whose grey track picks a value.
    */
   variant?: 'line' | 'pills';
 }) {
@@ -1040,7 +1137,7 @@ export function Tabs<T extends string>({
         onKeyDown={onKey}
         className={
           pills
-            ? 'flex w-max max-w-none gap-1 rounded-xl bg-surface-2 p-1'
+            ? 'flex w-max max-w-none gap-1.5 py-0.5'
             : 'flex w-max min-w-full gap-1 border-b border-border'
         }
       >
@@ -1057,19 +1154,23 @@ export function Tabs<T extends string>({
                 aria-selected={active}
                 tabIndex={active ? 0 : -1}
                 onClick={() => onChange(id)}
-                className={`relative flex h-7 shrink-0 items-center rounded-lg px-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-2 focus-visible:outline-none sm:px-3 pointer-coarse:h-11 ${active ? 'text-text' : 'text-muted hover:text-text'}`}
+                className={`relative flex h-8 shrink-0 items-center rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg focus-visible:outline-none pointer-coarse:h-11 ${active ? 'border-transparent text-accent' : 'border-border text-muted hover:bg-surface-2 hover:text-text'}`}
               >
                 {active ? (
                   <motion.span
                     layoutId={layoutId}
-                    className="absolute inset-0 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.25),0_0_0_1px_var(--border)] dark:bg-[color-mix(in_oklab,var(--surface-2),white_12%)]"
+                    className="absolute -inset-px rounded-full border border-accent/60 bg-accent/10"
                     transition={spring}
                     aria-hidden
                   />
                 ) : null}
                 <span className="relative">{text}</span>
                 {count ? (
-                  <span className="relative ml-1.5 text-xs text-muted tabular-nums">{count}</span>
+                  <span
+                    className={`relative ml-1.5 text-xs tabular-nums ${active ? 'text-accent' : 'text-muted'}`}
+                  >
+                    {count}
+                  </span>
                 ) : null}
               </button>
             );
@@ -1348,17 +1449,51 @@ export function Checkbox({
  * the current one shows.
  */
 export function StableLabel({ shown, labels }: { shown: string; labels: string[] }) {
+  const busy = useContext(BusyMark);
   return (
     <span className="grid justify-items-center text-center">
       {[...new Set([shown, ...labels])].map((l) => (
         <span
           key={l}
           aria-hidden={l !== shown}
-          className={`col-start-1 row-start-1 ${l === shown ? '' : 'invisible'}`}
+          className={`relative col-start-1 row-start-1 ${l === shown ? '' : 'invisible'}`}
         >
+          {busy && l === shown ? <BusyDot /> : null}
           {l}
         </span>
       ))}
+    </span>
+  );
+}
+
+const STATE_DOT: Record<Tone, string> = {
+  critical: 'bg-critical',
+  warning: 'bg-warning-mark',
+  info: 'bg-info',
+  ok: 'bg-ok',
+  neutral: 'bg-muted',
+};
+
+/**
+ * A state in a list row: a small dot in its tone and a plain word, without a
+ * filled chip. The colour sits in the dot only, so a routine state stays quiet
+ * and a problem still shows at a glance.
+ */
+export function StateLabel({
+  tone,
+  children,
+  className = '',
+}: {
+  tone: Tone;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap ${tone === 'neutral' ? 'text-muted' : 'text-text'} ${className}`}
+    >
+      <span className={`size-2 shrink-0 rounded-full ${STATE_DOT[tone]}`} aria-hidden />
+      {children}
     </span>
   );
 }

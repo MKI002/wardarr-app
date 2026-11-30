@@ -1,7 +1,7 @@
 // Layout pieces shared by the dashboards: page header, section rule, rolling
 // numbers, key-figure cards and the "worth a look" rows.
 import { motion } from 'motion/react';
-import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { BG_TONE, tint, toneColor, useCalm, type ChartTone } from './charts';
 import { usePlaceState } from './nav/HubTabs';
 import { ServiceLogo } from './ServiceLogo';
@@ -104,53 +104,29 @@ export function SectionRule({ children, action }: { children: ReactNode; action?
 }
 
 /**
- * A number that rolls into place like a mechanical counter. Digits slide,
- * everything else (units, separators) stands still. The first time it shows,
- * every digit rolls up from 0.
+ * A big number that shows its value at once and, when the value changes
+ * while the page is open, brings the new one in with a short fade and rise.
+ * Nothing rolls or is cut mid-glyph, and the text in the page is just the
+ * number (copy, find and screen readers get the value, nothing else).
  */
 export function Odometer({ text, className = '' }: { text: string; className?: string }) {
   const calm = useCalm();
-  const [shown, setShown] = useState(calm);
-  useEffect(() => {
-    if (calm) return;
-    const id = requestAnimationFrame(() => setShown(true));
-    return () => cancelAnimationFrame(id);
-  }, [calm]);
-  const chars = [...text];
+  const [first] = useState(text);
+  const changed = text !== first;
   return (
     <span className={`inline-flex items-baseline ${className}`}>
-      <span className="sr-only">{text}</span>
-      <span aria-hidden className="inline-flex">
-        {chars.map((ch, i) => {
-          // Keys count from the right, so 99 → 100 rolls the last digits.
-          const key = chars.length - i;
-          if (!/\d/.test(ch)) {
-            return (
-              <span key={`c${key}`} className="odo-ch">
-                {ch}
-              </span>
-            );
-          }
-          const d = shown ? Number(ch) : 0;
-          return (
-            <span key={`d${key}`} className="odo-col">
-              <span
-                style={{ transform: `translateY(-${d}em)`, transitionDelay: `${(chars.length - i) * 40}ms` }}
-              >
-                {DIGITS.map((n) => (
-                  <span key={n} className="h-[1em]">
-                    {n}
-                  </span>
-                ))}
-              </span>
-            </span>
-          );
-        })}
-      </span>
+      <motion.span
+        key={text}
+        className="inline-block"
+        initial={calm || !changed ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+      >
+        {text}
+      </motion.span>
     </span>
   );
 }
-const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 /** A row of tiny columns for a recent trend; the latest one is highlighted. */
 export function MiniBars({
@@ -294,6 +270,8 @@ export interface InstanceChip {
   count?: number;
   /** What the count means, read out and shown on hover ("2 need you"). */
   countLabel?: string;
+  /** `neutral`: a count of routine work, not a warning; the badge stays grey. */
+  countTone?: 'warning' | 'neutral';
   tone: ChartTone;
   /** What a warning or critical mark means, read out and shown on hover ("Some indexers are failing"). */
   markLabel?: string;
@@ -369,7 +347,7 @@ export function InstanceChips({
               <span className="font-medium">{i.name}</span>
               {i.count ? (
                 <span
-                  className="rounded-full bg-warning-bg px-1.5 text-xs font-semibold text-warning tabular-nums"
+                  className={`rounded-full px-1.5 text-xs font-semibold tabular-nums ${i.countTone === 'neutral' ? 'bg-border text-text' : 'bg-warning-bg text-warning'}`}
                   title={i.countLabel}
                 >
                   <span aria-hidden={i.countLabel ? true : undefined}>{i.count}</span>

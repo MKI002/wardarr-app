@@ -1,6 +1,6 @@
 // Auto search: which titles Wardarr searches next and why, what earlier
-// searches found, and the pace per instance. Its settings are a view of
-// their own, saved with the page's save bar.
+// searches found, and the pace per connection. The pace and every other
+// setting live in a view of their own, saved with the page's save bar.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { PACES as PRESETS, type Msg } from '@wardarr/core';
@@ -27,6 +27,7 @@ import {
   Toggle,
   spring,
   tabId,
+  useLoadError,
 } from '../components/ui';
 import { api } from '../lib/api';
 import { loadError } from '../lib/errors';
@@ -94,16 +95,16 @@ interface HuntInstance {
   exclusions: Array<{ key: string; title: string }>;
 }
 
-// The default outcomes stay plain text; only a real result gets a colour.
+// Outcomes are plain text; only a failure, a problem, gets a colour.
 const RESULT_TEXT: Record<string, string> = {
   pending: '',
   nothing: '',
-  grabbed: 'text-info',
-  imported: 'text-ok',
+  grabbed: 'text-text',
+  imported: 'text-text',
   failed: 'text-critical',
 };
 
-const PACES: Pace[] = ['off', 'gentle', 'normal', 'fast'];
+const PACES: Array<Exclude<Pace, 'custom'>> = ['off', 'gentle', 'normal', 'fast'];
 const enc = encodeURIComponent;
 type View = 'searches' | 'settings';
 
@@ -121,19 +122,36 @@ function paceOf(c: HuntingConfig): Pace {
     : 'custom';
 }
 
-/** What a mark on an instance chip means, or nothing for an instance that is fine. */
-function markOf(t: (k: string, o?: Record<string, unknown>) => string, i: HuntInstance): string | undefined {
+/** What a mark on a connection chip means, or nothing for a connection that is fine. */
+function markOf(
+  t: (k: string, o?: Record<string, unknown>) => string,
+  i: HuntInstance,
+  lang: string,
+): string | undefined {
   if (i.error)
     return t('ui.hunting.runFailed', {
       error: t(`ui.instance.testFailed.${i.error}`, { defaultValue: i.error }),
     });
   if (i.pause && i.pause.kind !== 'off') return tm(t, i.pause.reason);
-  if (i.notice) return t('ui.hunting.chipWarning');
+  if (i.notice) return noticeText(t, i, lang, true);
   return undefined;
 }
 
+/** The outage in the words Indexers uses: the indexers by name, "unreachable". */
+function noticeText(
+  t: (k: string, o?: Record<string, unknown>) => string,
+  i: HuntInstance,
+  lang: string,
+  short = false,
+) {
+  const failing = i.notice?.params?.name ? failingIndexers(String(i.notice.params.name)) : [];
+  if (!failing.length) return short ? t('ui.hunting.chipWarning') : tm(t, i.notice!);
+  const names = new Intl.ListFormat(lang).format(failing);
+  return t(short ? 'ui.hunting.chipNamed' : 'ui.hunting.noticeNamed', { count: failing.length, names });
+}
+
 export function HuntingPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const search = useSearch({ from: '/hunting' });
   const navigate = useNavigate({ from: '/hunting' });
   const data = useQuery({
@@ -144,10 +162,11 @@ export function HuntingPage() {
   const instances = inAppOrder(data.data?.instances ?? [], (i) => i.adapter);
   const current = instances.find((i) => i.instanceId === search.instance) ?? instances[0];
   const view: View = search.tab === 'settings' ? 'settings' : 'searches';
+  const failed = useLoadError(data);
   // The other instances with a mark say why in words, under the chips; the picked one says it in its card.
   const marked = instances
     .filter((i) => i.instanceId !== current?.instanceId)
-    .map((i) => ({ i, mark: markOf(t, i) }))
+    .map((i) => ({ i, mark: markOf(t, i, i18n.language) }))
     .filter((x): x is { i: HuntInstance; mark: string } => !!x.mark);
 
   return (
@@ -162,7 +181,7 @@ export function HuntingPage() {
               name: i.instanceName,
               adapter: i.adapter,
               tone: huntTone(i),
-              markLabel: markOf(t, i),
+              markLabel: markOf(t, i, i18n.language),
             }))}
             current={current?.instanceId}
             onPick={(id) => void navigate({ search: { ...search, instance: id }, replace: true })}
@@ -183,13 +202,14 @@ export function HuntingPage() {
           ) : null}
         </div>
       ) : null}
-      {data.isError ? (
+      {failed.error ? (
         <InlineError
-          {...loadError(t, 'ui.hunting.err.load', data.error)}
+          {...loadError(t, 'ui.hunting.err.load', failed.error)}
           onRetry={() => void data.refetch()}
+          busy={failed.retrying}
         />
       ) : null}
-      {data.isPending ? (
+      {data.isPending && !failed.error ? (
         <div className="flex flex-col gap-6" aria-busy>
           <Skeleton className="h-60 rounded-[var(--radius-card)]" />
           <Skeleton className="h-40 rounded-[var(--radius-card)]" />
@@ -268,11 +288,8 @@ function InstanceView({ inst, view, onView }: { inst: HuntInstance; view: View; 
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const qc = useQueryClient();
-  const pace = useHuntingAction<{ pace: Pace }>(inst.instanceId, '/settings', 'PUT');
-  // Bumped when a pace failed to save: the control goes back to the saved one.
-  const [paceRevert, setPaceRevert] = useState(0);
-  // Unsaved settings of this instance: only the fields changed, so a new pace
-  // never reads as an unsaved change. The leave guard asks before they go.
+  // Unsaved settings of this connection, the pace among them: only the fields
+  // changed. The leave guard asks before they go.
   const [draft, setDraft] = useState<Partial<HuntingConfig>>({});
   const run = useMutation({
     mutationFn: () => api(`/api/hunting/${enc(inst.instanceId)}/run`, { method: 'POST', body: {} }),
@@ -296,7 +313,6 @@ function InstanceView({ inst, view, onView }: { inst: HuntInstance; view: View; 
   const now = useNow(30_000);
   const { left, limit } = inst.budget;
   const s = inst.stats;
-  const shownPace = paceOf(inst.config);
   const off = inst.pause?.kind === 'off';
   const next = (['missing', 'cutoff'] as List[])
     .map((l) => inst.lists[l].nextRunAt)
@@ -312,7 +328,6 @@ function InstanceView({ inst, view, onView }: { inst: HuntInstance; view: View; 
       ]
         .filter(Boolean)
         .join(' · ');
-  const failing = inst.notice?.params?.name ? failingIndexers(String(inst.notice.params.name)) : [];
   const nf = new Intl.NumberFormat(i18n.language);
 
   return (
@@ -344,54 +359,10 @@ function InstanceView({ inst, view, onView }: { inst: HuntInstance; view: View; 
             />
           </Button>
         </div>
-        <Choice
-          manual
-          revert={paceRevert}
-          label={t('ui.hunting.pace')}
-          value={shownPace}
-          options={[...PACES, ...(shownPace === 'custom' ? (['custom'] as Pace[]) : [])].map((p) => [
-            p,
-            t(`hunting.pace.${p}`),
-          ])}
-          onChange={(p) => {
-            if (p === 'custom') return false;
-            toast(null);
-            pace.mutate(
-              { pace: p },
-              {
-                onSuccess: () => {
-                  // A pace sets the rates: unsaved rates in the settings give way, the rest stays.
-                  setDraft(({ missing: _m, cutoff: _c, ...rest }) => rest);
-                  toast({
-                    text: t('ui.hunting.paceToast', {
-                      name: inst.instanceName,
-                      pace: t(`hunting.pace.${p}`),
-                    }),
-                  });
-                },
-                onError: () => setPaceRevert((n) => n + 1),
-              },
-            );
-          }}
-        />
-        {pace.isError ? (
-          <InlineError
-            {...loadError(t, 'ui.hunting.err.pace', pace.error)}
-            onRetry={() => pace.variables && pace.mutate(pace.variables)}
-          />
-        ) : null}
-        {run.isError ? (
-          <InlineError {...loadError(t, 'ui.hunting.err.run', run.error)} onRetry={() => run.mutate()} />
-        ) : null}
         {/* Wardarr's own sentence, naming the indexers, and where to look. */}
         {inst.notice ? (
-          <p role="status" className="text-sm text-warning">
-            {failing.length
-              ? t('ui.hunting.noticeNamed', {
-                  count: failing.length,
-                  names: new Intl.ListFormat(i18n.language).format(failing),
-                })
-              : tm(t, inst.notice)}{' '}
+          <p role="status" className="text-sm">
+            {noticeText(t, inst, i18n.language)}{' '}
             <Link
               to="/indexers"
               className="font-medium text-accent underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
@@ -400,7 +371,10 @@ function InstanceView({ inst, view, onView }: { inst: HuntInstance; view: View; 
             </Link>
           </p>
         ) : null}
-        {inst.error ? (
+        {/* One failure box: the search just tried, else the last run's own error. */}
+        {run.isError ? (
+          <InlineError {...loadError(t, 'ui.hunting.err.run', run.error)} onRetry={() => run.mutate()} />
+        ) : inst.error ? (
           <InlineError
             message={t('ui.hunting.runFailed', {
               error: t(`ui.instance.testFailed.${inst.error}`, { defaultValue: inst.error }),
@@ -412,20 +386,21 @@ function InstanceView({ inst, view, onView }: { inst: HuntInstance; view: View; 
         {/* What searching brought, in one row across the card. */}
         <div className="flex flex-col gap-3 border-t border-border pt-4">
           <h2 className="text-sm text-muted">{t('ui.hunting.funnelTitle')}</h2>
-          {s.finished === 0 ? (
+          {s.searches === 0 ? (
             <p className="text-sm text-muted">{t('ui.hunting.funnelNone')}</p>
           ) : (
-            <dl className="grid grid-cols-3 gap-4 sm:max-w-2xl">
+            // Searches, as the list below counts them; the label above the number, as on Indexers.
+            <dl className="grid grid-cols-3 gap-4">
               {(
                 [
-                  ['searched', s.finished],
+                  ['searched', s.searches],
                   ['found', s.found],
                   ['imported', s.imported],
                 ] as const
               ).map(([key, value]) => (
                 <div key={key} className="flex flex-col gap-0.5">
-                  <dt className="order-2 text-xs text-muted">{t(`ui.hunting.funnel.${key}`)}</dt>
-                  <dd className="order-1 text-2xl font-semibold tabular-nums">{nf.format(value)}</dd>
+                  <dt className="text-xs text-muted">{t(`ui.hunting.funnel.${key}`)}</dt>
+                  <dd className="text-2xl font-semibold tracking-tight tabular-nums">{nf.format(value)}</dd>
                 </div>
               ))}
             </dl>
@@ -619,13 +594,14 @@ function UpNext({ inst }: { inst: HuntInstance }) {
           })}
         </ul>
       </section>
-      {searchNow.isError ? (
+      {/* One failure box for the list: the action tried last, until it works. */}
+      {searchNow.isError && (searchNow.submittedAt ?? 0) >= (exclude.submittedAt ?? 0) ? (
         <InlineError
           {...loadError(t, 'ui.hunting.err.search', searchNow.error)}
           onRetry={() => searchNow.variables && searchNow.mutate(searchNow.variables)}
         />
       ) : null}
-      {exclude.isError ? (
+      {exclude.isError && (exclude.submittedAt ?? 0) > (searchNow.submittedAt ?? 0) ? (
         <InlineError
           {...loadError(t, 'ui.hunting.err.exclude', exclude.error)}
           onRetry={() => exclude.variables && exclude.mutate(exclude.variables)}
@@ -649,7 +625,6 @@ function Results({ inst }: { inst: HuntInstance }) {
         <h2 id="hunt-results" tabIndex={-1} className="text-base font-semibold outline-none">
           {t('ui.hunting.results')}
         </h2>
-        {inst.searches.length ? <p className="text-xs text-muted">{t('ui.hunting.resultsNote')}</p> : null}
       </div>
       {inst.searches.length === 0 ? <p className="text-sm text-muted">{empty}</p> : null}
       <ul className="flex flex-col divide-y divide-border">
@@ -813,8 +788,15 @@ function Settings({
   const { t } = useTranslation();
   const toast = useToast();
   const qc = useQueryClient();
-  // Without a draft the form follows what is saved, so a new pace never reads as an unsaved change.
+  // Without a draft the form follows what is saved.
   const form: HuntingConfig = { ...inst.config, ...draft };
+  // The pace the form's rates make up: the named one, or any preset they match, else "Custom".
+  const formPace: Pace =
+    paceOf(form) !== 'custom'
+      ? paceOf(form)
+      : (PACES.find(
+          (p) => sameRate(PRESETS[p].missing, form.missing) && sameRate(PRESETS[p].cutoff, form.cutoff),
+        ) ?? 'custom');
   const set = <K extends keyof HuntingConfig>(k: K, v: HuntingConfig[K]) => setDraft({ ...draft, [k]: v });
   const scope = useRef<HTMLFormElement>(null);
   const settle = useSettle(scope);
@@ -829,10 +811,15 @@ function Settings({
   });
   const tags = (filters.data?.tags ?? []).map((x) => ({ id: x.id, name: x.label }));
   const m = t('ui.units.minutes');
-  // The pace is set above; only what this form holds counts as changed.
+  // The pace is the two rates under a name: the rates say whether it changed.
   const { pace: _p, ...edited } = form;
   const { pace: _q, ...saved } = inst.config;
   const dirty = JSON.stringify(edited) !== JSON.stringify(saved);
+  // Picking a pace fills in its rates; changing a rate by hand makes it "Custom".
+  const pickPace = (p: Pace) => {
+    if (p === 'custom') return false;
+    setDraft({ ...draft, pace: p, missing: PRESETS[p].missing, cutoff: PRESETS[p].cutoff });
+  };
   const ratesChanged =
     JSON.stringify([form.missing, form.cutoff]) !== JSON.stringify([inst.config.missing, inst.config.cutoff]);
   const bad = (v: number, min: number, max?: number) =>
@@ -853,7 +840,12 @@ function Settings({
     mutationFn: () =>
       api(`/api/hunting/${enc(inst.instanceId)}/settings`, {
         method: 'PUT',
-        body: ratesChanged ? edited : { ...edited, missing: undefined, cutoff: undefined },
+        // Rates that match a pace are saved as that pace; others as they are ("Custom").
+        body: !ratesChanged
+          ? { ...edited, missing: undefined, cutoff: undefined }
+          : formPace !== 'custom'
+            ? { ...edited, missing: undefined, cutoff: undefined, pace: formPace }
+            : edited,
       }),
     onMutate: () => toast(null),
     onSuccess: async () => {
@@ -869,13 +861,22 @@ function Settings({
     settle();
   };
   const list = (l: List) => (
-    // A group per list: its legend is read with each field, so "Run every" is never said twice alone.
-    <fieldset key={l} className="flex flex-col gap-3">
+    // A group per list. Each field's name carries the list too ("Missing titles: Titles per run"),
+    // so the two lists' fields never sound the same.
+    <fieldset
+      key={l}
+      className="flex flex-col gap-3"
+      ref={(el) =>
+        el?.querySelectorAll<HTMLInputElement>('input').forEach((input) => {
+          const label = input.labels?.[0]?.textContent;
+          if (label) input.setAttribute('aria-label', `${t(`ui.hunting.s.group.${l}`)}: ${label}`);
+        })
+      }
+    >
       <legend className="mb-2 text-sm font-semibold">{t(`ui.hunting.s.group.${l}`)}</legend>
-      <div className="flex flex-wrap items-start gap-4">
+      <div className="grid grid-cols-2 items-start gap-4">
         <NumberField
           label={t('ui.hunting.s.perRun')}
-          help={t('ui.hunting.s.countHelp')}
           min={0}
           max={50}
           unit={t('ui.hunting.s.titles')}
@@ -892,10 +893,8 @@ function Settings({
           onChange={(v) => set(l, { ...form[l], everyMinutes: v })}
         />
       </div>
-      {/* The two numbers as the pace above says it. */}
-      <p className="text-xs text-muted" aria-live="polite">
-        {t('ui.hunting.s.makes', { rate: rateText(t, form[l]) })}
-      </p>
+      {/* The rate is said once, under the pace; here only how to switch the list off. */}
+      <p className="text-xs text-muted">{t('ui.hunting.s.countHelp')}</p>
     </fieldset>
   );
 
@@ -912,13 +911,41 @@ function Settings({
             else if (dirty) save.mutate();
           }}
         >
-          <div className="grid gap-6 lg:grid-cols-2">{(['missing', 'cutoff'] as List[]).map(list)}</div>
+          {/* The pace first: a preset fills in the two rates below, which can still be set by hand. */}
+          <div className="flex flex-col gap-1.5">
+            <Choice
+              label={t('ui.hunting.pace')}
+              value={formPace}
+              options={[...PACES, ...(formPace === 'custom' ? (['custom'] as Pace[]) : [])].map((p) => [
+                p,
+                t(`hunting.pace.${p}`),
+              ])}
+              onChange={pickPace}
+            />
+            <p className="text-xs text-muted" aria-live="polite">
+              {/* The one place the settings say the rate: what the fields below make, as they are now. */}
+              {formPace === 'off'
+                ? t('ui.hunting.s.paceOff')
+                : [
+                    t('ui.hunting.paceSummary', {
+                      missing: rateText(t, form.missing),
+                      cutoff: rateText(t, form.cutoff),
+                    }),
+                    formPace === 'custom' ? t('ui.hunting.s.paceCustom') : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+            </p>
+          </div>
+          <div className="grid gap-6 border-t border-border pt-5 lg:grid-cols-2">
+            {(['missing', 'cutoff'] as List[]).map(list)}
+          </div>
           <fieldset className="flex flex-col gap-3 border-t border-border pt-5">
             <legend className="sr-only">{t('ui.hunting.s.group.limits')}</legend>
             <h3 aria-hidden className="text-sm font-semibold">
               {t('ui.hunting.s.group.limits')}
             </h3>
-            <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
+            <div className="grid items-start gap-x-8 gap-y-4 sm:grid-cols-2">
               <NumberField
                 label={t('ui.hunting.s.apiCalls')}
                 help={t('ui.hunting.s.apiCallsHelp')}
@@ -952,13 +979,15 @@ function Settings({
             <h3 aria-hidden className="text-sm font-semibold">
               {t('ui.hunting.s.group.which')}
             </h3>
-            {/* Switches sit next to their words, not at the far edge of the card. */}
+            {/* One rule for every setting row: the words on the left, the switch at the right edge. */}
             <Toggle
+              wide
               label={t('ui.hunting.s.monitoredOnly')}
               checked={form.monitoredOnly}
               onChange={(v) => set('monitoredOnly', v)}
             />
             <Toggle
+              wide
               label={t('ui.hunting.s.seasonPacks')}
               help={t('ui.hunting.s.seasonPacksHelp')}
               checked={form.preferSeasonPacks}
@@ -985,18 +1014,18 @@ function Settings({
               none={t('ui.hunting.s.anyProfile')}
               onChange={(v) => set('qualityProfileIds', v)}
             />
-            <div className="flex flex-wrap items-start gap-4">
+            <div className="grid items-start gap-x-8 gap-y-4 sm:grid-cols-2">
               <NumberField
-                help={t('ui.hunting.s.yearHelp')}
                 label={t('ui.hunting.s.minYear')}
+                placeholder={t('ui.hunting.s.anyYear')}
                 min={1800}
                 invalid={invalid.minYear}
                 value={form.minYear ?? NaN}
                 onChange={(v) => set('minYear', Number.isFinite(v) ? v : null)}
               />
               <NumberField
-                help={t('ui.hunting.s.yearHelp')}
                 label={t('ui.hunting.s.maxYear')}
+                placeholder={t('ui.hunting.s.anyYear')}
                 min={form.minYear ?? 1800}
                 invalid={invalid.maxYear}
                 value={form.maxYear ?? NaN}

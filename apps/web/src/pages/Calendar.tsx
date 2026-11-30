@@ -2,7 +2,7 @@
 // in one place. One card answers what the week brings and what is next; the
 // list (one card, a heading per day) or the month view has the details.
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { motion } from 'motion/react';
 import {
   useEffect,
@@ -22,13 +22,15 @@ import {
   Badge,
   Button,
   Card,
+  Choice,
   EmptyState,
   InlineError,
   Skeleton,
-  Tabs,
   ViewTransition,
   spring,
+  ROW_TARGET,
   useEdgeFade,
+  useLoadError,
 } from '../components/ui';
 import { api } from '../lib/api';
 import {
@@ -48,6 +50,7 @@ import {
   type CalendarKind,
 } from '../lib/calendar';
 import { loadError } from '../lib/errors';
+import { formatClock } from '../lib/format';
 
 type View = 'agenda' | 'month';
 const DAY = 86_400_000;
@@ -90,19 +93,10 @@ export function CalendarPage() {
       ),
     [search.types],
   );
-  const setKinds = (k: Set<CalendarKind>) =>
-    update({
-      types:
-        k.size === KINDS.length || KINDS.every((x) => k.has(x))
-          ? undefined
-          : k.size === 0
-            ? 'none'
-            : KINDS.filter((x) => k.has(x)).join(','),
-    });
   const hideDownloaded = search.hide === 'downloaded';
-  const missingOnly = search.missing === '1';
-  const earlier = search.earlier === '1';
-  const setEarlier = (v: boolean) => update({ earlier: v ? '1' : undefined });
+  const missingOnly = search.missing === true;
+  const earlier = search.earlier === true;
+  const setEarlier = (v: boolean) => update({ earlier: v || undefined });
   const [weeks, setWeeks] = useState(4);
   // "Show 4 more weeks": the button stays busy until they are in, then the first new day takes the focus.
   const [moreFrom, setMoreFrom] = useState<string | null>(null);
@@ -111,6 +105,7 @@ export function CalendarPage() {
   const listStart = addDays(today, -7);
   const listEnd = addDays(today, weeks * 7 + 1);
   const list = useCalendar(listStart, listEnd);
+  const failed = useLoadError(list);
   useEffect(() => {
     if (moreFrom === null || list.isFetching) return;
     const next = [...document.querySelectorAll<HTMLElement>('[data-calendar-day]')].find(
@@ -124,11 +119,15 @@ export function CalendarPage() {
   // state, so the title never changes while the page loads or fails.
   const header = <PageHeader title={t('calendar.title')} intro={t('calendar.intro')} />;
 
-  if (list.isError && !list.data)
+  if (failed.error && !list.data)
     return (
       <div className="flex flex-col gap-6">
         {header}
-        <InlineError {...loadError(t, 'calendar.err.load', list.error)} onRetry={() => void list.refetch()} />
+        <InlineError
+          {...loadError(t, 'calendar.err.load', failed.error)}
+          busy={failed.retrying}
+          onRetry={() => void list.refetch()}
+        />
       </div>
     );
   if (!list.data)
@@ -154,6 +153,16 @@ export function CalendarPage() {
     );
 
   const present = KINDS.filter((k) => items.some((i) => i.kind === k));
+  // The kinds count against the ones on the calendar: switching every shown kind off is "none",
+  // never a kind that has no button.
+  const setKinds = (k: Set<CalendarKind>) =>
+    update({
+      types: present.every((x) => k.has(x))
+        ? undefined
+        : present.some((x) => k.has(x))
+          ? present.filter((x) => k.has(x)).join(',')
+          : 'none',
+    });
   const recentMissing = (i: CalendarItem) => isMissing(i, now) && itemTime(i) >= today.getTime() - 7 * DAY;
   const missing = items.filter(recentMissing).length;
   const visible = (i: CalendarItem) =>
@@ -161,9 +170,10 @@ export function CalendarPage() {
   const filterOn = !!(search.types || search.hide || search.missing);
   const resetFilters = () => update({ types: undefined, hide: undefined, missing: undefined });
   const failing = sources.filter((s) => s.error);
-  // "Show them": the list with the last week, only what has no file yet.
+  // "Show them": the list, only what is missing. Missing releases are past ones, so the list
+  // shows the last week for them on its own; the range the user picked stays as it was.
   const showMissing = () => {
-    update({ view: undefined, earlier: '1', missing: '1', hide: undefined });
+    update({ view: undefined, missing: true, hide: undefined });
     requestAnimationFrame(() => document.getElementById('calendar-list')?.focus());
   };
 
@@ -177,28 +187,34 @@ export function CalendarPage() {
       <Summary items={items} today={today} missing={missing} onShowMissing={showMissing} />
 
       <section className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <Tabs
-            label={t('calendar.title')}
-            value={view}
-            onChange={setView}
-            options={[
-              ['agenda', t('calendar.views.agenda')],
-              ['month', t('calendar.views.month')],
-            ]}
-          />
+        {/* The same pill track as every other view switch; the filters follow in their groups. */}
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <Group label={t('calendar.views.label')}>
+            <Choice
+              hideLabel
+              label={t('calendar.views.label')}
+              value={view}
+              onChange={setView}
+              options={[
+                ['agenda', t('calendar.views.agenda')],
+                ['month', t('calendar.views.month')],
+              ]}
+            />
+          </Group>
           <Filters
             present={present}
             kinds={kinds}
             onKinds={setKinds}
-            hideDownloaded={hideDownloaded}
-            onHideDownloaded={(v) => update({ hide: v ? 'downloaded' : undefined, missing: undefined })}
-            missingOnly={missingOnly}
-            onMissingOnly={(v) =>
-              update({ missing: v ? '1' : undefined, hide: undefined, ...(v ? { earlier: '1' } : {}) })
+            state={missingOnly ? 'missing' : hideDownloaded ? 'undownloaded' : 'all'}
+            onState={(v) =>
+              update({
+                hide: v === 'undownloaded' ? 'downloaded' : undefined,
+                missing: v === 'missing' || undefined,
+              })
             }
-            // The last week is a range, not a filter, but it sits with them: only the list has it.
-            earlier={view === 'agenda' ? earlier : undefined}
+            // The range is the list's own: the month grid always shows the last week. Missing
+            // releases are past ones, so with "Missing" the list has the last week anyway.
+            earlier={view === 'agenda' && !missingOnly ? earlier : undefined}
             onEarlier={setEarlier}
           />
         </div>
@@ -208,7 +224,7 @@ export function CalendarPage() {
               items={items.filter(visible)}
               now={now}
               today={today}
-              earlier={earlier}
+              earlier={earlier || missingOnly}
               onEarlier={() => setEarlier(true)}
               filterOn={filterOn}
               onReset={resetFilters}
@@ -296,48 +312,35 @@ function Summary({
 
 // ----------------------------------------------------------------- filters
 
-function Chip({
-  pressed,
-  onClick,
-  children,
-}: {
-  pressed: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
+/** One group of controls with its small name above it: view, kind, state and range read apart. */
+function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11 ${
-        pressed ? 'border-accent bg-surface-2 text-text' : 'border-border text-muted hover:text-text'
-      }`}
-    >
+    <div className="flex min-w-0 max-w-full flex-col gap-1">
+      <span className="text-xs font-medium text-muted" aria-hidden>
+        {label}
+      </span>
       {children}
-    </button>
+    </div>
   );
 }
+
+type StateFilter = 'all' | 'undownloaded' | 'missing';
 
 function Filters({
   present,
   kinds,
   onKinds,
-  hideDownloaded,
-  onHideDownloaded,
-  missingOnly,
-  onMissingOnly,
+  state,
+  onState,
   earlier,
   onEarlier,
 }: {
   present: CalendarKind[];
   kinds: Set<CalendarKind>;
   onKinds: (k: Set<CalendarKind>) => void;
-  hideDownloaded: boolean;
-  onHideDownloaded: (v: boolean) => void;
-  missingOnly: boolean;
-  onMissingOnly: (v: boolean) => void;
-  /** Undefined where the view has no last week (the month grid shows it anyway). */
+  state: StateFilter;
+  onState: (v: StateFilter) => void;
+  /** Undefined where the view has no range of its own (the month grid, or only missing releases). */
   earlier: boolean | undefined;
   onEarlier: (v: boolean) => void;
 }) {
@@ -348,40 +351,72 @@ function Filters({
     else next.add(k);
     onKinds(next);
   };
-  // On a phone the chips are one row that scrolls sideways; the edge with more fades.
-  const [row, fade] = useEdgeFade<HTMLDivElement>(
-    `${[...kinds].join()}${hideDownloaded}${missingOnly}${earlier}`,
-    '[aria-pressed=true]',
-  );
+  // Several kinds can be on at once: toggle buttons in the same track as the choices beside them.
+  // On a phone the track scrolls sideways; the edge with more fades.
+  const [row, fade] = useEdgeFade<HTMLDivElement>([...kinds].join(), '[aria-pressed=true]');
   return (
-    <div
-      ref={row}
-      style={fade}
-      className="-mx-4 flex max-w-[calc(100%+2rem)] items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:max-w-full sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
-      role="group"
-      aria-label={t('calendar.filters.label')}
-    >
-      {earlier !== undefined ? (
-        <Chip pressed={earlier} onClick={() => onEarlier(!earlier)}>
-          {t('calendar.filters.earlier')}
-        </Chip>
+    <>
+      {present.length > 1 ? (
+        <Group label={t('calendar.filters.kinds')}>
+          <div
+            ref={row}
+            style={fade}
+            role="group"
+            aria-label={t('calendar.filters.kinds')}
+            className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {present.map((k) => {
+              const on = kinds.has(k);
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggle(k)}
+                  className={`flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:h-11 sm:px-3 ${
+                    on
+                      ? 'bg-surface text-text shadow-[0_1px_2px_rgb(0_0_0/0.25),0_0_0_1px_var(--border)] dark:bg-[color-mix(in_oklab,var(--surface-2),white_12%)]'
+                      : 'text-muted hover:text-text'
+                  }`}
+                >
+                  <KindIcon kind={k} className="size-4" />
+                  {t(`calendar.kinds.${k}`)}
+                </button>
+              );
+            })}
+          </div>
+        </Group>
       ) : null}
-      {present.length > 1
-        ? present.map((k) => (
-            <Chip key={k} pressed={kinds.has(k)} onClick={() => toggle(k)}>
-              <KindIcon kind={k} className="size-4" />
-              {t(`calendar.kinds.${k}`)}
-            </Chip>
-          ))
-        : null}
-      <Chip pressed={hideDownloaded} onClick={() => onHideDownloaded(!hideDownloaded)}>
-        {t('calendar.filters.hideDownloaded')}
-      </Chip>
-      {/* Always there, so it can be switched off as easily as on. */}
-      <Chip pressed={missingOnly} onClick={() => onMissingOnly(!missingOnly)}>
-        {t('calendar.filters.missingOnly')}
-      </Chip>
-    </div>
+      {/* The words are the rows' own: "Missing" is the tag on a release that is out and has no file. */}
+      <Group label={t('calendar.filters.state')}>
+        <Choice
+          hideLabel
+          label={t('calendar.filters.state')}
+          value={state}
+          onChange={onState}
+          options={[
+            ['all', t('calendar.filters.all')],
+            ['undownloaded', t('calendar.filters.undownloaded')],
+            ['missing', t('calendar.entry.missing')],
+          ]}
+        />
+      </Group>
+      {/* Last in the row, so nothing moves when a view without it hides it. */}
+      {earlier !== undefined ? (
+        <Group label={t('calendar.filters.from')}>
+          <Choice
+            hideLabel
+            label={t('calendar.filters.from')}
+            value={earlier ? 'week' : 'today'}
+            onChange={(v) => onEarlier(v === 'week')}
+            options={[
+              ['today', t('calendar.filters.fromToday')],
+              ['week', t('calendar.filters.fromWeek')],
+            ]}
+          />
+        </Group>
+      ) : null}
+    </>
   );
 }
 
@@ -389,14 +424,22 @@ function Filters({
 
 type T = ReturnType<typeof useTranslation>['t'];
 
-function dayLabel(key: string, today: Date, lang: string, t: T): string {
+/** "Today", "Tomorrow" or "Yesterday" for the days next to today, otherwise null. */
+function relativeDay(key: string, today: Date, t: T): string | null {
   const diff = Math.round((dayStart(key).getTime() - today.getTime()) / DAY);
   if (diff === 0) return t('calendar.day.today');
   if (diff === 1) return t('calendar.day.tomorrow');
   if (diff === -1) return t('calendar.day.yesterday');
-  return new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'long' }).format(
+  return null;
+}
+
+/** One form for every day: "Today · Mon, Nov 30", "Wed, Dec 2". */
+function dayLabel(key: string, today: Date, lang: string, t: T): string {
+  const date = new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short' }).format(
     dayStart(key),
   );
+  const near = relativeDay(key, today, t);
+  return near ? `${near} · ${date}` : date;
 }
 
 function Agenda({
@@ -435,8 +478,9 @@ function Agenda({
         <Card className="overflow-clip !p-0">
           {days.length === 0 ? (
             <EmptyState
-              title={t('calendar.empty.title')}
-              body={filtered && filterOn ? t('calendar.empty.filtered') : t('calendar.empty.body')}
+              // Filtered away: say that, not that the calendar is empty.
+              title={filtered && filterOn ? t('calendar.empty.filtered') : t('calendar.empty.title')}
+              body={filtered && filterOn ? undefined : t('calendar.empty.body')}
               action={
                 filterOn ? (
                   <Button onClick={onReset}>{t('calendar.empty.reset')}</Button>
@@ -451,21 +495,23 @@ function Agenda({
                 key={key}
                 data-calendar-day={key}
                 tabIndex={-1}
-                className="outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
+                // A rule and some room above each day after the first, so a heading never sticks to the row above.
+                className="outline-none not-first:mt-4 not-first:border-t not-first:border-border focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
               >
                 <DayList dayKey={key} items={list} today={today} now={now} flat />
               </section>
             ))
           )}
+          {/* In the card's footer, on the rows' text column, like every "Show all". */}
+          {canLoadMore && days.length > 0 ? (
+            <div className="border-t border-border px-5 py-2">
+              <Button variant="ghost" className="-ml-3.5" onClick={onMore} busy={loadingMore}>
+                {t('calendar.agenda.later')}
+              </Button>
+            </div>
+          ) : null}
         </Card>
       </div>
-      {canLoadMore && days.length > 0 ? (
-        <div className="flex justify-center">
-          <Button onClick={onMore} busy={loadingMore}>
-            {t('calendar.agenda.later')}
-          </Button>
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -498,19 +544,12 @@ function DayList({
         <span className={`font-semibold ${isToday ? 'text-accent' : past ? 'text-muted' : ''}`}>
           {dayLabel(dayKey, today, i18n.language, t)}
         </span>
-        {/* The date beside a relative name, and how many releases, right by the day they belong to. */}
-        <span className="text-xs text-muted tabular-nums">
-          {[
-            isToday || Math.abs(dayStart(dayKey).getTime() - today.getTime()) < 2 * DAY
-              ? new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'long' }).format(
-                  dayStart(dayKey),
-                )
-              : null,
-            t('calendar.day.count', { count: items.length }),
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
+        {/* A count only where it adds something: one release needs none. */}
+        {items.length > 1 ? (
+          <span className="text-xs text-muted tabular-nums">
+            {t('calendar.day.count', { count: items.length })}
+          </span>
+        ) : null}
       </h3>
       <ul className="divide-y divide-border">
         {items.map((item, i) => (
@@ -519,18 +558,32 @@ function DayList({
             initial={calm ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ ...spring, delay: Math.min(i, 8) * 0.04 }}
-            className="flex gap-4 px-5 py-3"
+            className="relative flex gap-4 px-5 py-3"
           >
             <Thumb item={item} />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                <span className="min-w-0 truncate font-medium">{item.title}</span>
+              <div className="flex items-baseline justify-between gap-x-3">
+                {/* A film or series opens its title in Discover: what it is, where to get it.
+                    Music and books are not in Discover. */}
+                {item.kind === 'episode' || item.kind === 'movie' ? (
+                  <Link
+                    to="/discover"
+                    search={
+                      item.tmdbId
+                        ? { title: `${item.kind === 'movie' ? 'movie' : 'tv'}:${item.tmdbId}` }
+                        : { q: item.title, open: item.kind === 'movie' ? 'movie' : 'tv' }
+                    }
+                    className={`min-w-0 rounded font-medium underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${ROW_TARGET}`}
+                  >
+                    {item.title}
+                  </Link>
+                ) : (
+                  <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{item.title}</span>
+                )}
                 <span className="shrink-0 text-sm text-muted tabular-nums">
                   {item.allDay
                     ? t(`calendar.release.${item.release}`)
-                    : new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit' }).format(
-                        new Date(item.date),
-                      )}
+                    : formatClock(item.date, i18n.language)}
                 </span>
               </div>
               <ItemDetail item={item} />
@@ -559,27 +612,19 @@ function ItemDetail({ item }: { item: CalendarItem }) {
         : [item.subtitle, item.network];
   const runtime = item.runtimeMinutes ? t('calendar.entry.minutes', { count: item.runtimeMinutes }) : null;
   const text = [...parts, runtime].filter(Boolean).join(' · ');
-  return text ? <span className="truncate text-sm text-muted">{text}</span> : null;
+  return text ? <span className="text-sm text-muted">{text}</span> : null;
 }
 
 function ItemTags({ item, now }: { item: CalendarItem; now: number }) {
   const { t } = useTranslation();
   const tags: ReactNode[] = [];
-  if (item.premiere)
-    tags.push(
-      <Pill key="p" strong>
-        {t(`calendar.premiere.${item.premiere}`)}
-      </Pill>,
-    );
-  if (item.finale)
-    tags.push(
-      <Pill key="f" strong>
-        {t(`calendar.finale.${item.finale}`)}
-      </Pill>,
-    );
+  // A premiere or finale is a fact about the episode, not a state: plain words, no colour.
+  if (item.premiere) tags.push(<Pill key="p">{t(`calendar.premiere.${item.premiere}`)}</Pill>);
+  if (item.finale) tags.push(<Pill key="f">{t(`calendar.finale.${item.finale}`)}</Pill>);
+  // Having the file is the steady state, not news: neutral, with a check.
   if (item.hasFile)
     tags.push(
-      <Badge key="d" tone="ok">
+      <Badge key="d" tone="neutral">
         <CheckIcon />
         {t('calendar.entry.downloaded')}
       </Badge>,
@@ -600,16 +645,9 @@ function ItemTags({ item, now }: { item: CalendarItem; now: number }) {
   return tags.length ? <span className="flex flex-wrap items-center gap-1.5">{tags}</span> : null;
 }
 
-/** A label that is not a status: accent tinted, or plain. */
-function Pill({ children, strong = false }: { children: ReactNode; strong?: boolean }) {
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${strong ? 'text-accent' : 'bg-surface-2 text-muted'}`}
-      style={strong ? { background: tint('accent', 14) } : undefined}
-    >
-      {children}
-    </span>
-  );
+/** A label that is not a status: muted words. */
+function Pill({ children }: { children: ReactNode }) {
+  return <span className="text-xs font-medium text-muted">{children}</span>;
 }
 
 function Sources({ item }: { item: CalendarItem }) {
@@ -684,12 +722,20 @@ function Thumb({ item, size = 'sm' }: { item: CalendarItem; size?: 'sm' | 'lg' }
 const entryDot = (item: CalendarItem, now: number) =>
   isMissing(item, now) ? 'bg-warning-mark' : 'bg-accent';
 
-function entryTitle(item: CalendarItem, t: T): string {
+/** The list's words in the list's order: title, episode, kind of release, state. */
+function entryTitle(item: CalendarItem, now: number, t: T): string {
   return [
     item.title,
     episodeCode(item),
     item.subtitle,
     item.kind === 'movie' ? t(`calendar.release.${item.release}`) : null,
+    item.hasFile
+      ? t('calendar.entry.downloaded')
+      : item.queue
+        ? t(`calendar.entry.${item.queue}`)
+        : isMissing(item, now)
+          ? t('calendar.entry.missing')
+          : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -735,16 +781,21 @@ function MonthView({
   const days = useMemo(() => byDay((data.data?.items ?? []).filter(visible)), [data.data, visible]);
   const todayKey = dayKeyOf(today);
   const weekday = new Intl.DateTimeFormat(i18n.language, { weekday: 'short' });
-  const title = new Intl.DateTimeFormat(i18n.language, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).formatRange(gridStart, addDays(gridEnd, -1));
-  // A phone has room for the months only.
-  const shortTitle = new Intl.DateTimeFormat(i18n.language, { month: 'short' }).formatRange(
-    gridStart,
-    addDays(gridEnd, -1),
-  );
+  // Six weeks, and it says so: the dates it runs from and to.
+  const title = t('calendar.month.title', {
+    range: new Intl.DateTimeFormat(i18n.language, {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).formatRange(gridStart, addDays(gridEnd, -1)),
+  });
+  // A phone has room for the short dates only.
+  const shortTitle = t('calendar.month.title', {
+    range: new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short' }).formatRange(
+      gridStart,
+      addDays(gridEnd, -1),
+    ),
+  });
   const selectedItems = days.get(selected) ?? [];
   // The one Tab stop: the picked day, or today (or the first day shown) when the picked day is not on screen.
   const inGrid = selected >= dayKeyOf(gridStart) && selected < dayKeyOf(gridEnd);
@@ -810,7 +861,7 @@ function MonthView({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <Card className="max-sm:!p-3">
         <div className="mb-3 flex items-center gap-2">
           <h3 className="min-w-0 text-base font-semibold sm:text-lg">
@@ -857,8 +908,9 @@ function MonthView({
           ref={grid}
           role="grid"
           aria-label={title}
-          // Hairlines between the days: the gaps show the border colour behind the cells.
-          className="grid grid-cols-7 gap-px overflow-hidden rounded-lg border border-border bg-border"
+          // Hairlines between the days: the gaps show the border colour behind the cells. No frame of
+          // its own: the card is the frame.
+          className="grid grid-cols-7 gap-px overflow-hidden rounded-lg bg-border"
           aria-busy={data.isFetching}
           onKeyDown={onKey}
         >
@@ -881,13 +933,14 @@ function MonthView({
                     tabIndex={key === stop ? 0 : -1}
                     onClick={() => pick(key)}
                     aria-selected={isSelected}
-                    aria-label={`${new Intl.DateTimeFormat(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' }).format(date)}: ${list.length}`}
+                    aria-label={`${new Intl.DateTimeFormat(i18n.language, { weekday: 'long', day: 'numeric', month: 'long' }).format(date)}: ${t('calendar.day.count', { count: list.length })}`}
                     initial={calm ? false : { scale: 0.92 }}
                     animate={{ scale: 1 }}
                     transition={{ ...spring, delay: (Math.floor(i / 7) + (i % 7)) * 0.008 }}
+                    style={isSelected && picked ? { background: tint('accent', 12) } : undefined}
                     className={`flex min-h-16 min-w-0 flex-col gap-1 p-1.5 text-left transition-colors outline-none focus-visible:relative focus-visible:z-[1] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:min-h-24 ${
-                      // Picked: one underline. Today: the filled number. One mark each, never both.
-                      isSelected && picked && key !== todayKey ? 'shadow-[inset_0_-2px_0_var(--accent)]' : ''
+                      // Picked: a tint and a ring, stronger than a hover. Today: the filled number.
+                      isSelected && picked ? 'relative z-[1] shadow-[inset_0_0_0_2px_var(--accent)]' : ''
                     } ${inMonth ? 'bg-surface hover:bg-surface-2' : 'bg-bg text-muted hover:bg-surface-2'}`}
                   >
                     <span className="flex items-center gap-1">
@@ -916,24 +969,22 @@ function MonthView({
                         // A dot for its state (amber when missing), the kind of release after the title.
                         <span
                           key={item.key}
-                          title={entryTitle(item, t)}
-                          className="flex min-w-0 items-center gap-1 text-xs leading-tight text-text"
+                          title={entryTitle(item, now, t)}
+                          className="flex min-w-0 items-start gap-1 text-xs leading-tight text-text"
                         >
                           <span
-                            className={`size-1.5 shrink-0 rounded-full ${entryDot(item, now)}`}
+                            className={`mt-1 size-1.5 shrink-0 rounded-full ${entryDot(item, now)}`}
                             aria-hidden
                           />
-                          <span className="truncate">
-                            {/* The code first: a long title is cut, the code stays. */}
-                            {episodeCode(item) ? (
-                              <span className="text-muted">{episodeCode(item)} </span>
-                            ) : null}
+                          {/* The list's order and words: title, then the episode or the kind of release.
+                              Two lines before anything is cut. */}
+                          <span className="line-clamp-2 [overflow-wrap:anywhere]">
                             {item.title}
+                            {episodeCode(item) ? (
+                              <span className="text-muted"> · {episodeCode(item)}</span>
+                            ) : null}
                             {item.kind === 'movie' ? (
-                              <span className="text-muted">
-                                {' '}
-                                · {t(`calendar.releaseShort.${item.release}`)}
-                              </span>
+                              <span className="text-muted"> · {t(`calendar.release.${item.release}`)}</span>
                             ) : null}
                           </span>
                         </span>
@@ -956,13 +1007,16 @@ function MonthView({
         {!picked ? null : selectedItems.length ? (
           <DayList dayKey={selected} items={selectedItems} today={today} now={now} />
         ) : (
-          <Card>
-            <EmptyState
-              title={t('calendar.month.nothingOn', {
-                day: dayLabel(selected, today, i18n.language, t),
-              })}
-              action={filterOn ? <Button onClick={onReset}>{t('calendar.empty.reset')}</Button> : undefined}
-            />
+          // An empty day is one line, not a big empty card that pushes the page down.
+          <Card className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 !py-3">
+            <p className="text-sm text-muted">
+              {t('calendar.month.nothingOn', { day: dayLabel(selected, today, i18n.language, t) })}
+            </p>
+            {filterOn ? (
+              <Button variant="ghost" onClick={onReset}>
+                {t('calendar.empty.reset')}
+              </Button>
+            ) : null}
           </Card>
         )}
       </div>

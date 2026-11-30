@@ -110,7 +110,8 @@ export const AVAILABILITY_TONE: Record<Availability, Tone> = {
   requested: 'warning',
   processing: 'info',
   partial: 'neutral',
-  available: 'ok',
+  // In the library is the steady state, not news: no green (green is for a change worth noticing).
+  available: 'neutral',
   // The same tones as these states on Requests.
   declined: 'neutral',
   failed: 'critical',
@@ -121,5 +122,5 @@ export const REQUEST_TONE: Record<RequestStatus, Tone> = {
   approved: 'info',
   declined: 'neutral',
   failed: 'critical',
-  completed: 'ok',
+  completed: 'neutral',
 };

@@ -29,11 +29,12 @@ const TAB_FOR: Record<
   tdarr: ['tdarr'],
 };
 
+/** A figure in the app's one big-number shape, sized for a panel: the number, what it counts under it. */
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-border px-3 py-2">
-      <p className="text-xs text-muted">{label}</p>
-      <p className="text-base font-semibold tabular-nums">{value}</p>
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <dd className="text-2xl leading-tight font-semibold tracking-tight tabular-nums">{value}</dd>
+      <dt className="text-sm text-muted">{label}</dt>
     </div>
   );
 }
@@ -258,24 +259,15 @@ function NodeBody({ map, node, onSelect }: { map: StackMap; node: MapNode; onSel
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
+      {/* The state and when it was read; its issues are an action among the others below. */}
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <StatusLine tone={node.status} />
-        {/* Its open problems are on the Issues page, one tap away. */}
-        {node.problem ? (
-          <Link
-            to="/issues"
-            search={node.problemIssue ? { focus: node.problemIssue } : {}}
-            className="inline-flex min-h-8 items-center rounded-lg px-2 text-sm font-medium text-accent hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
-          >
-            {t('ui.map.openIssues')}
-          </Link>
-        ) : null}
         {node.checkedAt ? (
           <span className="text-xs text-muted">
-            {t('ui.map.checked', { when: formatRelative(node.checkedAt, i18n.language) })}
+            {t('ui.common.checkedWhen', { when: formatRelative(node.checkedAt, i18n.language) })}
           </span>
         ) : null}
-      </div>
+      </p>
       {/* Why it needs a look, in the words of its issue. */}
       {node.problemTitle && (node.status === 'warning' || node.status === 'critical') ? (
         <p className="-mt-2 text-sm text-pretty">{tm(t, node.problemTitle)}</p>
@@ -284,17 +276,12 @@ function NodeBody({ map, node, onSelect }: { map: StackMap; node: MapNode; onSel
       ) : null}
 
       {stats.length ? (
-        // Three tiles sit in one row; otherwise two per row.
-        <div className={`grid gap-2 ${stats.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
-          {stats.map(([label, value], i) => (
-            <div
-              key={label}
-              className={stats.length % 2 && stats.length !== 3 && i === stats.length - 1 ? 'col-span-2' : ''}
-            >
-              <Stat label={label} value={value} />
-            </div>
+        // Plain figures, no tiles: up to three in a row.
+        <dl className={`grid gap-x-6 gap-y-3 ${stats.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          {stats.map(([label, value]) => (
+            <Stat key={label} label={label} value={value} />
           ))}
-        </div>
+        </dl>
       ) : null}
 
       {s ? (
@@ -380,6 +367,18 @@ function NodeBody({ map, node, onSelect }: { map: StackMap; node: MapNode; onSel
 
       {node.type === 'instance' ? (
         <div className="flex flex-wrap gap-2">
+          {/* Its open problems are on the Issues page, one tap away. */}
+          {node.problem ? (
+            <Link
+              to="/issues"
+              search={node.problemIssue ? { focus: node.problemIssue } : {}}
+              // A tab of Home, like the map: the switch replaces, like the tab row.
+              replace
+              className="inline-flex min-h-9 items-center rounded-lg bg-surface-2 px-3 text-sm font-medium hover:bg-border pointer-coarse:min-h-11"
+            >
+              {t('ui.map.openIssues')}
+            </Link>
+          ) : null}
           {(TAB_FOR[node.adapter ?? ''] ?? []).map((tab) => (
             <Link
               key={tab}
@@ -405,6 +404,16 @@ function NodeBody({ map, node, onSelect }: { map: StackMap; node: MapNode; onSel
         </div>
       ) : node.type === 'storage' ? (
         <div className="flex flex-wrap gap-2">
+          {node.problem ? (
+            <Link
+              to="/issues"
+              search={node.problemIssue ? { focus: node.problemIssue } : {}}
+              replace
+              className="inline-flex min-h-9 items-center rounded-lg bg-surface-2 px-3 text-sm font-medium hover:bg-border pointer-coarse:min-h-11"
+            >
+              {t('ui.map.openIssues')}
+            </Link>
+          ) : null}
           <Link
             to="/storage"
             className="inline-flex min-h-9 items-center rounded-lg bg-surface-2 px-3 text-sm font-medium hover:bg-border pointer-coarse:min-h-11"

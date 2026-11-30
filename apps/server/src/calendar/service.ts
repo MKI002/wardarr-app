@@ -46,13 +46,14 @@ const titleKeyOf = (id: string) => id.split(':').slice(0, 2).join(':');
 /**
  * Marks the entries whose title sits in the instance's queue: "downloading"
  * while it loads, "queued" while it waits or is being imported. A failed
- * download leaves the entry as it is.
+ * download, or one whose import is blocked, is stuck rather than on its way
+ * (Stuck downloads and Requests say so): it leaves the entry as it is.
  */
 export function markQueued(entries: CalendarEntry[], queue: QueueItem[] | null | undefined): Entry[] {
   if (!queue?.length) return entries;
   const marks = new Map<string, QueueMark>();
   for (const q of queue) {
-    if (!q.titleKey || q.state === 'failed' || q.state === 'unknown') continue;
+    if (!q.titleKey || q.state === 'failed' || q.state === 'importBlocked' || q.state === 'unknown') continue;
     if (q.state === 'downloading') marks.set(q.titleKey, 'downloading');
     else if (!marks.has(q.titleKey)) marks.set(q.titleKey, 'queued');
   }

@@ -899,7 +899,8 @@ export function BarRow({
   const calm = useCalm();
   const share = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
   return (
-    <div className="flex flex-col gap-1">
+    // Relative: a link in the label may cover the whole row (see ROW_TARGET).
+    <div className="relative flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-3 text-sm">
         <span className="min-w-0 truncate">{label}</span>
         <span className="text-xs text-muted tabular-nums">{display}</span>

@@ -42,9 +42,12 @@ export type PriorityTarget = 'prowlarr' | 'app';
  * - `disabled`: switched off in Prowlarr.
  * - `prowlarrSyncs`: an app entry Prowlarr keeps in sync itself (Full Sync).
  * - `appsOff`: an app entry, but writing to apps is switched off.
+ * - `down`: the indexer does not answer right now. Its score still rests on the
+ *   days it worked, so it would move earlier; it keeps its place instead (a
+ *   later one is still written).
  */
 export type PriorityReason =
-  'change' | 'same' | 'close' | 'noScore' | 'disabled' | 'prowlarrSyncs' | 'appsOff';
+  'change' | 'same' | 'close' | 'noScore' | 'disabled' | 'prowlarrSyncs' | 'appsOff' | 'down';
 
 export interface PriorityItem {
   target: PriorityTarget;
@@ -136,16 +139,25 @@ export interface PlanInput {
   /** Score per site key over the scoring range. */
   scores: ReadonlyMap<string, number | null>;
   config: PriorityConfig;
+  /** Site keys of indexers that do not answer right now, besides those Prowlarr marks as failing. */
+  down?: ReadonlySet<string>;
 }
 
 /** Every Prowlarr indexer and every app entry the watchdog looks at, with what it would do. */
-export function planPriorities({ analysis, prowlarrs, scores, config }: PlanInput): PriorityItem[] {
+export function planPriorities({ analysis, prowlarrs, scores, config, down }: PlanInput): PriorityItem[] {
   const targets = targetPriorities(scores, config);
   const items: PriorityItem[] = [];
+  const failing = new Set(down);
+  for (const p of prowlarrs)
+    for (const ix of p.indexers) if (ix.failing) failing.add(`p:${p.instanceId}:${ix.id}`);
   const plan = (current: number | null, key: string) => {
     const target = targets.get(key);
     if (!target) return { planned: current, reason: 'noScore' as const };
     const reason = decide(current, target, config);
+    // An indexer that does not answer is never asked sooner (a lower number):
+    // with no priority to compare, nothing is written for it either.
+    if (reason === 'change' && failing.has(key) && (current === null || target.value < current))
+      return { planned: current, reason: 'down' as const };
     return { planned: reason === 'change' ? target.value : current, reason };
   };
 

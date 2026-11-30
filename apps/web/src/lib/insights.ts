@@ -2,6 +2,7 @@
 // apps/server/src/indexers/insights/report.ts.
 import type { ChartTone } from '../components/charts';
 import { tint } from '../components/charts';
+import { formatClock } from './format';
 
 export type InsightsRange = '24h' | '7d' | '30d' | '90d';
 export const RANGES: InsightsRange[] = ['24h', '7d', '30d', '90d'];
@@ -222,12 +223,8 @@ export function minutes(value: number, locale: string): string {
 /** Label of one series point: time for hours, weekday and time for 6 hours, date for days. */
 export function pointLabel(iso: string, stepMs: number, locale: string): string {
   const d = new Date(iso);
-  if (stepMs <= 3_600_000)
-    return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(d);
-  if (stepMs < 86_400_000)
-    return new Intl.DateTimeFormat(locale, { weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(
-      d,
-    );
+  if (stepMs <= 3_600_000) return formatClock(d, locale);
+  if (stepMs < 86_400_000) return formatClock(d, locale, true);
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(d);
 }
 
@@ -266,7 +263,7 @@ export function successTone(rate: number | null): 'ok' | 'warning' | 'critical' 
 // Mirrors apps/server/src/indexers/insights/priorities.ts.
 
 export type PriorityReason =
-  'change' | 'same' | 'close' | 'noScore' | 'disabled' | 'prowlarrSyncs' | 'appsOff';
+  'change' | 'same' | 'close' | 'noScore' | 'disabled' | 'prowlarrSyncs' | 'appsOff' | 'down';
 export type SyncLevel = 'fullSync' | 'addOnly' | 'disabled';
 
 export interface PriorityItem {

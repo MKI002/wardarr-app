@@ -52,13 +52,18 @@
   },
   "views": {
     "agenda": "Liste",
-    "month": "Monat"
+    "month": "Monat",
+    "label": "Ansicht"
   },
   "filters": {
     "label": "Zeigen",
-    "hideDownloaded": "Heruntergeladene ausblenden",
-    "missingOnly": "Nur fehlende",
-    "earlier": "Letzte 7 Tage"
+    "kinds": "Art",
+    "state": "Stand",
+    "all": "Alle",
+    "undownloaded": "Nicht heruntergeladen",
+    "from": "Ab",
+    "fromToday": "Heute",
+    "fromWeek": "Vor 7 Tagen"
   },
   "day": {
     "today": "Heute",
@@ -84,13 +89,14 @@
     "next": "Nächste Wochen",
     "today": "Heute",
     "more": "+{{count}} weitere",
-    "nothingOn": "{{day}}: nichts im Kalender"
+    "nothingOn": "{{day}}: nichts im Kalender",
+    "title": "6 Wochen: {{range}}"
   },
   "empty": {
     "title": "Im Kalender steht nichts",
     "body": "Hier erscheinen Folgen, Filme und Alben, die Sonarr, Radarr oder Lidarr erwarten.",
     "noSources": "Verbinde Sonarr, Radarr oder Lidarr, um zu sehen, was kommt.",
-    "filtered": "Nichts passt zum Filter.",
+    "filtered": "Nichts passt zum Filter",
     "reset": "Alles zeigen",
     "showEarlier": "Die letzten 7 Tage zeigen"
   },
@@ -128,7 +134,8 @@
       "load": "Dein Kalenderlink konnte nicht gelesen werden.",
       "household": "Die Links anderer Personen konnten nicht geladen werden."
     },
-    "copiedLive": "Link in die Zwischenablage kopiert."
+    "copiedLive": "Link in die Zwischenablage kopiert.",
+    "copyByHand": "Kopiere ihn von Hand: der Link ist markiert."
   },
   "ical": {
     "downloaded": "Heruntergeladen.",
@@ -140,10 +147,5 @@
   },
   "err": {
     "load": "Der Kalender konnte nicht geladen werden."
-  },
-  "releaseShort": {
-    "cinema": "Kino",
-    "digital": "digital",
-    "physical": "Disc"
   }
 }

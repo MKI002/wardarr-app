@@ -16,7 +16,7 @@ import { motion } from 'motion/react';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCalm } from '../components/charts';
-import { Odometer, PageHeader } from '../components/dash';
+import { BIG_NUMBER, Odometer, PageHeader } from '../components/dash';
 import { ServiceLogo } from '../components/ServiceLogo';
 import { SaveBar, useSettle } from '../components/SaveBar';
 import { LeaveGuard } from '../components/settings/LeaveGuard';
@@ -37,6 +37,7 @@ import {
   spring,
   tabId,
   type Tone,
+  useLoadError,
 } from '../components/ui';
 import { api } from '../lib/api';
 import { percent } from '../lib/insights';
@@ -172,8 +173,12 @@ export function GatekeeperPage() {
   const setRange = (r: Range) =>
     void navigate({ search: { ...search, range: r === '30d' ? undefined : r }, replace: true });
   const view: View = search.tab === 'settings' ? 'settings' : 'overview';
+  // The range means nothing on the settings: it leaves the address there.
   const setView = (v: View) =>
-    void navigate({ search: { ...search, tab: v === 'settings' ? 'settings' : undefined }, replace: true });
+    void navigate({
+      search: v === 'settings' ? { tab: 'settings' } : { ...search, tab: undefined },
+      replace: true,
+    });
   const query = useQuery({
     queryKey: ['gatekeeper', range],
     queryFn: () => api<GatekeeperData>(`/api/gatekeeper?range=${range}&tz=${encodeURIComponent(TIME_ZONE)}`),
@@ -182,15 +187,26 @@ export function GatekeeperPage() {
   });
   // A new range shows the old numbers faded until the new ones arrive.
   const stale = query.isPlaceholderData || (query.isFetching && query.data?.range !== range);
+  const failed = useLoadError(query);
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title={t('gatekeeper.title')}
-        intro={t('gatekeeper.intro')}
-        actions={
-          // The range belongs to what was kept out, not to the settings.
-          query.data?.configured && view === 'overview' ? (
+      <PageHeader title={t('gatekeeper.title')} intro={t('gatekeeper.intro')} />
+      {failed.error ? (
+        <InlineError
+          {...loadError(t, 'gatekeeper.err.load', failed.error)}
+          onRetry={() => void query.refetch()}
+          busy={failed.retrying}
+        />
+      ) : null}
+      {query.data ? (
+        <GatekeeperBody
+          data={query.data}
+          stale={stale}
+          view={view}
+          onView={setView}
+          range={
+            // The range belongs to what was kept out: it sits in that card, not beside the views.
             <Choice
               label={t('gatekeeper.range')}
               hideLabel
@@ -198,24 +214,14 @@ export function GatekeeperPage() {
               onChange={setRange}
               options={RANGES.map((r) => [r, t('gatekeeper.days', { count: RANGE_DAYS[r] })])}
             />
-          ) : null
-        }
-      />
-      {query.isError ? (
-        <InlineError
-          {...loadError(t, 'gatekeeper.err.load', query.error)}
-          onRetry={() => void query.refetch()}
+          }
         />
-      ) : null}
-      {query.data ? (
-        <GatekeeperBody data={query.data} stale={stale} view={view} onView={setView} />
-      ) : query.isError ? null : (
-        <div className="flex flex-col gap-4" aria-busy>
-          <div className="grid gap-4 lg:grid-cols-5">
-            <Skeleton className="h-80 rounded-[var(--radius-card)] lg:col-span-2" />
-            <Skeleton className="h-80 rounded-[var(--radius-card)] lg:col-span-3" />
-          </div>
-          <Skeleton className="h-56 rounded-[var(--radius-card)]" />
+      ) : failed.error ? null : (
+        // The shape of the page: the views, one summary card and the list.
+        <div className="flex flex-col gap-6" aria-busy>
+          <Skeleton className="h-9 w-56 rounded-full" />
+          <Skeleton className="h-80 rounded-[var(--radius-card)]" />
+          <Skeleton className="h-72 rounded-[var(--radius-card)]" />
         </div>
       )}
     </div>
@@ -227,11 +233,13 @@ function GatekeeperBody({
   stale,
   view,
   onView,
+  range,
 }: {
   data: GatekeeperData;
   stale: boolean;
   view: View;
   onView: (v: View) => void;
+  range: ReactNode;
 }) {
   const { t } = useTranslation();
   const days = RANGE_DAYS[data.range];
@@ -265,18 +273,12 @@ function GatekeeperBody({
         {view === 'overview' ? (
           <>
             <div aria-busy={stale || undefined} className={`transition-opacity ${stale ? 'opacity-60' : ''}`}>
-              <Summary data={data} days={days} onSettings={() => onView('settings')} />
+              <Summary data={data} days={days} range={range} onSettings={() => onView('settings')} />
             </div>
-            <section
-              aria-labelledby="gatekeeper-recent"
-              aria-busy={stale || undefined}
-              className={`flex flex-col gap-3 transition-opacity ${stale ? 'opacity-60' : ''}`}
-            >
-              <h2 id="gatekeeper-recent" className="text-xl font-semibold tracking-tight">
-                {t('gatekeeper.recent.title')}
-              </h2>
+            {/* Every heading of the view sits in its card. */}
+            <div aria-busy={stale || undefined} className={`transition-opacity ${stale ? 'opacity-60' : ''}`}>
               <RecentList recent={data.recent} />
-            </section>
+            </div>
           </>
         ) : (
           <Settings data={data} />
@@ -289,7 +291,17 @@ function GatekeeperBody({
 // ------------------------------------------------------------- summary
 
 /** How many downloads had blocked files, where they came from, and whether blocking works. */
-function Summary({ data, days, onSettings }: { data: GatekeeperData; days: number; onSettings: () => void }) {
+function Summary({
+  data,
+  days,
+  range,
+  onSettings,
+}: {
+  data: GatekeeperData;
+  days: number;
+  range: ReactNode;
+  onSettings: () => void;
+}) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const client = useQueryClient();
@@ -297,7 +309,9 @@ function Summary({ data, days, onSettings }: { data: GatekeeperData; days: numbe
   const enabled = data.targets.filter((x) => x.enabled);
   const full = enabled.filter((x) => x.sync === 'inSync');
   const partly = enabled.filter((x) => x.sync === 'partial');
-  const off = data.targets.filter((x) => !x.enabled);
+  const off = data.targets.filter((x) => !x.enabled && x.level !== 'arr');
+  // An *arr app with blocking off still runs its own check: rows it caught say so.
+  const offArr = data.targets.filter((x) => !x.enabled && x.level === 'arr');
   const active = full.length + partly.length;
   const troubled = enabled.filter((x) => x.sync !== 'inSync' && x.sync !== 'partial');
   // Only a problem gets a status colour; blocking that works, fully or partly, is plain text.
@@ -318,6 +332,7 @@ function Summary({ data, days, onSettings }: { data: GatekeeperData; days: numbe
     partly.length ? t('gatekeeper.hero.partlyIn', { count: partly.length, names: names(partly) }) : null,
     ...troubled.map((x) => t('gatekeeper.hero.troubled', { name: x.name, state: syncLabel(t, x) })),
     off.length ? t('gatekeeper.hero.offIn', { names: names(off) }) : null,
+    offArr.length ? t('gatekeeper.hero.offInArr', { count: offArr.length, names: names(offArr) }) : null,
   ]
     .filter(Boolean)
     .join(' ');
@@ -334,15 +349,16 @@ function Summary({ data, days, onSettings }: { data: GatekeeperData; days: numbe
   });
   return (
     <Card className="flex flex-col gap-6">
-      <div className="grid gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      {/* The time frame heads the card it filters. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-base font-semibold">{t('gatekeeper.hero.label')}</h2>
+        {range}
+      </div>
+      <div className="grid items-start gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="flex flex-col gap-2">
-          <h2 className="text-sm text-muted">{t('gatekeeper.hero.label')}</h2>
           {/* The rolling digits are only a picture; the number is read once, as text. */}
           <span aria-hidden>
-            <Odometer
-              text={new Intl.NumberFormat(i18n.language).format(caught)}
-              className="text-5xl font-bold"
-            />
+            <Odometer text={new Intl.NumberFormat(i18n.language).format(caught)} className={BIG_NUMBER} />
           </span>
           <span className="sr-only">{new Intl.NumberFormat(i18n.language).format(caught)}</span>
           <p className="text-sm text-pretty">
@@ -353,7 +369,7 @@ function Summary({ data, days, onSettings }: { data: GatekeeperData; days: numbe
           <p className="text-xs text-muted">{t('gatekeeper.hero.previous', { count: previous, days })}</p>
         </div>
         <div className="flex min-w-0 flex-col gap-3">
-          <h2 className="text-sm text-muted">{t('gatekeeper.map.title')}</h2>
+          <h3 className="text-sm text-muted">{t('gatekeeper.map.title')}</h3>
           {data.flow.total ? (
             <>
               <SourceList flow={data.flow} />
@@ -381,7 +397,7 @@ function Summary({ data, days, onSettings }: { data: GatekeeperData; days: numbe
             </span>
           ) : null}
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span aria-hidden={tone ? true : undefined} className="max-w-prose text-pretty">
+            <span aria-hidden={tone ? true : undefined} className="max-w-4xl text-pretty">
               {status}
             </span>
             {data.lastRun ? (
@@ -695,6 +711,7 @@ function ListEditor({ extensions, onChange }: { extensions: string[]; onChange: 
           return (
             <li key={p.id} className="py-3 first:pt-0 last:pb-0">
               <Toggle
+                wide
                 label={t(`gatekeeper.presets.${p.id}.name`)}
                 help={help}
                 checked={state === 'all'}
@@ -885,6 +902,7 @@ function TargetsCard({
       </p>
       <div className="border-t border-border pt-4">
         <Toggle
+          wide
           label={t('gatekeeper.options.autoRepair')}
           help={t('gatekeeper.options.autoRepairHelp')}
           checked={config.autoRepair}
@@ -991,6 +1009,7 @@ function TargetRow({
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <Toggle
+          wide
           label={x.name}
           help={details.join(' ') || undefined}
           checked={checked}
@@ -1009,12 +1028,12 @@ function TargetRow({
 
 // ------------------------------------------------------------ recent catches
 
-const RECENT_ROWS = 8;
+const RECENT_ROWS = 10;
 
-/** A release name as people say it: the title with its episode or year. */
+/** A release name as people say it: "Title · Year" or "Title · S01E03", as on every page. */
 function releaseName(raw: string): string {
   const r = parseRelease(raw);
-  return [r.title, r.episode ?? r.year].filter(Boolean).join(' ') || raw;
+  return [r.title, r.episode ?? r.year].filter(Boolean).join(' · ') || raw;
 }
 const FILE_CHIPS = 2;
 
@@ -1071,20 +1090,33 @@ function BlockedFiles({ c }: { c: Catch }) {
   );
 }
 
+/** Reasons the *arr apps find with their own check, whether Wardarr blocks there or not. */
+const OWN_CHECK = new Set(['executable', 'dangerous']);
+
 function RecentList({ recent }: { recent: Catch[] }) {
   const { t, i18n } = useTranslation();
   const calm = useCalm();
   const [all, setAll] = useState(false);
   const shown = all ? recent : recent.slice(0, RECENT_ROWS);
   const more = recent.length > RECENT_ROWS;
+  const heading = <h2 className="text-base font-semibold">{t('gatekeeper.recent.title')}</h2>;
   if (!recent.length)
     return (
-      <Card>
+      <Card className="flex flex-col gap-2">
+        {heading}
         <p className="text-sm text-muted">{t('gatekeeper.recent.empty')}</p>
       </Card>
     );
+  // What the two outcomes mean is said once, when both are in the list.
+  const outcomes = new Set(recent.map((c) => c.outcome));
   return (
-    <Card>
+    <Card className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        {heading}
+        {outcomes.has('aborted') && outcomes.has('failed') ? (
+          <p className="max-w-prose text-xs text-muted">{t('gatekeeper.recent.outcomeHint')}</p>
+        ) : null}
+      </div>
       <ul className="divide-y divide-border">
         {shown.map((c, n) => (
           <motion.li
@@ -1105,13 +1137,18 @@ function RecentList({ recent }: { recent: Catch[] }) {
                     ? t('gatekeeper.recent.from', { name: c.indexer.name })
                     : t('gatekeeper.recent.unknownIndexer'),
                   t(`gatekeeper.recent.outcome.${c.outcome}`),
-                  // Who caught it, in words, not only as icons.
+                  // Who caught it, in words; an *arr app's own check is named as such.
                   c.seenBy.length
-                    ? t('gatekeeper.recent.caughtBy', {
-                        names: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(
-                          c.seenBy.map((x) => x.name),
-                        ),
-                      })
+                    ? t(
+                        OWN_CHECK.has(c.reason)
+                          ? 'gatekeeper.recent.caughtByOwn'
+                          : 'gatekeeper.recent.caughtBy',
+                        {
+                          names: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(
+                            c.seenBy.map((x) => x.name),
+                          ),
+                        },
+                      )
                     : null,
                 ]
                   .filter(Boolean)

@@ -88,9 +88,34 @@ const radarrMovie = (f, id, hasFile) => ({
   digitalRelease: `${f.year}-03-01T00:00:00Z`,
 });
 
-const RADARR_MOVIES = FILMS.map((f, i) => radarrMovie(f, 101 + i, f.inLibrary));
+// Nanook of the North is only requested in Seerr and waits for approval: no Radarr has it yet.
+const inRadarr = FILMS.filter((f) => f.key !== 'nanook');
+const RADARR_MOVIES = inRadarr.map((f, i) => radarrMovie(f, 101 + i, f.inLibrary));
 // The 4K library is still being filled: only two films have a file.
-const RADARR_4K_MOVIES = FILMS.map((f, i) => radarrMovie(f, 201 + i, f.key === 'nosferatu'));
+const RADARR_4K_MOVIES = inRadarr.map((f, i) => radarrMovie(f, 201 + i, f.key === 'nosferatu'));
+
+// The Great Train Robbery downloads in qBittorrent (the second torrent below), so
+// Radarr's queue, the Overview, the Service map and the Calendar all say the same.
+const radarrQueue = () => {
+  const train = RADARR_MOVIES.find((m) => m.title === film('train').title);
+  return [
+    {
+      id: 31,
+      title: 'The.Great.Train.Robbery.1903.Restored.1080p.BluRay',
+      status: 'downloading',
+      trackedDownloadStatus: 'ok',
+      trackedDownloadState: 'downloading',
+      downloadId: `${'D3M0'.repeat(9)}0001`,
+      movieId: train.id,
+      movie: train,
+      size: 1_400_000_000,
+      sizeleft: 1_148_000_000,
+      protocol: 'torrent',
+      downloadClient: 'qBittorrent',
+      added: ago(8),
+    },
+  ];
+};
 
 const radarr4kQueue = () => {
   const intolerance = RADARR_4K_MOVIES.find((m) => m.title === film('intolerance').title);
@@ -264,11 +289,48 @@ const sonarrQueue = () => [
       },
     ],
   },
+  // Waiting in the download clients (see TORRENTS and the SABnzbd queue): Sonarr's queue holds
+  // them too, so the Calendar says "In queue" for these aired episodes, like the Overview.
+  {
+    id: 55,
+    title: 'Lanternfall.S02E03.1080p.WEB.H264',
+    status: 'queued',
+    trackedDownloadStatus: 'ok',
+    trackedDownloadState: 'downloading',
+    downloadId: `${'D3M0'.repeat(9)}0002`,
+    seriesId: 11,
+    episodeId: 11203,
+    series: sonarrSeries[0],
+    episode: { id: 11203, seasonNumber: 2, episodeNumber: 3, hasFile: false },
+    size: 2_200_000_000,
+    sizeleft: 2_200_000_000,
+    protocol: 'torrent',
+    downloadClient: 'qBittorrent',
+    added: ago(3),
+  },
+  {
+    id: 56,
+    title: 'Kestrel.Station.S01E04.1080p.WEB.H264',
+    status: 'queued',
+    trackedDownloadStatus: 'ok',
+    trackedDownloadState: 'downloading',
+    downloadId: 'SABnzbd_nzo_demo0002',
+    seriesId: 12,
+    episodeId: 12104,
+    series: sonarrSeries[1],
+    episode: { id: 12104, seasonNumber: 1, episodeNumber: 4, hasFile: false },
+    size: 2_076_000_000,
+    sizeleft: 2_076_000_000,
+    protocol: 'usenet',
+    downloadClient: 'SABnzbd',
+    added: ago(5),
+  },
 ];
 
 const LIDARR_QUEUE = [
   ['The Lamplighters', 'Night Shift', 'usenet'],
-  ['The Lamplighters', 'Harbour Songs', 'torrent'],
+  // Not "Harbour Songs (Live)" from the calendar, which is in the library: another album.
+  ['The Lamplighters', 'Tidewater', 'torrent'],
   ['Marrow & Pine', 'Low Tide', 'torrent'],
 ].map(([artist, album, protocol], i) => ({
   id: 61 + i,
@@ -368,6 +430,7 @@ const SONARR_CALENDAR = [
   calendarEpisode(sonarrSeries[0], 'lanternfall', 2, 5, 13, 20, false),
   calendarEpisode(sonarrSeries[0], 'lanternfall', 2, 6, 20, 20, false),
   calendarEpisode(sonarrSeries[0], 'lanternfall', 2, 7, 27, 20, false),
+  calendarEpisode(sonarrSeries[0], 'lanternfall', 2, 8, 34, 20, false, { finaleType: 'season' }),
   calendarEpisode(sonarrSeries[1], 'kestrel', 1, 4, -2, 2, false),
   calendarEpisode(sonarrSeries[1], 'kestrel', 1, 5, 0, 21, false),
   calendarEpisode(sonarrSeries[1], 'kestrel', 1, 6, 1, 2, false),
@@ -399,7 +462,8 @@ const calendarMovie = (m, key, dates) => ({
 const RADARR_CALENDAR = [
   calendarMovie(RADARR_MOVIES[0], 'nosferatu', { physicalRelease: dayAt(4), digitalRelease: dayAt(-3) }),
   calendarMovie(RADARR_MOVIES[3], 'intolerance', { digitalRelease: dayAt(11) }),
-  calendarMovie(RADARR_MOVIES[4], 'nanook', { inCinemas: dayAt(2), physicalRelease: dayAt(23) }),
+  // Out online two days ago and downloading now (see radarrQueue); on disc in three weeks.
+  calendarMovie(RADARR_MOVIES[2], 'train', { digitalRelease: dayAt(-2), physicalRelease: dayAt(23) }),
 ];
 const RADARR_4K_CALENDAR = [
   calendarMovie(RADARR_4K_MOVIES[0], 'nosferatu', { physicalRelease: dayAt(4) }),
@@ -505,7 +569,7 @@ const ARR = {
     appName: 'Radarr',
     version: '5.26.2.10099',
     health: () => indexerHealth('radarr'),
-    queue: () => [],
+    queue: radarrQueue,
     movies: RADARR_MOVIES,
     calendar: (url) => inRange(RADARR_CALENDAR, url, ['inCinemas', 'digitalRelease', 'physicalRelease']),
   },
@@ -1024,9 +1088,25 @@ const REQUESTS = [
   serverId: is4k ? 1 : 0,
 }));
 
+/**
+ * The requests Seerr lists under a title's media: Wardarr reads the latest one of
+ * each quality, so a declined 4K request shows as declined in Discover, like Requests.
+ */
+const requestsOf = (t) =>
+  REQUESTS.filter((r) => r.tmdbId === t.id && r.mediaType === t.mediaType).map((r) => ({
+    id: r.id,
+    status: r.status,
+    is4k: r.is4k,
+  }));
+
 function seerrItem(t) {
   const { status, seasons: _s, ...rest } = t;
-  return { ...rest, mediaInfo: status ? { status: status[0], status4k: status[1], seasons: [] } : undefined };
+  return {
+    ...rest,
+    mediaInfo: status
+      ? { status: status[0], status4k: status[1], seasons: [], requests: requestsOf(t) }
+      : undefined,
+  };
 }
 const seerrPage = (results) => ({
   page: 1,
@@ -1116,6 +1196,7 @@ async function seerr(path, url, req, res) {
             status: t.status[0],
             status4k: t.status[1],
             seasons: (t.seasons ?? []).map((s) => ({ seasonNumber: s.n, status: s.status, status4k: 1 })),
+            requests: requestsOf(t),
           }
         : undefined,
     });

@@ -16,6 +16,7 @@ import {
   ProgressBar,
   Skeleton,
   spring,
+  useLoadError,
   type Tone,
 } from '../components/ui';
 import { api, type Overview } from '../lib/api';
@@ -49,7 +50,12 @@ function OverviewSkeleton() {
   return (
     <div className="flex flex-col gap-6" aria-busy>
       <Skeleton className="h-9 w-80 max-w-full" />
-      <Skeleton className="h-28 rounded-[var(--radius-card)]" />
+      {/* The strip of three facts, as it will stand. */}
+      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-[var(--radius-card)] sm:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-28 rounded-none" />
+        ))}
+      </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Skeleton className="h-72 rounded-[var(--radius-card)]" />
         <Skeleton className="h-72 rounded-[var(--radius-card)]" />
@@ -79,16 +85,18 @@ export function OverviewPage() {
 function AdminOverview() {
   const { t } = useTranslation();
   const overview = useOverview();
+  const failed = useLoadError(overview);
 
   // A failed refresh keeps the last good numbers on screen; only a first load
-  // that fails shows the error alone.
+  // that fails shows the error alone, and keeps it while Try again runs.
   if (!overview.data)
-    return overview.isError ? (
+    return failed.error ? (
       <div className="flex flex-col gap-6">
         <PageHeader title={t('ui.overview.title')} intro={t('ui.overview.intro')} />
         <InlineError
-          {...loadError(t, 'ui.overview.loadFailed', overview.error)}
+          {...loadError(t, 'ui.overview.loadFailed', failed.error)}
           onRetry={() => void overview.refetch()}
+          busy={failed.retrying}
         />
       </div>
     ) : (
@@ -128,21 +136,23 @@ function Dashboard({ data }: { data: Data }) {
       <PageHeader title={t('ui.overview.title')} intro={t('ui.overview.intro')} />
 
       {/* The answer in three facts, each a way to the page that has the details.
-          Who watches and what downloads have cards of their own below. */}
+          Who watches and what downloads have cards of their own below. On a
+          phone they stack as three equal rows. */}
       <Card as="div" className="!p-0">
-        <dl
+        <ul
           aria-label={t('ui.overview.rightNow')}
-          className={`grid grid-cols-2 ${data.storage ? 'sm:grid-cols-3' : ''}`}
+          className={`grid grid-cols-1 divide-y divide-border sm:divide-y-0 sm:divide-x ${data.storage ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}
         >
           <IssuesFact data={data} />
           <ConnectionsFact data={data} />
           {data.storage ? <StorageFact storage={data.storage} /> : null}
-        </dl>
+        </ul>
       </Card>
 
-      {/* What needs the person beside who is watching, both short; the queue,
-          the longest list, across the full width under them. */}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      {/* What needs the person beside who is watching, both short and the same
+          height, so their bottoms line up; the queue, the longest list, across
+          the full width under them. */}
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
         <WorthALook data={data} />
         <StreamsCard streams={streams} />
       </div>
@@ -152,35 +162,36 @@ function Dashboard({ data }: { data: Data }) {
 }
 
 const FACT_LINK =
-  'block min-w-0 hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset';
+  'group flex h-full min-w-0 flex-col gap-1.5 px-4 py-3 hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset sm:px-5 sm:py-4';
 
-/** One fact of the strip: label with a chevron (it is a link), the number, one line. */
+/**
+ * One fact of the strip in the one big-number shape: the number (with its
+ * unit), then what it counts under it, with a chevron: it is a link.
+ */
 function Fact({
   to,
-  label,
   value,
-  sub,
+  caption,
   className = '',
 }: {
   to: '/issues' | '/map' | '/storage';
-  label: ReactNode;
-  value: ReactNode;
-  sub: ReactNode;
+  value: string;
+  caption: ReactNode;
   className?: string;
 }) {
   return (
-    <Link to={to} className={`${FACT_LINK} ${className}`}>
-      <div className="flex min-w-0 flex-col gap-1 px-4 py-3 sm:px-5 sm:py-4">
-        <dt className="inline-flex items-center gap-1 text-sm font-medium text-muted">
-          {label}
-          <span className="text-accent">
+    <li className={`min-w-0 ${className}`}>
+      {/* Issues and the Service map are tabs of Home: switching to one replaces, like the tab row. */}
+      <Link to={to} replace={to !== '/storage'} className={FACT_LINK}>
+        <Odometer text={value} className={BIG_NUMBER} />
+        <span className="inline-flex flex-wrap items-center gap-x-1 text-sm text-muted">
+          {caption}
+          <span className="text-accent group-hover:translate-x-0.5 motion-safe:transition-transform">
             <Chevron />
           </span>
-        </dt>
-        <dd className={BIG_NUMBER}>{value}</dd>
-        <dd className="text-xs text-muted">{sub}</dd>
-      </div>
-    </Link>
+        </span>
+      </Link>
+    </li>
   );
 }
 
@@ -192,15 +203,24 @@ function IssuesFact({ data }: { data: Data }) {
   return (
     <Fact
       to="/issues"
-      className="border-r border-border max-sm:rounded-tl-[var(--radius-card)] sm:rounded-l-[var(--radius-card)]"
-      label={t('ui.overview.issuesLabel')}
-      value={<Odometer text={String(open)} />}
-      sub={
-        open === 0
-          ? t('ui.overview.issuesNone')
-          : counts.critical > 0
-            ? t('ui.overview.issuesCritical', { count: counts.critical })
-            : t('ui.overview.issuesWarnings')
+      className="max-sm:rounded-t-[var(--radius-card)] sm:rounded-l-[var(--radius-card)] [&>a]:rounded-[inherit]"
+      value={String(open)}
+      caption={
+        <>
+          {t('ui.overview.issuesUnder', { count: open })}
+          {open > 0 ? (
+            <span>
+              {' · '}
+              {counts.critical > 0 ? (
+                <span className="font-medium text-critical">
+                  {t('ui.overview.issuesCritical', { count: counts.critical })}
+                </span>
+              ) : (
+                t('ui.overview.issuesWarnings')
+              )}
+            </span>
+          ) : null}
+        </>
       }
     />
   );
@@ -214,17 +234,22 @@ function ConnectionsFact({ data }: { data: Data }) {
   return (
     <Fact
       to="/map"
-      className={`max-sm:rounded-tr-[var(--radius-card)] ${data.storage ? 'sm:border-r sm:border-border' : 'sm:rounded-r-[var(--radius-card)]'}`}
-      label={t('ui.overview.connectionsLabel')}
-      value={<Odometer text={String(instancesTotal)} />}
-      sub={
-        down > 0 ? (
-          <span className="font-medium text-critical">
-            {t('ui.overview.connectionsDown', { count: down })}
+      className={`[&>a]:rounded-[inherit] ${data.storage ? '' : 'max-sm:rounded-b-[var(--radius-card)] sm:rounded-r-[var(--radius-card)]'}`}
+      value={String(instancesTotal)}
+      caption={
+        <>
+          {t('ui.overview.connectionsUnder', { count: instancesTotal })}
+          <span>
+            {' · '}
+            {down > 0 ? (
+              <span className="font-medium text-critical">
+                {t('ui.overview.connectionsDown', { count: down })}
+              </span>
+            ) : (
+              t('ui.overview.connectionsAll', { count: instancesTotal })
+            )}
           </span>
-        ) : (
-          t('ui.overview.connectionsAll', { count: instancesTotal })
-        )
+        </>
       }
     />
   );
@@ -237,10 +262,9 @@ function StorageFact({ storage }: { storage: NonNullable<Data['storage']> }) {
   return (
     <Fact
       to="/storage"
-      className="col-span-2 border-t border-border max-sm:rounded-b-[var(--radius-card)] sm:col-span-1 sm:rounded-r-[var(--radius-card)] sm:border-t-0"
-      label={t('ui.storage.overviewLabel')}
-      value={<Odometer text={t('ui.storage.overviewFree', { free: formatBytes(storage.freeBytes, lang) })} />}
-      sub={t('ui.storage.overviewOf', {
+      className="max-sm:rounded-b-[var(--radius-card)] sm:rounded-r-[var(--radius-card)] [&>a]:rounded-[inherit]"
+      value={formatBytes(storage.freeBytes, lang)}
+      caption={t('ui.storage.overviewOf', {
         total: formatBytes(storage.totalBytes, lang),
         count: storage.disks,
       })}
@@ -260,12 +284,12 @@ function WorthALook({ data }: { data: Data }) {
   const total = rows.length + (issues.wardarr > 0 ? 1 : 0);
   return (
     <motion.div
-      className="min-w-0"
+      className="h-full min-w-0"
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={spring}
     >
-      <Card as="div" className="flex flex-col gap-2">
+      <Card as="div" className="flex h-full flex-col gap-2">
         <CardHead title={t('ui.overview.worthALook')} />
         {total === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-6 text-center">
@@ -306,6 +330,7 @@ function WorthALook({ data }: { data: Data }) {
         {total > 0 ? (
           <Link
             to="/issues"
+            replace
             className="mt-auto inline-flex min-h-8 w-fit items-center gap-1 pt-1 text-sm font-medium text-accent hover:underline pointer-coarse:min-h-11"
           >
             {hidden > 0 ? t('ui.overview.attentionMore', { count: hidden }) : t('ui.overview.attentionAll')}
@@ -341,6 +366,7 @@ function LookRow({
       <Link
         to="/issues"
         search={focus ? { focus } : {}}
+        replace
         className="group flex min-h-12 items-center gap-3 rounded-lg px-2 py-2 hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset"
       >
         {icon}
@@ -353,13 +379,18 @@ function LookRow({
   );
 }
 
-/** A card's title row, with facts about its content and an optional link on the right. */
+/**
+ * A card's title with an optional link on the same row (it never wraps away
+ * from the title), and facts about the content on a line under it.
+ */
 function CardHead({ title, facts, link }: { title: string; facts?: ReactNode; link?: ReactNode }) {
   return (
-    <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1">
-      <h2 className="text-base font-semibold">{title}</h2>
+    <div className="flex flex-col gap-0.5">
+      <div className="flex min-h-8 items-center gap-3">
+        <h2 className="min-w-0 text-base font-semibold">{title}</h2>
+        {link ? <div className="ml-auto shrink-0">{link}</div> : null}
+      </div>
       {facts ? <p className="text-sm text-muted tabular-nums">{facts}</p> : null}
-      {link ? <div className="ml-auto shrink-0">{link}</div> : null}
     </div>
   );
 }
@@ -382,20 +413,20 @@ function Chevron() {
   );
 }
 
-/** Every moving download shows its stripes at one calm pace. */
-const FLOW_SPEED = '1.6s';
-
 function DownloadsCard({ downloads, stats }: { downloads: Data['downloads']; stats: Data['stats'] }) {
   const { t, i18n } = useTranslation();
   const calm = useCalm();
   const active = downloads.filter((d) => d.state === 'downloading').length;
-  const waiting = downloads.length - active;
+  const queued = downloads.filter((d) => d.state === 'queued').length;
+  const other = downloads.length - active - queued;
   const facts =
     downloads.length === 0
       ? null
       : [
           t('ui.overview.queueActive', { count: active }),
-          waiting > 0 ? t('ui.overview.queueWaiting', { count: waiting }) : null,
+          // The rows' own words: "queued" here, "Queued" on the row.
+          queued > 0 ? t('ui.overview.queueQueued', { count: queued }) : null,
+          other > 0 ? t('ui.overview.queueOther', { count: other }) : null,
           stats.downloadSpeed > 0 ? formatSpeed(stats.downloadSpeed, i18n.language) : null,
         ]
           .filter(Boolean)
@@ -407,7 +438,7 @@ function DownloadsCard({ downloads, stats }: { downloads: Data['downloads']; sta
         facts={facts}
         link={
           <Link to="/cleaner" className={CARD_LINK}>
-            {t('ui.overview.openQueue')}
+            {t('ui.overview.openDownloads')}
             <Chevron />
           </Link>
         }
@@ -417,64 +448,24 @@ function DownloadsCard({ downloads, stats }: { downloads: Data['downloads']; sta
       ) : (
         <ul className="flex flex-col divide-y divide-border">
           {downloads.slice(0, 5).map((d, i) => {
-            const r = parseRelease(d.name);
-            const speed = d.speedBytesPerSecond ?? 0;
-            const pct = Math.round(Math.max(0, Math.min(1, d.progress)) * 100);
-            const moving = speed > 0 && !calm;
-            const started = pct > 0 || d.state === 'downloading';
             return (
               <motion.li
                 key={`${d.instanceId}:${d.id}`}
-                className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0"
                 initial={calm ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ ...spring, delay: i * 0.04 }}
               >
-                <div className="flex items-baseline gap-2">
-                  <span className="min-w-0 truncate font-medium" title={d.name}>
-                    {r.title}
-                    {r.episode || r.year ? (
-                      <span className="font-normal text-muted tabular-nums"> · {r.episode ?? r.year}</span>
-                    ) : null}
-                  </span>
-                  {/* Its speed, or in words why it does not move. */}
-                  <span
-                    className={`ml-auto shrink-0 text-sm tabular-nums ${speed > 0 ? 'font-semibold' : 'text-muted'}`}
-                  >
-                    {speed > 0
-                      ? formatSpeed(speed, i18n.language)
-                      : d.state === 'queued' || d.state === 'paused' || d.state === 'stalled'
-                        ? t(`ui.overview.dlState.${d.state}`)
-                        : '–'}
-                  </span>
-                </div>
-                {/* A download that has not started has no bar: an empty track says nothing. */}
-                {started ? (
-                  <div className="relative h-2 w-full overflow-hidden rounded-full bg-surface-2">
-                    <motion.div
-                      className={`h-full rounded-full bg-accent ${moving ? 'flow-stripes' : ''}`}
-                      style={moving ? { ['--flow-speed' as string]: FLOW_SPEED } : undefined}
-                      initial={calm ? false : { width: 0 }}
-                      animate={{ width: `${pct}%` }}
-                      transition={{ duration: 0.8, ease: [0.2, 0.8, 0.2, 1] }}
-                      role="progressbar"
-                      aria-label={[r.title, r.episode ?? r.year, d.instanceName].filter(Boolean).join(', ')}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={pct}
-                    />
+                {/* A stuck download leads to Stuck downloads, where it can be dealt with; one
+                    that runs or waits has nothing to do there, so its row is not a link. */}
+                {STUCK.has(d.state) ? (
+                  <Link to="/cleaner" className={`${ROW} hover:bg-surface-2`}>
+                    <DownloadLine d={d} />
+                  </Link>
+                ) : (
+                  <div className={ROW}>
+                    <DownloadLine d={d} />
                   </div>
-                ) : null}
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-                  {/* Where it downloads and the two tags that tell releases apart, as one quiet line. */}
-                  <span className="min-w-0 truncate">
-                    {[d.instanceName, ...r.tags.slice(0, 2)].join(' · ')}
-                  </span>
-                  <span className="ml-auto tabular-nums">
-                    {pct > 0 ? t('ui.overview.done', { percent: pctText(pct, i18n.language) }) : null}
-                    {d.etaSeconds ? ` · ${t('ui.overview.eta', { time: formatDuration(d.etaSeconds) })}` : ''}
-                  </span>
-                </div>
+                )}
               </motion.li>
             );
           })}
@@ -486,6 +477,68 @@ function DownloadsCard({ downloads, stats }: { downloads: Data['downloads']; sta
         </p>
       ) : null}
     </Card>
+  );
+}
+
+/** Download states that need someone: Stuck downloads deals with them. */
+const STUCK = new Set(['stalled', 'failed']);
+
+const ROW =
+  '-mx-2 flex flex-col gap-1.5 rounded-lg px-2 py-3 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset';
+
+/** One download: its title and speed, its progress, where it runs and how far it is. */
+function DownloadLine({ d }: { d: Data['downloads'][number] }) {
+  const { t, i18n } = useTranslation();
+  const calm = useCalm();
+  const r = parseRelease(d.name);
+  const speed = d.speedBytesPerSecond ?? 0;
+  const pct = Math.round(Math.max(0, Math.min(1, d.progress)) * 100);
+  return (
+    <>
+      <span className="flex items-baseline gap-2">
+        <span className="min-w-0 truncate font-medium" title={d.name}>
+          {r.title}
+          {r.episode || r.year ? (
+            <span className="font-normal text-muted tabular-nums"> · {r.episode ?? r.year}</span>
+          ) : null}
+        </span>
+        {/* Its speed, or in words why it does not move. */}
+        <span
+          className={`ml-auto shrink-0 text-sm tabular-nums ${speed > 0 ? 'font-semibold' : 'text-muted'}`}
+        >
+          {speed > 0
+            ? formatSpeed(speed, i18n.language)
+            : d.state === 'queued' || d.state === 'paused' || d.state === 'stalled'
+              ? t(`ui.overview.dlState.${d.state}`)
+              : '–'}
+        </span>
+      </span>
+      {/* One flat accent bar, the same as every progress in the app; a download
+                      that has not started keeps an empty track, so every row has the same rhythm. */}
+      <span
+        className="relative block h-2 w-full overflow-hidden rounded-full bg-surface-2"
+        role="progressbar"
+        aria-label={[r.title, r.episode ?? r.year, d.instanceName].filter(Boolean).join(', ')}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+      >
+        <motion.span
+          className="block h-full rounded-full bg-accent"
+          initial={calm ? false : { width: 0 }}
+          animate={{ width: `${pct}%` }}
+          transition={{ duration: calm ? 0 : 0.8, ease: [0.2, 0.8, 0.2, 1] }}
+        />
+      </span>
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+        {/* Where it downloads and the two tags that tell releases apart, as one quiet line. */}
+        <span className="min-w-0 truncate">{[d.instanceName, ...r.tags.slice(0, 2)].join(' · ')}</span>
+        <span className="ml-auto tabular-nums">
+          {pct > 0 ? t('ui.overview.done', { percent: pctText(pct, i18n.language) }) : null}
+          {d.etaSeconds ? ` · ${t('ui.overview.eta', { time: formatDuration(d.etaSeconds) })}` : ''}
+        </span>
+      </span>
+    </>
   );
 }
 
@@ -504,14 +557,14 @@ function StreamsCard({ streams }: { streams: Data['streams'] }) {
           .filter(Boolean)
           .join(' · ');
   return (
-    <Card className="flex flex-col gap-3">
+    <Card className="flex h-full flex-col gap-3">
       <CardHead
         title={t('ui.overview.nowPlaying')}
         facts={
           facts ? (
             <span className="inline-flex items-center gap-2">
               {/* One live mark for the card: something plays right now. */}
-              {playing ? <LiveDot label={t('ui.overview.playing')} /> : null}
+              {playing ? <LiveDot tone="accent" label={t('ui.overview.playing')} /> : null}
               {facts}
             </span>
           ) : null
@@ -539,9 +592,13 @@ function StreamsCard({ streams }: { streams: Data['streams'] }) {
                 transition={{ ...spring, delay: i * 0.05 }}
               >
                 <div className="flex items-baseline gap-2">
-                  <span className="min-w-0 truncate font-medium">
+                  {/* Two lines on a phone before anything is cut. */}
+                  <span className="line-clamp-2 min-w-0 font-medium [overflow-wrap:anywhere] sm:truncate">
                     {s.title}
-                    {s.subtitle ? <span className="font-normal text-muted"> · {s.subtitle}</span> : null}
+                    {/* A phone keeps the title and who watches; the episode is the first to go. */}
+                    {s.subtitle ? (
+                      <span className="font-normal text-muted max-sm:hidden"> · {s.subtitle}</span>
+                    ) : null}
                   </span>
                   <span className="ml-auto shrink-0 text-xs text-muted tabular-nums">
                     {pctText(pct, i18n.language)}

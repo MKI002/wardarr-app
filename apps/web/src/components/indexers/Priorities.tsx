@@ -37,6 +37,7 @@ import {
   Tabs,
   Toggle,
   tabId,
+  useLoadError,
 } from '../ui';
 import { findingsByIndexer, isFew, isOff, scoreClass } from './data';
 
@@ -44,7 +45,7 @@ const KEY = ['indexerInsights', 'priorities'] as const;
 const URL = '/api/indexer-insights/priorities';
 
 /** Entries the watchdog writes itself, as opposed to ones it only explains. */
-const WRITTEN = new Set(['change', 'same', 'close']);
+const WRITTEN = new Set(['change', 'same', 'close', 'down']);
 
 /** The rows a run writes: Prowlarr, and the apps only while "Also set them in apps" is on. */
 export const planItems = (v: WatchdogView) =>
@@ -103,7 +104,8 @@ export function usePriorities() {
     onError: () => setReverts((n) => n + 1),
   });
   const run = useMutation({
-    mutationFn: () => api<{ view: WatchdogView }>(`${URL}/run`, { method: 'POST' }),
+    // The variable only says whether the run was a preview, for the words of a failure.
+    mutationFn: (_preview: boolean) => api<{ view: WatchdogView }>(`${URL}/run`, { method: 'POST' }),
     onMutate: () => toast(null),
     onSuccess: (res) => {
       client.setQueryData(KEY, res.view);
@@ -137,14 +139,16 @@ export function Priorities({
 }) {
   const { t } = useTranslation();
   const { view, save } = state;
-  if (view.isPending) return <PrioritiesSkeleton />;
-  if (view.isError)
+  const failed = useLoadError(view);
+  if (failed.error)
     return (
       <InlineError
-        {...loadError(t, 'insights.errors.priorities', view.error)}
+        {...loadError(t, 'insights.errors.priorities', failed.error)}
         onRetry={() => void view.refetch()}
+        busy={failed.retrying}
       />
     );
+  if (!view.data) return <PrioritiesSkeleton />;
   const v = view.data;
   if (!v.available)
     return (
@@ -287,6 +291,25 @@ function ModeCard({
     return () => cancelAnimationFrame(id);
   }, [runs, run.status]);
   const applies = mode === 'apply';
+  const toast = useToast();
+  const patchOf = (m: Mode): Partial<WatchdogConfig> =>
+    m === 'off' ? { enabled: false } : { enabled: true, mode: m };
+  // Every mode answers in a toast with Undo, like the other one-click settings.
+  const setModeTo = (next: Mode, done?: () => void, undo = false) => {
+    const before = mode;
+    state.save.mutate(patchOf(next), {
+      onSettled: () => done?.(),
+      onSuccess: () =>
+        toast({
+          text: t('insights.priorities.modeToast', { mode: t(`insights.priorities.mode.${next}`) }),
+          undo: undo ? undefined : () => setModeTo(before, undefined, true),
+          focusAfter: () => box.current?.querySelector<HTMLInputElement>('input:checked'),
+        }),
+    });
+  };
+  // One failure box for the card: the action tried last, until it works.
+  const lastTried =
+    (run.submittedAt ?? 0) > (state.save.submittedAt ?? 0) ? ('run' as const) : ('save' as const);
   // The last run of the mode that holds now; a preview says nothing in "Set priorities".
   const last = v.lastRun && (mode === 'off' || v.lastRun.mode === mode) ? v.lastRun : null;
   return (
@@ -301,8 +324,10 @@ function ModeCard({
         })}
         confirmLabel={t('insights.priorities.armConfirm')}
         busy={saving}
+        // It writes to Prowlarr and the apps from now on: Enter alone never starts it.
+        startOnCancel
         // The question stays open while it saves, so the wait shows.
-        onConfirm={() => onSave({ enabled: true, mode: 'apply' }, () => setArming(false))}
+        onConfirm={() => setModeTo('apply', () => setArming(false))}
       />
       <ConfirmDialog
         open={confirmRun}
@@ -314,7 +339,8 @@ function ModeCard({
         })}
         confirmLabel={t('insights.priorities.runApply')}
         busy={run.isPending}
-        onConfirm={() => run.mutate(undefined, { onSettled: () => setConfirmRun(false) })}
+        startOnCancel
+        onConfirm={() => run.mutate(false, { onSettled: () => setConfirmRun(false) })}
       />
       {/* The same control as Stuck downloads: one card per mode, with what it does. */}
       <div ref={box} className="contents">
@@ -335,7 +361,7 @@ function ModeCard({
               return false;
             }
             setPick({ mode: next, stamp });
-            onSave(next === 'off' ? { enabled: false } : { enabled: true, mode: next });
+            setModeTo(next);
           }}
         />
       </div>
@@ -371,7 +397,7 @@ function ModeCard({
           onClick={() => {
             if (applies && changes === 0) return;
             if (applies) setConfirmRun(true);
-            else run.mutate();
+            else run.mutate(true);
           }}
         >
           <StableLabel
@@ -388,7 +414,11 @@ function ModeCard({
           />
         </Button>
       </div>
-      {failed ? (
+      {/* Nothing left to write: the button stays (it keeps the focus), and says why it does nothing. */}
+      {applies && changes === 0 ? (
+        <p className="-mt-2 text-xs text-muted sm:text-right">{t('insights.priorities.nothingToSet')}</p>
+      ) : null}
+      {failed && lastTried === 'save' ? (
         <InlineError
           {...loadError(t, 'insights.priorities.saveFailed', state.save.error)}
           // Trying "Set priorities" again asks the same question first.
@@ -396,16 +426,22 @@ function ModeCard({
             const patch = state.save.variables;
             if (!patch) return;
             if (patch.mode === 'apply') setArming(true);
+            else if ('enabled' in patch)
+              setModeTo(patch.enabled === false ? 'off' : (patch.mode ?? 'preview'));
             else onSave(patch);
           }}
         />
       ) : null}
       {/* A failed run stays on screen until the next one works. */}
-      {run.isError ? (
+      {run.isError && lastTried === 'run' ? (
         <InlineError
-          {...loadError(t, 'insights.priorities.runFailed', run.error)}
+          {...loadError(
+            t,
+            run.variables ? 'insights.priorities.previewFailed' : 'insights.priorities.runFailed',
+            run.error,
+          )}
           // Trying again writes priorities as well, so it asks the same question first.
-          onRetry={() => (applies ? setConfirmRun(true) : run.mutate())}
+          onRetry={() => (applies ? setConfirmRun(true) : run.mutate(true))}
         />
       ) : null}
     </Card>
@@ -434,7 +470,8 @@ function Plan({
   // Scores built on few parts are marked, as on Status and Compare.
   const few = new Set((report?.trackers ?? []).filter(isFew).map((r) => r.key));
   const shown = planItems(v);
-  const changing = shown.filter(moves);
+  // What moves, and an unreachable indexer that is held back: never folded away with the ones that stay.
+  const changing = shown.filter((i) => moves(i) || i.reason === 'down');
   const staying = shown.length - changing.length;
   // Prowlarr first, then each app; inside each, in the order they are searched.
   const items = [...(all || changing.length === 0 ? shown : changing)].sort(
@@ -486,7 +523,8 @@ function Plan({
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted">{t('insights.priorities.planIntro')}</p>
-      <Card className="!p-0">
+      {/* Three short columns: the table keeps them close, instead of a score far from its name. */}
+      <Card className="w-full max-w-3xl !p-0">
         <div className="overflow-x-auto">
           <table className="w-full text-sm" aria-label={t('insights.priorities.plan')}>
             <thead className="text-xs text-muted">
@@ -507,10 +545,10 @@ function Plan({
             {groups.map((g) => (
               <tbody key={g.id} className="divide-y divide-border border-b border-border last:border-b-0">
                 {several ? (
-                  <tr className="bg-surface-2/40">
-                    <th scope="colgroup" colSpan={3} className="py-2 pr-5 pl-5 text-left font-normal">
+                  <tr className="bg-surface-2">
+                    <th scope="colgroup" colSpan={3} className="pt-3 pr-5 pb-1.5 pl-5 text-left font-normal">
                       {/* Why a priority is set here is said once, under "Where priorities are set". */}
-                      <span className="text-sm font-semibold">{g.name}</span>
+                      <span className="text-xs font-semibold text-muted">{g.name}</span>
                     </th>
                   </tr>
                 ) : null}
@@ -582,7 +620,9 @@ function PlanRow({
   const score = fmt(item.score);
   const label = moving
     ? t('insights.priorities.rowChange', { name: item.indexerName, from, to, score })
-    : t('insights.priorities.rowKeep', { name: item.indexerName, value: to, score });
+    : item.reason === 'down'
+      ? `${t('insights.priorities.rowKeep', { name: item.indexerName, value: to, score })} (${t('insights.priorities.reason.downShort')})`
+      : t('insights.priorities.rowKeep', { name: item.indexerName, value: to, score });
   return (
     <tr aria-label={where ? `${label} (${where})` : label}>
       <th scope="row" className={`py-2.5 pr-2 text-left font-normal ${where ? 'pl-9' : 'pl-5'}`}>
@@ -620,7 +660,9 @@ function PlanRow({
             <span className="mr-1.5 text-xs text-muted">
               {item.reason === 'close'
                 ? t('insights.priorities.reason.closeShort')
-                : t('insights.priorities.stays')}
+                : item.reason === 'down'
+                  ? t('insights.priorities.reason.downShort')
+                  : t('insights.priorities.stays')}
             </span>
             <span>{to}</span>
           </>
@@ -710,7 +752,13 @@ function InApps({ view: v, report }: { view: WatchdogView; report: InsightsRepor
             key={`${i.kind}:${String(i.params.name)}`}
             className="grid grid-cols-[1.75rem_minmax(0,1fr)] items-center gap-x-3 py-2.5 text-sm"
           >
-            <IssueIcon fingerprint="info:x" tone="info" label={t('ui.issues.severity.info')} size="sm" />
+            <IssueIcon
+              quiet
+              fingerprint="info:x"
+              tone="info"
+              label={t('ui.issues.severity.info')}
+              size="sm"
+            />
             <span className="text-muted">
               {t(`insights.priorities.apps.${i.kind}`, { name: i.params.name, app: i.params.app })}
             </span>
@@ -726,18 +774,37 @@ function InApps({ view: v, report }: { view: WatchdogView; report: InsightsRepor
 function ChangeLog({ log }: { log: WatchdogLogEntry[] }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const runs = [...new Set(log.map((l) => l.at))].slice(0, 8).map((at) => ({
-    at,
-    entries: log.filter((l) => l.at === at),
-  }));
+  // Previews in a row that found the very same changes are one line with a count.
+  const sameAs = (a: WatchdogLogEntry[], b: WatchdogLogEntry[]) => {
+    const sig = (list: WatchdogLogEntry[]) =>
+      list
+        .map((e) => `${e.target}:${e.instanceId}:${e.indexerId}:${e.from}:${e.to}`)
+        .sort()
+        .join('|');
+    return sig(a) === sig(b);
+  };
+  const runs: Array<{ at: string; entries: WatchdogLogEntry[]; times: number }> = [];
+  for (const at of new Set(log.map((l) => l.at))) {
+    const entries = log.filter((l) => l.at === at);
+    const prev = runs[runs.length - 1];
+    if (prev && prev.entries[0]!.preview && entries[0]!.preview && sameAs(prev.entries, entries))
+      prev.times++;
+    else runs.push({ at, entries, times: 1 });
+    if (runs.length > 8) {
+      runs.pop();
+      break;
+    }
+  }
   if (runs.length === 0) return <p className="text-sm text-muted">{t('insights.priorities.log.empty')}</p>;
+  // One time per run, relative; the exact time on hover.
   const when = (at: string) => (
-    <span className="text-xs text-muted">
-      <time dateTime={at}>
-        {new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(at))}
-      </time>{' '}
-      · {formatRelative(at, lang)}
-    </span>
+    <time
+      dateTime={at}
+      className="text-xs text-muted"
+      title={new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(at))}
+    >
+      {formatRelative(at, lang)}
+    </time>
   );
   return (
     <ul className="flex flex-col divide-y divide-border">
@@ -747,6 +814,12 @@ function ChangeLog({ log }: { log: WatchdogLogEntry[] }) {
           <li key={run.at} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2.5 first:pt-0">
             <span className="text-sm">
               {t('insights.priorities.log.previewLine', { count: run.entries.length })}
+              {run.times > 1 ? (
+                <span className="text-muted">
+                  {' '}
+                  · {t('insights.priorities.log.times', { count: run.times })}
+                </span>
+              ) : null}
             </span>
             {when(run.at)}
           </li>
@@ -891,6 +964,7 @@ function Settings({
         >
           {inApps.length ? (
             <Toggle
+              wide
               label={t('insights.priorities.includeApps')}
               help={t(
                 form.includeApps ? 'insights.priorities.includeAppsOn' : 'insights.priorities.includeAppsOff',
@@ -901,11 +975,8 @@ function Settings({
             />
           ) : null}
           <fieldset className={`flex flex-col gap-3 ${inApps.length ? 'border-t border-border pt-5' : ''}`}>
-            <legend className="sr-only">{t('insights.priorities.tuning.title')}</legend>
-            <h2 aria-hidden className="text-sm font-semibold">
-              {t('insights.priorities.tuning.title')}
-            </h2>
-            <p className="max-w-prose text-sm text-muted">
+            <legend className="mb-3 text-sm font-semibold">{t('insights.priorities.tuning.title')}</legend>
+            <p className="max-w-md text-sm text-muted">
               {t('insights.priorities.tuning.body', { best: form.best, worst: form.worst, step: form.step })}
             </p>
             <div className="flex flex-wrap items-start gap-4">

@@ -19,7 +19,7 @@
     "skipped_one": "{{count}} guide file could not be read; Wardarr uses the rest. A template that needs it shows a warning.",
     "skipped_other": "{{count}} guide files could not be read; Wardarr uses the rest. A template that needs one shows a warning.",
     "refresh": "Check for updates",
-    "updated": "New guide version loaded. Instances with a template are checked now.",
+    "updated": "New guide version loaded. Connections with a template are checked now.",
     "upToDate": "The guide is up to date.",
     "refreshing": "Checking…",
     "upToDateSkipped_one": "The guide is up to date, but {{count}} of its files could not be read.",
@@ -38,8 +38,8 @@
     "failed": "Last sync failed",
     "neverSynced": "Not synced yet",
     "guardOff": "not compared",
-    "drift_one": "{{count}} difference",
-    "drift_other": "{{count}} differences",
+    "drift_one": "1 difference from its template",
+    "drift_other": "{{count}} differences from its template",
     "unchecked": "not compared yet",
     "inSync": "matches its template",
     "driftLocal_one": "1 change made in {{instance}}",
@@ -51,7 +51,7 @@
   "instances": {
     "none": "No Sonarr or Radarr connected",
     "noneBody": "Connect Sonarr v4 or Radarr in the settings. Other apps have no TRaSH Guides data.",
-    "firstTemplate": "Start with a template: pick TRaSH profiles once and use them for as many instances as you like.",
+    "firstTemplate": "Start with a template: pick TRaSH profiles once and use them for as many connections as you like.",
     "template": "Template",
     "noTemplate": "No template",
     "guard": "When something changes",
@@ -77,18 +77,17 @@
     "auto": "Apply",
     "strict": "Enforce"
   },
-  "guardHelp": {
-    "off": "Wardarr does not compare the connection with its template.",
-    "notify": "Wardarr compares regularly and reports differences; nothing changes without you.",
-    "auto": "Changes from the guide and the template are applied with a backup; changes made in the app are only reported.",
-    "strict": "Like Apply, and changes made in the app are set back to the template, with a backup.",
-    "notifyLink": "See Issues"
+  "guardShort": {
+    "off": "Wardarr does not compare.",
+    "notify": "Compares and reports differences; changes nothing.",
+    "auto": "Applies guide and template changes, with a backup.",
+    "strict": "Like Apply, and sets back changes made in Sonarr or Radarr."
   },
   "arm": {
     "title": "Turn on “{{mode}}” for {{instance}}?",
     "body": {
-      "auto": "Wardarr will change custom formats, quality profiles, sizes and naming of this instance on its own whenever the TRaSH Guides or the template change. Every change is backed up and can be undone in the history. Large changes still wait for you.",
-      "strict": "Wardarr will also set back every change made in the instance to what the template says. Use this only if no other tool such as Recyclarr manages these settings. Every change is backed up and can be undone in the history."
+      "auto": "Wardarr will change custom formats, quality profiles, sizes and naming in this app on its own whenever the TRaSH Guides or the template change. Every change is backed up and can be undone in the history. Large changes still wait for you.",
+      "strict": "Wardarr will also set back every change made in the app to what the template says. Use this only if no other tool such as Recyclarr manages these settings. Every change is backed up and can be undone in the history."
     },
     "confirm": "Turn on"
   },
@@ -101,7 +100,7 @@
     "countUnchanged": "{{count}} unchanged",
     "firstSync": "First sync: existing custom formats and profiles with the same name are taken over instead of being created twice.",
     "brakes": "\"Apply\" would not make this change on its own: {{reasons}}.",
-    "inSync": "The instance matches the template. Nothing to do.",
+    "inSync": "{{instance}} matches the template. Nothing to sync.",
     "adopted": "taken over",
     "field": "Setting",
     "before": "Now",
@@ -130,7 +129,7 @@
   },
   "origin": {
     "guide": "Guide or template",
-    "local": "Changed in the instance",
+    "local": "Changed in the app",
     "initial": "First sync"
   },
   "kind": {
@@ -200,7 +199,7 @@
   "templates": {
     "new": "New template",
     "none": "No templates yet",
-    "noneBody": "A template names the TRaSH profiles, format groups, own scores, sizes and naming an instance gets.",
+    "noneBody": "A template names the TRaSH profiles, format groups, own scores, sizes and naming a connection gets.",
     "updated": "changed {{when}}",
     "summary_one": "1 quality profile",
     "summary_other": "{{count}} quality profiles",
@@ -220,7 +219,7 @@
     "profileGone": "The guide no longer has this profile.",
     "removeProfile": "Remove",
     "readGuide": "Read in the guide",
-    "profileName": "Name in the instance",
+    "profileName": "Name in the app",
     "profileNameHelp": "Leave empty to use the guide name. An existing profile with this name is taken over.",
     "groups": "Custom format groups",
     "noGroups": "The guide has no format groups for this profile.",
@@ -246,17 +245,15 @@
     "rename": "Turn on renaming",
     "renameHelp": "Sonarr or Radarr renames files to the chosen scheme on import.",
     "summary": "What a sync sets",
-    "saveNote": "Saving changes nothing in your instances. Instances with this template are checked and show the differences.",
+    "saveNote": "Saving changes nothing in your apps. Connections with this template are checked and show the differences.",
     "deleteTitle": "Delete {{name}}?",
-    "deleteBody": "The template is removed. Settings already synced to instances stay as they are.",
+    "deleteBody": "The template is removed. Settings already synced to your apps stay as they are.",
     "summaryCounts_one": "{{profiles}} quality profile with {{formats}} custom formats",
     "summaryCounts_other": "{{profiles}} quality profiles with {{formats}} custom formats",
     "savedToast": "Template {{name}} saved.",
     "deletedToast": "Template {{name}} deleted.",
     "delete": "Delete template",
-    "leaveTitle": "Leave without saving?",
     "leaveBody": "Your changes to this template are lost.",
-    "leaveConfirm": "Leave without saving",
     "switchTitle": "Switch to {{product}}?",
     "switchBody_one": "The profile you added is for the other app and is removed.",
     "switchBody_other": "The {{count}} profiles you added are for the other app and are removed.",
@@ -265,13 +262,14 @@
     "noProfiles": "Add a TRaSH profile to see what a sync sets.",
     "saveNeeds": "Give the template a name and add a profile to save it.",
     "formats": "Formats of {{group}}",
-    "back": "Back to templates"
+    "back": "Back to templates",
+    "lost": "The template in the address could not be opened again, so the list is shown."
   },
   "history": {
     "none": "No syncs yet",
     "noneBody": "Every sync and every rollback appears here, with its backup.",
     "when": "When",
-    "instance": "Instance",
+    "instance": "Connection",
     "what": "What",
     "by": "By",
     "result": "Result",
@@ -283,11 +281,11 @@
     "admin": "Admin",
     "undo": "Roll back",
     "undoTitle": "Roll back the sync of {{instance}}?",
-    "undoBody": "Wardarr restores every custom format, profile, size and naming setting as it was before this sync and removes what the sync created. \"When something changes\" for this instance switches to \"Tell me\", so the change is not applied again.",
+    "undoBody": "Wardarr restores every custom format, profile, size and naming setting as it was before this sync and removes what the sync created. \"When something changes\" for this connection switches to \"Tell me\", so the change is not applied again.",
     "rolledBackToast": "{{instance}} is back to how it was before that sync."
   },
   "test": {
-    "intro": "Enter a release name. The instance itself parses it, so you see exactly which custom formats match and which score it gets in each profile.",
+    "intro": "Enter a release name to see how the app would rate it: which custom formats match and which score it gets in each profile. Nothing is downloaded.",
     "instance": "Connection",
     "release": "Release name",
     "run": "Test",
@@ -310,8 +308,8 @@
     "refreshHours": "Check for guide updates every",
     "guardHours": "Compare connections every",
     "hours": "hours",
-    "maxAutoChanges": "Ask me before more changes than",
-    "maxAutoChangesHelp": "Larger changes wait for you.",
+    "maxAutoChanges": "Ask before applying more than",
+    "maxAutoChangesHelp": "Apply and Enforce write up to this many changes at once on their own; a larger sync waits for you.",
     "backups": "Keep per connection",
     "backupsHelp": "Older syncs stay in the history without a backup.",
     "license": "The TRaSH Guides are published by the TRaSH Guides team under the MIT license. Wardarr downloads them at run time and does not ship them.",
@@ -325,8 +323,8 @@
   "errors": {
     "guideMissing": "The TRaSH Guides have not been downloaded yet.",
     "guideFetchFailed": "The TRaSH Guides could not be downloaded. Wardarr keeps the last version.",
-    "templateInUse": "Instances still use this template. Give them another template first.",
-    "noTemplate": "Choose a template for this instance first.",
+    "templateInUse": "Connections still use this template. Give them another template first.",
+    "noTemplate": "Choose a template for this connection first.",
     "syncFirst": "Sync once by hand before Wardarr may apply changes on its own.",
     "wrongProduct": "The template is for another app.",
     "noBackup": "There is no backup for this sync any more.",
@@ -341,8 +339,8 @@
     "attentionNames_other": "{{names}} need a look.",
     "why": {
       "neverSynced": "{{name}} is not synced yet.",
-      "drift_one": "{{name}} differs from its template in 1 place.",
-      "drift_other": "{{name}} differs from its template in {{count}} places.",
+      "drift_one": "{{name}} has 1 difference from its template.",
+      "drift_other": "{{name}} has {{count}} differences from its template.",
       "paused": "{{name}} waits for you.",
       "failed": "The last sync of {{name}} failed.",
       "unreachable": "{{name}} is not reachable."
@@ -355,8 +353,10 @@
     "refresh": "Could not check for a new guide.",
     "assign": "Could not change the template.",
     "guard": "Could not change what happens on changes.",
-    "check": "Could not compare this instance.",
-    "suggest": "Could not read the setup of this instance.",
+    "check": "Could not compare this connection with its template.",
+    "preview": "Could not compare {{instance}} with its template.",
+    "sync": "Could not write to {{instance}}.",
+    "suggest": "Could not read the setup of this connection.",
     "resume": "Could not continue.",
     "save": "Could not save the settings.",
     "history": "Could not load the sync history.",

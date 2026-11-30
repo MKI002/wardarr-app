@@ -268,7 +268,8 @@ export function CompareTable({
           <span aria-hidden className={`w-2 text-[10px] ${active ? '' : 'opacity-0'}`}>
             {active && !sort.best ? '▲' : '▼'}
           </span>
-          {label(c)}
+          {/* A long name gets a short header; the notes below spell it out. */}
+          {t(`insights.columnShort.${c}`, { defaultValue: label(c) })}
           {/* The score cells keep a slot for the little-data mark; so does its header. */}
           {c === 'score' ? <span aria-hidden className="w-2 shrink-0" /> : null}
           <span className="sr-only">
@@ -414,7 +415,9 @@ export function CompareTable({
                         {/* Every name keeps the dot's slot, so names line up; the
                           dot marks the same states as the Status list. */}
                         <RowDot state={stateOf(r, findings.get(r.key))} />
-                        <span className={`truncate font-medium ${isOff(r) ? 'text-muted' : ''}`}>
+                        <span
+                          className={`line-clamp-2 font-medium break-words sm:line-clamp-none sm:truncate ${isOff(r) ? 'text-muted' : ''}`}
+                        >
                           {r.name}
                         </span>
                       </button>
@@ -485,12 +488,14 @@ function RowDot({ state }: { state: ReturnType<typeof stateOf> }) {
   );
 }
 
+/** The dot's word under the name, so the state reads without remembering the Status page. */
 function RowState({ state }: { state: ReturnType<typeof stateOf> }) {
   const { t } = useTranslation();
   if (state === 'ok' || state === 'off') return null;
   return (
-    <span className="sr-only">
-      , {state === 'down' ? t('insights.table.failing') : t('insights.overview.needsALook')}
+    <span className="block pl-[1.125rem] text-xs font-normal text-muted">
+      <span className="sr-only">, </span>
+      {state === 'down' ? t('insights.table.failing') : t('insights.overview.needsALook')}
     </span>
   );
 }

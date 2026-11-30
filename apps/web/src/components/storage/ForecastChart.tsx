@@ -6,6 +6,8 @@ import { useState } from 'react';
 import { tint, toneColor, useCalm, useWidth, type ChartTone } from '../charts';
 
 const DAY = 86_400_000;
+/** The likely range: strong enough to see on both themes, the legend uses the same. */
+export const RANGE_FILL = tint('accent', 30);
 
 export interface ForecastInput {
   /** Daily used space, oldest first. */
@@ -26,8 +28,8 @@ interface Labels {
   chart: string;
   today: string;
   capacity: string;
-  fullOn: (date: string) => string;
-  fullLater: (days: number) => string;
+  /** The one phrasing of the forecast, "Full in about 25 days (around Dec 25)". */
+  full: string;
   used: string;
   free: string;
   projected: string;
@@ -187,15 +189,8 @@ export function ForecastChart({
     >
       {width > 0 ? (
         <svg width={width} height={height} aria-hidden className="overflow-visible">
-          {/* Baseline, half and capacity: hairlines one step off the surface. */}
+          {/* Baseline and capacity: the two lines the space lives between. */}
           <line x1={padL} x2={padL + plotW} y1={y(0)} y2={y(0)} stroke="var(--border)" />
-          <line
-            x1={padL}
-            x2={padL + plotW}
-            y1={y(totalBytes / 2)}
-            y2={y(totalBytes / 2)}
-            stroke="var(--border)"
-          />
           <rect x={padL} y={padT - 1} width={plotW} height={2} rx={1} fill={tint('neutral', 55)} />
           <text x={padL} y={padT - 8} className="fill-muted text-[11px]">
             {labels.capacity} · {bytes(totalBytes)}
@@ -215,27 +210,32 @@ export function ForecastChart({
             transition={{ duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }}
           />
 
-          {/* Forecast: range as a cone, median as a dashed line. */}
+          {/* Forecast: the likely range as a tinted band with soft edges, the
+              median as a dashed line. Both fade in: drawing the line by its
+              length would replace its dashes with one solid stroke. */}
           {cone ? (
             <motion.path
               d={cone}
-              fill={tint('accent', 24)}
+              fill={RANGE_FILL}
+              stroke={tint('accent', 40)}
+              strokeWidth={1}
+              strokeLinejoin="round"
               initial={calm ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ duration: 0.5, delay: 0.55, ease: 'easeOut' }}
+              transition={{ duration: 0.4, delay: 0.5, ease: 'easeOut' }}
             />
           ) : null}
           {showForecast ? (
             <motion.path
               d={projection}
               fill="none"
-              stroke={tint('accent', 70)}
+              stroke={tint('accent', 80)}
               strokeWidth={2}
-              strokeDasharray="5 5"
+              strokeDasharray="5 4"
               strokeLinecap="round"
-              initial={calm ? false : { pathLength: 0 }}
-              animate={{ pathLength: 1 }}
-              transition={{ duration: 0.5, delay: 0.6, ease: 'easeOut' }}
+              initial={calm ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.4, delay: 0.6, ease: 'easeOut' }}
             />
           ) : null}
 
@@ -314,14 +314,14 @@ export function ForecastChart({
             transform: fullX > width * 0.75 ? 'translateX(-100%)' : 'translateX(-50%)',
           }}
         >
-          {labels.fullOn(date(median.at))}
+          {labels.full}
         </span>
       ) : filling && width > 0 ? (
         <span
           className="pointer-events-none absolute right-1 rounded-full border border-border bg-surface px-2 py-0.5 text-xs font-medium whitespace-nowrap"
           style={{ top: padT + 8 }}
         >
-          {labels.fullLater(Math.round(forecast.daysLeft!))} →
+          {labels.full} →
         </span>
       ) : null}
 
@@ -333,8 +333,12 @@ export function ForecastChart({
       {hover !== null && readout ? (
         <div
           aria-hidden
-          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs whitespace-nowrap shadow-lg"
-          style={{ left: Math.max(70, Math.min(width - 70, x(readout.at))), top: y(readout.used) - 10 }}
+          // Above the point, or under it where it would cover the capacity line and its label.
+          className={`pointer-events-none absolute z-10 -translate-x-1/2 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs whitespace-nowrap shadow-lg ${y(readout.used) - 58 < padT ? '' : '-translate-y-full'}`}
+          style={{
+            left: Math.max(70, Math.min(width - 70, x(readout.at))),
+            top: y(readout.used) - 58 < padT ? y(readout.used) + 12 : y(readout.used) - 10,
+          }}
         >
           <div className="font-semibold tabular-nums">
             {bytes(totalBytes - readout.used)} <span className="font-normal text-muted">{labels.free}</span>

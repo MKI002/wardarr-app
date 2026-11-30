@@ -15,7 +15,6 @@ import { SaveBar, showInvalid, useSettle } from '../components/SaveBar';
 import { LeaveGuard } from '../components/settings/LeaveGuard';
 import { inAppOrder } from '../components/appOrder';
 import {
-  Badge,
   Button,
   Card,
   Disclosure,
@@ -25,6 +24,7 @@ import {
   RadioCards,
   Skeleton,
   StableLabel,
+  StateLabel,
   Tabs,
   TextField,
   tabId,
@@ -32,6 +32,7 @@ import {
   ViewTransition,
   spring,
   type Tone,
+  useLoadError,
 } from '../components/ui';
 import { api } from '../lib/api';
 import { loadError } from '../lib/errors';
@@ -150,17 +151,6 @@ const RULE_TONE: Record<string, Tone> = {
   healthy: 'ok',
 };
 
-const KIND_TONE: Record<string, Tone> = {
-  strike: 'warning',
-  remove: 'info',
-  removeBlocklist: 'critical',
-  search: 'info',
-  deferred: 'neutral',
-  import: 'ok',
-  armed: 'critical',
-  disarmed: 'ok',
-};
-
 function useCleaner() {
   return useQuery({
     queryKey: ['cleaner'],
@@ -213,12 +203,9 @@ export function CleanerPage() {
     } else setSearch({ review: undefined }, true);
   };
   const data = useCleaner();
+  const failed = useLoadError(data);
   const instances = inAppOrder(data.data?.instances ?? [], (i) => i.adapter);
   const current = instances.find((i) => i.instanceId === search.instance) ?? instances[0];
-  const counted = instances.some((i) => {
-    const n = needsYou(i);
-    return n.stuck + n.review > 0;
-  });
   const tab: Tab = VIEW_OF[search.tab ?? 'downloads'] ?? 'downloads';
   const setSearch = (s: Partial<typeof search>, replace = false) =>
     void navigate({ search: { ...search, ...s }, replace });
@@ -245,26 +232,28 @@ export function CleanerPage() {
                 id: i.instanceId,
                 name: i.instanceName,
                 adapter: i.adapter,
-                count: n.stuck + n.review,
-                countLabel: t('ui.cleaner.needsYou', { count: n.stuck + n.review }),
+                // The same word as the page: the count is of stuck downloads; imports to review are in its card.
+                count: n.stuck,
+                countLabel: t('ui.cleaner.stuckCount', { count: n.stuck }),
+                // Work waiting, not an alarm: a grey count; the picked connection's card says what it is.
+                countTone: 'neutral' as const,
                 tone: instanceTone(i),
               };
             })}
             current={current?.instanceId}
             onPick={(id) => setSearch({ instance: id, review: undefined }, true)}
           />
-          {/* What the numbers on the chips count, said once in words. */}
-          {counted ? <p className="text-xs text-muted">{t('ui.cleaner.chipLegend')}</p> : null}
         </div>
       ) : null}
 
-      {data.isError ? (
+      {failed.error ? (
         <InlineError
-          {...loadError(t, 'ui.cleaner.err.load', data.error)}
+          {...loadError(t, 'ui.cleaner.err.load', failed.error)}
           onRetry={() => void data.refetch()}
+          busy={failed.retrying}
         />
       ) : null}
-      {data.isPending ? (
+      {data.isPending && !failed.error ? (
         // The shape of the page: the mode card, the views and the queue.
         <div className="flex flex-col gap-6" aria-busy>
           <Skeleton className="h-56 rounded-[var(--radius-card)]" />
@@ -359,6 +348,9 @@ function ModeCard({ inst }: { inst: CleanerInstance }) {
   const now = useNow(30_000);
   const mode: Mode = !inst.config.enabled ? 'off' : inst.config.dryRun ? 'dryRun' : 'armed';
   const [arming, setArming] = useState(false);
+  // An Undo is not offered again for the step it took back.
+  const undoing = useRef(false);
+  const modeBox = useRef<HTMLDivElement>(null);
   const base = `/api/cleaner/${enc(inst.instanceId)}`;
   const setMode = useMutation({
     mutationFn: async (next: Mode) => {
@@ -371,11 +363,22 @@ function ModeCard({ inst }: { inst: CleanerInstance }) {
         await api(`${base}/arm`, { method: 'POST', body: { confirm: true } });
       if (next === 'dryRun' && !inst.config.dryRun) await api(`${base}/disarm`, { method: 'POST', body: {} });
     },
-    onMutate: () => toast(null),
-    // Every mode answers the same way, Off too.
-    onSuccess: (_r, next) =>
+    // The mode before the change, for Undo.
+    onMutate: () => {
+      toast(null);
+      return { before: mode };
+    },
+    // Every mode answers the same way, Off too, with Undo like the other one-click settings.
+    onSuccess: (_r, next, ctx) =>
       toast({
         text: t('ui.cleaner.modeToast', { name: inst.instanceName, mode: t(`ui.cleaner.mode.${next}`) }),
+        undo: undoing.current
+          ? undefined
+          : () => {
+              undoing.current = true;
+              setMode.mutate(ctx.before, { onSettled: () => (undoing.current = false) });
+            },
+        focusAfter: () => modeBox.current?.querySelector<HTMLInputElement>('input:checked'),
       }),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ['cleaner'] });
@@ -393,11 +396,16 @@ function ModeCard({ inst }: { inst: CleanerInstance }) {
         .getQueryData<{ instances: CleanerInstance[] }>(['cleaner'])
         ?.instances.find((i) => i.instanceId === inst.instanceId);
       const n = now ? needsYou(now) : null;
-      const count = n ? n.stuck + n.review : 0;
+      // Stuck downloads by that name, then the imports that wait for a review, as on the card.
       toast({
-        text: count
-          ? t('ui.cleaner.ranFound', { name: inst.instanceName, count })
-          : t('ui.cleaner.ranClear', { name: inst.instanceName }),
+        text: [
+          n?.stuck
+            ? t('ui.cleaner.ranFound', { name: inst.instanceName, count: n.stuck })
+            : t('ui.cleaner.ranClear', { name: inst.instanceName }),
+          n?.review ? t('ui.cleaner.headline.review', { count: n.review }) : null,
+        ]
+          .filter(Boolean)
+          .join(' '),
       });
     },
   });
@@ -449,26 +457,29 @@ function ModeCard({ inst }: { inst: CleanerInstance }) {
         busy={setMode.isPending}
         onConfirm={() => setMode.mutate('armed', { onSettled: () => setArming(false) })}
       />
-      <RadioCards
-        manual
-        label={t('ui.cleaner.modeLabel')}
-        value={setMode.isPending && setMode.variables !== 'armed' ? setMode.variables : mode}
-        options={(['off', 'dryRun', 'armed'] as const).map((id) => ({
-          id,
-          title: t(`ui.cleaner.mode.${id}`),
-          body: t(`ui.cleaner.modeShort.${id}`),
-          tone: id === 'armed' ? ('critical' as const) : undefined,
-        }))}
-        onChange={(next) => {
-          // Removing asks first; the control moves once confirmed.
-          if (next === 'armed') {
-            setArming(true);
-            return false;
-          }
-          setMode.mutate(next);
-        }}
-      />
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div ref={modeBox} className="contents">
+        <RadioCards
+          manual
+          label={t('ui.cleaner.modeLabel')}
+          value={setMode.isPending && setMode.variables !== 'armed' ? setMode.variables : mode}
+          options={(['off', 'dryRun', 'armed'] as const).map((id) => ({
+            id,
+            title: t(`ui.cleaner.mode.${id}`),
+            body: t(`ui.cleaner.modeShort.${id}`),
+            tone: id === 'armed' ? ('critical' as const) : undefined,
+          }))}
+          onChange={(next) => {
+            // Removing asks first; the control moves once confirmed.
+            if (next === 'armed') {
+              setArming(true);
+              return false;
+            }
+            setMode.mutate(next);
+          }}
+        />
+      </div>
+      {/* What it found, under a line: the setting above, the status below. */}
+      <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
           <p className="text-sm font-medium text-balance">{headline}</p>
           {meta ? <p className="text-xs text-muted">{meta}</p> : null}
@@ -488,21 +499,20 @@ function ModeCard({ inst }: { inst: CleanerInstance }) {
           <span className="text-text">{t(`issues.cleanerPaused.fix.${inst.paused.kind}`)}</span>
         </p>
       ) : null}
-      {inst.error ? (
+      {/* One failure box for the card: the action tried last, else the last check's own error. */}
+      {setMode.isError && (setMode.submittedAt ?? 0) >= (run.submittedAt ?? 0) ? (
+        <InlineError
+          {...loadError(t, 'ui.cleaner.err.mode', setMode.error)}
+          onRetry={() => setMode.variables && setMode.mutate(setMode.variables)}
+        />
+      ) : run.isError && (run.submittedAt ?? 0) > (setMode.submittedAt ?? 0) ? (
+        <InlineError {...loadError(t, 'ui.cleaner.err.run', run.error)} onRetry={() => run.mutate()} />
+      ) : inst.error ? (
         <InlineError
           message={t('ui.cleaner.runFailed', {
             error: t(`ui.instance.testFailed.${inst.error}`, { defaultValue: inst.error }),
           })}
         />
-      ) : null}
-      {setMode.isError ? (
-        <InlineError
-          {...loadError(t, 'ui.cleaner.err.mode', setMode.error)}
-          onRetry={() => setMode.variables && setMode.mutate(setMode.variables)}
-        />
-      ) : null}
-      {run.isError ? (
-        <InlineError {...loadError(t, 'ui.cleaner.err.run', run.error)} onRetry={() => run.mutate()} />
       ) : null}
     </Card>
   );
@@ -597,27 +607,24 @@ function DownloadRow({
       transition={spring}
       data-row={d.key}
       // On a phone a row with a button puts it under the text, so the title keeps its width.
-      className={`flex gap-3 py-3.5 ${reviewable ? 'flex-col sm:flex-row sm:items-start' : 'items-start'}`}
+      className={`flex gap-3 py-3.5 ${reviewable ? 'flex-col sm:flex-row sm:items-center' : 'items-center'}`}
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="sr-only">{d.title}</span>
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" aria-hidden>
+          {/* "Title · Year" or "Title · S01E03", the one title format of the app. */}
           <span className="min-w-0 truncate font-medium" title={d.title}>
-            {release.title}
+            {[release.title, release.episode ?? release.year].filter(Boolean).join(' · ')}
           </span>
-          {(release.episode ?? release.year) ? (
-            <span className="rounded-md bg-surface-2 px-1.5 text-xs font-semibold tabular-nums">
-              {release.episode ?? release.year}
-            </span>
-          ) : null}
           {release.tags.length ? (
             <span className="text-xs whitespace-nowrap text-muted">{release.tags.slice(0, 2).join(' ')}</span>
           ) : null}
         </div>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-          {!healthy ? <Badge tone={tone}>{t(`cleaner.rule.${d.rule}`)}</Badge> : null}
+          {/* The rule as a dot and a word, like every state in a list. */}
+          {!healthy ? <StateLabel tone={tone}>{t(`cleaner.rule.${d.rule}`)}</StateLabel> : null}
           {d.action.type === 'remove' && live ? (
-            <span className="font-medium text-critical">
+            <span className="font-medium text-text">
               {t(inst.config.dryRun ? 'ui.cleaner.wouldRemove' : 'ui.cleaner.nextRemoves')}
             </span>
           ) : null}
@@ -674,17 +681,19 @@ function DownloadRow({
         open={removing}
         onOpenChange={setRemoving}
         title={t('ui.cleaner.removeTitle')}
-        description={[release.title, release.episode ?? release.year].filter(Boolean).join(' ')}
+        description={[release.title, release.episode ?? release.year].filter(Boolean).join(' · ')}
       >
         <div className="flex flex-col gap-4">
           <code className="text-xs break-all text-muted">{d.title}</code>
           <Toggle
+            wide
             label={t('ui.cleaner.blocklist')}
             help={t('ui.cleaner.blocklistHelp')}
             checked={blocklist}
             onChange={setBlocklist}
           />
           <Toggle
+            wide
             label={t('ui.cleaner.searchAgain')}
             help={t('ui.cleaner.searchAgainHelp')}
             checked={searchAgain && d.matched}
@@ -796,6 +805,7 @@ function ReviewImport({
         body: { key: d.key },
       }),
   });
+  const previewFailed = useLoadError(preview);
   const importable = (preview.data?.files ?? []).filter((f) => f.target && f.rejections.length === 0);
   const [chosen, setChosen] = useState<Set<string> | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -842,11 +852,12 @@ function ReviewImport({
             ))}
           </div>
         ) : null}
-        {preview.isPending ? <Skeleton className="h-24 rounded-lg" /> : null}
-        {preview.isError ? (
+        {preview.isPending && !previewFailed.error ? <Skeleton className="h-24 rounded-lg" /> : null}
+        {previewFailed.error ? (
           <InlineError
-            {...loadError(t, 'ui.cleaner.err.preview', preview.error)}
+            {...loadError(t, 'ui.cleaner.err.preview', previewFailed.error)}
             onRetry={() => void preview.refetch()}
+            busy={previewFailed.retrying}
           />
         ) : null}
         {run.isSuccess ? (
@@ -925,21 +936,36 @@ function WarningMark() {
 
 // --------------------------------------------------------------- history
 
-/** A release name as people say it: the title with its episode or year. */
+/** A release name as people say it: "Title · Year" or "Title · S01E03", as on every page. */
 function releaseName(raw: string): string {
   const r = parseRelease(raw);
-  return [r.title, r.episode ?? r.year].filter(Boolean).join(' ');
+  return [r.title, r.episode ?? r.year].filter(Boolean).join(' · ');
+}
+
+/** How many decisions show before "Show all", as in the other lists. */
+const HISTORY_ROWS = 10;
+
+/** A decision's state: a problem or a removal gets a colour, routine steps stay grey. */
+function decisionTone(e: HistoryEntry): Tone {
+  if (!e.ok) return 'critical';
+  if (e.kind === 'remove' || e.kind === 'removeBlocklist') return 'warning';
+  return 'neutral';
 }
 
 function History({ inst }: { inst: CleanerInstance }) {
   const { t, i18n } = useTranslation();
   const instanceId = inst.instanceId;
+  const [all, setAll] = useState(false);
   const history = useQuery({
     queryKey: ['cleaner-history', instanceId],
     queryFn: () =>
       api<{ entries: HistoryEntry[] }>(`/api/cleaner/history?instance=${enc(instanceId)}&limit=100`),
   });
+  const historyFailed = useLoadError(history);
   const entries = history.data?.entries ?? [];
+  const shown = all ? entries : entries.slice(0, HISTORY_ROWS);
+  // Preview only is said once above the list, not on every row.
+  const anyNoted = entries.some((e) => e.dryRun && e.kind !== 'disarmed' && e.kind !== 'armed');
   return (
     // One card for one history: the fortnight at a glance, then each decision.
     <Card className="flex flex-col gap-4">
@@ -948,19 +974,23 @@ function History({ inst }: { inst: CleanerInstance }) {
         <h2 id="cleaner-latest" className="text-base font-semibold">
           {t('ui.cleaner.latest')}
         </h2>
-        <p className="text-xs text-muted">{t('ui.cleaner.latestNote')}</p>
-        {history.isPending ? <Skeleton className="mt-2 h-32 rounded-lg" /> : null}
-        {history.isError ? (
+        <p className="text-xs text-muted">
+          {t('ui.cleaner.latestNote')}
+          {anyNoted ? ` ${t('ui.cleaner.latestPreview')}` : ''}
+        </p>
+        {history.isPending && !historyFailed.error ? <Skeleton className="mt-2 h-32 rounded-lg" /> : null}
+        {historyFailed.error ? (
           <InlineError
-            {...loadError(t, 'ui.cleaner.err.history', history.error)}
+            {...loadError(t, 'ui.cleaner.err.history', historyFailed.error)}
             onRetry={() => void history.refetch()}
+            busy={historyFailed.retrying}
           />
         ) : null}
         {history.isSuccess && entries.length === 0 ? (
           <EmptyState title={t('ui.cleaner.historyEmpty')} body={t('ui.cleaner.historyEmptyBody')} />
         ) : null}
         <ul className="flex flex-col divide-y divide-border">
-          {entries.map((e) => {
+          {shown.map((e) => {
             // With preview only a removal was only noted: it says what it would have done.
             const noted = e.dryRun && e.kind !== 'disarmed' && e.kind !== 'armed';
             const kind =
@@ -969,50 +999,54 @@ function History({ inst }: { inst: CleanerInstance }) {
                 : noted && t(`ui.cleaner.wouldKind.${e.kind}`, { defaultValue: '' })
                   ? t(`ui.cleaner.wouldKind.${e.kind}`)
                   : t(`cleaner.kind.${e.kind}`, { defaultValue: e.kind });
+            const would = e.reason.key.replace('cleaner.reason.', 'cleaner.reasonWould.');
+            const reason = noted && i18n.exists(would) ? tm(t, { ...e.reason, key: would }) : tm(t, e.reason);
             return (
-              <li key={e.id} className="flex flex-col gap-1 py-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  {/* A strike names its rule; the reason says which strike it was. */}
-                  <Badge
-                    tone={
-                      !e.ok
-                        ? 'critical'
-                        : e.kind === 'strike'
-                          ? 'neutral'
-                          : noted
-                            ? 'neutral'
-                            : (KIND_TONE[e.kind] ?? 'neutral')
-                    }
-                  >
+              // The state in a column of its own, so every title starts at one edge.
+              <li
+                key={e.id}
+                className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[12.5rem_minmax(0,1fr)_auto] sm:items-baseline"
+              >
+                <span className="col-span-2 sm:col-span-1">
+                  <StateLabel tone={decisionTone(e)} className="whitespace-normal">
                     {kind}
-                  </Badge>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium" title={e.title}>
+                  </StateLabel>
+                </span>
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="truncate text-sm font-medium" title={e.title}>
                     {e.title === '-' ? '' : releaseName(e.title)}
                   </span>
-                  <time
-                    className="text-xs text-muted"
-                    dateTime={e.at}
-                    title={new Date(e.at).toLocaleString(i18n.language)}
-                  >
-                    {formatRelative(e.at, i18n.language)}
-                  </time>
-                </div>
-                <span className="text-xs text-muted">
-                  {[
-                    e.rule === '-' || e.rule === 'manual' || e.kind === 'strike'
-                      ? null
-                      : t(`cleaner.rule.${e.rule}`, { defaultValue: e.rule }),
-                    tm(t, e.reason),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  {noted ? <span> · {t('ui.cleaner.onlyNoted')}</span> : null}
-                  {!e.ok ? <span className="text-critical"> · {t('ui.cleaner.failed')}</span> : null}
+                  <span className="text-xs text-muted">
+                    {[
+                      e.rule === '-' || e.rule === 'manual' || e.kind === 'strike'
+                        ? null
+                        : t(`cleaner.rule.${e.rule}`, { defaultValue: e.rule }),
+                      reason,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    {!e.ok ? <span className="text-critical"> · {t('ui.cleaner.failed')}</span> : null}
+                  </span>
                 </span>
+                <time
+                  className="text-xs text-muted sm:text-right"
+                  dateTime={e.at}
+                  title={new Date(e.at).toLocaleString(i18n.language)}
+                >
+                  {formatRelative(e.at, i18n.language)}
+                </time>
               </li>
             );
           })}
         </ul>
+        {/* One button that stays: it shows all and then fewer again, so the focus never drops. */}
+        {entries.length > HISTORY_ROWS ? (
+          <div className="border-t border-border pt-2">
+            <Button variant="ghost" className="-ml-3.5" aria-expanded={all} onClick={() => setAll(!all)}>
+              {all ? t('ui.hunting.showFewer') : t('ui.hunting.showAll', { count: entries.length })}
+            </Button>
+          </div>
+        ) : null}
       </section>
     </Card>
   );
@@ -1034,6 +1068,7 @@ function Activity({ inst }: { inst: CleanerInstance }) {
         }>;
       }>(`/api/cleaner/activity?instance=${enc(instanceId)}&days=14&tz=${-new Date().getTimezoneOffset()}`),
   });
+  const activityFailed = useLoadError(activity);
   const dayLabel = (day: string) =>
     new Date(`${day}T12:00:00`).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' });
   const days = activity.data?.days ?? [];
@@ -1045,7 +1080,7 @@ function Activity({ inst }: { inst: CleanerInstance }) {
       { key: 'strikes', tone: 'neutral' },
       { key: 'wouldRemove', tone: 'warning', shown: inst.config.dryRun || total('wouldRemove') > 0 },
       { key: 'removed', tone: 'critical', shown: !inst.config.dryRun || total('removed') > 0 },
-      { key: 'imported', tone: 'info' },
+      { key: 'imported', tone: 'accent' },
     ] as const
   ).filter((x) => !('shown' in x) || x.shown);
   return (
@@ -1053,11 +1088,12 @@ function Activity({ inst }: { inst: CleanerInstance }) {
       <h2 id="cleaner-activity" className="text-base font-semibold">
         {t('ui.cleaner.activity')}
       </h2>
-      {activity.isPending ? <Skeleton className="h-40 rounded-lg" /> : null}
-      {activity.isError ? (
+      {activity.isPending && !activityFailed.error ? <Skeleton className="h-40 rounded-lg" /> : null}
+      {activityFailed.error ? (
         <InlineError
-          {...loadError(t, 'ui.cleaner.err.activity', activity.error)}
+          {...loadError(t, 'ui.cleaner.err.activity', activityFailed.error)}
           onRetry={() => void activity.refetch()}
+          busy={activityFailed.retrying}
         />
       ) : null}
       {activity.isSuccess ? (
@@ -1218,7 +1254,12 @@ function Orphans({ orphans, client }: { orphans: Orphan[]; client?: string }) {
             <p className="text-sm text-muted">
               {t('ui.cleaner.deleteOrphanBody', { client: deleting?.clientName })}
             </p>
-            <Toggle label={t('ui.cleaner.deleteFiles')} checked={deleteFiles} onChange={setDeleteFiles} />
+            <Toggle
+              wide
+              label={t('ui.cleaner.deleteFiles')}
+              checked={deleteFiles}
+              onChange={setDeleteFiles}
+            />
             {del.isError ? <InlineError {...loadError(t, 'ui.cleaner.err.delete', del.error)} /> : null}
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setDeleting(null)}>

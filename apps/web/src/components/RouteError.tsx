@@ -3,18 +3,54 @@
 // own with the logo, like sign-in. Always with a way to try again and a way
 // home, never the router's bare fallback.
 import { Link, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from './dash';
 import { usePlaceState } from './nav/HubTabs';
 import { Button, buttonClass, Card, ErrorMark, Logo } from './ui';
 
+/** Set by Try again: when the page breaks again, the new error takes the focus back to its button. */
+let retried = false;
+
+/**
+ * After Try again, once the page has drawn again: still broken, its Try again
+ * holds the focus; it worked, the page's heading takes it. Never <body>.
+ */
+function settleFocus(started = performance.now()) {
+  const again = document.querySelector<HTMLElement>('[data-route-retry]');
+  if (again) {
+    if (document.activeElement !== again) again.focus();
+    return;
+  }
+  const a = document.activeElement;
+  if (a && a !== document.body) return;
+  const heading = document.querySelector<HTMLElement>('#main h1') ?? document.querySelector('h1');
+  if (heading) {
+    if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+    heading.focus({ preventScroll: true });
+    return;
+  }
+  // The page is still on its way in (a skeleton has no heading yet): look again shortly.
+  if (performance.now() - started < 2000) requestAnimationFrame(() => settleFocus(started));
+}
+
 export function RouteError({ reset }: ErrorComponentProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const inFrame = usePlaceState() !== null;
+  const again = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!retried) return;
+    retried = false;
+    again.current?.focus();
+  }, []);
   const retry = () => {
+    retried = true;
     reset();
     void router.invalidate();
+    requestAnimationFrame(() => requestAnimationFrame(() => settleFocus()));
+    // It worked: nothing is left to take the focus back, so the flag goes.
+    setTimeout(() => (retried = false), 2000);
   };
   const body = (
     <Card className="flex flex-col items-start gap-3" as="div">
@@ -26,7 +62,7 @@ export function RouteError({ reset }: ErrorComponentProps) {
         <p className="text-sm text-muted">{t('ui.routeError.body')}</p>
       </div>
       <div className="mt-1 flex flex-wrap gap-2">
-        <Button variant="primary" onClick={retry}>
+        <Button ref={again} variant="primary" onClick={retry} data-route-retry>
           {t('ui.common.retry')}
         </Button>
         <Link to="/" onClick={() => reset()} className={buttonClass('secondary')}>

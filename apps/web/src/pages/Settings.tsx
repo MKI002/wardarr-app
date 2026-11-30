@@ -38,6 +38,7 @@ import {
   ViewTransition,
   spring,
   type Tone,
+  useLoadError,
 } from '../components/ui';
 import { USERNAME, PASSWORD_MIN } from '../lib/account';
 import {
@@ -83,6 +84,17 @@ const rowLink = (id: string) =>
   document.querySelector<HTMLElement>(`main a[href$="/settings/instances/${CSS.escape(id)}"]`);
 
 /** Focus for a view that replaced the control that had it, unless something else has it already. */
+/** `useLoadError` over two queries that load one view: the first kept failure, busy while either refetches. */
+function useLoadErrors(
+  a: { error: unknown; isFetching: boolean },
+  b: { error: unknown; isFetching: boolean },
+) {
+  const first = useLoadError(a);
+  const second = useLoadError(b);
+  const error = first.error ?? second.error;
+  return { error, retrying: !!error && (a.isFetching || b.isFetching) };
+}
+
 function takeFocus(el: HTMLElement | null | undefined) {
   requestAnimationFrame(() => {
     const a = document.activeElement;
@@ -143,13 +155,16 @@ function useProblem() {
   const byConnection = useIssuesByConnection();
   // On a connection's row an indexer's name alone reads like a fault of that
   // connection: the title says it is an indexer.
+  // Failed downloads are what Stuck downloads lists as stuck: the same word here.
   const titleOf = (msg: IssueView['group']['title']) =>
     msg.key.startsWith('issues.indexerUnavailable.title')
       ? t(
           msg.key.endsWith('LongTerm') ? 'ui.instance.indexerDownLong' : 'ui.instance.indexerDown',
           msg.params ?? {},
         )
-      : tm(t, msg);
+      : msg.key.startsWith('issues.downloadsFailed.title')
+        ? t('ui.instance.stuckDownloads', { count: Number(msg.params?.count ?? 1) })
+        : tm(t, msg);
   return (i: Instance, health: Health | undefined): Problem | null => {
     if (!i.enabled) return { tone: 'neutral', text: t('ui.status.disabled'), count: 0 };
     const open = byConnection?.get(i.id) ?? [];
@@ -253,14 +268,16 @@ function InstancesSection() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
-  if (instances.isError || adapters.isError)
+  const loadFailed = useLoadErrors(instances, adapters);
+  if (loadFailed.error)
     return (
       <InlineError
-        {...loadError(t, 'ui.instance.err.load', instances.error ?? adapters.error)}
+        {...loadError(t, 'ui.instance.err.load', loadFailed.error)}
         onRetry={() => {
           void instances.refetch();
           void adapters.refetch();
         }}
+        busy={loadFailed.retrying}
       />
     );
   if (!instances.data || !adapters.data) return <Skeleton className="h-48 rounded-[var(--radius-card)]" />;
@@ -471,6 +488,7 @@ function InstanceDetail({ id }: { id: string }) {
     if (found) takeFocus(heading.current);
   }, [id, found]);
 
+  const loadFailed = useLoadErrors(instances, adapters);
   const back = (
     <Link
       to="/settings"
@@ -483,16 +501,17 @@ function InstanceDetail({ id }: { id: string }) {
   );
 
   if (gone) return null;
-  if (instances.isError || adapters.isError)
+  if (loadFailed.error)
     return (
       <div className="flex flex-col gap-4">
         {back}
         <InlineError
-          {...loadError(t, 'ui.instance.err.load', instances.error ?? adapters.error)}
+          {...loadError(t, 'ui.instance.err.load', loadFailed.error)}
           onRetry={() => {
             void instances.refetch();
             void adapters.refetch();
           }}
+          busy={loadFailed.retrying}
         />
       </div>
     );
@@ -839,6 +858,7 @@ function UsersSection() {
   const client = useQueryClient();
   const toast = useToast();
   const users = useQuery({ queryKey: ['users'], queryFn: () => api<UserRow[]>('/api/users') });
+  const usersFailed = useLoadError(users);
   const overview = useOverview();
   const hasRequests = !!overview.data?.instances.some((i) => i.category === 'requests');
   // Only with a request manager connected: whom each person requests as there.
@@ -966,10 +986,11 @@ function UsersSection() {
           </Button>
         }
       />
-      {users.isError ? (
+      {usersFailed.error ? (
         <InlineError
-          {...loadError(t, 'ui.settings.err.users', users.error)}
+          {...loadError(t, 'ui.settings.err.users', usersFailed.error)}
           onRetry={() => void users.refetch()}
+          busy={usersFailed.retrying}
         />
       ) : !users.data ? (
         <Skeleton className="h-40 rounded-[var(--radius-card)]" />
@@ -1253,62 +1274,64 @@ function AppearanceSection() {
   const motionValue = prefs.reducedMotion ?? 'system';
 
   return (
-    // As wide as the other sections, with the one line of intro they have too.
-    <Card>
-      <div ref={card} className="flex flex-col gap-5">
-        <p className="text-sm text-muted">{t('ui.settings.appearanceIntro')}</p>
-        {/* Arrow keys only move between the options; Space or Enter picks, so passing one saves nothing. */}
-        <div data-pref="theme">
-          <Choice
-            label={t('ui.settings.theme')}
-            value={prefs.theme ?? 'system'}
-            revert={revert}
-            manual
-            options={[
-              ['system', t('ui.settings.themeSystem')],
-              ['dark', t('ui.settings.themeDark')],
-              ['light', t('ui.settings.themeLight')],
-            ]}
-            onChange={(theme) => change({ theme }, prefs)}
-          />
-        </div>
-        <div data-pref="reducedMotion" className="flex flex-col gap-1.5">
-          <Choice
-            label={t('ui.settings.motion')}
-            value={motionValue}
-            revert={revert}
-            manual
-            options={[
-              ['system', t('ui.settings.motionSystem')],
-              ['reduce', t('ui.settings.motionReduce')],
-              ['full', t('ui.settings.motionFull')],
-            ]}
-            onChange={(reducedMotion) => change({ reducedMotion }, prefs)}
-          />
-          {/* The hint explains the option that is picked, by its name. */}
-          <p className="text-xs text-muted">{t(`ui.settings.motionHint.${motionValue}`)}</p>
-        </div>
-        {AVAILABLE_LANGUAGES.length > 1 ? (
-          <div data-pref="language">
+    // The lead above the card, as in every other section.
+    <div className="flex flex-col gap-4">
+      <PageBar intro={t('ui.settings.appearanceIntro')} />
+      <Card>
+        <div ref={card} className="flex flex-col gap-5">
+          {/* Arrow keys only move between the options; Space or Enter picks, so passing one saves nothing. */}
+          <div data-pref="theme">
             <Choice
-              label={t('ui.settings.language')}
-              value={prefs.language ?? (i18n.language === 'de' ? 'de' : 'en')}
+              label={t('ui.settings.theme')}
+              value={prefs.theme ?? 'system'}
               revert={revert}
               manual
-              options={AVAILABLE_LANGUAGES.map((l) => [l as 'en' | 'de', t(`ui.languages.${l}`)])}
-              onChange={(language) => change({ language }, prefs)}
+              options={[
+                ['system', t('ui.settings.themeSystem')],
+                ['dark', t('ui.settings.themeDark')],
+                ['light', t('ui.settings.themeLight')],
+              ]}
+              onChange={(theme) => change({ theme }, prefs)}
             />
           </div>
-        ) : null}
-        {save.isError ? (
-          <InlineError
-            {...loadError(t, 'ui.settings.err.appearance', save.error)}
-            onRetry={() => save.variables && save.mutate(save.variables)}
-          />
-        ) : null}
-        {/* The password is the account's, not the look's: it lives in the account menu and on Users. */}
-      </div>
-    </Card>
+          <div data-pref="reducedMotion" className="flex flex-col gap-1.5">
+            <Choice
+              label={t('ui.settings.motion')}
+              value={motionValue}
+              revert={revert}
+              manual
+              options={[
+                ['system', t('ui.settings.motionSystem')],
+                ['reduce', t('ui.settings.motionReduce')],
+                ['full', t('ui.settings.motionFull')],
+              ]}
+              onChange={(reducedMotion) => change({ reducedMotion }, prefs)}
+            />
+            {/* The hint explains the option that is picked, by its name. */}
+            <p className="text-xs text-muted">{t(`ui.settings.motionHint.${motionValue}`)}</p>
+          </div>
+          {AVAILABLE_LANGUAGES.length > 1 ? (
+            <div data-pref="language">
+              <Choice
+                label={t('ui.settings.language')}
+                value={prefs.language ?? (i18n.language === 'de' ? 'de' : 'en')}
+                revert={revert}
+                manual
+                options={AVAILABLE_LANGUAGES.map((l) => [l as 'en' | 'de', t(`ui.languages.${l}`)])}
+                onChange={(language) => change({ language }, prefs)}
+              />
+            </div>
+          ) : null}
+          {save.isError ? (
+            <InlineError
+              {...loadError(t, 'ui.settings.err.appearance', save.error)}
+              onRetry={() => save.variables && save.mutate(save.variables)}
+            />
+          ) : null}
+          {/* The password is the account's, not the look's: it lives in the account menu and on Users. */}
+        </div>
+      </Card>
+    </div>
   );
 }
 

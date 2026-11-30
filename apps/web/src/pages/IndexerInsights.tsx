@@ -7,7 +7,7 @@ import { PageHeader } from '../components/dash';
 import { COMPARE_COLS, CompareTable, type Col } from '../components/indexers/CompareTable';
 import { useInsights, useLive, useRefresh, useOpenIndexer } from '../components/indexers/data';
 import { IndexerDrawer } from '../components/indexers/IndexerDrawer';
-import { Button, Card, Choice, EmptyState, InlineError, Skeleton } from '../components/ui';
+import { Button, Card, Choice, EmptyState, InlineError, Skeleton, useLoadError } from '../components/ui';
 import { loadError } from '../lib/errors';
 import { RANGES, type InsightsRange, type InsightsReport } from '../lib/insights';
 
@@ -31,6 +31,7 @@ export function IndexerInsightsPage() {
   const loadingRange = report.isPlaceholderData && report.isFetching;
   // A range that failed while older numbers stay on screen.
   const rangeFailed = report.isError && stale;
+  const failed = useLoadError(report);
   // Try again worked: its link is gone, so the focus goes to the range it loaded.
   const wasFailed = useRef(false);
   useEffect(() => {
@@ -107,10 +108,11 @@ export function IndexerInsightsPage() {
           </div>
         }
       />
-      {report.isError && !rangeFailed ? (
+      {failed.error && !stale ? (
         <InlineError
-          {...loadError(t, 'insights.errors.load', report.error)}
+          {...loadError(t, 'insights.errors.load', failed.error)}
           onRetry={() => void report.refetch()}
+          busy={failed.retrying}
         />
       ) : null}
       {refresh.isError ? (
@@ -132,7 +134,7 @@ export function IndexerInsightsPage() {
         />
       ) : null}
       {!data ? (
-        report.isPending ? (
+        report.isPending && !failed.error ? (
           <CompareSkeleton />
         ) : null
       ) : data.trackers.length === 0 && !data.collection.sourcesPending ? (

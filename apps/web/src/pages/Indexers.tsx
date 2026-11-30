@@ -34,8 +34,10 @@ import {
   InlineError,
   Skeleton,
   StableLabel,
+  StateLabel,
   StatusDot,
   spring,
+  useLoadError,
 } from '../components/ui';
 import { loadError } from '../lib/errors';
 import { formatRelative } from '../lib/format';
@@ -51,6 +53,7 @@ export function IndexersPage() {
   const refresh = useRefresh(RANGE);
   const [open, setOpen] = useOpenIndexer();
   const data = report.data;
+  const failed = useLoadError(report);
 
   return (
     <div className="flex flex-col gap-6">
@@ -60,7 +63,7 @@ export function IndexersPage() {
         actions={
           <Button
             busy={refresh.isPending}
-            disabled={report.isError && !data}
+            disabled={!!failed.error && !data}
             onClick={() => refresh.mutate()}
           >
             <StableLabel
@@ -75,10 +78,11 @@ export function IndexersPage() {
           {t('insights.checking')}
         </span>
       ) : null}
-      {report.isError ? (
+      {failed.error ? (
         <InlineError
-          {...loadError(t, 'insights.errors.load', report.error)}
+          {...loadError(t, 'insights.errors.load', failed.error)}
           onRetry={() => void report.refetch()}
+          busy={failed.retrying}
         />
       ) : null}
       {refresh.isError ? (
@@ -88,7 +92,7 @@ export function IndexersPage() {
         />
       ) : null}
       {!data ? (
-        report.isPending ? (
+        report.isPending && !failed.error ? (
           <StatusSkeleton />
         ) : null
       ) : data.trackers.length === 0 && !data.collection.sourcesPending ? (
@@ -366,14 +370,13 @@ function IndexerList({
   const firstFew = rows.findIndex((r) => isFew(r) || r.metrics.score === null);
   return (
     <>
-      <Card className="!p-0">
+      {/* The same inset dividers as the list above. */}
+      <Card className="!py-2">
         <ul className="divide-y divide-border">
           {rows.map((r, i) => (
             <Fragment key={r.key}>
               {i > 0 && i === firstFew ? (
-                <li className="bg-surface-2/60 px-5 py-1.5 text-xs text-muted">
-                  {t('insights.compare.fewRanked')}
-                </li>
+                <li className="py-2 text-xs text-muted">{t('insights.compare.fewRanked')}</li>
               ) : null}
               <Row
                 row={r}
@@ -388,7 +391,7 @@ function IndexerList({
         </ul>
         {/* The footnote of the marker, inside the list it explains. */}
         {anyFew ? (
-          <p className="border-t border-border px-5 py-2.5 text-xs text-muted">
+          <p className="border-t border-border py-2.5 text-xs text-muted">
             <span aria-hidden>* </span>
             {t('insights.compare.fewNote')}
           </p>
@@ -444,28 +447,14 @@ function Row({
         type="button"
         onClick={onOpen}
         aria-label={t('insights.overview.open', { name: row.name })}
-        className="group flex w-full items-start gap-4 px-5 py-3.5 text-left hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset"
+        className="group -mx-2 flex w-[calc(100%+1rem)] items-center gap-4 rounded-lg px-2 py-3.5 text-left hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset"
       >
-        {/* On the first line, next to the name. */}
-        <span className="mt-[7px] flex">
-          {/* A dot only when something is wrong, the same as Compare and the matrix. */}
-          {state === 'ok' || state === 'off' ? (
-            <span className="size-2.5" aria-hidden />
-          ) : (
-            <StatusDot tone={STATE_TONE[state]} label={word} />
-          )}
-        </span>
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-baseline gap-x-2">
+          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
             <span className={`font-medium ${state === 'off' ? 'text-muted' : ''}`}>{row.name}</span>
-            {/* The dot's meaning in a word on the row, so it reads without hover or a screen reader. */}
+            {/* A state only when something is wrong: a dot and its word, the same in every list. */}
             {state === 'down' || state === 'look' ? (
-              <span
-                aria-hidden
-                className={`text-xs font-medium whitespace-nowrap ${state === 'down' ? 'text-critical' : 'text-warning'}`}
-              >
-                {word}
-              </span>
+              <StateLabel tone={STATE_TONE[state]}>{word}</StateLabel>
             ) : null}
           </span>
           <span className="mt-0.5 block text-xs text-muted sm:truncate">
@@ -513,7 +502,7 @@ function Row({
         </span>
         <svg
           viewBox="0 0 24 24"
-          className="mt-0.5 size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5"
+          className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5"
           fill="none"
           stroke="currentColor"
           strokeWidth={2}

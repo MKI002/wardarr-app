@@ -137,44 +137,6 @@ body::after {
   }
 }
 
-/* Rolling digits: each digit is a column 0-9 that slides into place. Units
-   and separators get the same 1em box, so they sit on the digits' baseline. */
-.odo-col,
-.odo-ch {
-  display: inline-block;
-  height: 1em;
-  line-height: 1;
-}
-.odo-ch {
-  white-space: pre;
-}
-.odo-col {
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  overflow: hidden;
-}
-.odo-col > span {
-  display: flex;
-  flex-direction: column;
-  transition: transform 0.9s cubic-bezier(0.2, 0.9, 0.2, 1);
-}
-
-/* Moving stripes inside a download's progress, faster for faster downloads. */
-@keyframes flow {
-  to {
-    background-position: 28px 0;
-  }
-}
-.flow-stripes {
-  background-image: repeating-linear-gradient(
-    -45deg,
-    color-mix(in oklab, white 22%, transparent) 0 7px,
-    transparent 7px 14px
-  );
-  background-size: 28px 100%;
-  animation: flow var(--flow-speed, 1.2s) linear infinite;
-}
-
 body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -270,7 +232,6 @@ body {
   .live-pulse,
   .ring-pulse,
   .scan-spin,
-  .flow-stripes,
   body::before,
   body::after {
     animation: none;
@@ -296,7 +257,6 @@ body {
 :root[data-motion='reduce'] .live-pulse,
 :root[data-motion='reduce'] .ring-pulse,
 :root[data-motion='reduce'] .scan-spin,
-:root[data-motion='reduce'] .flow-stripes,
 :root[data-motion='reduce'] body::before,
 :root[data-motion='reduce'] body::after {
   animation: none;

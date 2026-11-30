@@ -31,7 +31,10 @@
     "unsavedShort": "Unsaved",
     "discardTitle": "Discard what you typed?",
     "discardBody": "What you typed in this form is lost when it closes.",
-    "keepEditing": "Keep editing"
+    "keepEditing": "Keep editing",
+    "retrying": "Trying again…",
+    "checkedToast": "Checked just now.",
+    "checkedWhen": "Checked {{when}}."
   },
   "nav": {
     "main": "Main navigation",
@@ -60,11 +63,15 @@
     "move": "move",
     "open": "open",
     "groups": {
-      "services": "Connections"
+      "services": "Connections",
+      "issues": "Issues",
+      "indexers": "Indexers"
     },
     "here": "You are here",
     "connectionHint": "Connection · opens in Settings",
-    "searchDiscover": "Search titles in Discover for “{{query}}”"
+    "searchDiscover": "Search Discover for titles with “{{query}}”",
+    "issueHint": "Open issue",
+    "indexerHint": "Indexer"
   },
   "tabs": {
     "overview": "Overview",
@@ -218,11 +225,9 @@
       "test": "Could not run the test.",
       "delete": "Could not delete the connection."
     },
-    "unsaved": "Unsaved changes to this connection",
+    "unsaved": "Not saved yet",
     "invalidFields": "Fix the marked fields first.",
-    "leaveTitle": "Leave without saving?",
     "leaveBody": "Your changes to {{name}} are not saved yet.",
-    "leaveConfirm": "Leave",
     "enabledHelp": "When off, Wardarr no longer checks this connection or acts through it.",
     "pollIntervalHelp": "Leave empty for the default (60).",
     "none": "No connections yet. Choose what to connect.",
@@ -255,7 +260,9 @@
     "openIssues_other": "See its {{count}} issues",
     "baseUrlHelpSet": "The address Wardarr reaches {{product}} at.",
     "indexerDown": "Indexer {{indexer}} is unreachable",
-    "indexerDownLong": "Indexer {{indexer}} unreachable for more than 6 hours"
+    "indexerDownLong": "Indexer {{indexer}} unreachable for more than 6 hours",
+    "stuckDownloads_other": "{{count}} stuck downloads",
+    "stuckDownloads_one": "1 stuck download"
   },
   "status": {
     "ok": "Online",
@@ -303,26 +310,29 @@
       "paused": "Paused",
       "stalled": "Stalled"
     },
-    "openQueue": "Stuck downloads",
-    "issuesLabel": "Issues",
-    "issuesNone": "Nothing to do",
-    "issuesCritical_one": "{{count}} of them critical",
-    "issuesCritical_other": "{{count}} of them critical",
-    "issuesWarnings": "None of them critical",
-    "connectionsLabel": "Connections",
-    "connectionsAll_one": "It answers",
-    "connectionsAll_other": "All of them answer",
-    "connectionsDown_one": "{{count}} does not answer",
-    "connectionsDown_other": "{{count}} do not answer",
+    "issuesCritical_one": "{{count}} critical",
+    "issuesCritical_other": "{{count}} critical",
+    "issuesWarnings": "none critical",
+    "connectionsAll_one": "reachable",
+    "connectionsAll_other": "all reachable",
+    "connectionsDown_one": "{{count}} unreachable",
+    "connectionsDown_other": "{{count}} unreachable",
     "queueActive_one": "{{count}} active",
     "queueActive_other": "{{count}} active",
-    "queueWaiting_one": "{{count}} waiting",
-    "queueWaiting_other": "{{count}} waiting",
     "streamCount_one": "{{count}} stream",
     "streamCount_other": "{{count}} streams",
     "converting_one": "{{count}} converted for playback",
     "converting_other": "{{count}} converted for playback",
-    "openPlays": "Statistics"
+    "openPlays": "Statistics",
+    "issuesUnder_one": "open issue",
+    "issuesUnder_other": "open issues",
+    "connectionsUnder_one": "connection",
+    "connectionsUnder_other": "connections",
+    "queueQueued_one": "{{count}} queued",
+    "queueQueued_other": "{{count}} queued",
+    "queueOther_one": "{{count}} not moving",
+    "queueOther_other": "{{count}} not moving",
+    "openDownloads": "Downloads"
   },
   "issues": {
     "title": "Issues",
@@ -518,8 +528,8 @@
   },
   "cleaner": {
     "title": "Stuck downloads",
-    "subtitle": "Finds downloads that are stuck.",
-    "noInstances": "No instance with a queue yet",
+    "subtitle": "Watches each download queue for downloads that stay failed or stalled, and removes them once you allow it.",
+    "noInstances": "No connection with a queue yet",
     "noInstancesBody": "Connect Sonarr, Radarr or another *arr app in the settings. Stuck downloads are only previewed at first.",
     "mode": {
       "off": "Off",
@@ -528,7 +538,7 @@
     },
     "runNow": "Check now",
     "armTitle": "Let Wardarr remove stuck downloads in {{name}}?",
-    "armBody": "Stuck downloads in this connection are removed from now on, bad releases blocklisted and searched again. Switch off other cleanup tools for it first, such as Decluttarr or qbit_manage, so two tools never act on the same download. You can go back to preview only at any time.",
+    "armBody": "From now on stuck downloads in this connection are removed, bad releases blocklisted and searched again. Switch off other cleanup tools such as Decluttarr or qbit_manage first, so two tools never act on one download.",
     "armConfirm": "Start removing",
     "paused": "Paused: {{reason}}.",
     "runFailed": "The last run failed: {{error}}",
@@ -565,7 +575,7 @@
     "noReleasesRow_one": "1 release tried. Last search {{when}}: nothing left to take ({{rejected}} rejected)",
     "noReleasesRow_other": "{{count}} releases tried. Last search {{when}}: nothing left to take ({{rejected}} rejected)",
     "resetAttempts": "Remove from the list",
-    "orphansIntro": "Downloads in your download clients that no connected *arr instance knows. Wardarr never deletes them on its own.",
+    "orphansIntro": "Downloads in your download clients that no connected *arr app knows. Wardarr never deletes them on its own.",
     "orphansEmpty": "No orphaned downloads",
     "deleteOrphan": "Delete",
     "deleteOrphanTitle": "Delete this download from the client?",
@@ -579,8 +589,8 @@
       "strikeIntervalHelp": "A new strike comes at the earliest after this time.",
       "waitForImportClick": "Wait for “Review import”",
       "waitForImportClickHelp": "Downloads the app cannot import on its own wait for you instead of collecting strikes, when their import preview is clean.",
-      "failed": "Remove failed downloads",
-      "failedHelp": "Downloads the client reports as failed collect strikes.",
+      "failed": "Strike failed downloads",
+      "failedHelp": "Downloads the client reports as failed collect strikes and are removed at the last one.",
       "slow": "Remove slow downloads",
       "slowHelp": "Downloads below the minimum speed collect strikes.",
       "checkInterval": "Check every",
@@ -629,7 +639,6 @@
     "savedToast": "Settings for {{name}} saved.",
     "unsaved": "Not saved yet",
     "actionsFor": "Actions for {{title}}",
-    "onlyNoted": "only noted (preview only)",
     "attemptsTitle_one": "1 title with no release left",
     "attemptsTitle_other": "{{count}} titles with no release left",
     "orphansTitle_one": "1 download no app knows",
@@ -656,8 +665,8 @@
       "dryRun": "Notes what it would do in History and changes nothing.",
       "armed": "Removes stuck downloads and searches again."
     },
-    "needsYou_one": "{{count}} needs you",
-    "needsYou_other": "{{count}} need you",
+    "stuckCount_other": "{{count}} stuck",
+    "stuckCount_one": "{{count}} stuck",
     "offMeta": "Downloads are listed, but nothing collects strikes.",
     "fineWarning": "The client shows a warning. Not stuck long enough for a strike yet.",
     "err": {
@@ -675,27 +684,27 @@
       "save": "Could not save the settings."
     },
     "emptyNotYet": "Downloads show up here after the first check.",
-    "ranFound_one": "Checked {{name}}: {{count}} download needs you.",
-    "ranFound_other": "Checked {{name}}: {{count}} downloads need you.",
+    "ranFound_one": "Checked {{name}}: {{count}} download is stuck.",
+    "ranFound_other": "Checked {{name}}: {{count}} downloads are stuck.",
     "ranClear": "Checked {{name}}: nothing is stuck.",
-    "chipLegend": "The number beside a connection counts the downloads that need you: stuck ones and imports to review.",
     "views": "Stuck downloads views",
     "modeToast": "Stuck downloads in {{name}}: {{mode}}.",
     "fineWarningSays": "The client says: {{message}}. Not stuck long enough for a strike yet.",
     "removedAt": "removed at strike {{max}}",
-    "removedAtPreview": "at strike {{max}} only noted (preview only)",
+    "removedAtPreview": "would remove at strike {{max}} (preview only)",
     "latest": "Latest decisions",
     "latestNote": "Newest first: each strike, removal and import the chart counts.",
     "wouldKind": {
       "remove": "Would remove",
       "removeBlocklist": "Would remove and blocklist",
       "search": "Would search again"
-    }
+    },
+    "latestPreview": "Preview only: removals here were only noted, nothing was removed."
   },
   "hunting": {
     "title": "Auto search",
     "subtitle": "Searches for missing titles and better releases, a few per hour, so your indexers are not overloaded.",
-    "noInstances": "No instance that can search yet",
+    "noInstances": "No connection that can search yet",
     "noInstancesBody": "Connect Sonarr, Radarr or another *arr app in the settings.",
     "runNow": "Search {{name}} now",
     "pace": "Pace",
@@ -717,8 +726,8 @@
     "include": "Include again",
     "s": {
       "every": "Run every",
-      "apiCalls": "API calls per hour",
-      "apiCallsHelp": "Every call auto search makes to this instance counts.",
+      "apiCalls": "Requests per hour",
+      "apiCallsHelp": "Every request auto search sends to this connection counts, searches included.",
       "pauseQueue": "Pause at queue size",
       "pauseQueueHelp": "Auto search waits while the queue is this full.",
       "researchAfter": "Search a title again after",
@@ -732,12 +741,10 @@
       "maxYear": "Until year",
       "invalid": "Fix the fields marked red first.",
       "countHelp": "0 switches this list off.",
-      "yearHelp": "Leave empty for any year.",
       "perRun": "Titles per run",
       "titles": "titles",
       "perHour": "per hour",
       "downloads": "downloads",
-      "makes": "Makes {{rate}}.",
       "group": {
         "missing": "Missing titles",
         "cutoff": "Upgrades",
@@ -748,16 +755,19 @@
       "picked_other": "{{count}} picked.",
       "anyTag": "None picked: titles with any tag or none are searched.",
       "noTagSkipped": "None picked: no title is skipped for its tags.",
-      "anyProfile": "None picked: every quality profile counts."
+      "anyProfile": "None picked: every quality profile counts.",
+      "paceCustom": "Custom: the rates below are set by hand. Pick a pace to use its rates.",
+      "paceOff": "Off: auto search searches nothing.",
+      "anyYear": "Any"
     },
     "instances": "Connections",
     "funnelTitle": "Last 30 days",
     "funnel": {
-      "searched": "Titles searched",
+      "searched": "Searches",
       "found": "Found a release",
       "imported": "Imported"
     },
-    "funnelNone": "No finished searches yet.",
+    "funnelNone": "No searches yet.",
     "running": "Searching…",
     "ranToast_one": "Searched 1 title in {{name}}.",
     "ranToast_other": "Searched {{count}} titles in {{name}}.",
@@ -765,7 +775,6 @@
     "nextAt": "Next search {{when}}",
     "calls": "{{used}} of the {{limit}} requests to {{app}} allowed this hour are used",
     "listOff": "off",
-    "paceToast": "Pace for {{name}}: {{pace}}.",
     "searchedToast": "Searching for {{title}}.",
     "excludedToast": "{{title}} is no longer searched.",
     "includedToast": "{{title}} is searched again.",
@@ -773,7 +782,6 @@
     "unsaved": "Not saved yet",
     "err": {
       "load": "Could not load auto search.",
-      "pace": "Could not change the pace.",
       "run": "The search could not start.",
       "search": "Could not search for this title.",
       "exclude": "Could not exclude this title.",
@@ -782,22 +790,23 @@
     },
     "actionsFor": "Actions for {{title}}",
     "upNextOff": "Nothing is searched while auto search is off.",
-    "chipWarning": "Some indexers are failing",
+    "chipWarning": "Some indexers are unreachable",
     "markNote": "{{name}}: {{mark}}",
-    "noticeNamed_one": "{{names}} is failing; auto search uses the other indexers.",
-    "noticeNamed_other": "{{names}} are failing; auto search uses the other indexers.",
+    "noticeNamed_one": "{{names}} is unreachable; auto search uses the other indexers.",
+    "noticeNamed_other": "{{names}} are unreachable; auto search uses the other indexers.",
     "noticeLink": "Details on Indexers",
     "views": "Auto search views",
     "view": {
       "searches": "Searches",
       "settings": "Settings"
     },
-    "resultsNote": "Newest first, from the same 30 days as the counts above.",
     "searchedAt": "searched {{when}}",
     "season": "Season {{season}}",
     "showAll_one": "Show all",
     "showAll_other": "Show all {{count}}",
-    "showFewer": "Show fewer"
+    "showFewer": "Show fewer",
+    "chipNamed_one": "{{names}} is unreachable",
+    "chipNamed_other": "{{names}} are unreachable"
   },
   "discover": {
     "title": "Discover",
@@ -829,6 +838,7 @@
     "seasons": "Seasons",
     "seasonsHint": "Pick seasons, or leave all empty to request every missing season.",
     "season": "Season {{number}}",
+    "seasonState": "{{season}}: {{state}}",
     "profile": "Quality profile",
     "rootFolder": "Folder",
     "request": "Request",
@@ -843,16 +853,25 @@
       "load": "Could not load the titles.",
       "details": "Could not load the details.",
       "options": "Could not load the servers to request on.",
-      "request": "Could not send the request."
+      "request": "Could not send the request.",
+      "title": "Could not open this title."
     },
     "openRequests": "Open Requests",
-    "startsOn4k": "Standard is already taken care of, so this asks for 4K.",
-    "emptySearchTitle": "No titles match “{{query}}”"
+    "emptySearchTitle": "No titles match “{{query}}”",
+    "startsOn4k": {
+      "requested": "Standard is waiting for approval, so this asks for 4K.",
+      "processing": "Standard is on its way, so this asks for 4K.",
+      "partial": "Standard is partly available, so this asks for 4K.",
+      "available": "Standard is already available, so this asks for 4K."
+    },
+    "declined4k": "4K was declined before; you can ask again.",
+    "requestAgain4k": "Ask again in 4K",
+    "sending": "Sending…"
   },
   "requests": {
     "title": "Requests",
     "intro": "Everything you requested and where it stands.",
-    "introAdmin": "Approve, edit, decline or try again.",
+    "introAdmin": "Requests from Seerr: approve the waiting ones, fix the failed ones.",
     "filter": "Filter by status",
     "filters": {
       "all": "All",
@@ -874,6 +893,7 @@
     "unknownTitle": "Title {{id}}",
     "by": "by {{name}}",
     "approve": "Approve",
+    "approving": "Approving…",
     "decline": "Decline",
     "retry": "Try again",
     "editTitle": "Edit request: {{title}}",
@@ -922,7 +942,6 @@
     "linkNoneShort": "No Seerr user",
     "linkWithId": "{{name}} (no. {{id}})",
     "linksHint": "Which Seerr user each person requests as, in Settings › Users",
-    "editNamed": "Edit {{title}}",
     "uhdHelp": "Sends it to your 4K app instead.",
     "profileIn": "Quality profile in {{app}}",
     "folderIn": "Folder in {{app}}",
@@ -935,7 +954,17 @@
       "failed": "No failed requests",
       "declined": "No declined requests"
     },
-    "emptyBody": "New requests show up here as soon as someone makes one."
+    "emptyBodyFor": {
+      "all": "New requests show up here as soon as someone makes one.",
+      "pending": "New requests that need your approval show up here.",
+      "approved": "Approved requests show up here until they are in the library.",
+      "processing": "Approved requests show up here until they are in the library.",
+      "available": "Requests show up here once the title is in the library.",
+      "failed": "Requests that Radarr or Sonarr could not take show up here.",
+      "declined": "Requests that someone declines show up here."
+    },
+    "showEveryone": "Show everyone's requests",
+    "openDiscover": "Open Discover"
   },
   "library": {
     "title": "Library",
@@ -946,8 +975,7 @@
     "days_other": "{{count}} days",
     "plays": "Plays",
     "transcodeShare": "{{percent}}% of them were converted for playback.",
-    "refreshed": "Counted {{when}}",
-    "notRefreshed": "Not counted yet",
+    "notRefreshed": "Not checked yet",
     "playsPerDay": "Plays per day",
     "topTitles": "Most watched",
     "perUser": "Plays per person",
@@ -959,7 +987,7 @@
     "noServersBody": "Add Jellyfin, Emby or Plex in Settings to see library statistics.",
     "noLibraries": "No libraries found",
     "refresh": "Check now",
-    "refreshing": "Counting…",
+    "refreshing": "Checking…",
     "refreshFailed": "Counting failed: {{reason}}",
     "refreshFailedNext": "The numbers below are from the last successful count.",
     "kind": {
@@ -988,7 +1016,6 @@
     "totalShows_one": "1 series ({{size}})",
     "totalShows_other": "{{formatted}} series ({{size}})",
     "hourOfDay": "Hour of day",
-    "countingToast": "Counting the libraries of {{name}}. The numbers update here when it is done.",
     "watchedShare": "{{percent}}% watched",
     "count": {
       "movie_one": "1 movie",
@@ -1011,7 +1038,9 @@
     "filesBy": "Files:",
     "recentNote": "The last {{n}}, whatever the range",
     "busiest": "Busiest: {{day}}, {{from}} to {{to}} ({{plays}}).",
-    "live": "playing now"
+    "live": "playing now",
+    "playsPerWeek": "Plays per week",
+    "weekOf": "Week of {{date}}"
   },
   "indexers": {
     "title": "Indexers",
@@ -1084,7 +1113,7 @@
     "testFailedNoReason": "Test failed. Prowlarr gave no reason; its log for this indexer says more."
   },
   "notifications": {
-    "intro": "Where Wardarr tells you about new and fixed issues and about requests waiting for approval.",
+    "intro": "Where Wardarr tells you about new and resolved issues and about requests waiting for approval.",
     "add": "Add notification",
     "empty": "No notifications yet",
     "emptyBody": "Add a channel such as ntfy, Discord or Telegram, and Wardarr reaches you when something needs you.",
@@ -1208,11 +1237,10 @@
     "eyebrowLinks_other": "{{count}} links",
     "intro": "How your services connect, drawn from what they report about each other.",
     "reload": "Check now",
-    "readAt": "updated {{when}}",
     "views": "Views",
     "viewMap": "Map",
     "viewList": "List",
-    "canvasLabel": "Map of the connected services. Select a service for details.",
+    "canvasLabel": "Map of the connected services. The arrow keys move between services, Enter opens one.",
     "listCaption": "Links between the connections",
     "list": {
       "from": "From",
@@ -1225,7 +1253,6 @@
     "lonely": "Add more services and Wardarr draws how they connect.",
     "addService": "Add a service",
     "unread": "Wardarr could not read the connections of {{list}}. The map may be missing a few lines.",
-    "checked": "checked {{when}}",
     "connections": "Links",
     "noLinks": "This connection reports no links to others.",
     "open": "Open in {{name}}",
@@ -1253,8 +1280,8 @@
       }
     },
     "edge": {
-      "failing_one": "{{count}} indexer down",
-      "failing_other": "{{count}} indexers down",
+      "failing_one": "{{count}} indexer unreachable",
+      "failing_other": "{{count}} indexers unreachable",
       "disabled": "switched off",
       "inferred": "inferred",
       "as": "named {{name}} there"
@@ -1274,8 +1301,8 @@
       "downloading_other": "{{count}} downloading",
       "indexers_one": "{{count}} indexer",
       "indexers_other": "{{count}} indexers",
-      "indexersFailing_one": "{{count}} indexer, {{failing}} down",
-      "indexersFailing_other": "{{count}} indexers, {{failing}} down",
+      "indexersFailing_one": "{{count}} indexer, {{failing}} unreachable",
+      "indexersFailing_other": "{{count}} indexers, {{failing}} unreachable",
       "queue_one": "{{count}} in queue",
       "queue_other": "{{count}} in queue",
       "workers_one": "{{count}} worker busy",
@@ -1288,7 +1315,7 @@
       "streams": "Streams",
       "transcodes": "Converted for playback",
       "indexers": "Indexers",
-      "failing": "Indexers down",
+      "failing": "Indexers unreachable",
       "nodes": "Nodes",
       "workers": "Workers busy"
     },
@@ -1312,7 +1339,6 @@
         "veryLow": "This disk is almost full: imports can fail soon."
       }
     },
-    "reloaded": "Checked again: the map is up to date.",
     "reloadFailed": "Could not read the connections again.",
     "openIssues": "See its issues",
     "loadFailed": "Could not load the map.",
@@ -1324,8 +1350,8 @@
     "getsFrom": "gets from",
     "short": {
       "downloads-failed": "Downloads failed",
-      "indexer-unavailable": "Indexer down",
-      "all-indexers-unavailable": "All indexers down",
+      "indexer-unavailable": "Indexer unreachable",
+      "all-indexers-unavailable": "All indexers unreachable",
       "indexer-search-unavailable": "Cannot search",
       "disk-filling-up": "Disk filling up",
       "transcode-failures": "Files failed",
@@ -1336,7 +1362,8 @@
       "root-folder-missing": "Folder missing",
       "download-client-unavailable": "Download client down"
     },
-    "matchNote": "{{how}} (every connection here)."
+    "matchNote": "{{how}} (every connection here).",
+    "checking": "Checking…"
   },
   "storage": {
     "eyebrow": "Disks of your apps",
@@ -1354,11 +1381,6 @@
     "appsFailed_other": "{{apps}} could not be read; their disks show the last known state.",
     "mediaDisks": "Media disks",
     "otherDisks": "Other disks",
-    "tightest": "Tightest disk",
-    "selected": "Selected disk",
-    "daysUntilFull_one": "day until it is full",
-    "daysUntilFull_other": "days until it is full",
-    "freeOf": "free of {{total}}",
     "freeOfShort": "{{free}} free of {{total}}",
     "sentenceFull": "{{disk}} is full. Downloads and imports stop until there is space again.",
     "sentenceCollecting_one": "Wardarr is still learning how fast {{disk}} fills. The forecast appears in about 1 day.",
@@ -1370,9 +1392,8 @@
     "chartLabel": "Used space of {{disk}} over time, with forecast.",
     "today": "Today",
     "capacity": "Capacity",
-    "fullOn": "Full around {{date}}",
-    "fullLater_one": "Full in 1 day",
-    "fullLater_other": "Full in {{count}} days",
+    "fullIn_one": "Full in about 1 day (around {{date}})",
+    "fullIn_other": "Full in about {{count}} days (around {{date}})",
     "used": "used",
     "free": "free",
     "projected": "forecast",
@@ -1380,8 +1401,6 @@
     "legendForecast": "Forecast",
     "legendRange": "Likely range",
     "meterLabel": "Used share of {{disk}}",
-    "chipDays_one": "full in 1 day",
-    "chipDays_other": "full in {{count}} days",
     "chip": {
       "collecting": "learning",
       "stable": "not filling",
@@ -1414,18 +1433,14 @@
     "lookbackHelp": "Longer is steadier, shorter reacts faster to a new download habit.",
     "unitDays": "days",
     "invalid": "Critical must not be looser than the warning.",
-    "checked": "Checked {{when}}",
-    "overviewLabel": "Storage",
-    "overviewFree": "{{free}} free",
     "sentenceFillingAround": "At the current pace {{disk}} is full around {{date}}.",
     "rangeSteady": "It has been filling at a steady pace, so the date is fairly certain.",
     "growthBars": "Space added per day on {{disk}} in the last two weeks",
-    "overviewOf_one": "of {{total}} on 1 media disk",
-    "overviewOf_other": "of {{total}} on {{count}} media disks",
+    "overviewOf_one": "free of {{total}} on 1 media disk",
+    "overviewOf_other": "free of {{total}} on {{count}} media disks",
     "appsCount_one": "{{count}} app",
     "appsCount_other": "{{count}} apps",
     "checking": "Checking…",
-    "checkingToast": "Checking every disk now. The numbers update in a moment.",
     "err": {
       "load": "Could not load the disks.",
       "refresh": "Could not start the disk check.",
@@ -1440,7 +1455,12 @@
     "orderDays": "Must be fewer days than the warning level.",
     "orderPercent": "Must be a lower percent than the warning level.",
     "barsCaption_one": "Added per day, last day",
-    "barsCaption_other": "Added per day, last {{count}} days"
+    "barsCaption_other": "Added per day, last {{count}} days",
+    "daysValue_one": "{{count}} day",
+    "daysValue_other": "{{count}} days",
+    "untilFull": "until {{disk}} is full",
+    "untilFullTightest": "until {{disk}}, your tightest disk, is full",
+    "freeOn": "free of {{total}} on {{disk}}"
   },
   "tdarr": {
     "title": "Tdarr",
@@ -1454,7 +1474,6 @@
     "disabled": "{{name}} is switched off in Wardarr.",
     "unreachable": "{{name}} does not answer right now.",
     "checked": "Last checked {{when}}.",
-    "saved": "Space saved",
     "heroNoNodes": "No node is connected, so nothing is being transcoded.",
     "heroBusy_one": "1 job running on {{nodes}} nodes, {{left}} files still to process.",
     "heroBusy_other": "{{count}} jobs running on {{nodes}} nodes, {{left}} files still to process.",
@@ -1489,7 +1508,6 @@
       "healthCheck": "Health check"
     },
     "stuck": "No progress for {{minutes}} min",
-    "offlineSince": "Offline, last seen {{when}}",
     "finished": "Finished",
     "history": "Jobs per day",
     "historyHint": "Last 30 days. Gaps mean Wardarr was not running.",
@@ -1501,26 +1519,19 @@
     "noFailuresBody": "When a transcode or health check fails or is cancelled, the file shows up here.",
     "failuresCount_one": "1 file failed or was cancelled",
     "failuresCount_other": "{{count}} files failed or were cancelled",
-    "outcome": {
-      "error": "Error",
-      "cancelled": "Cancelled"
-    },
     "failedKind": {
-      "transcode": "Transcode",
-      "healthCheck": "Health check"
+      "transcode": "Transcode failed",
+      "healthCheck": "Health check failed"
     },
     "moreFailures_one": "1 more in Tdarr",
     "moreFailures_other": "{{count}} more in Tdarr",
     "checking": "Checking…",
-    "checkedToast_one": "Checked: 1 job running on {{nodes}} nodes.",
-    "checkedToast_other": "Checked: {{count}} jobs running on {{nodes}} nodes.",
     "checkedDown": "Checked: {{name}} does not answer.",
     "err": {
       "load": "Could not load Tdarr.",
       "reload": "Could not check Tdarr."
     },
-    "savedWeek": "{{size}} in the last 7 days",
-    "processed": "Library {{percent}}% processed",
+    "processed": "All files: {{percent}}% processed",
     "processedOf": "{{done}} of {{files}} files",
     "workerDoing": "{{kind}}",
     "version": "Tdarr {{version}}",
@@ -1533,7 +1544,11 @@
     "failedSplit": "{{failed}} and {{cancelled}}",
     "inFolder": "in {{folder}}",
     "showAll": "Show all {{count}}",
-    "showFewer": "Show fewer"
+    "showFewer": "Show fewer",
+    "savedUnder": "saved by transcoding",
+    "savedUnderWeek": "saved by transcoding, {{size}} of it in the last 7 days",
+    "lastSeen": "Last seen {{when}}",
+    "cancelledKind": "{{kind}} cancelled"
   },
   "notFound": {
     "title": "Page not found",
