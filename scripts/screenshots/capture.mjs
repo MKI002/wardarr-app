@@ -1,13 +1,14 @@
 /* global document */
-// Takes the screenshots and the hero images for the README from the demo
+// Takes the screenshots and the banner for the README from the demo
 // build, so every picture shows the invented demo setup and matches the
 // current UI.
 //
 //   pnpm --filter @wardarr/web build:demo
 //   node scripts/screenshots/capture.mjs
 //
-// Writes docs/screenshots/*.png and docs/assets/{hero-dark,hero-light,
-// social-preview}.png. Playwright comes from apps/e2e. Afterwards strip the
+// Writes docs/screenshots/*.png and docs/assets/{banner-dark,banner-light,
+// social-preview}.png. The tour animation comes from
+// scripts/screenshots/tour.mjs. Playwright comes from apps/e2e. Afterwards strip the
 // metadata (`exiftool -all= -overwrite_original docs/screenshots/*.png`) and,
 // if you like, shrink the files with a PNG quantizer.
 import fs from 'node:fs';
@@ -38,11 +39,13 @@ const PAGES = [
   ['quality', '/quality'],
   ['calendar', '/calendar'],
   ['cleaner', '/cleaner'],
+  ['gatekeeper', '/gatekeeper'],
   ['hunting', '/hunting'],
   ['trash', '/trash'],
   ['tdarr', '/tdarr'],
   ['indexers', '/indexers'],
   ['indexer-insights', '/indexer-insights'],
+  ['indexer-priorities', '/indexer-priorities'],
   ['storage', '/storage'],
 ];
 
@@ -93,7 +96,7 @@ for (const scheme of ['dark', 'light']) {
   });
   const page = await desktop.newPage();
   for (const [name, route] of PAGES) {
-    if (scheme === 'light' && name !== 'overview') continue;
+    if (scheme === 'light' && !['overview', 'map', 'discover'].includes(name)) continue;
     await page.goto(base + route);
     await settle(page);
     await page.screenshot({ path: path.join(shots, `${name}${scheme === 'light' ? '-light' : ''}.png`) });
@@ -121,25 +124,21 @@ for (const scheme of ['dark', 'light']) {
   await mobile.goto(base + '/');
   await settle(mobile);
   await mobile.screenshot({ path: path.join(shots, `phone-${scheme}.png`) });
-  await mobile.goto(base + '/library');
-  await settle(mobile);
-  await mobile.screenshot({ path: path.join(assets, `.phone-library-${scheme}.png`) });
   await phone.close();
 }
 
-// Hero images: the overview in a window with the library on a phone, on the
-// night glow from the app. Colours follow docs/DESIGN.md.
+// Pictures composed around the screenshots, on the night glow from the app.
+// Colours follow docs/DESIGN.md.
 const dataUri = (file, type = 'image/png') =>
   `data:${type};base64,${fs.readFileSync(file).toString('base64')}`;
 const THEMES = {
-  dark: { bg: '#0b0c13', glowA: '#9d8cff', glowB: '#4f7cff', glow: 0.28, frame: '#262838', bezel: '#1b1d29' },
+  dark: { bg: '#0b0c13', glowA: '#9d8cff', glowB: '#4f7cff', glow: 0.28, frame: '#262838' },
   light: {
     bg: '#f3f2fb',
     glowA: '#7b66ff',
     glowB: '#4f9dff',
     glow: 0.22,
     frame: '#d9d8ea',
-    bezel: '#ffffff',
   },
 };
 const css = (t) => `*{box-sizing:border-box;margin:0}
@@ -147,22 +146,42 @@ body{font-family:Inter,system-ui,sans-serif;background:${t.bg}}
 .stage{position:relative;overflow:hidden;background:${t.bg}}
 .glow{position:absolute;border-radius:50%;filter:blur(90px);opacity:${t.glow}}
 .win{position:absolute;border-radius:18px;overflow:hidden;border:1px solid ${t.frame};box-shadow:0 40px 120px rgba(0,0,0,.45)}
-.phone{position:absolute;border-radius:44px;overflow:hidden;border:10px solid ${t.bezel};box-shadow:0 40px 100px rgba(0,0,0,.5)}
 img{display:block;width:100%}
 h1{font:700 52px/1.1 Inter,system-ui,sans-serif;letter-spacing:-.02em;color:#e9eaf2}
 p{font:400 24px/1.45 Inter,system-ui,sans-serif;color:#a3a6bd;margin-top:22px}`;
 
 const canvas = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1.5 });
+
+// Banner for the top of the README: the name and the promise on the left,
+// three pages leaning into the picture on the right.
 for (const [scheme, t] of Object.entries(THEMES)) {
-  const overview = dataUri(path.join(shots, scheme === 'dark' ? 'overview.png' : 'overview-light.png'));
-  const library = dataUri(path.join(assets, `.phone-library-${scheme}.png`));
-  await canvas.setContent(`<style>${css(t)}</style><div class="stage" style="width:1600px;height:900px">
-    <div class="glow" style="width:900px;height:900px;left:-200px;top:-420px;background:${t.glowA}"></div>
-    <div class="glow" style="width:800px;height:800px;right:-260px;bottom:-460px;background:${t.glowB}"></div>
-    <div class="win" style="left:70px;top:70px;width:1280px"><img src="${overview}"></div>
-    <div class="phone" style="right:60px;top:170px;width:300px"><img src="${library}"></div></div>`);
+  const pic = (name) => dataUri(path.join(shots, `${name}${scheme === 'light' ? '-light' : ''}.png`));
+  const ink = scheme === 'dark' ? '#e9eaf2' : '#151628';
+  const soft = scheme === 'dark' ? '#a3a6bd' : '#55586f';
+  const lockup = dataUri(path.join(assets, `wardarr-lockup-on-${scheme}.svg`), 'image/svg+xml');
+  await canvas.setViewportSize({ width: 1600, height: 560 });
+  await canvas.setContent(`<style>${css(t)}
+    .deck{position:absolute;left:760px;top:-40px;width:1300px;height:700px;perspective:2200px}
+    .card{position:absolute;width:980px;border-radius:16px;overflow:hidden;border:1px solid ${t.frame};
+      transform-origin:left center;box-shadow:0 30px 90px rgba(0,0,0,${scheme === 'dark' ? 0.55 : 0.18})}
+    .fade{position:absolute;inset:0;background:linear-gradient(90deg,${t.bg} 0%,transparent 9%,transparent 70%,${t.bg} 100%)}
+    h1{color:${ink};font-size:54px} p{color:${soft};font-size:23px}</style>
+    <div class="stage" style="width:1600px;height:560px">
+    <div class="glow" style="width:900px;height:900px;left:-330px;top:-560px;background:${t.glowA}"></div>
+    <div class="glow" style="width:900px;height:900px;right:-200px;bottom:-640px;background:${t.glowB}"></div>
+    <div class="deck">
+      <div class="card" style="left:300px;top:40px;transform:rotateY(-24deg) rotateX(6deg);opacity:.55"><img src="${pic('overview')}"></div>
+      <div class="card" style="left:150px;top:90px;transform:rotateY(-24deg) rotateX(6deg);opacity:.8"><img src="${pic('discover')}"></div>
+      <div class="card" style="left:0;top:140px;transform:rotateY(-24deg) rotateX(6deg)"><img src="${pic('map')}"></div>
+    </div>
+    <div class="fade"></div>
+    <div style="position:absolute;left:96px;top:118px;width:640px">
+      <img src="${lockup}" style="width:250px;margin-bottom:38px">
+      <h1>One calm place for your whole media stack.</h1>
+      <p>Self-hosted control center for the *arr apps, download clients, media servers, Seerr and Tdarr.</p>
+    </div></div>`);
   await canvas.waitForTimeout(300);
-  await canvas.screenshot({ path: path.join(assets, `hero-${scheme}.png`) });
+  await canvas.screenshot({ path: path.join(assets, `banner-${scheme}.png`) });
 }
 
 // Social preview for the repository settings (1280 × 640).
@@ -180,7 +199,7 @@ await canvas.setContent(`<style>${css(t)}</style><div class="stage" style="width
 await canvas.waitForTimeout(300);
 await canvas.screenshot({ path: path.join(assets, 'social-preview.png'), scale: 'css' });
 
-for (const scheme of Object.keys(THEMES)) fs.rmSync(path.join(assets, `.phone-library-${scheme}.png`));
+for (const name of ['map', 'discover']) fs.rmSync(path.join(shots, `${name}-light.png`));
 await browser.close();
 server.close();
 console.log('Screenshots written to docs/screenshots and docs/assets.');
