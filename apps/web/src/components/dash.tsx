@@ -1,7 +1,7 @@
 // Layout pieces shared by the dashboards: page header, section rule, rolling
 // numbers, key-figure cards and the "worth a look" rows.
 import { motion } from 'motion/react';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { BG_TONE, tint, toneColor, useCalm, type ChartTone } from './charts';
 import { usePlaceState } from './nav/HubTabs';
 import { ServiceLogo } from './ServiceLogo';
@@ -276,6 +276,8 @@ export interface InstanceChip {
   adapter?: string;
   /** A count worth a look (strikes, waiting titles); replaces the status dot. */
   count?: number;
+  /** What the count means, read out and shown on hover ("2 need you"). */
+  countLabel?: string;
   tone: ChartTone;
 }
 
@@ -292,8 +294,29 @@ export function InstanceChips({
   onPick: (id: string) => void;
 }) {
   const group = useId();
+  const selected = items.some((i) => i.id === current) ? current : items[0]?.id;
+  // A radio group: one tab stop, the arrow keys move and pick.
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    const edge = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : null;
+    if (step === undefined && edge === null) return;
+    e.preventDefault();
+    const at = items.findIndex((i) => i.id === selected);
+    const next = edge ?? (at + step! + items.length) % items.length;
+    const id = items[next]!.id;
+    onPick(id);
+    const chip = e.currentTarget.querySelector<HTMLElement>(`[data-chip="${CSS.escape(id)}"]`);
+    chip?.focus();
+    chip?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
+    // On a phone the chips are one row that scrolls sideways, not three rows above the page.
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="-mx-4 -my-1 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+      onKeyDown={onKey}
+    >
       {items.map((i) => {
         const active = i.id === current;
         return (
@@ -301,9 +324,11 @@ export function InstanceChips({
             key={i.id}
             type="button"
             role="radio"
+            data-chip={i.id}
             aria-checked={active}
+            tabIndex={i.id === selected ? 0 : -1}
             onClick={() => onPick(i.id)}
-            className={`relative flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+            className={`relative flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent pointer-coarse:min-h-11 ${
               active
                 ? 'border-transparent text-text'
                 : 'border-transparent bg-surface-2 text-muted hover:text-text'
@@ -312,7 +337,8 @@ export function InstanceChips({
             {active ? (
               <motion.span
                 layoutId={`chips-${group}`}
-                className="absolute inset-0 rounded-full bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.25),0_0_0_1px_var(--border)]"
+                // Lighter than the track in dark mode too, so the picked chip stands up, not in.
+                className="absolute inset-0 rounded-full bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.25),0_0_0_1px_var(--border)] dark:bg-[color-mix(in_oklab,var(--surface-2),white_12%)]"
                 transition={spring}
                 aria-hidden
               />
@@ -321,16 +347,21 @@ export function InstanceChips({
               {i.adapter ? <ServiceLogo adapter={i.adapter} name={i.adapter} size={16} /> : null}
               <span className="font-medium">{i.name}</span>
               {i.count ? (
-                <span className="rounded-full bg-warning-bg px-1.5 text-xs font-semibold text-warning tabular-nums">
-                  {i.count}
+                <span
+                  className="rounded-full bg-warning-bg px-1.5 text-xs font-semibold text-warning tabular-nums"
+                  title={i.countLabel}
+                >
+                  <span aria-hidden={i.countLabel ? true : undefined}>{i.count}</span>
+                  {i.countLabel ? <span className="sr-only">{i.countLabel}</span> : null}
                 </span>
-              ) : (
+              ) : i.tone === 'critical' || i.tone === 'warning' ? (
+                // Only a problem gets a mark; a service that is fine needs none.
                 <span
                   className="size-1.5 rounded-full"
                   style={{ background: toneColor(i.tone) }}
                   aria-hidden
                 />
-              )}
+              ) : null}
             </span>
           </button>
         );

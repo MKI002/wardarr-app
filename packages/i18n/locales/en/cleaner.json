@@ -36,8 +36,8 @@
     "unignored": "No longer ignored",
     "resetAttempts": "Attempts reset",
     "deleteOrphan": "Deleted from the client",
-    "armed": "Armed",
-    "disarmed": "Back to dry run"
+    "armed": "Removal switched on",
+    "disarmed": "Back to preview only"
   },
   "reason": {
     "ignored": "You chose to ignore this download",
@@ -45,12 +45,12 @@
     "paused": "Paused: {{kind}}",
     "tbaWaiting": "The episode title is not known yet; waiting without strikes",
     "tbaExpired": "The title is still unknown after the waiting time",
-    "importReady": "Every file has an import target; waiting for \"Review import\"",
+    "importReady": "Nothing is imported until you look at it",
     "importReadyExpired": "Nobody confirmed the import within the waiting time",
-    "importBlocked": "Import blocked, strike {{strikes}} of {{max}}",
-    "failed": "Download failed, strike {{strikes}} of {{max}}",
-    "stalled": "No progress, strike {{strikes}} of {{max}}",
-    "slow": "Too slow, strike {{strikes}} of {{max}}",
+    "importBlocked": "Strike {{strikes}} of {{max}}",
+    "failed": "Strike {{strikes}} of {{max}}",
+    "stalled": "Strike {{strikes}} of {{max}}",
+    "slow": "Strike {{strikes}} of {{max}}",
     "healthy": "No problem",
     "deferred": "Limit of {{limit}} removals per run reached; next run",
     "removeInLibrary": "Already in the library: removed without blocklist or search",
@@ -70,7 +70,7 @@
     "manualImport_one": "Imported 1 file after confirmation",
     "manualImport_other": "Imported {{count}} files after confirmation",
     "orphanDeleted": "Deleted after confirmation",
-    "armed": "Download cleanup now acts on the service",
-    "disarmed": "Download cleanup only records what it would do"
+    "armed": "Stuck downloads are removed from now on",
+    "disarmed": "Stuck downloads are only previewed from now on"
   }
 }

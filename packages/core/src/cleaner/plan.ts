@@ -165,8 +165,9 @@ export function planCleanerRun(input: CleanerInput): CleanerPlan {
     // Rule 1: protected.
     if (base.ignored || isProtected(d, input)) {
       const rule: CleanerRule = base.ignored ? 'ignored' : 'protected';
+      // Its strikes are kept (Undo brings them back) but do not count while it is left alone.
       nextState.push(base);
-      planned.push(entry(rule, { type: 'none' }, reasonFor(rule, {}), null, base));
+      planned.push(entry(rule, { type: 'none' }, reasonFor(rule, {}), null, { ...base, strikes: 0 }));
       continue;
     }
 

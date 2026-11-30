@@ -382,7 +382,10 @@ export function InlineError({
       requestAnimationFrame(() => {
         const a = document.activeElement;
         if (a && a !== document.body) return;
-        parent.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+        // Nothing to focus where it stood (a list that loaded): the card itself takes it.
+        const target = parent.querySelector<HTMLElement>(FOCUSABLE) ?? parent;
+        if (target === parent && !parent.hasAttribute('tabindex')) parent.setAttribute('tabindex', '-1');
+        target.focus({ preventScroll: true });
       });
     };
   }, []);
@@ -424,7 +427,7 @@ export function TextField({
         id={id}
         aria-describedby={help || error ? `${id}-hint` : undefined}
         aria-invalid={error ? true : undefined}
-        className="min-h-10 rounded-lg border border-border bg-bg px-3 text-sm outline-none placeholder:text-muted focus:border-accent"
+        className="min-h-10 rounded-lg border border-border bg-bg px-3 text-sm outline-none placeholder:text-muted focus:border-accent pointer-coarse:min-h-11"
         {...rest}
       />
       {error || help ? (
@@ -541,6 +544,112 @@ export function Choice<T extends string>({
   );
 }
 
+/**
+ * A choice whose options need a sentence each: cards with a title and what the
+ * option does. A setting, so it looks unlike the tab rows. Keys as in Choice.
+ */
+export function RadioCards<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  manual,
+}: {
+  label: string;
+  value: T;
+  options: Array<{ id: T; title: string; body: string; tone?: Tone }>;
+  /** Return false when the pick waits for a confirmation: the control then stays put. */
+  onChange: (v: T) => void | boolean;
+  manual?: boolean;
+}) {
+  const group = useId();
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-2">
+      <legend className="mb-2 text-sm font-medium">{label}</legend>
+      <div
+        className={`grid gap-2 ${options.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}
+        onKeyDown={(e) => {
+          const inputs = [...e.currentTarget.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+          const at = inputs.indexOf(document.activeElement as HTMLInputElement);
+          if (manual && e.key === 'Enter' && at !== -1) {
+            e.preventDefault();
+            inputs[at]!.click();
+            return;
+          }
+          const step =
+            e.key === 'ArrowRight' || e.key === 'ArrowDown'
+              ? 1
+              : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+                ? -1
+                : 0;
+          const target =
+            e.key === 'Home'
+              ? inputs[0]
+              : e.key === 'End'
+                ? inputs[inputs.length - 1]
+                : manual && step && at !== -1
+                  ? inputs[(at + step + inputs.length) % inputs.length]
+                  : undefined;
+          if (!target) return;
+          e.preventDefault();
+          target.focus();
+          if (!manual) target.click();
+        }}
+      >
+        {options.map((o) => {
+          const active = value === o.id;
+          // A card with a tone (removing for real) wears it whole: edge, mark and title.
+          const danger = active && o.tone === 'critical';
+          return (
+            <label
+              key={o.id}
+              className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-accent has-[input:focus-visible]:ring-offset-2 has-[input:focus-visible]:ring-offset-surface ${
+                danger
+                  ? 'border-critical bg-critical-bg/50'
+                  : active
+                    ? 'border-accent bg-accent/5'
+                    : 'border-border hover:bg-surface-2'
+              }`}
+            >
+              <input
+                type="radio"
+                name={group}
+                value={o.id}
+                className="peer sr-only"
+                checked={active}
+                onChange={() => onChange(o.id)}
+              />
+              {/* The radio mark: a ring, filled when picked. */}
+              <span
+                aria-hidden
+                className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border-2 ${danger ? 'border-critical' : active ? 'border-accent' : 'border-muted'}`}
+              >
+                {active ? (
+                  <span className={`size-1.5 rounded-full ${danger ? 'bg-critical' : 'bg-accent'}`} />
+                ) : null}
+              </span>
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className={`text-sm font-medium ${o.tone && active ? TONE_TEXT_UI[o.tone] : ''}`}>
+                  {o.title}
+                </span>
+                <span className="text-xs text-pretty text-muted">{o.body}</span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+const TONE_TEXT_UI: Record<Tone, string> = {
+  ok: 'text-ok',
+  info: 'text-info',
+  warning: 'text-warning',
+  critical: 'text-critical',
+  neutral: '',
+};
+
 export function Toggle({
   label,
   help,
@@ -548,12 +657,15 @@ export function Toggle({
   onChange,
   disabled,
   wide = false,
+  mixed = false,
 }: {
   label: string;
   help?: string;
   checked: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
+  /** Part of a group is on: the knob sits in the middle, and a press turns all of it on. */
+  mixed?: boolean;
   /** In a list whose actions end at the right edge, the switch ends there too. */
   wide?: boolean;
 }) {
@@ -574,12 +686,12 @@ export function Toggle({
         aria-checked={checked}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors before:absolute before:-inset-2.5 before:content-[''] disabled:opacity-50 ${checked ? 'bg-accent' : 'bg-border'}`}
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors before:absolute before:-inset-2.5 before:content-[''] disabled:opacity-50 ${checked ? 'bg-accent' : mixed ? 'bg-[color-mix(in_oklab,var(--accent),var(--border)_55%)]' : 'bg-border'}`}
       >
         <motion.span
           className="inline-block size-5 rounded-full bg-surface shadow"
           initial={false}
-          animate={{ x: checked ? 22 : 2 }}
+          animate={{ x: checked ? 22 : mixed ? 12 : 2 }}
           transition={spring}
         />
       </button>
@@ -609,6 +721,14 @@ export function NumberField({
   invalid?: boolean;
 }) {
   const id = useId();
+  const { t } = useTranslation();
+  // A field that breaks its rule says the rule, under the field.
+  const rule = invalid
+    ? max !== undefined
+      ? t('ui.common.range', { min: min ?? 0, max })
+      : t('ui.common.atLeast', { min: min ?? 0 })
+    : undefined;
+  const hint = rule ?? help;
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-medium whitespace-nowrap">
@@ -623,23 +743,23 @@ export function NumberField({
           max={max}
           value={Number.isFinite(value) ? value : ''}
           onChange={(e) => onChange(e.target.value === '' ? NaN : Number(e.target.value))}
-          aria-describedby={help ? `${id}-hint` : undefined}
+          aria-describedby={hint ? `${id}-hint` : undefined}
           aria-invalid={invalid || undefined}
           // A field that breaks a rule keeps its red edge while focused.
           className={`min-h-10 w-28 rounded-lg border bg-bg px-3 text-sm tabular-nums outline-none pointer-coarse:min-h-11 ${invalid ? 'border-critical focus:ring-1 focus:ring-critical' : 'border-border focus:border-accent'}`}
         />
         {unit ? <span className="text-sm text-muted">{unit}</span> : null}
       </div>
-      {help ? (
-        <p id={`${id}-hint`} className="text-xs text-muted">
-          {help}
+      {hint ? (
+        <p id={`${id}-hint`} className={`text-xs ${rule ? 'text-critical' : 'text-muted'}`}>
+          {hint}
         </p>
       ) : null}
     </div>
   );
 }
 
-/** Folds less important settings away under "Advanced". */
+/** Folds less important settings away under "Advanced". A held-back save unfolds it (see SaveBar). */
 export function Disclosure({ title, children }: { title: string; children: ReactNode }) {
   return (
     <details className="group rounded-lg border border-border">
@@ -701,11 +821,14 @@ export function Tabs<T extends string>({
   options,
   onChange,
   label,
+  panel,
 }: {
   value: T;
   options: Array<[T, string, number?]>;
   onChange: (v: T) => void;
   label: string;
+  /** The id of the element that shows the chosen view; each tab names it, and it names the tab. */
+  panel?: string;
 }) {
   const layoutId = useId();
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -720,7 +843,9 @@ export function Tabs<T extends string>({
           ? options.length - 1
           : (at + keys[e.key]! + options.length) % options.length;
     onChange(options[next]![0]);
-    requestAnimationFrame(() => e.currentTarget?.querySelectorAll<HTMLElement>('[role=tab]')[next]?.focus());
+    // React clears currentTarget once the handler returns; keep the row itself.
+    const list = e.currentTarget;
+    requestAnimationFrame(() => list.querySelectorAll<HTMLElement>('[role=tab]')[next]?.focus());
   };
   return (
     <div className="max-w-full overflow-x-auto">
@@ -737,6 +862,8 @@ export function Tabs<T extends string>({
               key={id}
               type="button"
               role="tab"
+              id={panel ? tabId(panel, id) : undefined}
+              aria-controls={panel && active ? panel : undefined}
               aria-selected={active}
               tabIndex={active ? 0 : -1}
               onClick={() => onChange(id)}
@@ -761,6 +888,9 @@ export function Tabs<T extends string>({
     </div>
   );
 }
+
+/** The id a tab of `Tabs` gets, for the panel's aria-labelledby. */
+export const tabId = (panel: string, id: string) => `${panel}-tab-${id}`;
 
 /** A native select with a label. */
 export function Select({

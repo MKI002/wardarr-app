@@ -1,23 +1,21 @@
 {
-  "eyebrow": "Automation · file extensions",
   "title": "Blocked files",
-  "intro": "File types that never belong in a release, kept out by your download clients and *arr apps. Every blocked download counts against the indexer that sent it.",
+  "intro": "File types that never belong in a release. Your download clients and *arr apps keep them out.",
   "range": "Time range",
   "days_one": "1 day",
   "days_other": "{{count}} days",
   "check": "Check now",
   "hero": {
-    "label": "Blocked files",
-    "caught_one": "1 download with a blocked file in the last {{days}} days.",
-    "caught_other": "{{count}} downloads with blocked files in the last {{days}} days.",
+    "label": "Downloads with blocked files",
     "none": "Nothing blocked in the last {{days}} days.",
-    "indexers_one": "It came from 1 indexer.",
-    "indexers_other": "They came from {{count}} indexers.",
     "previous": "{{count}} in the {{days}} days before",
-    "daily": "Blocked files per day",
     "protected": "Active in {{active}} of {{total}} services",
     "unprotected": "Not active in any service yet",
-    "lastRun": "Last checked {{when}}"
+    "lastRun": "Last checked {{when}}",
+    "fromIndexers_one": "In the last {{days}} days, all from 1 indexer.",
+    "fromIndexers_other": "In the last {{days}} days, from {{count}} indexers.",
+    "troubled": "{{name}}: {{state}}",
+    "protectedPartly": "Fully active in {{active}} of {{total}} services, partly in {{partly}}"
   },
   "setup": {
     "title": "Decide which files never get through",
@@ -27,37 +25,18 @@
     "step3": "Switch it on. From then on blocked files show up here and lower the score of the indexer that sent them."
   },
   "map": {
-    "title": "Analysis map",
-    "help": "Where blocked files came from and what they were. Point at an indexer or a file type to follow it.",
-    "label": "{{total}} blocked files: {{summary}}",
-    "hint": "Point at an indexer or a file type to see its share.",
-    "linkDetail": "{{name}} sent {{count}} downloads with {{ext}}.",
-    "indexerDetail": "{{name}}: {{count}} blocked, {{rate}} of {{grabs}} grabs.",
-    "indexerDetailNoGrabs": "{{name}}: {{count}} blocked. No grabs from this indexer in the history.",
-    "extDetail_one": "{{ext}}: 1 download.",
-    "extDetail_other": "{{ext}}: {{count}} downloads.",
-    "ofGrabs": "{{rate}} of {{grabs}} grabs",
-    "noGrabs": "no grabs known",
+    "title": "Where they came from",
+    "ofGrabs": "{{rate}} of {{grabs}} downloads",
+    "noGrabs": "no downloads known",
     "unknownIndexer": "Indexer unknown",
     "unknownExt": "Type unknown",
     "other": "Other",
-    "emptyTitle": "Nothing blocked yet",
     "emptyBody": "When a download client or *arr app keeps out a file from your list, it shows up here with the indexer that sent it.",
-    "unknownHelp": "SABnzbd names the blocked file only in its short warnings list, which it clears on restart. Downloads whose warning was gone before Wardarr read it appear as \"Type unknown\"."
-  },
-  "impact": {
-    "title": "Effect on the indexers",
-    "help": "The indexer score with and without blocked files counted. Indexers that send none gain a little; indexers that send many lose up to 15 points.",
-    "without": "Without blocked files",
-    "with": "With blocked files",
-    "row": "{{name}}: score {{without}} becomes {{with}}, {{caught}} of {{grabs}} grabs blocked",
-    "rowSame": "{{name}}: score {{with}}, nothing blocked",
-    "caught": "{{caught}} of {{grabs}} grabs blocked",
-    "clean": "nothing blocked",
-    "notCounted": "Blocked files count towards the score once file blocking is on.",
-    "empty": "No indexer has grabs in this time frame yet.",
-    "more_one": "1 more indexer without blocked files",
-    "more_other": "{{count}} more indexers without blocked files"
+    "unknownHelp": "SABnzbd names the blocked file only in its short warnings list, which it clears on restart. Downloads whose warning was gone before Wardarr read it appear as \"Type unknown\".",
+    "blocked_one": "1 blocked",
+    "blocked_other": "{{count}} blocked",
+    "scoreNote": "Each blocked download lowers the score of the indexer that sent it.",
+    "scoreLink": "See the indexer scores"
   },
   "list": {
     "title": "File types to block",
@@ -66,18 +45,15 @@
     "addLabel": "Add file extensions",
     "addPlaceholder": "e.g. exe, .scr, lnk",
     "remove": "Remove {{ext}}",
-    "count_one": "1 file type",
-    "count_other": "{{count}} file types",
     "empty": "No file types yet. Start with a preset.",
     "invalid": "That is not a file extension. Use letters and digits, like exe or ps1.",
     "presetState": {
-      "all": "All included",
-      "some": "{{count}} of {{total}} included",
-      "none": "Not included"
+      "some": "{{count}} of {{total}} on the list."
     },
-    "caution": "Can hit real releases",
-    "presetAdd": "Add {{name}}",
-    "presetRemove": "Remove {{name}}"
+    "all_one": "The 1 file type on the list",
+    "all_other": "All {{count}} file types on the list",
+    "already_one": "{{list}} is already on the list.",
+    "already_other": "{{list}} are already on the list."
   },
   "presets": {
     "executables": {
@@ -99,16 +75,13 @@
   },
   "targets": {
     "title": "Where it is blocked",
-    "help": "Download clients stop a file before it is downloaded; *arr apps only notice it when they import. Blocking in the download client is recommended.",
-    "allDownloaders": "All download clients",
-    "allArrs": "All *arr apps",
+    "help": "Switch it on where Wardarr should write the list.",
     "none": "None of your services can block file extensions. SABnzbd, qBittorrent, Sonarr and Radarr can.",
-    "notSupported": "Lidarr, NZBGet, Transmission and Deluge cannot block file extensions. Block them in your download client instead.",
+    "notSupported": "NZBGet, Transmission and Deluge have no setting for blocked file types, and Lidarr cannot block them either. For Lidarr, switch blocking on in its download client.",
     "level": {
       "downloader": "Download client",
       "arr": "*arr app"
     },
-    "recommended": "recommended",
     "sync": {
       "inSync": "Active",
       "partial": "Partly",
@@ -116,37 +89,45 @@
       "off": "Off",
       "error": "Not reachable",
       "blocked": "Not possible",
-      "own": "Own list active"
+      "own": "Own list active",
+      "notWritten": "Not written yet"
     },
     "detail": {
-      "downloader": "Stops the download as soon as the file shows up.",
-      "arr": "Marks the download as failed at import, then searches for another release.",
-      "partial_one": "Cannot block {{list}}. This app only knows fixed groups of file types.",
-      "partial_other": "Cannot block {{list}}. This app only knows fixed groups of file types.",
       "drift": "Missing {{list}}. Save to write them again.",
       "indexers": "On {{covered}} of {{total}} indexers.",
       "whitelist": "SABnzbd only allows listed file types (whitelist mode). Wardarr does not change that.",
       "tooOld": "This version cannot block file extensions. Update it to use file blocking here.",
       "noIndexers": "This app has no indexers to switch the check on for.",
       "error": "Wardarr could not read the settings of this service.",
-      "applyFailed": "Writing the list failed {{when}}."
+      "applyFailed": "Writing the list failed {{when}}.",
+      "indexersNone": "Not switched on for any of its {{total}} indexers yet. Save to switch it on.",
+      "partialGroup_one": "{{names}} cannot block {{list}}: this app only knows fixed groups of file types. Everything else on the list is blocked.",
+      "partialGroup_other": "{{names}} cannot block {{list}}: these apps only know fixed groups of file types. Everything else on the list is blocked."
     },
-    "more": "+{{count}} more"
+    "more": "+{{count}} more",
+    "group": {
+      "downloader": "Download clients (recommended)",
+      "arr": "*arr apps"
+    },
+    "groupHelp": {
+      "downloader": "Stop the download as soon as a file from the list shows up.",
+      "arr": "Notice the file only at import, mark the download as failed and search for another release."
+    }
   },
   "options": {
     "sabAction": "What SABnzbd does with such a download",
-    "sabActionHelp": "Abort removes it right away so the *arr app can pick another release.",
     "abort": "Abort (recommended)",
     "pause": "Pause",
     "autoRepair": "Keep the list in place",
-    "autoRepairHelp": "Checks every 15 minutes and writes the list again when a service lost it, for example after a Prowlarr sync."
+    "autoRepairHelp": "Checks every 15 minutes and writes the list again when a service lost it, for example after a Prowlarr sync.",
+    "abortHelp": "Removes the download right away, so the *arr app can pick another release.",
+    "pauseHelp": "Keeps it paused in SABnzbd for you to look at. The *arr app waits until you act."
   },
-  "save": "Save and apply",
+  "save": "Save",
   "enable": "Switch file blocking on",
   "discard": "Discard",
   "apply": "Apply again",
-  "unsaved": "Changes are not saved yet.",
-  "saved": "Saved and written into the services.",
+  "unsaved": "Not saved yet",
   "recent": {
     "title": "Recently blocked",
     "empty": "Nothing blocked in this time frame.",
@@ -164,16 +145,27 @@
       "failed": "Marked as failed",
       "held": "Held in the queue"
     },
-    "showAll": "Show all {{count}}"
+    "showAll": "Show all {{count}}",
+    "showFewer": "Show fewer"
   },
   "redownload": {
-    "title": "Search again after a block",
-    "help": "A blocked download is only replaced when the *arr app puts it on its blocklist and searches again (Settings → Download Clients → Failed Download Handling → Redownload Failed).",
     "off": "Redownload Failed is off: {{name}} keeps the failed download and does not search for another release.",
     "noCompleted": "Completed Download Handling is off, so {{name}} never notices a blocked file. Switch it on in {{name}}.",
-    "enable": "Switch on",
-    "on": "{{names}} blocklist a failed download and search again.",
-    "offLabel": "Off",
-    "onLabel": "On"
-  }
+    "enable": "Turn on Redownload Failed",
+    "enabledToast": "Redownload Failed is on in {{name}}."
+  },
+  "checkedToast": "Checked just now. Nothing new was blocked.",
+  "checking": "Checking…",
+  "savedToast": "Saved and written to the services.",
+  "enabledToast": "File blocking is on.",
+  "err": {
+    "load": "Could not load the blocked files.",
+    "check": "The check could not run.",
+    "apply": "Could not write the list into the services.",
+    "save": "Could not save the settings.",
+    "enable": "Could not turn on Redownload Failed."
+  },
+  "checkedNew_one": "Checked just now. 1 new download had blocked files.",
+  "checkedNew_other": "Checked just now. {{count}} new downloads had blocked files.",
+  "savedNotAll": "Saved. Not written to {{names}} yet."
 }

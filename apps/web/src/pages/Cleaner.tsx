@@ -1,37 +1,39 @@
 // Queue Cleaner: every download with its rule, strikes and next step, a
 // preview of the next run, the history, and the settings per instance.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import type { Msg } from '@wardarr/core';
 import { motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionMenu } from '../components/ActionMenu';
-import { Columns, Funnel, ProgressRing, toneColor, useCalm, type ChartTone } from '../components/charts';
-import { InstanceChips, PageHeader, SectionRule } from '../components/dash';
+import { Columns, type ChartTone } from '../components/charts';
+import { InstanceChips, PageHeader } from '../components/dash';
+import { useToast } from '../components/Toast';
 import { ConfirmDialog, Dialog } from '../components/Dialog';
+import { SaveBar, showInvalid, useSettle } from '../components/SaveBar';
 import {
   Badge,
   Button,
   Card,
   Disclosure,
-  EYE_PATH,
   EmptyState,
   InlineError,
   NumberField,
-  SHIELD_PATH,
+  RadioCards,
   Skeleton,
+  StableLabel,
   StrikeMeter,
   Tabs,
   TextField,
+  tabId,
   Toggle,
   ViewTransition,
   spring,
-  useSvgId,
   type Tone,
 } from '../components/ui';
 import { api } from '../lib/api';
-import { errorText } from '../lib/errors';
+import { loadError } from '../lib/errors';
 import { formatRelative } from '../lib/format';
 import { tm } from '../lib/i18n';
 import { parseRelease } from '../lib/release';
@@ -76,6 +78,8 @@ interface PlannedDownload {
 }
 
 const IMPORT_RULES = ['importReady', 'importReadyExpired', 'importBlocked'];
+/** Rules that collect strikes; their reason is only the count, the badge names the rule. */
+const STRIKE_RULES = ['failed', 'stalled', 'slow', 'importBlocked'];
 
 interface CleanerInstance {
   instanceId: string;
@@ -127,8 +131,8 @@ interface PreviewFile {
   rejections: string[];
 }
 
-type Tab = 'downloads' | 'preview' | 'history' | 'attempts' | 'orphans' | 'settings';
-const TABS: Tab[] = ['downloads', 'preview', 'history', 'attempts', 'orphans', 'settings'];
+type Tab = 'downloads' | 'history' | 'settings';
+const TABS: Tab[] = ['downloads', 'history', 'settings'];
 
 const RULE_TONE: Record<string, Tone> = {
   failed: 'critical',
@@ -180,15 +184,48 @@ function useCleanerAction<T>(instanceId: string, path: string) {
 
 // ----------------------------------------------------------------- page
 
+/** Older links (issues, bookmarks) name views that are now sections of the queue. */
+const VIEW_OF: Record<string, Tab> = {
+  downloads: 'downloads',
+  preview: 'downloads',
+  attempts: 'downloads',
+  orphans: 'downloads',
+  history: 'history',
+  settings: 'settings',
+};
+
 export function CleanerPage() {
   const { t } = useTranslation();
   const search = useSearch({ from: '/cleaner' });
   const navigate = useNavigate({ from: '/cleaner' });
+  const router = useRouter();
+  // A review opened here closes with Back, so it leaves no step behind; one
+  // opened from a link closes by replacing its own entry.
+  const reviewOpenedHere = useRef(false);
+  const onReview = (review: string | undefined) => {
+    if (review) {
+      reviewOpenedHere.current = true;
+      setSearch({ review });
+    } else if (reviewOpenedHere.current) {
+      reviewOpenedHere.current = false;
+      router.history.back();
+    } else setSearch({ review: undefined }, true);
+  };
   const data = useCleaner();
   const instances = data.data?.instances ?? [];
   const current = instances.find((i) => i.instanceId === search.instance) ?? instances[0];
-  const tab: Tab = search.tab ?? 'downloads';
-  const setSearch = (s: Partial<typeof search>) => void navigate({ search: { ...search, ...s } });
+  const tab: Tab = VIEW_OF[search.tab ?? 'downloads'] ?? 'downloads';
+  const setSearch = (s: Partial<typeof search>, replace = false) =>
+    void navigate({ search: { ...search, ...s }, replace });
+  // A link to one of the old views lands on its section of the queue.
+  const section = search.tab === 'attempts' || search.tab === 'orphans' ? search.tab : null;
+  useEffect(() => {
+    if (!section || !data.isSuccess) return;
+    const id = requestAnimationFrame(() =>
+      document.getElementById(`cleaner-${section}`)?.scrollIntoView({ block: 'start' }),
+    );
+    return () => cancelAnimationFrame(id);
+  }, [section, data.isSuccess]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -196,22 +233,36 @@ export function CleanerPage() {
       {instances.length > 1 ? (
         <InstanceChips
           label={t('ui.cleaner.instances')}
-          items={instances.map((i) => ({
-            id: i.instanceId,
-            name: i.instanceName,
-            adapter: i.adapter,
-            count: i.downloads.filter((d) => d.strikes > 0).length,
-            tone: instanceTone(i),
-          }))}
+          items={instances.map((i) => {
+            const n = needsYou(i);
+            return {
+              id: i.instanceId,
+              name: i.instanceName,
+              adapter: i.adapter,
+              count: n.stuck + n.review,
+              countLabel: t('ui.cleaner.needsYou', { count: n.stuck + n.review }),
+              tone: instanceTone(i),
+            };
+          })}
           current={current?.instanceId}
-          onPick={(id) => setSearch({ instance: id, review: undefined })}
+          onPick={(id) => setSearch({ instance: id, review: undefined }, true)}
         />
       ) : null}
 
       {data.isError ? (
-        <InlineError message={t('ui.errors.loadFailed')} onRetry={() => void data.refetch()} />
+        <InlineError
+          {...loadError(t, 'ui.cleaner.err.load', data.error)}
+          onRetry={() => void data.refetch()}
+        />
       ) : null}
-      {data.isPending ? <Skeleton className="h-64 rounded-[var(--radius-card)]" /> : null}
+      {data.isPending ? (
+        // The shape of the page: the mode card, the views and the queue.
+        <div className="flex flex-col gap-6" aria-busy>
+          <Skeleton className="h-56 rounded-[var(--radius-card)]" />
+          <Skeleton className="h-10 w-72 rounded-xl" />
+          <Skeleton className="h-72 rounded-[var(--radius-card)]" />
+        </div>
+      ) : null}
       {data.isSuccess && !current ? (
         <Card>
           <EmptyState title={t('ui.cleaner.noInstances')} body={t('ui.cleaner.noInstancesBody')} />
@@ -220,105 +271,66 @@ export function CleanerPage() {
 
       {current ? (
         <>
-          <CleanerHero inst={current} />
+          <ModeCard key={current.instanceId} inst={current} />
           <Tabs
             label={t('ui.cleaner.title')}
+            panel="cleaner-view"
             value={tab}
-            onChange={(v) => setSearch({ tab: v === 'downloads' ? undefined : v })}
+            onChange={(v) => setSearch({ tab: v === 'downloads' ? undefined : v, client: undefined }, true)}
             options={TABS.map((id) => [
               id,
               t(`ui.cleaner.tabs.${id}`),
-              id === 'attempts'
-                ? current.exhausted.length
-                : id === 'orphans'
-                  ? (data.data?.orphans.length ?? 0)
-                  : id === 'downloads'
-                    ? current.downloads.length
-                    : undefined,
+              id === 'downloads' ? current.downloads.length : undefined,
             ])}
           />
-          <ViewTransition view={`${current.instanceId}:${tab}`}>
-            {tab === 'downloads' ? (
-              <Downloads inst={current} review={search.review} onReview={(review) => setSearch({ review })} />
-            ) : null}
-            {tab === 'preview' ? <Preview inst={current} /> : null}
-            {tab === 'history' ? <History instanceId={current.instanceId} /> : null}
-            {tab === 'attempts' ? <Attempts inst={current} /> : null}
-            {tab === 'orphans' ? <Orphans orphans={data.data?.orphans ?? []} client={search.client} /> : null}
-            {tab === 'settings' ? <Settings key={current.instanceId} inst={current} /> : null}
-          </ViewTransition>
+          <div role="tabpanel" id="cleaner-view" aria-labelledby={tabId('cleaner-view', tab)}>
+            <ViewTransition view={`${current.instanceId}:${tab}`}>
+              {tab === 'downloads' ? (
+                <div className="flex flex-col gap-6">
+                  <Downloads inst={current} review={search.review} onReview={onReview} />
+                  {current.exhausted.length > 0 ? <Attempts inst={current} /> : null}
+                  {(data.data?.orphans.length ?? 0) > 0 ? (
+                    <Orphans orphans={data.data?.orphans ?? []} client={search.client} />
+                  ) : null}
+                </div>
+              ) : null}
+              {tab === 'history' ? <History instanceId={current.instanceId} /> : null}
+              {tab === 'settings' ? <Settings key={current.instanceId} inst={current} /> : null}
+            </ViewTransition>
+          </div>
         </>
       ) : null}
     </div>
   );
 }
 
+/** Whether a row is judged now: the cleaner is on and the row is not left alone. */
+function isLive(inst: CleanerInstance, d: PlannedDownload): boolean {
+  return inst.config.enabled && d.rule !== 'ignored' && d.rule !== 'protected';
+}
+
+/** What waits for the person in one instance: stuck downloads and imports to review. */
+function needsYou(i: CleanerInstance) {
+  const live = i.downloads.filter((d) => isLive(i, d));
+  return {
+    stuck: live.filter((d) => d.strikes > 0 || d.action.type === 'remove').length,
+    removing: live.filter((d) => d.action.type === 'remove').length,
+    review: live.filter((d) => d.rule === 'importReady' && d.downloadId).length,
+  };
+}
+
 function instanceTone(i: CleanerInstance): ChartTone {
   if (i.paused || i.error) return 'critical';
-  if (i.downloads.some((d) => d.action.type === 'remove' || d.strikes > 0)) return 'warning';
+  const n = needsYou(i);
+  if (n.stuck + n.review > 0) return 'warning';
   return i.config.enabled ? 'ok' : 'neutral';
 }
 
-// ------------------------------------------------------------------ hero
+// ------------------------------------------------------------------ mode
 
-const MODE_TILE: Record<'off' | 'dryRun' | 'armed', string> = {
-  off: 'bg-surface-2 text-muted',
-  dryRun: 'bg-info-bg text-info',
-  armed: 'bg-critical-bg text-critical',
-};
-const MODE_TEXT: Record<'off' | 'dryRun' | 'armed', string> = {
-  off: 'text-muted',
-  dryRun: 'text-info',
-  armed: 'text-critical',
-};
+type Mode = 'off' | 'dryRun' | 'armed';
 
-/**
- * The guardian's shield in the mode tile: an open eye in dry run, a check when
- * armed, struck through when off. A solid shield with the sign cut out, like
- * the logo, so it still reads at tile size.
- */
-function ModeShield({ mode }: { mode: 'off' | 'dryRun' | 'armed' }) {
-  const calm = useCalm();
-  const mask = useSvgId('mode-shield');
-  return (
-    <span className={`relative grid size-16 shrink-0 place-items-center rounded-2xl ${MODE_TILE[mode]}`}>
-      {mode === 'armed' ? (
-        <span className="ring-pulse absolute inset-0 rounded-2xl ring-2 ring-critical" aria-hidden />
-      ) : null}
-      <motion.svg
-        key={mode}
-        viewBox="0 0 64 64"
-        className="size-10"
-        aria-hidden
-        initial={calm ? false : { rotateY: 90, scale: 0.8 }}
-        animate={{ rotateY: 0, scale: 1 }}
-        transition={spring}
-      >
-        <mask id={mask}>
-          <path d={SHIELD_PATH} fill="#fff" />
-          {mode === 'dryRun' ? (
-            <>
-              <path d={EYE_PATH} fill="#000" />
-              <circle cx="32" cy="31" r="6.4" fill="#fff" />
-              <circle cx="34.2" cy="28.9" r="2.1" fill="#000" />
-            </>
-          ) : (
-            <path
-              d={mode === 'armed' ? 'm22.5 31.5 6.5 6.5 12.5-13' : 'm23 22 18 18'}
-              fill="none"
-              stroke="#000"
-              strokeWidth="5.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          )}
-        </mask>
-        <path d={SHIELD_PATH} fill="currentColor" mask={`url(#${mask})`} />
-      </motion.svg>
-    </span>
-  );
-}
-
+/** Re-renders now and then, so "next check in …" stays true without a ticking clock. */
 function useNow(ms: number): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -328,130 +340,136 @@ function useNow(ms: number): number {
   return now;
 }
 
-function clock(ms: number): string {
-  const total = Math.max(0, Math.round(ms / 1000));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const sec = String(total % 60).padStart(2, '0');
-  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
-}
-
-function Countdown({ inst }: { inst: CleanerInstance }) {
+/** What the cleaner does in this instance, what it found, and when it looks next. */
+function ModeCard({ inst }: { inst: CleanerInstance }) {
   const { t, i18n } = useTranslation();
-  const now = useNow(1000);
-  const next = inst.nextRunAt ? Date.parse(inst.nextRunAt) : null;
-  const last = inst.lastRunAt ? Date.parse(inst.lastRunAt) : null;
-  const span = next && last && next > last ? next - last : inst.config.checkIntervalMinutes * 60_000;
-  const left = next ? Math.max(0, next - now) : null;
-  const share = left === null ? 0 : 1 - left / span;
-  return (
-    <div className="flex flex-col items-center gap-2 text-center">
-      <ProgressRing value={share} size={132} stroke={8} label={t('ui.cleaner.countdown')}>
-        <span className="flex flex-col items-center">
-          <span className="text-2xl font-semibold tracking-tight tabular-nums">
-            {left === null ? '–' : clock(left)}
-          </span>
-          <span className="max-w-20 text-[11px] leading-tight font-normal text-muted">
-            {left === null ? t('ui.cleaner.notScheduled') : t('ui.cleaner.untilNext')}
-          </span>
-        </span>
-      </ProgressRing>
-      <span className="text-xs text-muted">
-        {t('ui.cleaner.lastRunWhen', {
-          when: inst.lastRunAt ? formatRelative(inst.lastRunAt, i18n.language) : t('ui.cleaner.never'),
-        })}
-      </span>
-    </div>
-  );
-}
-
-function QueueFunnel({ inst }: { inst: CleanerInstance }) {
-  const { t } = useTranslation();
-  const strikes = inst.downloads.filter((d) => d.strikes > 0).length;
-  return (
-    <div className="flex flex-col gap-3">
-      <span className="text-sm font-medium text-muted">{t('ui.cleaner.queueNow')}</span>
-      <Funnel
-        label={t('ui.cleaner.queueNow')}
-        stages={[
-          {
-            key: 'downloads',
-            label: t('ui.cleaner.funnel.downloads'),
-            value: inst.downloads.length,
-            tone: 'accent',
-          },
-          { key: 'strikes', label: t('ui.cleaner.funnel.strikes'), value: strikes, tone: 'warning' },
-          {
-            key: 'remove',
-            label: t('ui.cleaner.funnel.remove'),
-            value: inst.downloads.filter((d) => d.action.type === 'remove').length,
-            tone: 'critical',
-          },
-        ]}
-      />
-      <p className="text-sm">
-        {strikes > 0 ? t('ui.cleaner.funnelStuck', { count: strikes }) : t('ui.cleaner.funnelClear')}
-      </p>
-    </div>
-  );
-}
-
-function CleanerHero({ inst }: { inst: CleanerInstance }) {
-  const { t } = useTranslation();
+  const lang = i18n.language;
+  const qc = useQueryClient();
+  const toast = useToast();
+  const now = useNow(30_000);
+  const mode: Mode = !inst.config.enabled ? 'off' : inst.config.dryRun ? 'dryRun' : 'armed';
   const [arming, setArming] = useState(false);
-  const arm = useCleanerAction<{ confirm: true }>(inst.instanceId, '/arm');
-  const disarm = useCleanerAction<Record<string, never>>(inst.instanceId, '/disarm');
-  const run = useCleanerAction<Record<string, never>>(inst.instanceId, '/run');
-  const dry = inst.config.dryRun;
-  const mode = !inst.config.enabled ? 'off' : dry ? 'dryRun' : 'armed';
+  const base = `/api/cleaner/${enc(inst.instanceId)}`;
+  const setMode = useMutation({
+    mutationFn: async (next: Mode) => {
+      if (next === 'off') {
+        await api(`${base}/settings`, { method: 'PUT', body: { enabled: false } });
+        return;
+      }
+      if (!inst.config.enabled) await api(`${base}/settings`, { method: 'PUT', body: { enabled: true } });
+      if (next === 'armed' && inst.config.dryRun)
+        await api(`${base}/arm`, { method: 'POST', body: { confirm: true } });
+      if (next === 'dryRun' && !inst.config.dryRun) await api(`${base}/disarm`, { method: 'POST', body: {} });
+    },
+    onMutate: () => toast(null),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['cleaner'] });
+      void qc.invalidateQueries({ queryKey: ['cleaner-history'] });
+    },
+  });
+  const run = useMutation({
+    mutationFn: () => api(`${base}/run`, { method: 'POST', body: {} }),
+    onMutate: () => toast(null),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['cleaner'] });
+      void qc.invalidateQueries({ queryKey: ['cleaner-history'] });
+      // Says what the check found, not only that it ran.
+      const now = qc
+        .getQueryData<{ instances: CleanerInstance[] }>(['cleaner'])
+        ?.instances.find((i) => i.instanceId === inst.instanceId);
+      const n = now ? needsYou(now) : null;
+      const count = n ? n.stuck + n.review : 0;
+      toast({
+        text: count
+          ? t('ui.cleaner.ranFound', { name: inst.instanceName, count })
+          : t('ui.cleaner.ranClear', { name: inst.instanceName }),
+      });
+    },
+  });
+
+  const { stuck, removing, review } = needsYou(inst);
+  const headline =
+    mode === 'off'
+      ? t('ui.cleaner.headline.off')
+      : !inst.lastRunAt
+        ? t('ui.cleaner.headline.notYet')
+        : stuck === 0 && review === 0
+          ? t('ui.cleaner.headline.clear')
+          : [
+              stuck > 0 ? t('ui.cleaner.headline.stuck', { count: stuck }) : null,
+              removing > 0
+                ? t(mode === 'armed' ? 'ui.cleaner.headline.removes' : 'ui.cleaner.headline.wouldRemove', {
+                    count: removing,
+                  })
+                : null,
+              review > 0 ? t('ui.cleaner.headline.review', { count: review }) : null,
+            ]
+              .filter(Boolean)
+              .join(' ');
+  const meta =
+    mode === 'off'
+      ? t('ui.cleaner.offMeta')
+      : [
+          inst.lastRunAt ? t('ui.cleaner.lastCheck', { when: formatRelative(inst.lastRunAt, lang) }) : null,
+          // The next check when it is known, otherwise how often it checks; not both.
+          inst.nextRunAt && Date.parse(inst.nextRunAt) > now
+            ? t('ui.cleaner.nextCheck', { when: formatRelative(inst.nextRunAt, lang) })
+            : t('ui.cleaner.checksEvery', { count: inst.config.checkIntervalMinutes }),
+        ]
+          .filter(Boolean)
+          .join(' · ')
+          .replace(/^./, (c) => c.toLocaleUpperCase(lang));
 
   return (
-    <Card className="flex flex-col gap-5">
-      <div className="grid gap-8 lg:grid-cols-[1.1fr_1.5fr_auto] lg:items-center">
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center gap-4">
-            <ModeShield mode={mode} />
-            <div className="flex min-w-0 flex-col">
-              <span className="text-xs text-muted">{inst.instanceName}</span>
-              <motion.span
-                key={mode}
-                layout
-                className={`text-3xl font-bold tracking-tight ${MODE_TEXT[mode]}`}
-                transition={spring}
-              >
-                {t(`ui.cleaner.mode.${mode}`)}
-              </motion.span>
-            </div>
-          </div>
-          <p
-            className="text-sm text-muted"
-            title={dry ? t('ui.cleaner.dryRunHint') : t('ui.cleaner.armedHint')}
-          >
-            {t(`ui.cleaner.modeShort.${mode}`)}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => run.mutate({})} busy={run.isPending}>
-              {t('ui.cleaner.runNow')}
-            </Button>
-            {dry ? (
-              <Button variant="danger" onClick={() => setArming(true)} disabled={!inst.config.enabled}>
-                {t('ui.cleaner.arm')}
-              </Button>
-            ) : (
-              <Button onClick={() => disarm.mutate({})} busy={disarm.isPending}>
-                {t('ui.cleaner.disarm')}
-              </Button>
-            )}
-          </div>
+    <Card className="flex flex-col gap-4">
+      <ConfirmDialog
+        open={arming}
+        onOpenChange={(open) => !setMode.isPending && setArming(open)}
+        title={t('ui.cleaner.armTitle', { name: inst.instanceName })}
+        body={t('ui.cleaner.armBody')}
+        confirmLabel={t('ui.cleaner.armConfirm')}
+        danger
+        busy={setMode.isPending}
+        onConfirm={() => setMode.mutate('armed', { onSettled: () => setArming(false) })}
+      />
+      <RadioCards
+        manual
+        label={t('ui.cleaner.modeLabel')}
+        value={setMode.isPending && setMode.variables !== 'armed' ? setMode.variables : mode}
+        options={(['off', 'dryRun', 'armed'] as const).map((id) => ({
+          id,
+          title: t(`ui.cleaner.mode.${id}`),
+          body: t(`ui.cleaner.modeShort.${id}`),
+          tone: id === 'armed' ? ('critical' as const) : undefined,
+        }))}
+        onChange={(next) => {
+          // Removing asks first; the control moves once confirmed.
+          if (next === 'armed') {
+            setArming(true);
+            return false;
+          }
+          setMode.mutate(next);
+        }}
+      />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 flex-col gap-1">
+          <p className="text-sm font-medium text-balance">{headline}</p>
+          {meta ? <p className="text-xs text-muted">{meta}</p> : null}
         </div>
-        <QueueFunnel inst={inst} />
-        <Countdown inst={inst} />
+        {mode !== 'off' ? (
+          <Button className="shrink-0 self-start" busy={run.isPending} onClick={() => run.mutate()}>
+            <StableLabel
+              shown={run.isPending ? t('ui.cleaner.running') : t('ui.cleaner.runNow')}
+              labels={[t('ui.cleaner.running'), t('ui.cleaner.runNow')]}
+            />
+          </Button>
+        ) : null}
       </div>
       {inst.paused ? (
-        <div role="status" className="rounded-lg bg-critical-bg px-3 py-2 text-sm text-critical">
+        <p role="status" className="text-sm text-critical">
           <strong>{t('ui.cleaner.paused', { reason: t(`cleaner.infra.${inst.paused.kind}`) })}</strong>{' '}
           <span className="text-text">{t(`issues.cleanerPaused.fix.${inst.paused.kind}`)}</span>
-        </div>
+        </p>
       ) : null}
       {inst.error ? (
         <InlineError
@@ -460,18 +478,15 @@ function CleanerHero({ inst }: { inst: CleanerInstance }) {
           })}
         />
       ) : null}
-      {run.isError ? <InlineError {...errorText(t, run.error)} /> : null}
-
-      <ConfirmDialog
-        open={arming}
-        onOpenChange={setArming}
-        title={t('ui.cleaner.armTitle', { name: inst.instanceName })}
-        body={t('ui.cleaner.armBody')}
-        confirmLabel={t('ui.cleaner.armConfirm')}
-        danger
-        busy={arm.isPending}
-        onConfirm={() => arm.mutate({ confirm: true }, { onSuccess: () => setArming(false) })}
-      />
+      {setMode.isError ? (
+        <InlineError
+          {...loadError(t, 'ui.cleaner.err.mode', setMode.error)}
+          onRetry={() => setMode.variables && setMode.mutate(setMode.variables)}
+        />
+      ) : null}
+      {run.isError ? (
+        <InlineError {...loadError(t, 'ui.cleaner.err.run', run.error)} onRetry={() => run.mutate()} />
+      ) : null}
     </Card>
   );
 }
@@ -488,6 +503,7 @@ function DownloadRow({
   onReview: (key: string) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const toast = useToast();
   const [removing, setRemoving] = useState(false);
   const [blocklist, setBlocklist] = useState(true);
   const [searchAgain, setSearchAgain] = useState(true);
@@ -505,115 +521,146 @@ function DownloadRow({
         ? t('ui.cleaner.appMessage', { app: inst.adapterName, message: d.messages[0] })
         : null
     : null;
-  const when = d.waitUntil ?? d.nextStrikeAt;
+  const live = isLive(inst, d);
+  const when = live ? (d.waitUntil ?? d.nextStrikeAt) : null;
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const release = parseRelease(d.title);
   const tone = RULE_TONE[d.rule] ?? 'neutral';
-  const showStrikes = d.strikes > 0 || tone === 'warning' || tone === 'critical';
+  const healthy = d.rule === 'healthy';
+  const toggleIgnore = () => {
+    const ignored = d.rule !== 'ignored';
+    ignore.mutate(
+      { key: d.key, ignored },
+      {
+        onSuccess: () =>
+          toast({
+            text: t(ignored ? 'ui.cleaner.ignoredToast' : 'ui.cleaner.unignoredToast', {
+              title: release.title,
+            }),
+            // Undo puts the row back and the focus on its menu.
+            undo: ignored
+              ? () => ignore.mutate({ key: d.key, ignored: false }, { onSuccess: () => focusRowMenu(d.key) })
+              : undefined,
+          }),
+        onError: (err) =>
+          toast({ text: loadError(t, 'ui.cleaner.err.ignore', err).message, tone: 'critical' }),
+      },
+    );
+  };
+  // One line says what is wrong and what happens next; a fine download only says what it is doing.
+  // While the cleaner is off, a strike rule shows only its badge: nothing is counted.
+  const status = healthy
+    ? [
+        d.state === 'warning'
+          ? t('ui.cleaner.fineWarning')
+          : t(`ui.queue.state.${d.state}`, { defaultValue: '' }),
+      ]
+    : [
+        STRIKE_RULES.includes(d.rule) && !live ? null : tm(t, d.reason),
+        d.action.type === 'remove'
+          ? null
+          : when
+            ? d.waitUntil
+              ? t('ui.cleaner.waitsUntil', { when: formatRelative(d.waitUntil, i18n.language) })
+              : t('ui.cleaner.nextStrike', { when: formatRelative(when, i18n.language) })
+            : null,
+      ];
 
   return (
-    <motion.li layout transition={spring} className="flex flex-col gap-2 py-3.5">
-      <div className="flex items-start gap-3">
-        <span
-          className="mt-1.5 h-9 w-1 shrink-0 rounded-full"
-          style={{ background: tone === 'neutral' ? 'var(--border)' : toneColor(tone) }}
-          aria-hidden
-        />
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="sr-only">{d.title}</span>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1" aria-hidden>
-            <span className="min-w-0 truncate font-medium" title={d.title}>
-              {release.title}
-            </span>
-            {(release.episode ?? release.year) ? (
-              <span className="rounded-md bg-surface-2 px-1.5 text-xs font-semibold tabular-nums">
-                {release.episode ?? release.year}
-              </span>
-            ) : null}
-            {release.tags.slice(0, 3).map((tag) => (
-              <span key={tag} className="text-xs text-muted">
-                {tag}
-              </span>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-            <Badge tone={tone}>{t(`cleaner.rule.${d.rule}`)}</Badge>
-            {!d.matched ? <Badge tone="warning">{t('ui.queue.unmatched')}</Badge> : null}
-            {d.action.type === 'remove' ? <Badge tone="critical">{t('ui.cleaner.nextRemoves')}</Badge> : null}
-            <span>{tm(t, d.reason)}</span>
-            {when ? (
-              <span>
-                {d.waitUntil
-                  ? t('ui.cleaner.waitsUntil', { when: formatRelative(d.waitUntil, i18n.language) })
-                  : t('ui.cleaner.nextStrike', { when: formatRelative(when, i18n.language) })}
-              </span>
-            ) : null}
-          </div>
-          {appMessage ? (
-            <span
-              className={`truncate text-xs ${d.importHint ? 'text-warning' : 'text-muted'}`}
-              title={d.messages?.join('\n')}
-            >
-              {appMessage}
-            </span>
-          ) : null}
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {showStrikes ? (
-            <span className="hidden items-center gap-2 sm:inline-flex">
-              <StrikeMeter
-                size="lg"
-                strikes={d.strikes}
-                max={d.maxStrikes}
-                label={t('ui.cleaner.strikes', { strikes: d.strikes, max: d.maxStrikes })}
-              />
-              <span className="w-7 text-xs text-muted tabular-nums">
-                {d.strikes}/{d.maxStrikes}
-              </span>
-            </span>
-          ) : null}
-          {reviewable ? (
-            <Button
-              variant={d.rule === 'importReady' ? 'primary' : 'secondary'}
-              onClick={() => onReview(d.key)}
-            >
-              {t('issues.action.reviewImport')}
-            </Button>
-          ) : null}
-          <ActionMenu
-            label={t('ui.common.moreActions')}
-            actions={[
-              {
-                label: d.rule === 'ignored' ? t('ui.cleaner.unignore') : t('ui.cleaner.ignore'),
-                disabled: ignore.isPending,
-                onSelect: () => ignore.mutate({ key: d.key, ignored: d.rule !== 'ignored' }),
-              },
-              { label: t('ui.cleaner.removeNow'), danger: true, onSelect: () => setRemoving(true) },
-            ]}
-          />
-        </div>
-      </div>
-      {showStrikes ? (
-        <span className="flex items-center gap-2 pl-4 sm:hidden">
-          <StrikeMeter
-            size="lg"
-            strikes={d.strikes}
-            max={d.maxStrikes}
-            label={t('ui.cleaner.strikes', { strikes: d.strikes, max: d.maxStrikes })}
-          />
-          <span className="text-xs text-muted tabular-nums">
-            {d.strikes}/{d.maxStrikes}
+    <motion.li
+      layout
+      transition={spring}
+      data-row={d.key}
+      // On a phone a row with a button puts it under the text, so the title keeps its width.
+      className={`flex gap-3 py-3.5 ${reviewable ? 'flex-col sm:flex-row sm:items-start' : 'items-start'}`}
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="sr-only">{d.title}</span>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" aria-hidden>
+          <span className="min-w-0 truncate font-medium" title={d.title}>
+            {release.title}
           </span>
-        </span>
-      ) : null}
-      {remove.isError ? <InlineError {...errorText(t, remove.error)} /> : null}
+          {(release.episode ?? release.year) ? (
+            <span className="rounded-md bg-surface-2 px-1.5 text-xs font-semibold tabular-nums">
+              {release.episode ?? release.year}
+            </span>
+          ) : null}
+          {release.tags.slice(0, 2).map((tag) => (
+            <span key={tag} className="text-xs text-muted">
+              {tag}
+            </span>
+          ))}
+        </div>
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+          {!healthy ? <Badge tone={tone}>{t(`cleaner.rule.${d.rule}`)}</Badge> : null}
+          {d.action.type === 'remove' && live ? (
+            <span className="font-medium text-critical">
+              {t(inst.config.dryRun ? 'ui.cleaner.wouldRemove' : 'ui.cleaner.nextRemoves')}
+            </span>
+          ) : null}
+          <span title={healthy && d.state === 'warning' ? d.messages?.join('\n') : undefined}>
+            {status.filter(Boolean).join(' · ')}
+          </span>
+          {!d.matched ? <span className="text-warning">{t('ui.queue.unmatched')}</span> : null}
+        </p>
+        {appMessage ? (
+          <span
+            className={`line-clamp-2 text-xs ${d.importHint ? 'text-warning' : 'text-muted'}`}
+            title={d.messages?.join('\n')}
+          >
+            {appMessage}
+          </span>
+        ) : null}
+      </div>
+      <div
+        ref={menuRef}
+        className={`flex shrink-0 items-center gap-2 ${reviewable ? 'justify-end sm:justify-start' : ''}`}
+      >
+        {/* The reason says "strike 1 of 4"; the meter shows the same at a glance. */}
+        {d.strikes > 0 && live ? (
+          <span className="inline-flex" aria-hidden>
+            <StrikeMeter size="lg" strikes={d.strikes} max={d.maxStrikes} label="" />
+          </span>
+        ) : null}
+        {reviewable ? (
+          <Button
+            variant={d.rule === 'importReady' ? 'primary' : 'secondary'}
+            onClick={() => onReview(d.key)}
+          >
+            {t('issues.action.reviewImport')}
+          </Button>
+        ) : null}
+        <ActionMenu
+          label={t('ui.cleaner.actionsFor', { title: release.title })}
+          actions={[
+            {
+              label: d.rule === 'ignored' ? t('ui.cleaner.unignore') : t('ui.cleaner.ignore'),
+              disabled: ignore.isPending,
+              onSelect: toggleIgnore,
+            },
+            {
+              label: t('ui.cleaner.removeNow'),
+              danger: true,
+              // Each time the safe choices again, not the last row's.
+              onSelect: () => {
+                setBlocklist(true);
+                setSearchAgain(true);
+                remove.reset();
+                setRemoving(true);
+              },
+            },
+          ]}
+        />
+      </div>
       <Dialog
         open={removing}
         onOpenChange={setRemoving}
         title={t('ui.cleaner.removeTitle')}
-        description={d.title}
+        description={[release.title, release.episode ?? release.year].filter(Boolean).join(' ')}
       >
         <div className="flex flex-col gap-4">
+          <code className="text-xs break-all text-muted">{d.title}</code>
           <Toggle
             label={t('ui.cleaner.blocklist')}
             help={t('ui.cleaner.blocklistHelp')}
@@ -628,6 +675,7 @@ function DownloadRow({
             onChange={setSearchAgain}
           />
           <p className="text-xs text-muted">{t('ui.cleaner.removeNote')}</p>
+          {remove.isError ? <InlineError {...loadError(t, 'ui.cleaner.err.remove', remove.error)} /> : null}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setRemoving(false)}>
               {t('ui.common.cancel')}
@@ -638,7 +686,18 @@ function DownloadRow({
               onClick={() =>
                 remove.mutate(
                   { key: d.key, blocklist, search: searchAgain && d.matched, confirm: true },
-                  { onSuccess: () => setRemoving(false) },
+                  {
+                    onSuccess: () => {
+                      // The row goes away: the focus moves to the next row's menu, not the page.
+                      const next =
+                        menuRef.current?.closest('li')?.nextElementSibling ??
+                        menuRef.current?.closest('li')?.previousElementSibling;
+                      setRemoving(false);
+                      toast({ text: t('ui.cleaner.removedToast', { title: release.title }) });
+                      const key = next?.getAttribute('data-row');
+                      if (key) focusRowMenu(key);
+                    },
+                  },
                 )
               }
             >
@@ -649,6 +708,20 @@ function DownloadRow({
       </Dialog>
     </motion.li>
   );
+}
+
+/** Puts the focus on the "…" menu of a row once it is drawn. */
+function focusRowMenu(key: string) {
+  // After a dialog or toast has handed its focus back.
+  let tries = 0;
+  const step = () => {
+    const el = document.querySelector<HTMLElement>(
+      `li[data-row="${CSS.escape(key)}"] [aria-haspopup="menu"]`,
+    );
+    if (el) el.focus();
+    else if (tries++ < 20) requestAnimationFrame(step);
+  };
+  setTimeout(step, 250);
 }
 
 function Downloads({
@@ -668,7 +741,12 @@ function Downloads({
   return (
     <Card>
       {list.length === 0 ? (
-        <EmptyState title={t('ui.cleaner.emptyTitle')} body={t('ui.cleaner.emptyBody')} />
+        // Before the first check the headline already says so; the list only says what comes.
+        inst.lastRunAt ? (
+          <EmptyState title={t('ui.cleaner.emptyTitle')} body={t('ui.cleaner.emptyBody')} />
+        ) : (
+          <EmptyState title={t('ui.cleaner.emptyNotYet')} />
+        )
       ) : (
         <ul className="flex flex-col divide-y divide-border">
           {list.map((d) => (
@@ -701,6 +779,7 @@ function ReviewImport({
   });
   const importable = (preview.data?.files ?? []).filter((f) => f.target && f.rejections.length === 0);
   const [chosen, setChosen] = useState<Set<string> | null>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const selected = chosen ?? new Set(importable.map((f) => f.path));
   const run = useCleanerAction<{ key: string; paths: string[]; confirm: true }>(
     inst.instanceId,
@@ -718,7 +797,7 @@ function ReviewImport({
       open
       onOpenChange={(o) => !o && onClose()}
       title={t('ui.cleaner.reviewTitle')}
-      description={d.title}
+      description={releaseName(d.title)}
       wide
     >
       <div className="flex flex-col gap-4">
@@ -746,7 +825,10 @@ function ReviewImport({
         ) : null}
         {preview.isPending ? <Skeleton className="h-24 rounded-lg" /> : null}
         {preview.isError ? (
-          <InlineError {...errorText(t, preview.error)} onRetry={() => void preview.refetch()} />
+          <InlineError
+            {...loadError(t, 'ui.cleaner.err.preview', preview.error)}
+            onRetry={() => void preview.refetch()}
+          />
         ) : null}
         {run.isSuccess ? (
           <div role="status" className="rounded-lg bg-ok-bg px-3 py-2 text-sm text-ok">
@@ -782,9 +864,9 @@ function ReviewImport({
             );
           })}
         </ul>
-        {run.isError ? <InlineError {...errorText(t, run.error)} /> : null}
+        {run.isError ? <InlineError {...loadError(t, 'ui.cleaner.err.import', run.error)} /> : null}
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
+          <Button ref={closeButton} variant="ghost" onClick={onClose}>
             {run.isSuccess ? t('ui.common.close') : t('ui.common.cancel')}
           </Button>
           {!run.isSuccess ? (
@@ -792,7 +874,13 @@ function ReviewImport({
               variant="primary"
               disabled={selected.size === 0 || importable.length === 0}
               busy={run.isPending}
-              onClick={() => run.mutate({ key: d.key, paths: [...selected], confirm: true })}
+              onClick={() =>
+                run.mutate(
+                  { key: d.key, paths: [...selected], confirm: true },
+                  // The import button goes away: the focus moves to Close, not the dialog.
+                  { onSuccess: () => requestAnimationFrame(() => closeButton.current?.focus()) },
+                )
+              }
             >
               {t('ui.cleaner.importConfirm', {
                 count: [...selected].filter((p) => importable.some((f) => f.path === p)).length,
@@ -816,54 +904,13 @@ function WarningMark() {
   );
 }
 
-// --------------------------------------------------------------- preview
-
-function Preview({ inst }: { inst: CleanerInstance }) {
-  const { t, i18n } = useTranslation();
-  const preview = useQuery({
-    queryKey: ['cleaner-preview', inst.instanceId],
-    queryFn: () =>
-      api<{ at: string | null; plan: { downloads: PlannedDownload[]; paused: unknown } | null }>(
-        `/api/cleaner/${enc(inst.instanceId)}/preview`,
-      ),
-  });
-  const actions = (preview.data?.plan?.downloads ?? []).filter((d) => d.action.type !== 'none');
-  return (
-    <Card className="flex flex-col gap-3">
-      <p className="text-sm text-muted">
-        {preview.data?.at
-          ? t('ui.cleaner.previewAt', { when: formatRelative(preview.data.at, i18n.language) })
-          : t('ui.cleaner.previewNoRun')}
-        {inst.config.dryRun ? ` ${t('ui.cleaner.previewDryRun')}` : ''}
-      </p>
-      {preview.isPending ? <Skeleton className="h-24 rounded-lg" /> : null}
-      {preview.isSuccess && actions.length === 0 ? (
-        <EmptyState title={t('ui.cleaner.previewNothing')} />
-      ) : null}
-      <ul className="flex flex-col divide-y divide-border">
-        {actions.map((d) => (
-          <li key={d.key} className="flex flex-col gap-1 py-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge
-                tone={
-                  d.action.type === 'remove' ? 'critical' : d.action.type === 'strike' ? 'warning' : 'neutral'
-                }
-              >
-                {t(`ui.cleaner.previewAction.${d.action.type}`)}
-              </Badge>
-              <span className="min-w-0 flex-1 truncate text-sm font-medium" title={d.title}>
-                {d.title}
-              </span>
-            </div>
-            <span className="text-xs text-muted">{tm(t, d.reason)}</span>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  );
-}
-
 // --------------------------------------------------------------- history
+
+/** A release name as people say it: the title with its episode or year. */
+function releaseName(raw: string): string {
+  const r = parseRelease(raw);
+  return [r.title, r.episode ?? r.year].filter(Boolean).join(' ');
+}
 
 function History({ instanceId }: { instanceId: string }) {
   const { t, i18n } = useTranslation();
@@ -878,6 +925,12 @@ function History({ instanceId }: { instanceId: string }) {
       <Activity instanceId={instanceId} />
       <Card>
         {history.isPending ? <Skeleton className="h-32 rounded-lg" /> : null}
+        {history.isError ? (
+          <InlineError
+            {...loadError(t, 'ui.cleaner.err.history', history.error)}
+            onRetry={() => void history.refetch()}
+          />
+        ) : null}
         {history.isSuccess && entries.length === 0 ? (
           <EmptyState title={t('ui.cleaner.historyEmpty')} body={t('ui.cleaner.historyEmptyBody')} />
         ) : null}
@@ -885,15 +938,22 @@ function History({ instanceId }: { instanceId: string }) {
           {entries.map((e) => (
             <li key={e.id} className="flex flex-col gap-1 py-2.5">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone={e.ok ? (KIND_TONE[e.kind] ?? 'neutral') : 'critical'}>
-                  {t(`cleaner.kind.${e.kind}`, { defaultValue: e.kind })}
+                {/* A strike names its rule; the reason says which strike it was. */}
+                <Badge
+                  tone={
+                    !e.ok
+                      ? 'critical'
+                      : e.kind === 'strike'
+                        ? (RULE_TONE[e.rule] ?? 'warning')
+                        : (KIND_TONE[e.kind] ?? 'neutral')
+                  }
+                >
+                  {e.kind === 'strike'
+                    ? t(`cleaner.rule.${e.rule}`, { defaultValue: e.rule })
+                    : t(`cleaner.kind.${e.kind}`, { defaultValue: e.kind })}
                 </Badge>
-                {e.dryRun && e.kind !== 'disarmed' ? (
-                  <Badge tone="info">{t('ui.cleaner.mode.dryRun')}</Badge>
-                ) : null}
-                {!e.ok ? <Badge tone="critical">{t('ui.cleaner.failed')}</Badge> : null}
                 <span className="min-w-0 flex-1 truncate text-sm font-medium" title={e.title}>
-                  {e.title === '-' ? '' : e.title}
+                  {e.title === '-' ? '' : releaseName(e.title)}
                 </span>
                 <time
                   className="text-xs text-muted"
@@ -904,7 +964,18 @@ function History({ instanceId }: { instanceId: string }) {
                 </time>
               </div>
               <span className="text-xs text-muted">
-                {t(`cleaner.rule.${e.rule}`, { defaultValue: e.rule })} · {tm(t, e.reason)}
+                {[
+                  e.rule === '-' || e.rule === 'manual' || e.kind === 'strike'
+                    ? null
+                    : t(`cleaner.rule.${e.rule}`, { defaultValue: e.rule }),
+                  tm(t, e.reason),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                {e.dryRun && e.kind !== 'disarmed' && e.kind !== 'armed' ? (
+                  <span> · {t('ui.cleaner.onlyNoted')}</span>
+                ) : null}
+                {!e.ok ? <span className="text-critical"> · {t('ui.cleaner.failed')}</span> : null}
               </span>
             </li>
           ))}
@@ -932,8 +1003,14 @@ function Activity({ instanceId }: { instanceId: string }) {
   ] as const;
   return (
     <Card className="flex flex-col gap-3">
-      <SectionRule>{t('ui.cleaner.activity')}</SectionRule>
+      <h2 className="text-base font-semibold">{t('ui.cleaner.activity')}</h2>
       {activity.isPending ? <Skeleton className="h-40 rounded-lg" /> : null}
+      {activity.isError ? (
+        <InlineError
+          {...loadError(t, 'ui.cleaner.err.activity', activity.error)}
+          onRetry={() => void activity.refetch()}
+        />
+      ) : null}
       {activity.isSuccess ? (
         <Columns
           height={150}
@@ -974,55 +1051,62 @@ function Attempts({ inst }: { inst: CleanerInstance }) {
     );
   };
   return (
-    <Card className="flex flex-col gap-3">
-      <p className="text-sm text-muted">{t('ui.cleaner.noReleasesIntro')}</p>
-      {inst.exhausted.length === 0 ? (
-        <EmptyState title={t('ui.cleaner.noReleasesEmpty')} body={t('ui.cleaner.noReleasesEmptyBody')} />
-      ) : null}
-      {retry.isError ? <InlineError {...errorText(t, retry.error)} /> : null}
-      {outcome && !retry.isPending ? (
-        <p role="status" className="text-sm">
-          {outcome}
-        </p>
-      ) : null}
-      <ul className="flex flex-col divide-y divide-border">
-        {inst.exhausted.map((a) => {
-          const busy = retry.isPending && retry.variables?.titleKey === a.titleKey;
-          return (
-            <li key={a.titleKey} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5">
-              <div className="flex min-w-0 flex-[1_1_16rem] flex-col">
-                <span className="truncate text-sm font-medium" title={a.title}>
-                  {a.title}
-                </span>
-                <span className="text-xs text-muted">
-                  {t('ui.cleaner.noReleasesRow', {
-                    count: a.attempts,
-                    rejected: a.rejected ?? 0,
-                    when: formatRelative(a.noReleasesAt ?? a.lastAttemptAt ?? '', i18n.language),
-                  })}
-                </span>
-              </div>
-              <div className="ms-auto flex items-center gap-2">
-                <Badge tone="warning">{t('ui.cleaner.noReleasesBadge')}</Badge>
-                <Button busy={busy} disabled={!a.target} onClick={() => searchAgain(a.titleKey, a.title)}>
-                  {t('ui.cleaner.searchAgain')}
-                </Button>
-                <ActionMenu
-                  label={t('ui.common.moreActions')}
-                  actions={[
-                    {
-                      label: t('ui.cleaner.resetAttempts'),
-                      disabled: reset.isPending,
-                      onSelect: () => reset.mutate({ titleKey: a.titleKey }),
-                    },
-                  ]}
-                />
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </Card>
+    <section
+      id="cleaner-attempts"
+      aria-labelledby="cleaner-attempts-title"
+      className="flex scroll-mt-6 flex-col gap-3"
+    >
+      <div className="flex flex-col gap-1">
+        <h2 id="cleaner-attempts-title" className="text-base font-semibold">
+          {t('ui.cleaner.attemptsTitle', { count: inst.exhausted.length })}
+        </h2>
+        <p className="text-sm text-muted">{t('ui.cleaner.noReleasesIntro')}</p>
+      </div>
+      <Card className="flex flex-col gap-3">
+        {retry.isError ? <InlineError {...loadError(t, 'ui.cleaner.err.retry', retry.error)} /> : null}
+        {outcome && !retry.isPending ? (
+          <p role="status" className="text-sm">
+            {outcome}
+          </p>
+        ) : null}
+        <ul className="flex flex-col divide-y divide-border">
+          {inst.exhausted.map((a) => {
+            const busy = retry.isPending && retry.variables?.titleKey === a.titleKey;
+            return (
+              <li key={a.titleKey} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5">
+                <div className="flex min-w-0 flex-[1_1_16rem] flex-col">
+                  <span className="truncate text-sm font-medium" title={a.title}>
+                    {a.title}
+                  </span>
+                  <span className="text-xs text-muted">
+                    {t('ui.cleaner.noReleasesRow', {
+                      count: a.attempts,
+                      rejected: a.rejected ?? 0,
+                      when: formatRelative(a.noReleasesAt ?? a.lastAttemptAt ?? '', i18n.language),
+                    })}
+                  </span>
+                </div>
+                <div className="ms-auto flex items-center gap-2">
+                  <Button busy={busy} disabled={!a.target} onClick={() => searchAgain(a.titleKey, a.title)}>
+                    {t('ui.cleaner.searchAgain')}
+                  </Button>
+                  <ActionMenu
+                    label={t('ui.common.moreActions')}
+                    actions={[
+                      {
+                        label: t('ui.cleaner.resetAttempts'),
+                        disabled: reset.isPending,
+                        onSelect: () => reset.mutate({ titleKey: a.titleKey }),
+                      },
+                    ]}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+    </section>
   );
 }
 
@@ -1046,45 +1130,60 @@ function Orphans({ orphans, client }: { orphans: Orphan[]; client?: string }) {
   });
   const list = orphans.filter((o) => !client || o.clientId === client);
   return (
-    <Card className="flex flex-col gap-3">
-      <p className="text-sm text-muted">{t('ui.cleaner.orphansIntro')}</p>
-      {list.length === 0 ? <EmptyState title={t('ui.cleaner.orphansEmpty')} /> : null}
-      <ul className="flex flex-col divide-y divide-border">
-        {list.map((o) => (
-          <li key={`${o.clientId}:${o.id}`} className="flex flex-wrap items-center gap-3 py-2.5">
-            <span className="min-w-0 flex-1 truncate text-sm font-medium" title={o.name}>
-              {o.name}
-            </span>
-            <span className="text-xs text-muted">{o.clientName}</span>
-            <Button variant="ghost" onClick={() => setDeleting(o)}>
-              {t('ui.cleaner.deleteOrphan')}
-            </Button>
-          </li>
-        ))}
-      </ul>
-      <Dialog
-        open={!!deleting}
-        onOpenChange={(o) => !o && setDeleting(null)}
-        title={t('ui.cleaner.deleteOrphanTitle')}
-        description={deleting?.name}
-      >
-        <div className="flex flex-col gap-4">
-          <p className="text-sm text-muted">
-            {t('ui.cleaner.deleteOrphanBody', { client: deleting?.clientName })}
-          </p>
-          <Toggle label={t('ui.cleaner.deleteFiles')} checked={deleteFiles} onChange={setDeleteFiles} />
-          {del.isError ? <InlineError {...errorText(t, del.error)} /> : null}
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setDeleting(null)}>
-              {t('ui.common.cancel')}
-            </Button>
-            <Button variant="danger" busy={del.isPending} onClick={() => deleting && del.mutate(deleting)}>
-              {t('ui.cleaner.deleteOrphanConfirm')}
-            </Button>
+    <section
+      id="cleaner-orphans"
+      aria-labelledby="cleaner-orphans-title"
+      className="flex scroll-mt-6 flex-col gap-3"
+    >
+      <div className="flex flex-col gap-1">
+        <h2 id="cleaner-orphans-title" className="text-base font-semibold">
+          {t('ui.cleaner.orphansTitle', { count: list.length })}
+        </h2>
+        <p className="text-sm text-muted">{t('ui.cleaner.orphansIntro')}</p>
+      </div>
+      <Card className="flex flex-col gap-3">
+        {list.length === 0 ? <EmptyState title={t('ui.cleaner.orphansEmpty')} /> : null}
+        <ul className="flex flex-col divide-y divide-border">
+          {list.map((o) => (
+            <li key={`${o.clientId}:${o.id}`} className="flex flex-wrap items-center gap-3 py-2.5">
+              <span className="min-w-0 flex-1 truncate text-sm font-medium" title={o.name}>
+                {o.name}
+              </span>
+              <span className="text-xs text-muted">{o.clientName}</span>
+              <Button
+                variant="ghost"
+                onClick={() => setDeleting(o)}
+                aria-label={t('ui.cleaner.deleteOrphanFor', { name: o.name })}
+              >
+                {t('ui.cleaner.deleteOrphan')}
+              </Button>
+            </li>
+          ))}
+        </ul>
+        <Dialog
+          open={!!deleting}
+          onOpenChange={(o) => !o && setDeleting(null)}
+          title={t('ui.cleaner.deleteOrphanTitle')}
+          description={deleting?.name}
+        >
+          <div className="flex flex-col gap-4">
+            <p className="text-sm text-muted">
+              {t('ui.cleaner.deleteOrphanBody', { client: deleting?.clientName })}
+            </p>
+            <Toggle label={t('ui.cleaner.deleteFiles')} checked={deleteFiles} onChange={setDeleteFiles} />
+            {del.isError ? <InlineError {...loadError(t, 'ui.cleaner.err.delete', del.error)} /> : null}
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setDeleting(null)}>
+                {t('ui.common.cancel')}
+              </Button>
+              <Button variant="danger" busy={del.isPending} onClick={() => deleting && del.mutate(deleting)}>
+                {t('ui.cleaner.deleteOrphanConfirm')}
+              </Button>
+            </div>
           </div>
-        </div>
-      </Dialog>
-    </Card>
+        </Dialog>
+      </Card>
+    </section>
   );
 }
 
@@ -1094,160 +1193,256 @@ function listText(v: string[]): string {
   return v.join(', ');
 }
 
+interface Draft {
+  form: CleanerConfig;
+  tags: string;
+  whitelist: string;
+}
+
+/** Unsaved edits per instance, so switching views or instances never drops them. */
+const drafts = new Map<string, Draft>();
+
 function Settings({ inst }: { inst: CleanerInstance }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const [form, setForm] = useState(inst.config);
-  const [tags, setTags] = useState(listText(inst.config.protectedTags));
-  const [whitelist, setWhitelist] = useState(listText(inst.config.whitelist));
+  const toast = useToast();
+  const [draft, setDraft] = useState<Draft>(
+    () =>
+      drafts.get(inst.instanceId) ?? {
+        form: inst.config,
+        tags: listText(inst.config.protectedTags),
+        whitelist: listText(inst.config.whitelist),
+      },
+  );
+  const { form, tags, whitelist } = draft;
+  const edit = (patch: Partial<Draft>) => {
+    const next = { ...draft, ...patch };
+    drafts.set(inst.instanceId, next);
+    setDraft(next);
+  };
   const set = <K extends keyof CleanerConfig>(k: K, v: CleanerConfig[K]) =>
-    setForm((f) => ({ ...f, [k]: v }));
+    edit({ form: { ...form, [k]: v } });
+  const setTags = (v: string) => edit({ tags: v });
+  const setWhitelist = (v: string) => edit({ whitelist: v });
+  const saved: Draft = {
+    form: inst.config,
+    tags: listText(inst.config.protectedTags),
+    whitelist: listText(inst.config.whitelist),
+  };
+  // Changed back to what is saved counts as unchanged.
+  const dirty =
+    tags !== saved.tags ||
+    whitelist !== saved.whitelist ||
+    (Object.keys(form) as Array<keyof CleanerConfig>).some(
+      (k) => k !== 'enabled' && k !== 'dryRun' && JSON.stringify(form[k]) !== JSON.stringify(inst.config[k]),
+    );
+  const scope = useRef<HTMLFormElement>(null);
+  const settle = useSettle(scope);
+  const discard = () => {
+    drafts.delete(inst.instanceId);
+    setDraft(saved);
+    save.reset();
+    toast(null);
+    settle();
+  };
+  // A field outside its range is marked red and holds the save back, in words, not a browser bubble.
+  const bad = (v: number, max?: number) => !Number.isFinite(v) || v < 1 || (max !== undefined && v > max);
+  const invalid = {
+    maxStrikes: bad(form.maxStrikes, 50),
+    strikeIntervalMinutes: bad(form.strikeIntervalMinutes),
+    checkIntervalMinutes: bad(form.checkIntervalMinutes),
+    tbaMaxWaitHours: inst.adapter === 'sonarr' && bad(form.tbaMaxWaitHours),
+    importClickMaxHours: bad(form.importClickMaxHours),
+    stalledAfterHours: bad(form.stalledAfterHours),
+    slowMinBytesPerSecond: bad(form.slowMinBytesPerSecond),
+    maxRemovalsPerRun: bad(form.maxRemovalsPerRun),
+  };
+  const anyInvalid = Object.values(invalid).some(Boolean);
+  const days = (hours: number) =>
+    hours >= 24 ? t('ui.cleaner.s.inDays', { count: Math.round((hours / 24) * 10) / 10 }) : undefined;
   const save = useMutation({
-    mutationFn: () => {
-      const { dryRun: _dryRun, ...rest } = form;
+    mutationFn: async () => {
+      // The mode (on, preview only, removing) is set above the views, not here.
+      const { dryRun: _dryRun, enabled: _enabled, ...rest } = form;
       const split = (s: string) =>
         s
           .split(',')
           .map((x) => x.trim())
           .filter(Boolean);
-      return api(`/api/cleaner/${enc(inst.instanceId)}/settings`, {
-        method: 'PUT',
-        body: { ...rest, protectedTags: split(tags), whitelist: split(whitelist) },
-      });
+      const body = { ...rest, protectedTags: split(tags), whitelist: split(whitelist) };
+      await api(`/api/cleaner/${enc(inst.instanceId)}/settings`, { method: 'PUT', body });
+      return body;
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['cleaner'] }),
+    onMutate: () => toast(null),
+    onSuccess: (body) => {
+      // The saved values count as saved right away, so the bar closes now and not at the next refetch.
+      qc.setQueryData<{ instances: CleanerInstance[]; orphans: Orphan[] }>(['cleaner'], (old) =>
+        old
+          ? {
+              ...old,
+              instances: old.instances.map((i) =>
+                i.instanceId === inst.instanceId ? { ...i, config: { ...i.config, ...body } } : i,
+              ),
+            }
+          : old,
+      );
+      drafts.delete(inst.instanceId);
+      setDraft({
+        form: { ...inst.config, ...body },
+        tags: listText(body.protectedTags),
+        whitelist: listText(body.whitelist),
+      });
+      toast({ text: t('ui.cleaner.savedToast', { name: inst.instanceName }) });
+      void qc.invalidateQueries({ queryKey: ['cleaner'] });
+      settle();
+    },
   });
   const h = t('ui.units.hours');
   const m = t('ui.units.minutes');
 
   return (
-    <Card>
-      <form
-        className="flex flex-col gap-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save.mutate();
-        }}
-      >
-        <Toggle
-          label={t('ui.cleaner.s.enabled')}
-          help={t('ui.cleaner.s.enabledHelp')}
-          checked={form.enabled}
-          onChange={(v) => set('enabled', v)}
-        />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <NumberField
-            label={t('ui.cleaner.s.maxStrikes')}
-            help={t('ui.cleaner.s.maxStrikesHelp')}
-            min={1}
-            max={50}
-            value={form.maxStrikes}
-            onChange={(v) => set('maxStrikes', v)}
-          />
-          <NumberField
-            label={t('ui.cleaner.s.strikeInterval')}
-            help={t('ui.cleaner.s.strikeIntervalHelp')}
-            min={1}
-            unit={m}
-            value={form.strikeIntervalMinutes}
-            onChange={(v) => set('strikeIntervalMinutes', v)}
-          />
-        </div>
-        <Toggle
-          label={t('ui.cleaner.s.waitForImportClick')}
-          help={t('ui.cleaner.s.waitForImportClickHelp')}
-          checked={form.waitForImportClick}
-          onChange={(v) => set('waitForImportClick', v)}
-        />
-        <Toggle
-          label={t('ui.cleaner.s.failed')}
-          help={t('ui.cleaner.s.failedHelp')}
-          checked={form.failedEnabled}
-          onChange={(v) => set('failedEnabled', v)}
-        />
-        <Toggle
-          label={t('ui.cleaner.s.slow')}
-          help={t('ui.cleaner.s.slowHelp')}
-          checked={form.slowEnabled}
-          onChange={(v) => set('slowEnabled', v)}
-        />
-
-        <Disclosure title={t('ui.common.advanced')}>
+    <div className="flex flex-col gap-4">
+      <Card>
+        <form
+          ref={scope}
+          noValidate
+          className="flex flex-col gap-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (anyInvalid) showInvalid(scope.current);
+            else if (dirty) save.mutate();
+          }}
+        >
           <div className="grid gap-4 sm:grid-cols-2">
             <NumberField
-              label={t('ui.cleaner.s.checkInterval')}
+              label={t('ui.cleaner.s.maxStrikes')}
+              help={t('ui.cleaner.s.maxStrikesHelp')}
+              min={1}
+              max={50}
+              value={form.maxStrikes}
+              invalid={invalid.maxStrikes}
+              onChange={(v) => set('maxStrikes', v)}
+            />
+            <NumberField
+              label={t('ui.cleaner.s.strikeInterval')}
+              help={t('ui.cleaner.s.strikeIntervalHelp')}
               min={1}
               unit={m}
-              value={form.checkIntervalMinutes}
-              onChange={(v) => set('checkIntervalMinutes', v)}
-            />
-            <NumberField
-              label={t('ui.cleaner.s.tbaMaxWait')}
-              min={1}
-              unit={h}
-              value={form.tbaMaxWaitHours}
-              onChange={(v) => set('tbaMaxWaitHours', v)}
-            />
-            <NumberField
-              label={t('ui.cleaner.s.importClickMax')}
-              min={1}
-              unit={h}
-              value={form.importClickMaxHours}
-              onChange={(v) => set('importClickMaxHours', v)}
-            />
-            <NumberField
-              label={t('ui.cleaner.s.stalledAfter')}
-              min={1}
-              unit={h}
-              value={form.stalledAfterHours}
-              onChange={(v) => set('stalledAfterHours', v)}
-            />
-            <NumberField
-              label={t('ui.cleaner.s.slowMin')}
-              min={1}
-              unit="KB/s"
-              value={Math.round(form.slowMinBytesPerSecond / 1024)}
-              onChange={(v) => set('slowMinBytesPerSecond', v * 1024)}
-            />
-            <NumberField
-              label={t('ui.cleaner.s.maxRemovals')}
-              help={t('ui.cleaner.s.maxRemovalsHelp')}
-              min={1}
-              value={form.maxRemovalsPerRun}
-              onChange={(v) => set('maxRemovalsPerRun', v)}
+              value={form.strikeIntervalMinutes}
+              invalid={invalid.strikeIntervalMinutes}
+              onChange={(v) => set('strikeIntervalMinutes', v)}
             />
           </div>
-          <TextField
-            label={t('ui.cleaner.s.protectedTags')}
-            help={t('ui.cleaner.s.protectedTagsHelp')}
-            value={tags}
-            onChange={(e) => setTags(e.target.value)}
+          <Toggle
+            wide
+            label={t('ui.cleaner.s.waitForImportClick')}
+            help={t('ui.cleaner.s.waitForImportClickHelp')}
+            checked={form.waitForImportClick}
+            onChange={(v) => set('waitForImportClick', v)}
           />
-          <TextField
-            label={t('ui.cleaner.s.whitelist')}
-            help={t('ui.cleaner.s.whitelistHelp')}
-            value={whitelist}
-            onChange={(e) => setWhitelist(e.target.value)}
+          <Toggle
+            wide
+            label={t('ui.cleaner.s.failed')}
+            help={t('ui.cleaner.s.failedHelp')}
+            checked={form.failedEnabled}
+            onChange={(v) => set('failedEnabled', v)}
           />
-        </Disclosure>
+          <Toggle
+            wide
+            label={t('ui.cleaner.s.slow')}
+            help={t('ui.cleaner.s.slowHelp')}
+            checked={form.slowEnabled}
+            onChange={(v) => set('slowEnabled', v)}
+          />
 
-        {save.isError ? <InlineError {...errorText(t, save.error)} /> : null}
-        <div className="flex items-center justify-end gap-3">
-          {save.isSuccess ? (
-            <motion.span
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="text-sm text-ok"
-              role="status"
-            >
-              {t('ui.common.saved')}
-            </motion.span>
-          ) : null}
-          <Button type="submit" variant="primary" busy={save.isPending}>
-            {t('ui.common.save')}
-          </Button>
-        </div>
-      </form>
-    </Card>
+          <Disclosure title={t('ui.common.advanced')}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <NumberField
+                label={t('ui.cleaner.s.checkInterval')}
+                min={1}
+                unit={m}
+                value={form.checkIntervalMinutes}
+                invalid={invalid.checkIntervalMinutes}
+                onChange={(v) => set('checkIntervalMinutes', v)}
+              />
+              {/* Only series have episode titles that come later. */}
+              {inst.adapter === 'sonarr' ? (
+                <NumberField
+                  label={t('ui.cleaner.s.tbaMaxWait')}
+                  help={days(form.tbaMaxWaitHours)}
+                  min={1}
+                  unit={h}
+                  value={form.tbaMaxWaitHours}
+                  invalid={invalid.tbaMaxWaitHours}
+                  onChange={(v) => set('tbaMaxWaitHours', v)}
+                />
+              ) : null}
+              <NumberField
+                label={t('ui.cleaner.s.importClickMax')}
+                help={days(form.importClickMaxHours)}
+                min={1}
+                unit={h}
+                value={form.importClickMaxHours}
+                invalid={invalid.importClickMaxHours}
+                onChange={(v) => set('importClickMaxHours', v)}
+              />
+              <NumberField
+                label={t('ui.cleaner.s.stalledAfter')}
+                help={days(form.stalledAfterHours)}
+                min={1}
+                unit={h}
+                value={form.stalledAfterHours}
+                invalid={invalid.stalledAfterHours}
+                onChange={(v) => set('stalledAfterHours', v)}
+              />
+              <NumberField
+                label={t('ui.cleaner.s.slowMin')}
+                min={1}
+                unit="KB/s"
+                value={Math.round(form.slowMinBytesPerSecond / 1024)}
+                invalid={invalid.slowMinBytesPerSecond}
+                onChange={(v) => set('slowMinBytesPerSecond', v * 1024)}
+              />
+              <NumberField
+                label={t('ui.cleaner.s.maxRemovals')}
+                help={t('ui.cleaner.s.maxRemovalsHelp')}
+                min={1}
+                value={form.maxRemovalsPerRun}
+                invalid={invalid.maxRemovalsPerRun}
+                onChange={(v) => set('maxRemovalsPerRun', v)}
+              />
+            </div>
+            <TextField
+              label={t('ui.cleaner.s.protectedTags')}
+              help={t('ui.cleaner.s.protectedTagsHelp')}
+              value={tags}
+              onChange={(e) => setTags(e.target.value)}
+            />
+            <TextField
+              label={t('ui.cleaner.s.whitelist')}
+              help={t('ui.cleaner.s.whitelistHelp')}
+              value={whitelist}
+              onChange={(e) => setWhitelist(e.target.value)}
+            />
+          </Disclosure>
+          {/* Enter in a field saves, like the bar's Save. */}
+          <button type="submit" className="sr-only" aria-hidden tabIndex={-1} />
+        </form>
+      </Card>
+      <SaveBar
+        open={dirty}
+        label={t('ui.cleaner.unsaved')}
+        blocked={anyInvalid ? t('ui.cleaner.s.invalid') : undefined}
+        busy={save.isPending}
+        scope={scope}
+        onSave={() => save.mutate()}
+        onDiscard={discard}
+        error={
+          save.isError
+            ? { ...loadError(t, 'ui.cleaner.err.save', save.error), onRetry: () => save.mutate() }
+            : undefined
+        }
+      />
+    </div>
   );
 }

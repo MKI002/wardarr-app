@@ -210,6 +210,23 @@ describe('Queue Cleaner API', () => {
       .instances.find((i: { instanceId: string }) => i.instanceId === id);
     expect(inst.downloads[0]).toMatchObject({ rule: 'ignored', strikes: 0 });
   });
+
+  it('brings the strikes back when a download is no longer ignored', async () => {
+    fake.queue = [failed({ downloadId: 'UND1' })];
+    await api('POST', `/api/cleaner/${id}/run`);
+    const strikes = () =>
+      api('GET', '/api/cleaner').then(
+        (r) =>
+          r.json().instances.find((i: { instanceId: string }) => i.instanceId === id).downloads[0]
+            .strikes as number,
+      );
+    const before = await strikes();
+    expect(before).toBeGreaterThan(0);
+    await api('POST', `/api/cleaner/${id}/downloads/ignore`, { key: 'und1', ignored: true });
+    await api('POST', `/api/cleaner/${id}/downloads/ignore`, { key: 'und1', ignored: false });
+    await api('POST', `/api/cleaner/${id}/run`);
+    expect(await strikes()).toBeGreaterThanOrEqual(before);
+  });
 });
 
 describe('Hunting API', () => {

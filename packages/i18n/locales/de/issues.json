@@ -15,7 +15,7 @@
     "releaseNotes": "Versionshinweise öffnen",
     "showSteps": "Schritte zeigen",
     "openCleaner": "Hängende Downloads öffnen",
-    "reviewImport": "Import prüfen",
+    "reviewImport": "Import ansehen",
     "openAttempts": "Titel zeigen",
     "openNoReleases": "Titel zeigen",
     "reviewOrphans": "Downloads prüfen",
@@ -212,7 +212,7 @@
     "affected_one": "1 Download",
     "affected_other": "{{count}} Downloads",
     "explanation": "Der automatische Import ist stehen geblieben, aber die Importvorschau findet für jede Datei ein Ziel. Wardarr importiert nie von selbst: Es wartet bis zu einer Woche auf dich und verteilt keine Verwarnungen.",
-    "fix": "Öffne „Import prüfen“, kontrolliere die Ziele und bestätige."
+    "fix": "Öffne „Import ansehen“, kontrolliere die Ziele und bestätige."
   },
   "attemptsExhausted": {
     "title_one": "1 Titel in {{instance}} wird nicht mehr gesucht",
