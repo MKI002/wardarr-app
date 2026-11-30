@@ -34,37 +34,39 @@
     "titleLongTerm": "{{indexer}} unreachable for more than 6 hours",
     "explanation_one": "One app reports that {{indexer}} keeps failing. Searches through it return nothing until it works again.",
     "explanation_other": "{{count}} apps report that {{indexer}} keeps failing. Searches through it return nothing until it works again.",
-    "fix": "Test the indexer in Prowlarr and check the provider's status"
+    "fix": "Test the indexer in Prowlarr and check the provider's status.",
+    "explanationIn_one": "{{apps}} reports that {{indexer}} in {{prowlarr}} keeps failing. Searches through it return nothing until it works again.",
+    "explanationIn_other": "{{apps}} report that {{indexer}} in {{prowlarr}} keeps failing. Searches through it return nothing until it works again."
   },
   "allIndexersUnavailable": {
     "title": "All indexers of {{instance}} are failing",
     "explanation": "{{instance}} cannot search or grab anything right now.",
-    "fix": "Check the network connection of {{instance}}, then test the indexers"
+    "fix": "Check the network connection of {{instance}}, then test the indexers."
   },
   "indexerSearch": {
     "titleRss": "{{instance}} has no indexer for RSS sync",
     "titleSearch": "{{instance}} has no indexer for searches",
     "explanationRss": "New releases are not grabbed automatically.",
     "explanationSearch": "Automatic and manual searches return no results.",
-    "fix": "Enable RSS and search on at least one indexer in {{instance}}"
+    "fix": "Enable RSS and search on at least one indexer in {{instance}}."
   },
   "downloadClient": {
     "title": "{{client}} is unavailable",
     "titleNone": "No download client available in {{instance}}",
     "explanation": "Apps cannot send downloads to {{client}} or read its status.",
     "explanationNone": "Nothing can be downloaded until a download client works.",
-    "fix": "Check that {{client}} is running and reachable from the apps, then recheck",
-    "fixNone": "Add or enable a download client, then recheck"
+    "fix": "Check that {{client}} is running and reachable from the apps, then recheck.",
+    "fixNone": "Add or enable a download client, then recheck."
   },
   "downloaderOffline": {
     "title": "{{instance}} has no network connection",
     "explanation": "{{instance}} reports that it is disconnected, so nothing downloads or seeds. This usually means the VPN it runs behind is down or the network interface it is bound to is gone.",
-    "fix": "Check the VPN container and the network interface in the client's connection settings, then restart the client"
+    "fix": "Check the VPN container and the network interface in the client's connection settings, then restart the client."
   },
   "downloaderPortClosed": {
     "title": "Incoming port of {{instance}} is closed",
     "explanation": "Peers cannot connect to the client, only the client to them. Downloads still run but find fewer peers, and seeding barely works, which costs ratio on private trackers.",
-    "fix": "Forward the listening port in your router or VPN and enter the same port in the client's connection settings"
+    "fix": "Forward the listening port in your router or VPN and enter the same port in the client's connection settings."
   },
   "trackerErrors": {
     "title_one": "1 torrent in {{instance}} has a tracker error",
@@ -73,33 +75,33 @@
     "affected_other": "{{count}} torrents",
     "explanation": "The tracker answers these torrents with an error. They get no new peers until the tracker accepts them again.",
     "explanationUnregistered": "The tracker no longer knows at least one of these torrents. It was usually removed or replaced by a better release, and it will never download or seed again.",
-    "fix": "Check the tracker message in {{instance}}. Remove unregistered torrents; for other errors, check the tracker's status and your passkey",
+    "fix": "Check the tracker message in {{instance}}. Remove unregistered torrents; for other errors, check the tracker's status and your passkey.",
     "reason": "{{reason}}"
   },
   "downloaderPaused": {
     "title": "Downloads in {{instance}} are paused",
     "explanation": "The client is paused with no timer to resume, so new grabs wait in the queue.",
-    "fix": "Resume downloads in {{instance}}. If a schedule pauses it on purpose, mute this issue"
+    "fix": "Resume downloads in {{instance}}. If a schedule pauses it on purpose, mute this issue."
   },
   "downloaderQuota": {
     "title": "Download quota of {{instance}} is used up",
     "explanation": "The client stops downloading until the next quota period starts.",
-    "fix": "Raise the quota or wait for the next period"
+    "fix": "Raise the quota or wait for the next period."
   },
   "rootFolder": {
     "title": "Root folder missing in {{instance}}",
     "affected_one": "1 folder: {{folders}}",
     "affected_other": "{{count}} folders: {{folders}}",
     "explanation": "New files cannot be imported into a missing folder.",
-    "fix": "Check the volume mount and the permissions of the folder, then recheck"
+    "fix": "Check the volume mount and the permissions of the folder, then recheck."
   },
   "remotePath": {
     "title": "Download paths do not match in {{instance}}",
     "explanation": "The download client reports paths that the app cannot see, so imports fail.",
-    "fix": "Align the download paths of the app and the download client",
+    "fix": "Align the download paths of the app and the download client.",
     "step1": "Compare the download folder of the client with the path the app sees inside its container.",
     "step2": "Mount the same folder at the same path in both containers, or add a remote path mapping.",
-    "step3": "Recheck this issue."
+    "step3": "Press Check now."
   },
   "diskFilling": {
     "titleForecast": "Disk {{disk}} is filling up",
@@ -108,22 +110,22 @@
     "affectedForecast_other": "Full in about {{count}} days · {{free, bytes}} free",
     "affectedLow": "Only {{free, bytes}} free ({{percent}} %)",
     "explanation": "When {{disk}} is full, downloads stop and {{apps}} can no longer import or upgrade anything.",
-    "fix": "Free up space or add storage before the disk runs full",
-    "step1": "Open the disk in Wardarr's storage view to see how fast it fills and which apps use it.",
+    "fix": "Free up space or add storage before the disk runs full.",
+    "step1": "See in the storage view how fast the disk fills and which apps use it.",
     "step2": "Remove what nobody watches any more, clear finished downloads, or move a root folder to another disk.",
-    "step3": "Add storage if the disk keeps filling at this rate, then recheck this issue."
+    "step3": "Add storage if the disk keeps filling at this rate, then press Check now."
   },
   "update": {
     "title": "Update available for {{instances}}",
     "explanation": "Version {{version}} is available.",
     "explanationNoVersion": "A new version is available.",
-    "fix": "Install the update when it suits you"
+    "fix": "Install the update when it suits you."
   },
   "downloadsFailed": {
     "title_one": "1 download failed in {{instance}}",
     "title_other": "{{count}} downloads failed in {{instance}}",
     "explanation": "The download client reported these downloads as failed.",
-    "fix": "Wardarr cleans this up on its own, or you act now"
+    "fix": "With the Queue Cleaner on, Wardarr removes these and searches again on its next run. To act now, open Stuck downloads, which lists failed downloads too."
   },
   "mediaKind": {
     "episode_one": "1 episode",
@@ -143,12 +145,12 @@
     "title": "{{instance}} is unreachable",
     "explanation": "Wardarr cannot connect to this instance.",
     "explanationTimeout": "The instance did not answer in time.",
-    "fix": "Check that {{instance}} is running and that its URL in Wardarr is correct"
+    "fix": "Check that {{instance}} is running and that its URL in Wardarr is correct."
   },
   "unauthorized": {
     "title": "{{instance}} rejects the credentials",
     "explanation": "The API key or login stored in Wardarr is not accepted.",
-    "fix": "Enter the current API key or login in the instance settings"
+    "fix": "Enter the current API key or login in the instance settings."
   },
   "mediaCache": {
     "title": "Wardarr cannot refresh the {{instance}} cache",
@@ -158,14 +160,14 @@
     "affectedLibraries_other": "{{count}} libraries",
     "affectedStale": "Cache stale for {{days}} days",
     "explanation": "Library statistics for {{instance}} are out of date.",
-    "fix": "Check the reachability and response time of {{instance}}, then reload"
+    "fix": "Check the reachability and response time of {{instance}}, then reload."
   },
   "unknown": {
     "title_one": "Unrecognized message from {{instances}}",
     "title_other": "{{count}} unrecognized messages from {{instances}}",
     "explanation_one": "Wardarr has no rule for this message yet. The original text is shown in the details.",
     "explanation_other": "Wardarr has no rule for these messages yet. Each original text is shown in the details.",
-    "fix": "Open the instance and follow its documentation for this message"
+    "fix": "Open the instance and follow its documentation for this message."
   },
   "usenetEncrypted": {
     "title_one": "1 download in {{instance}} was password-protected",
@@ -210,7 +212,7 @@
     "affected_one": "1 download",
     "affected_other": "{{count}} downloads",
     "explanation": "The automatic import stopped, but the import preview finds a target for every file. Wardarr never imports on its own: it waits for you and collects no strikes for up to a week.",
-    "fix": "Open \"Review import\", check the targets and confirm"
+    "fix": "Open \"Review import\", check the targets and confirm."
   },
   "attemptsExhausted": {
     "title_one": "1 title in {{instance}} gets no more searches",
@@ -218,7 +220,7 @@
     "affected_one": "1 title",
     "affected_other": "{{count}} titles",
     "explanation": "Wardarr removed a bad download for each of these titles {{attempts}} times. To protect your indexers, it no longer searches them, and auto search skips them too.",
-    "fix": "Check the quality profile or the release, then reset the attempts under Stuck downloads"
+    "fix": "Check the quality profile or the release, then reset the attempts under Stuck downloads."
   },
   "noReleasesLeft": {
     "title_one": "1 title in {{instance}} has no releases left to try",
@@ -226,7 +228,7 @@
     "affected_one": "1 title",
     "affected_other": "{{count}} titles",
     "explanation": "After each bad download Wardarr blocklisted the release and tried the next one. The indexers now offer no release for these titles that is not blocklisted or rejected. Auto search keeps searching them in its normal rotation and picks up a new release when one appears.",
-    "fix": "Check the quality profile and the rejected releases in {{instance}}, or use \"Search again\" under Stuck downloads"
+    "fix": "Check the quality profile and the rejected releases in {{instance}}, or use \"Search again\" under Stuck downloads."
   },
   "orphans": {
     "title_one": "1 download in {{instance}} belongs to no *arr instance",
@@ -234,26 +236,28 @@
     "affected_one": "1 download",
     "affected_other": "{{count}} downloads",
     "explanation": "None of the connected *arr instances knows these downloads. They may have been added by hand or by a service that is not connected to Wardarr. Wardarr never deletes them on its own.",
-    "fix": "Review the downloads and delete only those you do not need"
+    "fix": "Review the downloads and delete only those you do not need."
   },
   "apiCompat": {
     "title": "{{instance}} runs {{product}} {{version}} in compatibility mode",
     "affected": "API {{api}}",
     "explanation": "Wardarr was not tested with {{product}} {{version}} yet. It keeps using API {{api}}, which this version still offers.",
     "explanationNewer": "{{product}} {{version}} offers API {{newest}}. Wardarr keeps using API {{api}}, which this version still offers, so everything keeps working.",
-    "fix": "Nothing to do now. Update Wardarr when a new version is available; it switches by itself"
+    "fix": "Nothing to do now. Update Wardarr when a new version is available; it switches by itself."
   },
   "trashGuideDrift": {
     "title": "TRaSH Guides changed for {{instance}}",
-    "affected": "{{count}} settings",
     "explanation": "The TRaSH Guides or the template \"{{template}}\" changed since the last sync. The instance still has the old values.",
-    "fix": "Open the preview, check the changes and sync"
+    "fix": "Open the preview, check the changes and sync.",
+    "affected_one": "1 setting",
+    "affected_other": "{{count}} settings"
   },
   "trashLocalDrift": {
     "title": "Settings of {{instance}} differ from the template",
-    "affected": "{{count}} settings",
     "explanation": "Someone changed settings in {{instance}} that Wardarr manages with the template \"{{template}}\". Wardarr keeps them as they are until you decide.",
-    "fix": "Sync to restore the template, or keep the change as a score override in the template"
+    "fix": "Sync to restore the template, or keep the change as a score override in the template.",
+    "affected_one": "1 setting",
+    "affected_other": "{{count}} settings"
   },
   "trashSyncPaused": {
     "title": "Guard of {{instance}} paused",
@@ -265,35 +269,35 @@
       "pingPong": "A setting keeps being changed back"
     },
     "explanation": "The guard syncs on its own, but this change is too large or keeps coming back, so it waits for you. Maybe another tool such as Recyclarr manages the same settings.",
-    "fix": "Check the preview and sync by hand, or resume the guard"
+    "fix": "Check the preview and sync by hand, or resume the guard."
   },
   "trashSyncFailed": {
     "title": "Sync of {{instance}} failed",
     "affected": "{{message}}",
     "explanation": "The sync stopped at the first error. Everything it changed before is in the backup.",
-    "fix": "Check that the instance is reachable, then sync again or roll back in the history"
+    "fix": "Check that the instance is reachable, then sync again or roll back in the history."
   },
   "trashUnsupported": {
     "title": "{{instance}} has no custom formats",
     "affected": "Version too old",
     "explanation": "{{instance}} runs a version without custom formats, so the TRaSH Guides cannot be applied.",
-    "fix": "Update to Sonarr v4 or later"
+    "fix": "Update to Sonarr v4 or later."
   },
   "trashGuideFetch": {
     "title": "TRaSH Guides could not be updated",
     "affected": "{{count}} instances",
     "explanation": "Wardarr could not download the TRaSH Guides. It keeps working with the last version it has.",
-    "fix": "Check the internet access of Wardarr, or the repository in the TRaSH Guides settings"
+    "fix": "Check the internet access of Wardarr, or the repository in the TRaSH Guides settings."
   },
   "transcodeNodeOffline": {
     "title": "Tdarr node {{node}} is offline",
-    "explanation": "{{node}} was connected to {{instance}} before and is gone now. Its workers stopped, so files wait longer or not at all.",
-    "fix": "Check that {{node}} is running and can reach the Tdarr server. If you removed it on purpose, this resolves after 7 days"
+    "explanation": "{{node}} was connected to {{instance}} before and is gone now. Its workers stopped, so the files it would have handled wait until it returns or another node takes them.",
+    "fix": "Check that {{node}} is running and can reach the Tdarr server. If you removed it on purpose, this resolves after 7 days."
   },
   "transcodeNoNodes": {
     "title": "{{instance}} has no node connected",
     "explanation": "Tdarr only transcodes and checks files on its nodes. Without a node, {{instance}} does nothing.",
-    "fix": "Start a Tdarr node, or switch on the node built into the server"
+    "fix": "Start a Tdarr node, or switch on the node built into the server."
   },
   "transcodeFailures": {
     "title_one": "1 file failed in {{instance}}",
@@ -306,8 +310,9 @@
     "affectedHealthCheck_other": "{{count}} health checks",
     "affectedBoth": "{{transcode}} transcodes, {{healthCheck}} health checks",
     "explanation": "Tdarr could not transcode these files. The originals are untouched, but they stay as they are.",
-    "explanationHealth": "Tdarr found files that fail their health check, which often means a damaged or incomplete file. Some transcodes may have failed too.",
-    "fix": "Open the error list in Tdarr, read the job report of one file, fix the plugin, flow or node it names and requeue the files"
+    "explanationHealth": "Tdarr found files that fail their health check, which often means a damaged or incomplete file.",
+    "fix": "Open the error list in Tdarr, read the job report of one file, fix the plugin, flow or node it names and requeue the files.",
+    "explanationBoth": "Tdarr could not transcode some files, and others fail their health check, which often means a damaged or incomplete file. The originals are untouched."
   },
   "transcodeStuck": {
     "title_one": "1 job seems stuck in {{instance}}",
@@ -315,7 +320,7 @@
     "affected_one": "1 job, no progress for {{minutes}} min",
     "affected_other": "{{count}} jobs, up to {{minutes}} min without progress",
     "explanation": "The progress of these jobs has not moved for a long time. A hung encoder or a full cache disk keeps the worker busy and blocks the queue.",
-    "fix": "Look at the worker in Tdarr. Cancel the job if it hangs, and check free space of the transcode cache",
+    "fix": "Look at the worker in Tdarr. Cancel the job if it hangs, and check free space of the transcode cache.",
     "item": "on {{node}}, {{minutes}} min without progress"
   }
 }

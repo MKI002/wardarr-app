@@ -1,17 +1,17 @@
-export function formatBytes(bytes: number | null | undefined): string {
+import { formatBytes as formatBytesIn } from '@wardarr/i18n';
+import i18next from 'i18next';
+
+/** Bytes in binary steps, with the page language's decimal separator (1.2 TB, 1,2 TB). */
+export function formatBytes(
+  bytes: number | null | undefined,
+  lang: string = i18next.language || 'en',
+): string {
   if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) return '–';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let v = bytes;
-  let i = 0;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
-    i++;
-  }
-  return `${v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
+  return formatBytesIn(bytes, lang);
 }
 
-export function formatSpeed(bps: number | null | undefined): string {
-  return bps ? `${formatBytes(bps)}/s` : '–';
+export function formatSpeed(bps: number | null | undefined, lang?: string): string {
+  return bps ? `${formatBytes(bps, lang)}/s` : '–';
 }
 
 export function formatDuration(seconds: number | null | undefined): string {
@@ -23,7 +23,7 @@ export function formatDuration(seconds: number | null | undefined): string {
   return `${Math.max(1, Math.round(seconds))} s`;
 }
 
-const JUST_NOW: Record<string, string> = { en: 'just now', de: 'gerade eben' };
+const JUST_NOW: Record<string, string> = { en: 'just now', de: 'vor wenigen Sekunden' };
 
 export function formatRelative(iso: string | null, locale: string): string {
   if (!iso) return '–';

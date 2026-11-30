@@ -37,7 +37,7 @@ describe('Issue Center example', () => {
       title: 'ExampleIndexer unreachable for more than 6 hours',
       severity: 'warning',
       affected: 'Sonarr, Radarr, Radarr 4K',
-      fix: "Test the indexer in Prowlarr and check the provider's status",
+      fix: "Test the indexer in Prowlarr and check the provider's status.",
       actions: ['Test indexer', 'Open in Prowlarr', 'Check now', 'Mute'],
       origin: 'service',
     });
@@ -48,7 +48,7 @@ describe('Issue Center example', () => {
       title: 'Wardarr cannot refresh the Jellyfin cache',
       severity: 'warning',
       affected: '2 libraries, cache stale for 21 days',
-      fix: 'Check the reachability and response time of Jellyfin, then reload',
+      fix: 'Check the reachability and response time of Jellyfin, then reload.',
       actions: ['Reload', 'Open settings', 'Check now', 'Mute'],
       origin: 'wardarr',
     });
@@ -59,7 +59,7 @@ describe('Issue Center example', () => {
       title: '3 downloads failed in Lidarr',
       severity: 'warning',
       affected: '3 albums',
-      fix: 'Wardarr cleans this up on its own, or you act now',
+      fix: 'With the Queue Cleaner on, Wardarr removes these and searches again on its next run. To act now, open Stuck downloads, which lists failed downloads too.',
       actions: ['Open stuck downloads', 'Check now', 'Mute'],
       origin: 'service',
     });
@@ -70,7 +70,7 @@ describe('Issue Center example', () => {
       title: 'Update available for Lidarr',
       severity: 'info',
       affected: 'Lidarr',
-      fix: 'Install the update when it suits you',
+      fix: 'Install the update when it suits you.',
       actions: ['Open release notes', 'Check now', 'Mute'],
       origin: 'service',
     });
@@ -85,6 +85,26 @@ describe('Issue Center example', () => {
     const cache = groups.find((g) => g.ruleId === 'wardarr-media-cache')!;
     expect(t(cache.title)).not.toMatch(/alice|bob/);
     expect(cache.details.map((d) => d.message).join(' ')).toContain('alice');
+  });
+
+  it('lists the Prowlarr that holds an unreachable indexer among the services', () => {
+    const withProwlarr: RuleContext = {
+      ...ctx,
+      findIndexer: (name) =>
+        name === 'ExampleIndexer'
+          ? {
+              instanceId: 'inst-prowlarr',
+              indexerId: 7,
+              instance: { id: 'inst-prowlarr', name: 'Prowlarr', adapter: 'prowlarr' },
+            }
+          : undefined,
+    };
+    const indexer = groupSignals(example.signals as Signal[], RULE_CATALOG, withProwlarr).find(
+      (g) => g.ruleId === 'indexer-unavailable',
+    )!;
+    const ids = indexer.instances.map((i) => i.id);
+    expect(ids).toContain('inst-prowlarr');
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('uses stable fingerprints independent of instance order', () => {

@@ -27,7 +27,14 @@ const ToastContext = createContext<(t: ToastInput | null) => void>(() => {});
 /** `toast({ text, undo? })` from any page inside the app shell; `toast(null)` clears the one shown. */
 export const useToast = () => useContext(ToastContext);
 
-export function ToastProvider({ children }: { children: ReactNode }) {
+export function ToastProvider({
+  children,
+  inset = '',
+}: {
+  children: ReactNode;
+  /** The sidebar's width on wide screens, so a toast is centred under the page, not the window. */
+  inset?: string;
+}) {
   const { t } = useTranslation();
   const calm = useCalm();
   const [raw, setShown] = useState<Shown | null>(null);
@@ -50,7 +57,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!shown) return;
     // Long enough to read and reach Undo; paused while hovered or focused.
-    timer.current = setTimeout(close, shown.undo ? 7000 : 4000);
+    // A failure stays long enough to read it twice.
+    timer.current = setTimeout(close, shown.tone === 'critical' ? 10000 : shown.undo ? 7000 : 4000);
     return () => clearTimeout(timer.current);
   }, [shown, close]);
 
@@ -65,7 +73,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 lg:bottom-6"
+        className={`pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 lg:bottom-6 ${inset}`}
       >
         <AnimatePresence>
           {shown ? (
@@ -89,7 +97,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     shown.undo?.();
                     close();
                   }}
-                  className="-my-1 min-h-9 shrink-0 rounded-lg px-2.5 font-medium text-accent hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                  className="-my-1 min-h-9 shrink-0 rounded-lg px-2.5 font-medium text-accent hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
                 >
                   {t('ui.common.undo')}
                 </button>
@@ -98,7 +106,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={close}
                 aria-label={t('ui.common.close')}
-                className="-my-1 -mr-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-text"
+                className="-my-1 -mr-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:size-11"
               >
                 <svg
                   viewBox="0 0 24 24"

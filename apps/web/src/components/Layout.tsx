@@ -32,7 +32,7 @@ export function Layout() {
   }
 
   return (
-    <ToastProvider>
+    <ToastProvider inset={rail ? 'lg:pl-[4.5rem]' : 'lg:pl-60'}>
       <PlaceProvider tabs={tabs} pathname={pathname} badges={badges}>
         <div className="min-h-dvh pb-20 lg:pb-0">
           <a

@@ -3,35 +3,41 @@ import { Link, Navigate } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LiveDot, ProgressRing, SegmentBar, Sparkline, useCalm } from '../components/charts';
-import { InsightRow, KpiCard, MiniBars, Odometer, PageHeader, SectionRule } from '../components/dash';
+import { LiveDot, ProgressRing, useCalm } from '../components/charts';
+import { InsightRow, Odometer, PageHeader } from '../components/dash';
 import { CATEGORY_ORDER } from '../components/InstanceForm';
 import { IssueIcon } from '../components/IssueIcon';
 import { useTabs } from '../components/Layout';
-import { Radar } from '../components/Radar';
-import { ServiceLogo } from '../components/ServiceLogo';
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
   Guardian,
   InlineError,
-  SectionTitle,
   Skeleton,
   StatusDot,
   spring,
   type Tone,
 } from '../components/ui';
 import { api, type Overview } from '../lib/api';
-import { formatDuration, formatRelative, formatSpeed } from '../lib/format';
+import { formatDuration, formatSpeed } from '../lib/format';
 import { tm } from '../lib/i18n';
-import { STATUS_TONE, groupByProduct } from '../lib/instances';
+import { STATUS_TONE } from '../lib/instances';
 import { parseRelease } from '../lib/release';
 import { formatBytes } from '@wardarr/i18n';
+import { loadError } from '../lib/errors';
 import { useSession } from '../lib/session';
 
 const SEVERITY_TONE: Record<string, Tone> = { critical: 'critical', warning: 'warning', info: 'info' };
+const SEVERITY_RANK: Record<string, number> = { critical: 0, warning: 1, info: 2 };
+
+/** Worst first, then by cause: the order of the Issues list. */
+export const byIssueOrder = (
+  a: { severity: string; fingerprint: string },
+  b: { severity: string; fingerprint: string },
+) =>
+  (SEVERITY_RANK[a.severity] ?? 3) - (SEVERITY_RANK[b.severity] ?? 3) ||
+  a.fingerprint.localeCompare(b.fingerprint);
 
 export function useOverview() {
   return useQuery({
@@ -45,14 +51,16 @@ function OverviewSkeleton() {
   return (
     <div className="flex flex-col gap-6" aria-busy>
       <Skeleton className="h-16 w-64" />
+      <Skeleton className="h-28 rounded-[var(--radius-card)]" />
       <div className="grid gap-4 lg:grid-cols-5">
-        <Skeleton className="h-72 rounded-[var(--radius-card)] lg:col-span-3" />
-        <Skeleton className="h-72 rounded-[var(--radius-card)] lg:col-span-2" />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-3">
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-28 rounded-[var(--radius-card)]" />
-        ))}
+        <div className="flex flex-col gap-4 lg:col-span-3">
+          <Skeleton className="h-80 rounded-[var(--radius-card)]" />
+          <Skeleton className="h-64 rounded-[var(--radius-card)]" />
+        </div>
+        <div className="flex flex-col gap-4 lg:col-span-2">
+          <Skeleton className="h-80 rounded-[var(--radius-card)]" />
+          <Skeleton className="h-40 rounded-[var(--radius-card)]" />
+        </div>
       </div>
     </div>
   );
@@ -79,15 +87,20 @@ function AdminOverview() {
   const { t } = useTranslation();
   const overview = useOverview();
 
-  if (overview.isError)
-    return (
-      <InlineError
-        message={t('ui.errors.loadFailed')}
-        next={t('ui.errors.loadFailedNext')}
-        onRetry={() => void overview.refetch()}
-      />
+  // A failed refresh keeps the last good numbers on screen; only a first load
+  // that fails shows the error alone.
+  if (!overview.data)
+    return overview.isError ? (
+      <div className="flex flex-col gap-6">
+        <PageHeader title={t('ui.overview.title')} intro={t('ui.overview.intro')} />
+        <InlineError
+          {...loadError(t, 'ui.overview.loadFailed', overview.error)}
+          onRetry={() => void overview.refetch()}
+        />
+      </div>
+    ) : (
+      <OverviewSkeleton />
     );
-  if (!overview.data) return <OverviewSkeleton />;
   const { instances } = overview.data;
 
   if (instances.length === 0) {
@@ -113,282 +126,246 @@ function AdminOverview() {
 
 type Data = Overview;
 
-interface TrendPoint {
-  at: string;
-  speed: number;
-  downloads: number;
-  streams: number;
-}
-
-function useTrend() {
-  return useQuery({
-    queryKey: ['overview', 'trend'],
-    queryFn: () => api<{ points: TrendPoint[] }>('/api/overview/trend'),
-    refetchInterval: 60_000,
-  });
-}
-
 function Dashboard({ data }: { data: Data }) {
   const { t, i18n } = useTranslation();
-  const trend = useTrend().data?.points ?? [];
   const { stats, streams, downloads } = data;
   const today = new Intl.DateTimeFormat(i18n.language, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
   }).format(new Date());
-  const time = (i: number) =>
-    trend[i]
-      ? new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit' }).format(
-          new Date(trend[i].at),
-        )
-      : '';
-  const peak = Math.max(0, ...trend.map((p) => p.speed));
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader eyebrow={today} title={t('ui.overview.title')} intro={t('ui.overview.intro')} />
 
-      <div className="grid gap-4 lg:grid-cols-5">
-        <HealthHero data={data} />
-        <WorthALook data={data} />
-      </div>
-
-      <SectionRule>{t('ui.overview.rightNow')}</SectionRule>
-      <div className={`grid gap-4 ${data.storage ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-3'}`}>
-        <KpiCard
-          label={t('ui.overview.streams')}
-          tone={stats.activeStreams > 0 ? 'ok' : 'neutral'}
-          value={<Odometer text={String(stats.activeStreams)} />}
-          sub={
-            stats.activeStreams === 0
-              ? t('ui.overview.nobodyWatching')
-              : stats.transcodes > 0
-                ? t('ui.overview.transcodes', { count: stats.transcodes })
-                : t('ui.overview.directPlay')
-          }
-          chart={
-            <MiniBars
-              tone="ok"
-              values={trend.map((p) => p.streams)}
-              label={t('ui.overview.lastHour', { label: t('ui.overview.streams') })}
-            />
-          }
-        />
-        <KpiCard
-          delay={0.05}
-          label={t('ui.overview.downloads')}
-          tone={stats.activeDownloads > 0 ? 'info' : 'neutral'}
-          value={<Odometer text={String(stats.activeDownloads)} />}
-          sub={
-            stats.activeDownloads === 0
-              ? t('ui.overview.idle')
-              : t('ui.overview.totalSpeed', { speed: formatSpeed(stats.downloadSpeed) })
-          }
-          chart={
-            <MiniBars
-              tone="info"
-              values={trend.map((p) => p.downloads)}
-              label={t('ui.overview.lastHour', { label: t('ui.overview.downloads') })}
-            />
-          }
-        />
-        <KpiCard
-          delay={0.1}
-          label={t('ui.overview.speed')}
-          value={<Odometer text={formatSpeed(stats.downloadSpeed)} />}
-          sub={
-            peak > 0
-              ? t('ui.overview.peak', { speed: formatSpeed(peak) })
-              : stats.activeDownloads > 0
-                ? t('ui.overview.acrossDownloads', { count: stats.activeDownloads })
-                : t('ui.overview.idle')
-          }
-          chart={
-            <div className="w-28">
-              <Sparkline
-                values={trend.map((p) => p.speed)}
-                height={44}
-                format={formatSpeed}
-                pointLabel={time}
-                label={t('ui.overview.lastHour', { label: t('ui.overview.speed') })}
-              />
-            </div>
-          }
-        />
-        {data.storage ? <StorageKpi storage={data.storage} /> : null}
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <DownloadsCard downloads={downloads} />
-        <StreamsCard streams={streams} />
-      </div>
-
-      <section className="flex flex-col gap-4">
-        <SectionRule
-          action={
-            <Link
-              to="/settings"
-              search={{ section: 'instances' }}
-              className="shrink-0 text-sm text-accent hover:underline"
-            >
-              {t('ui.common.edit')}
-            </Link>
-          }
+      {/* What runs right now, in three plain numbers that say what they count. */}
+      <Card as="div" className="!p-0">
+        {/* Two numbers side by side even on a phone, storage under them;
+            three in a row from tablet width. */}
+        <dl
+          aria-label={t('ui.overview.rightNow')}
+          className={`grid grid-cols-2 ${data.storage ? 'sm:grid-cols-3' : ''}`}
         >
-          {t('ui.overview.services')}
-        </SectionRule>
-        <ServiceTiles instances={data.instances} />
-      </section>
+          <Fact
+            className="border-r border-border"
+            label={t('ui.overview.streams')}
+            value={<Odometer text={String(stats.activeStreams)} />}
+            sub={
+              stats.activeStreams === 0
+                ? t('ui.overview.nobodyWatching')
+                : stats.transcodes > 0
+                  ? t('ui.overview.transcodes', { count: stats.transcodes })
+                  : t('ui.overview.directPlay')
+            }
+          />
+          <Fact
+            className={data.storage ? 'sm:border-r sm:border-border' : ''}
+            label={t('ui.overview.downloads')}
+            value={<Odometer text={String(stats.activeDownloads)} />}
+            sub={
+              downloads.length === 0
+                ? t('ui.overview.idle')
+                : t('ui.overview.downloadsSub', {
+                    speed: formatSpeed(stats.downloadSpeed, i18n.language),
+                    count: downloads.length,
+                  })
+            }
+          />
+          {data.storage ? <StorageFact storage={data.storage} /> : null}
+        </dl>
+      </Card>
+
+      {/* Two columns that keep their edges: what needs the person and what is
+          moving on the left, the services and who is watching on the right.
+          Each card is as tall as what it holds. */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-5">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-3">
+          <WorthALook data={data} />
+          <DownloadsCard downloads={downloads} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+          <ServicesCard data={data} />
+          <StreamsCard streams={streams} />
+        </div>
+      </div>
     </div>
   );
 }
 
-/** Free space on the media disks, and the disk that runs full first. */
-function StorageKpi({ storage }: { storage: NonNullable<Data['storage']> }) {
+/** One fact of the "right now" strip: label, number, one line. */
+function Fact({
+  label,
+  value,
+  sub,
+  className = '',
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  sub: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={`flex min-w-0 flex-col gap-1 px-4 py-3 sm:px-5 sm:py-4 ${className}`}>
+      <dt className="text-sm font-medium text-muted">{label}</dt>
+      <dd className="text-3xl font-semibold tracking-tight">{value}</dd>
+      <dd className="text-xs text-muted">{sub}</dd>
+    </div>
+  );
+}
+
+/** Free space on the media disks, out of how much; the storage page has each disk. */
+function StorageFact({ storage }: { storage: NonNullable<Data['storage']> }) {
   const { t, i18n } = useTranslation();
-  const used = storage.totalBytes > 0 ? 1 - storage.freeBytes / storage.totalBytes : 0;
-  const soon = storage.soonest && storage.soonest.daysLeft !== null ? storage.soonest : null;
-  const tone: Tone = storage.worst === 'ok' ? 'ok' : storage.worst;
+  const lang = i18n.language;
   return (
     <Link
       to="/storage"
-      search={soon ? { disk: soon.key } : {}}
-      className="block h-full rounded-[var(--radius-card)]"
+      className="col-span-2 block min-w-0 border-t border-border hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset max-sm:rounded-b-[var(--radius-card)] sm:col-span-1 sm:rounded-r-[var(--radius-card)] sm:border-t-0"
     >
-      <KpiCard
-        delay={0.15}
-        label={t('ui.storage.overviewLabel')}
-        tone={tone}
-        value={<Odometer text={formatBytes(storage.freeBytes, i18n.language)} />}
-        sub={
-          soon
-            ? t('ui.storage.overviewSoon', {
-                disk: soon.label,
-                count: Math.max(0, Math.round(soon.daysLeft!)),
-              })
-            : t('ui.storage.overviewFine', { count: storage.disks })
+      <Fact
+        // A link: its label carries the same chevron as the page's other links.
+        label={
+          <span className="inline-flex items-center gap-1">
+            {t('ui.storage.overviewLabel')}
+            <span className="text-accent">
+              <Chevron />
+            </span>
+          </span>
         }
-        chart={
-          <ProgressRing
-            value={used}
-            size={44}
-            tone={storage.worst === 'ok' ? 'accent' : tone}
-            label={t('ui.storage.overviewChart')}
-          >
-            {Math.round(used * 100)}%
-          </ProgressRing>
+        value={
+          <Odometer text={t('ui.storage.overviewFree', { free: formatBytes(storage.freeBytes, lang) })} />
         }
+        sub={t('ui.storage.overviewOf', {
+          total: formatBytes(storage.totalBytes, lang),
+          count: storage.disks,
+        })}
       />
     </Link>
   );
 }
 
-const RADAR_SECTORS = CATEGORY_ORDER as string[];
+/**
+ * A service's dot: down or off as it reports, otherwise the tone of its open
+ * issues, the same as the map and the Issues list. Its own health messages
+ * are issues (or notes) there, so a note alone keeps it green.
+ */
+function serviceTone(i: Data['instances'][number]): Tone {
+  const own = STATUS_TONE[i.status];
+  if (own === 'critical' || own === 'neutral') return own;
+  return i.problem ?? 'ok';
+}
 
-function HealthHero({ data }: { data: Data }) {
+function ServicesCard({ data }: { data: Data }) {
   const { t } = useTranslation();
-  const { instances, stats } = data;
-  const count = (tone: Tone) => instances.filter((i) => STATUS_TONE[i.status] === tone).length;
-  const down = count('critical');
-  const warn = count('warning');
+  const { instances } = data;
+  const tones = new Map(instances.map((i) => [i.id, serviceTone(i)]));
+  const count = (tone: Tone) => instances.filter((i) => tones.get(i.id) === tone).length;
+  const down = instances.filter((i) => i.status === 'down').length;
+  const warn = count('warning') + count('critical') - down;
+  const tone: Tone = down > 0 ? 'critical' : warn > 0 ? 'warning' : 'ok';
   const sentence =
     down > 0
-      ? t('ui.overview.healthDown', { count: down })
+      ? t('ui.overview.healthDown', { count: down, total: instances.length })
       : warn > 0
-        ? t('ui.overview.healthSome', { count: warn })
-        : t('ui.overview.healthAllGood');
-  const legend: Array<[Tone, number]> = (['ok', 'warning', 'critical', 'neutral'] as Tone[])
-    .map((tone) => [tone, count(tone)] as [Tone, number])
-    .filter(([, n]) => n > 0);
-  const toneLabel: Record<Tone, string> = {
-    ok: t('ui.status.ok'),
-    warning: t('ui.status.degraded'),
-    critical: t('ui.status.down'),
-    info: '',
-    neutral: t('ui.status.unknown'),
-  };
-
+        ? t('ui.overview.healthSome', { count: warn, total: instances.length })
+        : t('ui.overview.healthAllGood', { count: instances.length });
+  // Services that need a look come first, each with why (the title of its
+  // issue, or that it is down or off). The fine ones follow as one line of
+  // names, in the order of their kind.
+  const order = (i: Data['instances'][number]) => CATEGORY_ORDER.indexOf(i.category as never);
+  const flagged = instances
+    .filter((i) => tones.get(i.id) !== 'ok')
+    .sort(
+      (a, b) =>
+        RANK[tones.get(a.id)!] - RANK[tones.get(b.id)!] ||
+        order(a) - order(b) ||
+        a.name.localeCompare(b.name),
+    );
+  const fine = instances
+    .filter((i) => tones.get(i.id) === 'ok')
+    .sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
   return (
-    <motion.div
-      className="lg:col-span-3"
+    <motion.section
+      aria-labelledby="overview-services"
+      className="min-w-0"
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={spring}
+      transition={{ ...spring, delay: 0.05 }}
     >
-      <Card as="div" className="flex h-full flex-col items-center gap-6 overflow-hidden sm:flex-row sm:p-7">
-        <div className="flex min-w-0 flex-1 flex-col gap-3 self-stretch">
-          <span className="text-sm font-medium text-muted">{t('ui.overview.status')}</span>
-          <div className="flex items-baseline gap-3">
-            <span className="text-6xl leading-none font-bold tracking-tight">
-              <Odometer text={String(stats.instancesOnline)} />
-            </span>
-            <span className="text-lg text-muted">
-              {t('ui.overview.onlineOf', { total: stats.instancesTotal })}
-            </span>
-          </div>
-          <p className="text-base font-medium text-balance">{sentence}</p>
-          <CategoryBreakdown instances={instances} />
-          <ul className="mt-auto flex flex-wrap gap-2 pt-1">
-            {legend.map(([tone, n]) => (
-              <li
-                key={tone}
-                className="flex items-center gap-2 rounded-full bg-surface-2 px-3 py-1 text-xs font-medium"
-              >
-                <StatusDot tone={tone} label={toneLabel[tone]} />
-                <span className="tabular-nums">{n}</span>
-                <span className="text-muted">{toneLabel[tone]}</span>
-              </li>
-            ))}
-          </ul>
+      <Card as="div" className="flex flex-col gap-4">
+        <div className="flex min-h-8 items-center justify-between gap-3">
+          <h2 id="overview-services" className="text-base font-semibold">
+            {t('ui.overview.services')}
+          </h2>
+          <Link
+            to="/map"
+            className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-medium text-accent hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
+          >
+            {t('ui.overview.openMap')}
+            <Chevron />
+          </Link>
         </div>
-        <Radar
-          size={232}
-          label={t('ui.overview.radar')}
-          sectors={RADAR_SECTORS}
-          sectorLabel={(s) => t(`adapters.category.${s}`)}
-          blips={instances.map((i) => ({
-            id: i.id,
-            name: i.name,
-            sector: i.category,
-            tone: STATUS_TONE[i.status],
-            detail:
-              i.status === 'ok' || i.status === 'degraded'
-                ? `${t(`ui.status.${i.status}`)}${i.version ? ` · ${i.version}` : ''}`
-                : t(`ui.status.${i.status}`),
-          }))}
-        />
+        <p className="flex items-start gap-2.5 text-sm font-medium text-balance">
+          <span className="mt-[5px] flex">
+            <StatusDot tone={tone} label={t(`ui.overview.tone.${tone}`)} />
+          </span>
+          {sentence}
+        </p>
+        {/* The reasons are in "Needs a look"; here only which services, each opening on the map. */}
+        {flagged.length ? (
+          <ServiceChips
+            items={flagged}
+            tone={(i) => tones.get(i.id)!}
+            note={(i) =>
+              i.status === 'down' || tones.get(i.id) === 'neutral' ? t(`ui.status.${i.status}`) : null
+            }
+          />
+        ) : null}
+        {fine.length && flagged.length ? (
+          <div className="flex flex-col gap-1 border-t border-border pt-3">
+            <p className="text-xs text-muted">{t('ui.overview.allFine')}</p>
+            <ServiceChips items={fine} tone={() => 'ok'} />
+          </div>
+        ) : fine.length ? (
+          <ServiceChips items={fine} tone={() => 'ok'} />
+        ) : null}
       </Card>
-    </motion.div>
+    </motion.section>
   );
 }
 
-/** Per category: how many services, and a thin bar of their states. */
-function CategoryBreakdown({ instances }: { instances: Data['instances'] }) {
+const RANK: Record<Tone, number> = { critical: 0, warning: 1, neutral: 2, info: 3, ok: 4 };
+
+/** Services as one line of names with their dot; each opens on the map. */
+function ServiceChips({
+  items,
+  tone,
+  note,
+}: {
+  items: Data['instances'];
+  tone: (i: Data['instances'][number]) => Tone;
+  note?: (i: Data['instances'][number]) => string | null;
+}) {
   const { t } = useTranslation();
-  const cats = CATEGORY_ORDER.map((cat) => ({
-    cat,
-    items: instances.filter((i) => i.category === cat),
-  })).filter((c) => c.items.length > 0);
   return (
-    <ul className="grid grid-cols-2 gap-x-6 gap-y-3 pt-2">
-      {cats.map(({ cat, items }) => (
-        <li key={cat} className="flex min-w-0 flex-col gap-1.5">
-          <span className="flex items-baseline justify-between gap-2 text-xs">
-            <span className="truncate text-muted">{t(`adapters.category.${cat}`)}</span>
-            <span className="font-semibold tabular-nums">{items.length}</span>
-          </span>
-          <SegmentBar
-            label={t(`adapters.category.${cat}`)}
-            segments={(['ok', 'warning', 'critical', 'neutral'] as Tone[]).map((tone) => ({
-              key: tone,
-              label: t(`ui.overview.tone.${tone}`),
-              value: items.filter((i) => STATUS_TONE[i.status] === tone).length,
-              tone,
-            }))}
-          />
-        </li>
-      ))}
+    <ul className="-ml-1.5 flex flex-wrap gap-x-1 gap-y-0.5">
+      {items.map((i) => {
+        const extra = note?.(i);
+        return (
+          <li key={i.id} className="min-w-0">
+            <Link
+              to="/map"
+              search={{ node: i.id }}
+              className="flex min-h-8 min-w-0 items-center gap-1.5 rounded-lg px-1.5 text-sm hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
+            >
+              <StatusDot tone={tone(i)} label={t(`ui.overview.tone.${tone(i)}`)} />
+              <span className="max-w-40 truncate">{i.name}</span>
+              {extra ? <span className="text-xs text-muted">{extra}</span> : null}
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -399,27 +376,18 @@ function WorthALook({ data }: { data: Data }) {
   const total = issues.needsAttention.length + (issues.wardarr > 0 ? 1 : 0);
   return (
     <motion.div
-      className="lg:col-span-2"
+      className="min-w-0"
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ ...spring, delay: 0.05 }}
+      transition={spring}
     >
-      <Card as="div" className="flex h-full flex-col gap-2">
-        <div className="flex items-center justify-between gap-3">
+      <Card as="div" className="flex flex-col gap-2">
+        {/* The same header row as the Services card, so both titles sit on one line. */}
+        <div className="flex min-h-8 items-center">
           <h2 className="text-base font-semibold">{t('ui.overview.worthALook')}</h2>
         </div>
-        <SegmentBar
-          legend
-          label={t('ui.issues.bySeverity')}
-          segments={(['critical', 'warning', 'info'] as const).map((s) => ({
-            key: s,
-            label: t(`ui.issues.severity.${s}`),
-            value: issues.counts[s],
-            tone: s,
-          }))}
-        />
         {total === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-2 py-6 text-center">
+          <div className="flex flex-col items-center justify-center gap-2 py-6 text-center">
             <Guardian size={56} glance />
             <p className="font-medium">{t('ui.overview.allClearTitle')}</p>
             <p className="text-sm text-muted">{t('ui.overview.attentionNone')}</p>
@@ -434,7 +402,7 @@ function WorthALook({ data }: { data: Data }) {
                   </span>
                 </InsightRow>
               ) : null}
-              {issues.needsAttention.map((i, idx) => (
+              {[...issues.needsAttention].sort(byIssueOrder).map((i, idx) => (
                 <InsightRow
                   key={i.fingerprint}
                   index={idx + 1}
@@ -445,7 +413,7 @@ function WorthALook({ data }: { data: Data }) {
                       label={t(`ui.issues.severity.${i.severity}`)}
                     />
                   }
-                  action={<LookLink focus={i.fingerprint} />}
+                  action={<LookLink focus={i.fingerprint} title={tm(t, i.title)} />}
                 >
                   <span className="font-medium">{tm(t, i.title)}</span>
                   <span className="text-muted"> · {tm(t, i.affected)}</span>
@@ -455,8 +423,13 @@ function WorthALook({ data }: { data: Data }) {
           </ul>
         )}
         {total > 0 ? (
-          <Link to="/issues" className="mt-auto pt-1 text-sm text-accent hover:underline">
-            {t('ui.overview.attentionAll')}
+          <Link
+            to="/issues"
+            className="mt-auto inline-flex min-h-8 w-fit items-center pt-1 text-sm font-medium text-accent hover:underline pointer-coarse:min-h-11"
+          >
+            {issues.more
+              ? t('ui.overview.attentionMore', { count: issues.more })
+              : t('ui.overview.attentionAll')}
           </Link>
         ) : null}
       </Card>
@@ -464,13 +437,15 @@ function WorthALook({ data }: { data: Data }) {
   );
 }
 
-function LookLink({ focus }: { focus?: string }) {
+function LookLink({ focus, title }: { focus?: string; title?: string }) {
   const { t } = useTranslation();
   return (
     <Link
       to="/issues"
       search={focus ? { focus } : {}}
-      className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-medium hover:border-accent hover:text-accent"
+      // Six "Look" links read the same to a screen reader; each names its issue.
+      aria-label={title ? t('ui.overview.lookAt', { title }) : undefined}
+      className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-medium hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
     >
       {t('ui.overview.look')}
       <Chevron />
@@ -494,16 +469,26 @@ function Chevron() {
 }
 
 function DownloadsCard({ downloads }: { downloads: Data['downloads'] }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const calm = useCalm();
   const fastest = Math.max(1, ...downloads.map((d) => d.speedBytesPerSecond ?? 0));
   return (
-    <Card>
-      <SectionTitle>{t('ui.overview.activeDownloads')}</SectionTitle>
+    <Card className="flex flex-col gap-3">
+      {/* The same header row as the other cards, with the way to the whole queue. */}
+      <div className="flex min-h-8 items-center justify-between gap-3">
+        <h2 className="text-base font-semibold">{t('ui.overview.activeDownloads')}</h2>
+        <Link
+          to="/queue"
+          className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-medium text-accent hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
+        >
+          {t('ui.overview.openQueue')}
+          <Chevron />
+        </Link>
+      </div>
       {downloads.length === 0 ? (
         <EmptyLine text={t('ui.overview.noDownloads')} />
       ) : (
-        <ul className="flex flex-col gap-4">
+        <ul className="flex flex-col divide-y divide-border">
           {downloads.slice(0, 5).map((d, i) => {
             const r = parseRelease(d.name);
             const speed = d.speedBytesPerSecond ?? 0;
@@ -512,7 +497,7 @@ function DownloadsCard({ downloads }: { downloads: Data['downloads'] }) {
             return (
               <motion.li
                 key={`${d.instanceId}:${d.id}`}
-                className="flex flex-col gap-1.5"
+                className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0"
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ ...spring, delay: i * 0.04 }}
@@ -522,8 +507,15 @@ function DownloadsCard({ downloads }: { downloads: Data['downloads'] }) {
                     {r.title}
                   </span>
                   {r.episode ? <Chip>{r.episode}</Chip> : r.year ? <Chip>{r.year}</Chip> : null}
-                  <span className="ml-auto shrink-0 text-sm font-semibold tabular-nums">
-                    {speed > 0 ? formatSpeed(speed) : '–'}
+                  {/* Its speed, or in words why it does not move. */}
+                  <span
+                    className={`ml-auto shrink-0 text-sm tabular-nums ${speed > 0 ? 'font-semibold' : 'text-muted'}`}
+                  >
+                    {speed > 0
+                      ? formatSpeed(speed, i18n.language)
+                      : d.state === 'queued' || d.state === 'paused' || d.state === 'stalled'
+                        ? t(`ui.overview.dlState.${d.state}`)
+                        : '–'}
                   </span>
                 </div>
                 <div className="relative h-2 w-full overflow-hidden rounded-full bg-surface-2">
@@ -538,7 +530,7 @@ function DownloadsCard({ downloads }: { downloads: Data['downloads'] }) {
                     animate={{ width: `${pct}%` }}
                     transition={{ duration: 0.8, ease: [0.2, 0.8, 0.2, 1] }}
                     role="progressbar"
-                    aria-label={r.title}
+                    aria-label={[r.title, r.episode ?? r.year, d.instanceName].filter(Boolean).join(', ')}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={pct}
@@ -546,13 +538,15 @@ function DownloadsCard({ downloads }: { downloads: Data['downloads'] }) {
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
                   <span>{d.instanceName}</span>
-                  {r.tags.map((tag) => (
-                    <span key={tag} className="rounded bg-surface-2 px-1.5 py-px font-mono text-[10px]">
+                  {/* The two tags that tell releases apart (resolution, source); the rest is noise here. */}
+                  {r.tags.slice(0, 2).map((tag) => (
+                    <span key={tag} className="rounded bg-surface-2 px-1.5 py-px text-xs">
                       {tag}
                     </span>
                   ))}
                   <span className="ml-auto tabular-nums">
-                    {t('ui.overview.done', { percent: pct })}
+                    {/* A download that has not started has nothing done to say. */}
+                    {pct > 0 ? t('ui.overview.done', { percent: pctText(pct, i18n.language) }) : null}
                     {d.etaSeconds ? ` · ${t('ui.overview.eta', { time: formatDuration(d.etaSeconds) })}` : ''}
                   </span>
                 </div>
@@ -571,15 +565,16 @@ function DownloadsCard({ downloads }: { downloads: Data['downloads'] }) {
 }
 
 function StreamsCard({ streams }: { streams: Data['streams'] }) {
-  const { t } = useTranslation();
-  const transcodes = streams.filter((s) => s.transcoding).length;
+  const { t, i18n } = useTranslation();
   return (
-    <Card className="flex flex-col">
-      <SectionTitle>{t('ui.overview.nowPlaying')}</SectionTitle>
+    <Card className="flex flex-col gap-3">
+      <div className="flex min-h-8 items-center">
+        <h2 className="text-base font-semibold">{t('ui.overview.nowPlaying')}</h2>
+      </div>
       {streams.length === 0 ? (
         <EmptyLine text={t('ui.overview.noStreams')} />
       ) : (
-        <ul className="mb-4 flex flex-col gap-3">
+        <ul className="flex flex-col gap-3">
           {streams.map((s, i) => {
             const pct = Math.round(Math.max(0, Math.min(1, s.progress)) * 100);
             const paused = s.state === 'paused';
@@ -593,113 +588,57 @@ function StreamsCard({ streams }: { streams: Data['streams'] }) {
               >
                 <ProgressRing
                   value={s.progress}
-                  size={44}
-                  tone={paused ? 'warning' : 'accent'}
+                  size={48}
+                  tone={paused ? 'neutral' : 'accent'}
                   label={s.title}
                 >
-                  {pct}%
+                  {pctText(pct, i18n.language)}
                 </ProgressRing>
+                {/* The title keeps the width; how it plays sits in the line under it. */}
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <div className="flex items-center gap-2">
+                    {/* Paused or playing: a mark of the same width, so the titles line up. */}
                     {paused ? (
-                      <span className="text-xs font-medium text-warning">{t('ui.overview.paused')}</span>
+                      <svg
+                        viewBox="0 0 8 8"
+                        className="size-2.5 shrink-0 text-muted"
+                        role="img"
+                        aria-label={t('ui.overview.paused')}
+                      >
+                        <path d="M1.5 1v6M6.5 1v6" stroke="currentColor" strokeWidth="2" />
+                      </svg>
                     ) : (
                       <LiveDot label={t('ui.overview.playing')} />
                     )}
                     <span className="min-w-0 truncate font-medium">{s.title}</span>
                   </div>
                   <span className="truncate text-xs text-muted">
-                    {[s.subtitle, s.user, s.device].filter(Boolean).join(' · ')}
+                    <span className={s.transcoding ? 'text-text' : ''}>
+                      {s.transcoding ? t('ui.overview.transcoding') : t('ui.overview.directPlay')}
+                    </span>
+                    {[s.subtitle, s.user, s.device]
+                      .filter(Boolean)
+                      .map((x) => ` · ${x}`)
+                      .join('')}
                   </span>
                 </div>
-                <Badge tone={s.transcoding ? 'warning' : 'ok'}>
-                  {s.transcoding ? t('ui.overview.transcoding') : t('ui.overview.directPlay')}
-                </Badge>
               </motion.li>
             );
           })}
         </ul>
       )}
-      {streams.length > 0 ? (
-        <div className="mt-auto flex flex-col gap-2 border-t border-border pt-4">
-          <span className="text-xs font-medium text-muted">{t('ui.overview.playback')}</span>
-          <SegmentBar
-            tall
-            label={t('ui.overview.playback')}
-            segments={[
-              {
-                key: 'direct',
-                label: t('ui.overview.directPlay'),
-                value: streams.length - transcodes,
-                tone: 'ok',
-              },
-              { key: 'transcode', label: t('ui.overview.transcoding'), value: transcodes, tone: 'warning' },
-            ]}
-          />
-        </div>
-      ) : null}
     </Card>
   );
 }
 
-function ServiceTiles({ instances }: { instances: Data['instances'] }) {
-  const { t, i18n } = useTranslation();
-  const byCategory = CATEGORY_ORDER.map((cat) => ({
-    cat,
-    groups: groupByProduct(instances.filter((i) => i.category === cat)),
-  })).filter((c) => c.groups.length > 0);
-  let n = 0;
-  return (
-    <div className="flex flex-wrap gap-x-8 gap-y-5">
-      {byCategory.map(({ cat, groups }) => (
-        <div key={cat} className="flex min-w-0 flex-col gap-2">
-          <h3 className="text-xs font-medium text-muted">{t(`adapters.category.${cat}`)}</h3>
-          <div className="flex flex-wrap gap-2">
-            {groups.map((g) => (
-              <motion.div
-                key={g.adapter}
-                initial={{ opacity: 0, scale: 0.94 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ ...spring, delay: n++ * 0.03 }}
-                className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-surface px-3 py-2.5"
-              >
-                <div className="flex items-center gap-2">
-                  <ServiceLogo adapter={g.adapter} name={g.items[0]?.adapterName ?? g.adapter} size={18} />
-                  <span className="text-sm font-semibold">{g.items[0]?.adapterName}</span>
-                  {g.items.length > 1 ? (
-                    <Badge tone="neutral">{t('ui.instance.instances', { count: g.items.length })}</Badge>
-                  ) : null}
-                </div>
-                <ul className="flex flex-wrap gap-x-3 gap-y-1">
-                  {g.items.map((i) => {
-                    const detail =
-                      i.status === 'ok' || i.status === 'degraded'
-                        ? `${t(`ui.status.${i.status}`)}${i.version ? ` · ${i.version}` : ''}`
-                        : t(`ui.status.${i.status}`);
-                    return (
-                      <li
-                        key={i.id}
-                        className="flex items-center gap-1.5 text-sm"
-                        title={`${detail}${i.checkedAt ? ` · ${t('ui.overview.checked', { when: formatRelative(i.checkedAt, i18n.language) })}` : ''}`}
-                      >
-                        <StatusDot tone={STATUS_TONE[i.status]} label={detail} />
-                        <span className="max-w-40 truncate">{i.name}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
+/** "44 %" or "44%", the way the language writes it. */
+const pctText = (pct: number, lang: string) =>
+  new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 }).format(pct / 100);
 
 function Chip({ children }: { children: ReactNode }) {
   return (
-    <span className="shrink-0 rounded-md bg-accent/12 px-1.5 py-px text-xs font-semibold text-accent tabular-nums">
+    // Plain text on the tint: readable in light and dark.
+    <span className="shrink-0 rounded-md bg-accent/15 px-1.5 py-px text-xs font-semibold text-text tabular-nums">
       {children}
     </span>
   );

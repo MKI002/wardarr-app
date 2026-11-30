@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import { useMemo, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatBytes, formatSpeed } from '../../lib/format';
+import { tm } from '../../lib/i18n';
 import { useCalm } from '../charts';
 import { logoUrl, needsPlate } from '../ServiceLogo';
 import { spring } from '../ui';
@@ -24,6 +25,14 @@ const GLYPH: Partial<Record<MapTone, string>> = { warning: '!', critical: '×', 
 
 type T = (key: string, params?: Record<string, unknown>) => string;
 
+/** A rim in the card's colour behind each label, so a line running under it never cuts the words. */
+const HALO = {
+  paintOrder: 'stroke',
+  stroke: 'var(--surface)',
+  strokeWidth: 4,
+  strokeLinejoin: 'round',
+} as const;
+
 function truncate(s: string, n: number): string {
   return s.length > n ? `${s.slice(0, n - 1)}…` : s;
 }
@@ -37,6 +46,8 @@ export function nodeSubline(t: T, n: MapNode): string {
   }
   if (n.instanceStatus === 'disabled') return t('ui.map.status.off');
   if (n.instanceStatus === 'down') return t('ui.map.status.critical');
+  // A service that needs a look says so; the panel says why, the "!" marks it.
+  if (n.status === 'warning' || n.status === 'critical') return t(`ui.map.status.${n.status}`);
   const l = n.live;
   if (l.streams) return t('ui.map.live.streams', { count: l.streams });
   if (l.downloading)
@@ -47,12 +58,15 @@ export function nodeSubline(t: T, n: MapNode): string {
       : t('ui.map.live.indexers', { count: l.indexers });
   if (l.workers) return t('ui.map.live.workers', { count: l.workers });
   if (l.queue) return t('ui.map.live.queue', { count: l.queue });
-  return n.version ? `v${n.version.replace(/^v/i, '')}` : '';
+  return t(`ui.map.status.${n.status}`);
 }
 
 export function nodeLabel(t: T, n: MapNode): string {
   const status = t(`ui.map.status.${n.status}`);
-  return `${n.name}, ${status}, ${nodeSubline(t, n)}`;
+  const sub = nodeSubline(t, n);
+  const why =
+    n.problemTitle && (n.status === 'warning' || n.status === 'critical') ? tm(t, n.problemTitle) : '';
+  return [n.name, status, sub === status ? '' : sub, why].filter(Boolean).join(', ');
 }
 
 /**
@@ -234,12 +248,12 @@ function Node({
         y={NODE_R + 17}
         textAnchor="middle"
         className={dim ? 'fill-muted' : 'fill-text'}
-        style={{ fontSize: 12.5, fontWeight: 600, transition: 'fill 150ms' }}
+        style={{ fontSize: 12.5, fontWeight: 600, transition: 'fill 150ms', ...HALO }}
       >
         {truncate(n.name || t('ui.map.storage.name'), compact ? 15 : 20)}
       </text>
-      <text y={NODE_R + 32} textAnchor="middle" className="fill-muted" style={{ fontSize: 11 }}>
-        {truncate(nodeSubline(t, n), compact ? 17 : 26)}
+      <text y={NODE_R + 32} textAnchor="middle" className="fill-muted" style={{ fontSize: 11, ...HALO }}>
+        {truncate(nodeSubline(t, n), compact ? 17 : 28)}
       </text>
     </motion.g>
   );
@@ -431,20 +445,23 @@ export function StackMapCanvas({
             ))}
         </g>
         <g>
-          {layout.nodes.map((p) => (
-            <Node
-              key={p.node.id}
-              p={p}
-              t={t}
-              dim={!!lit && !lit.nodes.has(p.node.id)}
-              selected={selected === p.node.id}
-              calm={calm}
-              order={orderInColumn.get(p.node.id) ?? 0}
-              compact={layout.orientation === 'vertical'}
-              onSelect={onSelect}
-              onHover={setHoverNode}
-            />
-          ))}
+          {/* In reading order, column by column from the top, so Tab follows the picture. */}
+          {[...layout.nodes]
+            .sort((a, b) => a.column - b.column || a.y - b.y || a.x - b.x)
+            .map((p) => (
+              <Node
+                key={p.node.id}
+                p={p}
+                t={t}
+                dim={!!lit && !lit.nodes.has(p.node.id)}
+                selected={selected === p.node.id}
+                calm={calm}
+                order={orderInColumn.get(p.node.id) ?? 0}
+                compact={layout.orientation === 'vertical'}
+                onSelect={onSelect}
+                onHover={setHoverNode}
+              />
+            ))}
         </g>
       </svg>
       {hoverEdge ? (
@@ -463,14 +480,15 @@ export function StackMapCanvas({
   );
 }
 
-/** One line describing what an edge carries. */
-export function edgeText(t: T, e: MapEdge): string {
+/**
+ * One line describing what an edge carries. `failing: false` leaves out the
+ * indexers that are down, for places that already say so once.
+ */
+export function edgeText(t: T, e: MapEdge, opts: { failing?: boolean } = {}): string {
   const parts: string[] = [];
   const kind = e.kind === 'storage' ? `storage.${e.use ?? 'media'}` : e.kind;
   parts.push(t(`ui.map.kind.${kind}`));
-  if (e.kind === 'indexers' && e.indexerIds)
-    parts.push(t('ui.map.live.indexers', { count: e.indexerIds.length }));
-  if (e.failing) parts.push(t('ui.map.edge.failing', { count: e.failing }));
+  if (e.failing && opts.failing !== false) parts.push(t('ui.map.edge.failing', { count: e.failing }));
   if (e.active) parts.push(t('ui.map.live.downloading', { count: e.active }));
   if (e.is4k) parts.push('4K');
   if (!e.enabled) parts.push(t('ui.map.edge.disabled'));

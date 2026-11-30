@@ -6,6 +6,7 @@ import {
   reconcileIssues,
   type IssueEvent,
   type IssueGroup,
+  type Msg,
   type RuleContext,
   type Signal,
   type StoredIssue,
@@ -32,6 +33,14 @@ export interface IssueTimelineDay {
   critical: number;
   warning: number;
   info: number;
+}
+
+/** The worst open, unmuted issue of a service: its tone and the issue a link opens. */
+export interface InstanceProblem {
+  tone: 'critical' | 'warning';
+  fingerprint: string;
+  /** The issue's title, so a service can say why it needs a look. */
+  title: Msg;
 }
 
 export class IssueService {
@@ -108,6 +117,32 @@ export class IssueService {
       .filter((i) => !filter.status || i.status === filter.status)
       .map((i) => ({ ...i, muted: isMuted(i, now) }))
       .sort((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt));
+  }
+
+  /**
+   * The worst open, unmuted problem per instance (warnings and critical ones;
+   * notes do not count), so a service's dot agrees with the issue list.
+   */
+  instanceProblems(): Map<string, InstanceProblem> {
+    const out = new Map<string, InstanceProblem>();
+    // In the order the lists show them, so the issue named first is the one a link opens.
+    const open = this.list({ status: 'open' }).sort(
+      (a, b) =>
+        (a.group.severity === 'critical' ? 0 : 1) - (b.group.severity === 'critical' ? 0 : 1) ||
+        a.fingerprint.localeCompare(b.fingerprint),
+    );
+    for (const i of open) {
+      if (i.muted) continue;
+      const tone = i.group.severity;
+      if (tone !== 'critical' && tone !== 'warning') continue;
+      // The services it names. Rules add the ones it lives in beyond the
+      // reporters (an indexer that is down names the Prowlarr that holds it),
+      // so the Issues page, Overview and the map agree.
+      for (const id of i.group.instances.map((ref) => ref.id)) {
+        if (!out.has(id)) out.set(id, { tone, fingerprint: i.fingerprint, title: i.group.title });
+      }
+    }
+    return out;
   }
 
   get(fingerprint: string): IssueView {

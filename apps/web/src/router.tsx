@@ -143,6 +143,10 @@ const tdarrRoute = createRoute({
 const mapRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/map',
+  validateSearch: (s: Record<string, unknown>): { view?: 'list' | 'map'; node?: string } => ({
+    view: s.view === 'list' || s.view === 'map' ? s.view : undefined,
+    node: typeof s.node === 'string' && s.node ? s.node : undefined,
+  }),
   component: StackMapPage,
 });
 const gatekeeperRoute = createRoute({

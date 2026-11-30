@@ -5,6 +5,7 @@ import {
   deriveStackGraph,
   type MapEdge,
   type MapNode,
+  type Msg,
   type ServiceTopology,
   type TopologyInput,
 } from '@wardarr/core';
@@ -31,6 +32,12 @@ export interface MapNodeView extends MapNode {
   checkedAt?: string | null;
   errorKind?: string | null;
   webUrl?: string | null;
+  /** Its worst open problem in Wardarr's issue list. */
+  problem?: 'critical' | 'warning' | null;
+  /** The issue "Show its issues" opens. */
+  problemIssue?: string | null;
+  /** That issue's title, so the map can say why. */
+  problemTitle?: Msg | null;
   /** Small live figures shown on the node. */
   live: {
     downloading?: number;
@@ -81,6 +88,9 @@ export class TopologyService {
     { at: number; updatedAt: string; topology: ServiceTopology | null; error: string | null }
   >();
   private inflight: Promise<void> | null = null;
+  /** The worst open problem per instance in the issue list; it can darken a node's dot. */
+  issueProblems: () => Map<string, { tone: 'critical' | 'warning'; fingerprint: string; title?: Msg }> = () =>
+    new Map();
 
   constructor(
     private readonly runtime: InstanceRuntime,
@@ -137,6 +147,7 @@ export class TopologyService {
     }));
     const graph = deriveStackGraph(inputs);
     const byId = new Map(snaps.map((s) => [s.row.id, s]));
+    const problems = this.issueProblems();
 
     const nodes = graph.nodes.map((n): MapNodeView => {
       if (n.type === 'storage') {
@@ -176,9 +187,19 @@ export class TopologyService {
       }
       const issues = snap.signals.filter((s) => s.level === 'error' || s.level === 'warning').length;
       if (issues) live.issues = issues;
+      // A reachable service takes the tone of its open issues, the same as the
+      // Overview and the Issues list: its own health messages become issues
+      // (or notes) there, so a note alone does not colour the dot.
+      const own = STATUS_TONE[snap.status];
+      const found = problems.get(e.row.id);
+      const problem = found?.tone;
+      const status: Tone = own === 'ok' || own === 'warning' ? (problem ?? 'ok') : own;
       return {
         ...n,
-        status: STATUS_TONE[snap.status],
+        status,
+        problem: problem ?? null,
+        problemIssue: found?.fingerprint ?? null,
+        problemTitle: found?.title ?? null,
         adapterName: e.def.name,
         instanceStatus: snap.status,
         version: snap.connection?.version ?? null,

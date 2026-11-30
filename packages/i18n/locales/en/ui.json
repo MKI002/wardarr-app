@@ -190,7 +190,7 @@
     "streams": "Streams",
     "transcodes_one": "{{count}} transcode",
     "transcodes_other": "{{count}} transcodes",
-    "downloads": "Downloads",
+    "downloads": "Downloading",
     "speed": "Download speed",
     "attention": "Needs attention",
     "attentionAll": "All issues",
@@ -198,7 +198,7 @@
     "services": "Services",
     "nowPlaying": "Now playing",
     "noStreams": "Nobody is watching right now.",
-    "activeDownloads": "Active downloads",
+    "activeDownloads": "Download queue",
     "noDownloads": "No active downloads.",
     "emptyTitle": "No services yet",
     "emptyBody": "Connect your first service, and Wardarr starts watching over it.",
@@ -211,14 +211,14 @@
     "paused": "Paused",
     "eta": "{{time}} left",
     "status": "Status",
-    "healthAllGood": "All quiet. Every service answers.",
-    "healthSome_one": "{{count}} service needs a look.",
-    "healthSome_other": "{{count}} services need a look.",
-    "healthDown_one": "{{count}} service is offline.",
-    "healthDown_other": "{{count}} services are offline.",
+    "healthAllGood": "All {{count}} services answer.",
+    "healthSome_one": "{{count}} of {{total}} services needs a look.",
+    "healthSome_other": "{{count}} of {{total}} services need a look.",
+    "healthDown_one": "{{count}} of {{total}} services is offline.",
+    "healthDown_other": "{{count}} of {{total}} services are offline.",
     "onlineOf": "of {{total}} online",
     "radar": "Service radar",
-    "worthALook": "Worth a look",
+    "worthALook": "Needs a look",
     "look": "Look",
     "rightNow": "Right now",
     "nobodyWatching": "Nobody is watching",
@@ -226,7 +226,7 @@
     "peak": "Peak {{speed}} in the last hour",
     "lastHour": "{{label}}, last hour",
     "totalSpeed": "{{speed}} together",
-    "done": "{{percent}} % done",
+    "done": "{{percent}} done",
     "allClearTitle": "Nothing to do",
     "playing": "Playing",
     "acrossDownloads_one": "across {{count}} download",
@@ -235,12 +235,26 @@
     "moreDownloads_other": "and {{count}} more",
     "tone": {
       "ok": "online",
-      "warning": "with problems",
+      "warning": "needs a look",
       "critical": "offline",
       "neutral": "unknown or off"
     },
     "playback": "How it plays",
-    "intro": "What runs right now, and what needs you."
+    "intro": "What runs right now, and what needs you.",
+    "openMap": "Service map",
+    "attentionMore_one": "1 more on the Issues page",
+    "attentionMore_other": "{{count}} more on the Issues page",
+    "loadFailed": "Could not load the overview.",
+    "lookAt": "Look at: {{title}}",
+    "downloadsSub_one": "{{speed}} · {{count}} in the queue",
+    "downloadsSub_other": "{{speed}} · {{count}} in the queue",
+    "allFine": "Everything else is fine:",
+    "dlState": {
+      "queued": "Queued",
+      "paused": "Paused",
+      "stalled": "Stalled"
+    },
+    "openQueue": "Stuck downloads"
   },
   "issues": {
     "title": "Issues",
@@ -249,10 +263,10 @@
     "resolved": "Resolved",
     "allClear": "All clear",
     "allClearBody": "Every connected service reports no problems.",
-    "noMuted": "No muted issues.",
-    "noResolved": "No resolved issues yet.",
-    "wardarrSection": "Wardarr itself",
-    "wardarrSectionHint": "Problems inside Wardarr, not in your services.",
+    "noMuted": "Issues you mute wait here until their time is up.",
+    "noResolved": "Issues that went away show up here.",
+    "wardarrSection": "From Wardarr",
+    "wardarrSectionHint": "What Wardarr's own checks and features noticed, such as template drift and its caches.",
     "servicesSection": "Your services",
     "affected": "Affected",
     "why": "What happened",
@@ -260,7 +274,7 @@
     "reportedBy": "Reported by",
     "original": "Original messages",
     "items": "Items",
-    "since": "Started {{when}}",
+    "since": "Noticed {{when}}",
     "resolvedAt": "Resolved {{when}}",
     "mutedUntil": "Muted until {{when}}",
     "mutedForever": "Muted",
@@ -273,7 +287,7 @@
     },
     "rechecking": "Checking…",
     "recheckResolved": "Fixed. The issue is resolved.",
-    "recheckStill": "Still there.",
+    "recheckStill": "Still there, checked at {{time}}.",
     "actionOk": "Done.",
     "actionFailed": "That did not work: {{reason}}",
     "steps": "Steps",
@@ -297,7 +311,30 @@
     "noneAffected": "No service affected",
     "show": "Show",
     "notes": "Notes",
-    "intro": "What Wardarr found in your services, the most urgent first, each with what to do about it."
+    "intro": "What Wardarr found in your services, the most urgent first, each with what to do about it.",
+    "muteFailed": "Could not mute.",
+    "unmuteFailed": "Could not unmute.",
+    "actionOkNamed": "{{action}}: it worked.",
+    "noNotes": "Things worth knowing that need nothing from you show up here.",
+    "mutedToastFor": {
+      "hour": "Muted for 1 hour: {{title}}",
+      "day": "Muted for 1 day: {{title}}",
+      "week": "Muted for 1 week: {{title}}",
+      "forever": "Muted until you unmute it: {{title}}"
+    },
+    "unmutedToast": "Unmuted: {{title}}",
+    "recheckFailed": "Could not check again: {{reason}}",
+    "allClearMuted_one": "Nothing left to do. {{count}} muted issue waits under Muted.",
+    "allClearMuted_other": "Nothing left to do. {{count}} muted issues wait under Muted.",
+    "emptyTitle": {
+      "notes": "No notes",
+      "muted": "Nothing muted",
+      "resolved": "Nothing resolved yet"
+    },
+    "loadFailed": "Could not load the issues.",
+    "mutedUntilTime": "Muted until {{time}}",
+    "hideSteps": "Hide steps",
+    "actionOkNext": "Press Check now to see whether the issue is gone."
   },
   "queue": {
     "unmatched": "Not matched to the library",
@@ -887,7 +924,7 @@
     "eyebrowLinks_one": "{{count}} connection",
     "eyebrowLinks_other": "{{count}} connections",
     "intro": "How your services connect, drawn from what they report about each other.",
-    "reload": "Check now",
+    "reload": "Reload map",
     "readAt": "Connections read {{when}}",
     "views": "Views",
     "viewMap": "Map",
@@ -911,16 +948,19 @@
     "open": "Open {{name}}",
     "status": {
       "ok": "Online",
-      "warning": "Needs attention",
+      "warning": "Needs a look",
       "critical": "Unreachable",
       "unknown": "Unknown",
       "off": "Off"
     },
     "legend": {
-      "reported": "Reported",
-      "inferred": "Inferred",
-      "off": "Link off",
-      "active": "Downloading"
+      "reported": "Reported by the service",
+      "inferred": "Guessed by Wardarr",
+      "off": "Link switched off",
+      "active": "Downloading",
+      "warning": "Indexers down",
+      "fill": "Disk fill",
+      "key": "Key"
     },
     "kind": {
       "indexers": "Indexers",
@@ -936,11 +976,11 @@
       }
     },
     "edge": {
-      "failing_one": "{{count}} failing",
-      "failing_other": "{{count}} failing",
+      "failing_one": "{{count}} indexer down",
+      "failing_other": "{{count}} indexers down",
       "disabled": "switched off",
       "inferred": "inferred",
-      "as": "set up as {{name}}"
+      "as": "named {{name}} there"
     },
     "match": {
       "address": "Recognised by its address",
@@ -957,12 +997,12 @@
       "downloading_other": "{{count}} downloading",
       "indexers_one": "{{count}} indexer",
       "indexers_other": "{{count}} indexers",
-      "indexersFailing_one": "{{count}} indexer, {{failing}} failing",
-      "indexersFailing_other": "{{count}} indexers, {{failing}} failing",
+      "indexersFailing_one": "{{count}} indexer, {{failing}} down",
+      "indexersFailing_other": "{{count}} indexers, {{failing}} down",
       "queue_one": "{{count}} in queue",
       "queue_other": "{{count}} in queue",
-      "workers_one": "{{count}} job running",
-      "workers_other": "{{count}} jobs running"
+      "workers_one": "{{count}} worker busy",
+      "workers_other": "{{count}} workers busy"
     },
     "stat": {
       "queue": "In queue",
@@ -971,8 +1011,7 @@
       "streams": "Streams",
       "transcodes": "Transcodes",
       "indexers": "Indexers",
-      "failing": "Failing",
-      "issues": "Problems",
+      "failing": "Indexers down",
       "nodes": "Nodes",
       "workers": "Workers busy"
     },
@@ -989,8 +1028,21 @@
         "media": "media",
         "downloads": "downloads",
         "library": "library"
+      },
+      "why": {
+        "blocked": "A service cannot reach one of its folders on this disk.",
+        "low": "Less than a tenth of this disk is free.",
+        "veryLow": "This disk is almost full: imports can fail soon."
       }
-    }
+    },
+    "reloaded": "Read again just now.",
+    "reloadFailed": "Could not read the connections again.",
+    "openIssues": "Show its issues",
+    "loadFailed": "Could not load the map.",
+    "eyebrowDisks_one": "{{count}} disk",
+    "eyebrowDisks_other": "{{count}} disks",
+    "matchNote": "{{how}} (every connection here).",
+    "matchFor": "{{how}}: {{names}}."
   },
   "storage": {
     "eyebrow": "Disks of your apps",
@@ -1074,14 +1126,11 @@
     "checked": "Checked {{when}}",
     "overviewLabel": "Storage",
     "overviewFree": "{{free}} free",
-    "overviewSoon_one": "{{disk}} full in 1 day",
-    "overviewSoon_other": "{{disk}} full in {{count}} days",
-    "overviewFine_one": "No disk is filling up",
-    "overviewFine_other": "None of {{count}} disks is filling up",
-    "overviewChart": "Used share of all media disks",
     "sentenceFillingAround": "At the current pace {{disk}} is full around {{date}}.",
     "rangeSteady": "It has been filling at a steady pace, so the date is fairly certain.",
-    "growthBars": "Space added per day on {{disk}} in the last two weeks"
+    "growthBars": "Space added per day on {{disk}} in the last two weeks",
+    "overviewOf_one": "of {{total}} on 1 media disk",
+    "overviewOf_other": "of {{total}} on {{count}} media disks"
   },
   "tdarr": {
     "title": "Tdarr",

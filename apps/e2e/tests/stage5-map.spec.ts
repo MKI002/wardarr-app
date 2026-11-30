@@ -37,14 +37,19 @@ test('the map shows every connected service and opens details on click', async (
   const node = map.getByRole('button', { name: new RegExp(`^${first.name},`) });
   await expect(node).toBeVisible();
 
+  // The details open in a side panel; Escape closes it and Back would too.
   await node.click();
-  await expect(page.getByRole('heading', { level: 2, name: first.name })).toBeVisible();
+  const details = page.getByRole('dialog', { name: new RegExp(first.name) });
+  await expect(details).toBeVisible();
+  await expect(page).toHaveURL(/node=/);
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('heading', { level: 2, name: first.name })).toHaveCount(0);
+  await expect(details).toHaveCount(0);
 
-  // The same connections as a table.
-  await page.getByRole('tab', { name: 'List' }).click();
-  await expect(page.getByRole('table')).toBeVisible();
+  // The same services as a list, each with its state and its connections.
+  await page.getByRole('radio', { name: 'List' }).check({ force: true });
+  const list = page.getByRole('list', { name: 'Connections between the services' });
+  await expect(list).toBeVisible();
+  await expect(list.getByRole('button', { name: first.name, exact: true }).first()).toBeVisible();
 });
 
 test('the topology API is for admins only and answers with nodes and edges', async () => {

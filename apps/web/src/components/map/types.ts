@@ -1,4 +1,5 @@
 // Shapes of the stack map API (`GET /api/topology`).
+import type { Msg } from '@wardarr/core';
 export type MapTone = 'ok' | 'warning' | 'critical' | 'unknown' | 'off';
 export type LinkKind =
   'indexers' | 'downloads' | 'requests' | 'subtitles' | 'mediaServer' | 'libraryUpdate' | 'storage';
@@ -33,6 +34,11 @@ export interface MapNode {
   version?: string | null;
   checkedAt?: string | null;
   errorKind?: string | null;
+  problem?: 'critical' | 'warning' | null;
+  /** The issue "Show its issues" opens. */
+  problemIssue?: string | null;
+  /** That issue's title, so the map can say why. */
+  problemTitle?: Msg | null;
   webUrl?: string | null;
   live: {
     downloading?: number;

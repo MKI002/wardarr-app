@@ -67,7 +67,7 @@ test('a clean import waits for "Review import" and imports only after confirmati
   await expect(issue).toContainText('1 download in Radarr 4K is ready to import');
   const toggle = issue.locator('button[aria-expanded]');
   if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-  await issue.getByRole('button', { name: 'Review import' }).click();
+  await issue.getByRole('link', { name: 'Review import' }).click();
   const dialog = page.getByRole('dialog', { name: 'Review import' });
   await expect(dialog).toContainText('Second Example (2022)');
   expect(await changes(page)).toEqual([]);

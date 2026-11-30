@@ -1,5 +1,5 @@
 // Indexer failures reported by *arr apps and Prowlarr.
-import type { IssueAction, IssueRule } from '../types.js';
+import type { IssueAction, IssueRule, Msg } from '../types.js';
 import {
   instanceNames,
   listAfterColon,
@@ -63,13 +63,28 @@ export const indexerUnavailable: IssueRule<IndexerParams> = {
         key: longTerm ? 'issues.indexerUnavailable.titleLongTerm' : 'issues.indexerUnavailable.title',
         params: { indexer },
       },
-      affected: { key: 'issues.common.instances', params: { instances: instanceNames(matches) } },
-      explanation: {
-        key: 'issues.indexerUnavailable.explanation',
-        params: { indexer, count: instances.length },
+      // The Prowlarr that holds the indexer is named too, so every list agrees.
+      affected: {
+        key: 'issues.common.instances',
+        params: { instances: [instanceNames(matches), found?.instance?.name].filter(Boolean).join(', ') },
       },
+      explanation: (found?.instance
+        ? {
+            key: 'issues.indexerUnavailable.explanationIn',
+            params: {
+              indexer,
+              count: instances.length,
+              apps: instanceNames(matches),
+              prowlarr: found.instance.name,
+            },
+          }
+        : {
+            key: 'issues.indexerUnavailable.explanation',
+            params: { indexer, count: instances.length },
+          }) as Msg,
       fix: { key: 'issues.indexerUnavailable.fix' },
       actions,
+      ...(found?.instance ? { related: [found.instance] } : {}),
     };
   },
 };

@@ -125,6 +125,10 @@ export interface Overview {
     version: string | null;
     checkedAt: string | null;
     errorKind: string | null;
+    /** Its worst open problem in the issue list. */
+    problem?: 'critical' | 'warning' | null;
+    /** Why: the title of that issue. */
+    problemTitle?: Msg | null;
   }>;
   streams: Array<{
     id: string;
@@ -167,6 +171,8 @@ export interface Overview {
       affected: Msg;
     }>;
     wardarr: number;
+    /** Findings beyond the ones listed. */
+    more?: number;
   };
   stats: {
     instancesOnline: number;

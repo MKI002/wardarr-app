@@ -183,9 +183,15 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     webUrl: (instanceId, target) => runtimeRef.current?.adapter(instanceId)?.adapter.webUrl?.(target),
     findIndexer: (name) => {
       const wanted = name.trim().toLowerCase();
-      for (const { row, snapshot } of runtimeRef.current?.snapshots() ?? []) {
+      for (const { row, def, snapshot } of runtimeRef.current?.snapshots() ?? []) {
         const hit = snapshot.indexers?.find((i) => i.name.trim().toLowerCase() === wanted);
-        if (hit) return { instanceId: row.id, indexerId: hit.id };
+        if (hit) {
+          return {
+            instanceId: row.id,
+            indexerId: hit.id,
+            instance: { id: row.id, name: row.name, adapter: def.id },
+          };
+        }
       }
       return undefined;
     },
@@ -202,6 +208,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   const quality = new QualityService(runtime, { features, bus });
   const trend = new TrendSampler(runtime);
   const topology = new TopologyService(runtime);
+  topology.issueProblems = () => issues.instanceProblems();
   const transcoding = new TranscodingService(opts.db, runtime);
   const indexerInsights = new IndexerInsightsService(opts.db, features, runtime, bus, app.log);
   const indexerPriorities = new PriorityWatchdog(opts.db, runtime, indexerInsights, bus, app.log);
