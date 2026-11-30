@@ -249,6 +249,36 @@ export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
   );
 }
 
+/**
+ * A state in a word with a dot in its colour: one look for every state of a
+ * title or a request, on Discover's posters (`onImage`) as on Requests.
+ */
+export function StatusChip({
+  tone,
+  children,
+  onImage = false,
+}: {
+  tone: Tone;
+  children: ReactNode;
+  onImage?: boolean;
+}) {
+  const dot = {
+    critical: 'bg-critical',
+    warning: 'bg-warning-mark',
+    info: 'bg-info',
+    ok: 'bg-ok',
+    neutral: 'bg-muted',
+  }[tone];
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${onImage ? 'bg-black/65 text-white backdrop-blur-sm' : 'bg-surface-2 text-text'}`}
+    >
+      <span className={`size-2 shrink-0 rounded-full ${dot}`} aria-hidden />
+      {children}
+    </span>
+  );
+}
+
 export function StatusDot({ tone, label }: { tone: Tone; label: string }) {
   const color = {
     critical: 'bg-critical',
@@ -302,11 +332,12 @@ export function ProgressBar({
   label,
 }: {
   value: number;
-  tone?: 'accent' | 'ok' | 'warning';
+  /** Accent for every progress; neutral for one that stands still (paused). */
+  tone?: 'accent' | 'neutral' | 'ok' | 'warning';
   label: string;
 }) {
   const pct = Math.max(0, Math.min(1, value)) * 100;
-  const color = { accent: 'bg-accent', ok: 'bg-ok', warning: 'bg-warning' }[tone];
+  const color = { accent: 'bg-accent', neutral: 'bg-muted', ok: 'bg-ok', warning: 'bg-warning' }[tone];
   return (
     <div
       className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2"
@@ -406,6 +437,24 @@ export function EmptyState({ title, body, action }: { title: string; body?: stri
 const FOCUSABLE =
   'button:not([disabled]), a[href], input:not([disabled]), select, [tabindex]:not([tabindex="-1"])';
 
+/** The red mark of a failure: the colour sits on the icon, the words stay readable. */
+export function ErrorMark({ className = '' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={`size-4 shrink-0 text-critical ${className}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      aria-hidden
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.5v5.5M12 16.5h.01" />
+    </svg>
+  );
+}
+
 /** An error shown where it happened, with the next step. */
 export function InlineError({
   message,
@@ -443,11 +492,15 @@ export function InlineError({
       role="alert"
       onFocusCapture={() => (focused.current = true)}
       onBlurCapture={() => (focused.current = false)}
-      className="flex flex-wrap items-center gap-3 rounded-lg bg-critical-bg px-3 py-2 text-sm text-critical"
+      // A neutral box with a red mark: the words stay as readable as any other text.
+      className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-text"
     >
-      <span>
-        {message}
-        {next ? ` ${next}` : null}
+      <span className="flex min-w-0 flex-1 items-start gap-2">
+        <ErrorMark className="mt-0.5" />
+        <span>
+          <span className="font-medium">{message}</span>
+          {next ? <span className="text-muted"> {next}</span> : null}
+        </span>
       </span>
       {onRetry ? (
         <Button onClick={onRetry} className="ml-auto">
@@ -463,29 +516,56 @@ export function TextField({
   help,
   error,
   className = '',
+  reveal,
   ...rest
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; help?: string; error?: string }) {
+}: InputHTMLAttributes<HTMLInputElement> & {
+  label: string;
+  help?: string;
+  error?: string;
+  /** For a password: a Show/Hide button in the field, with these two labels. */
+  reveal?: { show: string; hide: string };
+}) {
   const id = useId();
+  const [shown, setShown] = useState(false);
   // An error that already says what the help says ("Use at least 10
   // characters." under "At least 10 characters.") stands alone.
   const hint =
     help && error && error.toLowerCase().includes(help.toLowerCase().replace(/\.$/, '')) ? undefined : help;
+  const input = (
+    <input
+      id={id}
+      aria-describedby={
+        [error ? `${id}-error` : '', hint ? `${id}-hint` : ''].filter(Boolean).join(' ') || undefined
+      }
+      aria-invalid={error ? true : undefined}
+      // A field that breaks a rule keeps its red edge while focused, and
+      // scrolls clear of a sticky header or save bar when it is jumped to.
+      className={`min-h-10 w-full scroll-mt-24 scroll-mb-40 rounded-lg border bg-bg px-3 text-sm outline-none placeholder:text-muted pointer-coarse:min-h-11 ${reveal ? 'pr-20' : ''} ${error ? 'border-critical focus:ring-1 focus:ring-critical' : 'border-border focus:border-accent'}`}
+      {...rest}
+      type={reveal && shown ? 'text' : rest.type}
+    />
+  );
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
-      <input
-        id={id}
-        aria-describedby={
-          [error ? `${id}-error` : '', hint ? `${id}-hint` : ''].filter(Boolean).join(' ') || undefined
-        }
-        aria-invalid={error ? true : undefined}
-        // A field that breaks a rule keeps its red edge while focused, and
-        // scrolls clear of a sticky header or save bar when it is jumped to.
-        className={`min-h-10 scroll-mt-24 scroll-mb-40 rounded-lg border bg-bg px-3 text-sm outline-none placeholder:text-muted pointer-coarse:min-h-11 ${error ? 'border-critical focus:ring-1 focus:ring-critical' : 'border-border focus:border-accent'}`}
-        {...rest}
-      />
+      {reveal ? (
+        <div className="relative">
+          {input}
+          <button
+            type="button"
+            aria-pressed={shown}
+            aria-controls={id}
+            onClick={() => setShown(!shown)}
+            className="absolute inset-y-1 right-1 rounded-md px-2.5 text-xs font-medium text-muted hover:bg-surface-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          >
+            {shown ? reveal.hide : reveal.show}
+          </button>
+        </div>
+      ) : (
+        input
+      )}
       {/* The error says what to fix; the help stays under it, it is what helps fixing it. */}
       {error ? (
         <p id={`${id}-error`} className="text-xs text-critical">
@@ -852,13 +932,14 @@ export function Disclosure({
   /** Opens it on the first render, e.g. while it holds unsaved changes. */
   defaultOpen?: boolean;
 }) {
+  // The one way to fold something away: a quiet line with a caret, the content under it.
   return (
-    <details className="group rounded-lg border border-border" open={defaultOpen || undefined}>
-      <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-4 py-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11">
+    <details className="group" open={defaultOpen || undefined}>
+      <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 rounded-md text-sm font-medium text-muted hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
         {title}
         <svg
           viewBox="0 0 24 24"
-          className="size-4 text-muted transition-transform group-open:rotate-180"
+          className="size-4 transition-transform group-open:rotate-180"
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
@@ -867,7 +948,7 @@ export function Disclosure({
           <path d="m6 9 6 6 6-6" />
         </svg>
       </summary>
-      <div className="flex flex-col gap-4 border-t border-border px-4 py-4">{children}</div>
+      <div className="mt-3 flex flex-col gap-4">{children}</div>
     </details>
   );
 }
@@ -914,6 +995,7 @@ export function Tabs<T extends string>({
   onChange,
   label,
   panel,
+  variant = 'line',
 }: {
   value: T;
   options: Array<[T, string, number?]>;
@@ -921,8 +1003,14 @@ export function Tabs<T extends string>({
   label: string;
   /** The id of the element that shows the chosen view; each tab names it, and it names the tab. */
   panel?: string;
+  /**
+   * `pills`: views inside a page that sits under a place's tab row. A smaller
+   * track, so the two rows never look alike; tab semantics stay the same.
+   */
+  variant?: 'line' | 'pills';
 }) {
   const layoutId = useId();
+  const pills = variant === 'pills';
   const [row, fade] = useEdgeFade<HTMLDivElement>(value, '[role=tab][aria-selected=true]');
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const keys: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
@@ -950,10 +1038,41 @@ export function Tabs<T extends string>({
         role="tablist"
         aria-label={label}
         onKeyDown={onKey}
-        className="flex w-max min-w-full gap-1 border-b border-border"
+        className={
+          pills
+            ? 'flex w-max max-w-none gap-1 rounded-xl bg-surface-2 p-1'
+            : 'flex w-max min-w-full gap-1 border-b border-border'
+        }
       >
         {options.map(([id, text, count]) => {
           const active = value === id;
+          if (pills)
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={panel ? tabId(panel, id) : undefined}
+                aria-controls={panel && active ? panel : undefined}
+                aria-selected={active}
+                tabIndex={active ? 0 : -1}
+                onClick={() => onChange(id)}
+                className={`relative flex h-7 shrink-0 items-center rounded-lg px-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-2 focus-visible:outline-none sm:px-3 pointer-coarse:h-11 ${active ? 'text-text' : 'text-muted hover:text-text'}`}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId={layoutId}
+                    className="absolute inset-0 rounded-lg bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.25),0_0_0_1px_var(--border)] dark:bg-[color-mix(in_oklab,var(--surface-2),white_12%)]"
+                    transition={spring}
+                    aria-hidden
+                  />
+                ) : null}
+                <span className="relative">{text}</span>
+                {count ? (
+                  <span className="relative ml-1.5 text-xs text-muted tabular-nums">{count}</span>
+                ) : null}
+              </button>
+            );
           return (
             <button
               key={id}
@@ -1048,12 +1167,28 @@ export const MenuSelect = forwardRef<
     shown?: string;
     /** Why it is disabled: on hover, and read out with the menu. */
     hint?: string;
+    /** Opens with the focus on the chosen option, like a native select, not on the first one. */
+    startOnChecked?: boolean;
   }
 >(function MenuSelect(
-  { label, value, options, onChange, placeholder, disabled, className = '', hideLabel, busy, shown, hint },
+  {
+    label,
+    value,
+    options,
+    onChange,
+    placeholder,
+    disabled,
+    className = '',
+    hideLabel,
+    busy,
+    shown,
+    hint,
+    startOnChecked,
+  },
   ref,
 ) {
   const id = useId();
+  const content = useRef<HTMLDivElement>(null);
   const current = options.find((o) => o.value === value);
   const groups: Array<[string | undefined, MenuOption[]]> = [];
   for (const o of options) {
@@ -1071,7 +1206,17 @@ export const MenuSelect = forwardRef<
           {hint}
         </span>
       ) : null}
-      <DropdownMenu.Root>
+      <DropdownMenu.Root
+        onOpenChange={(open) => {
+          if (!open || !startOnChecked) return;
+          // After the menu has put its own focus on the first option.
+          requestAnimationFrame(() =>
+            content.current
+              ?.querySelector<HTMLElement>('[role="menuitemradio"][data-state="checked"]')
+              ?.focus(),
+          );
+        }}
+      >
         <DropdownMenu.Trigger
           ref={ref}
           id={`${id}-trigger`}
@@ -1097,6 +1242,7 @@ export const MenuSelect = forwardRef<
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content
+            ref={content}
             align="start"
             sideOffset={4}
             collisionPadding={16}

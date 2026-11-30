@@ -34,7 +34,7 @@ describe('Issue Center example', () => {
 
   it('groups the indexer failure of three apps into one cause', () => {
     expect(row('indexer-unavailable:')).toEqual({
-      title: 'ExampleIndexer unreachable for more than 6 hours',
+      title: 'Indexer ExampleIndexer unreachable for more than 6 hours',
       severity: 'warning',
       affected: 'Sonarr, Radarr, Radarr 4K',
       fix: "Test the indexer in Prowlarr and check the provider's status.",
@@ -59,7 +59,7 @@ describe('Issue Center example', () => {
       title: '3 downloads failed in Lidarr',
       severity: 'warning',
       affected: '3 albums',
-      fix: 'With the Queue Cleaner on, Wardarr removes these and searches again on its next run. To act now, open Stuck downloads, which lists failed downloads too.',
+      fix: 'With Stuck downloads set to remove, Wardarr removes these and searches again at its next check. To act now, open Stuck downloads, which lists failed downloads too.',
       actions: ['Open stuck downloads', 'Check now', 'Mute'],
       origin: 'service',
     });

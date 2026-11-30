@@ -4,7 +4,7 @@
 // The same episode or film often sits in two instances (an HD and a 4K
 // Sonarr). Those become one entry that names both instances.
 import { createHash, randomBytes } from 'node:crypto';
-import { AdapterError, type CalendarEntry } from '@wardarr/core';
+import { AdapterError, type CalendarEntry, type QueueItem } from '@wardarr/core';
 import { eq } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { calendarFeeds, users } from '../db/schema.js';
@@ -27,10 +27,39 @@ export interface CalendarSource {
   error: string | null;
 }
 
+/** Where a release without a file stands in its app's download queue. */
+export type QueueMark = 'downloading' | 'queued';
+
 export interface CalendarItem extends CalendarEntry {
   /** Stable across instances; the same release in two instances shares it. */
   key: string;
   instances: Array<{ id: string; name: string; adapter: string }>;
+  /** Set while the release is in an app's queue, so the calendar does not call it missing. */
+  queue?: QueueMark;
+}
+
+type Entry = CalendarEntry & { queue?: QueueMark };
+
+/** `episode:12` for `episode:12`, `movie:5` for `movie:5:digital`: the key the queue uses. */
+const titleKeyOf = (id: string) => id.split(':').slice(0, 2).join(':');
+
+/**
+ * Marks the entries whose title sits in the instance's queue: "downloading"
+ * while it loads, "queued" while it waits or is being imported. A failed
+ * download leaves the entry as it is.
+ */
+export function markQueued(entries: CalendarEntry[], queue: QueueItem[] | null | undefined): Entry[] {
+  if (!queue?.length) return entries;
+  const marks = new Map<string, QueueMark>();
+  for (const q of queue) {
+    if (!q.titleKey || q.state === 'failed' || q.state === 'unknown') continue;
+    if (q.state === 'downloading') marks.set(q.titleKey, 'downloading');
+    else if (!marks.has(q.titleKey)) marks.set(q.titleKey, 'queued');
+  }
+  return entries.map((e) => {
+    const queued = e.hasFile ? undefined : marks.get(titleKeyOf(e.id));
+    return queued ? { ...e, queue: queued } : e;
+  });
 }
 
 export interface FeedInfo {
@@ -62,7 +91,7 @@ export function mergeKey(e: CalendarEntry): string {
 const sortTime = (e: CalendarEntry) => Date.parse(e.allDay ? `${e.date.slice(0, 10)}T00:00:00Z` : e.date);
 
 export function mergeEntries(
-  lists: Array<{ instance: { id: string; name: string; adapter: string }; entries: CalendarEntry[] }>,
+  lists: Array<{ instance: { id: string; name: string; adapter: string }; entries: Entry[] }>,
 ): CalendarItem[] {
   const byKey = new Map<string, CalendarItem>();
   for (const { instance, entries } of lists) {
@@ -75,12 +104,14 @@ export function mergeEntries(
       }
       if (!seen.instances.some((i) => i.id === instance.id)) seen.instances.push(instance);
       seen.hasFile ||= e.hasFile;
+      if (e.queue === 'downloading' || (e.queue && !seen.queue)) seen.queue = e.queue;
       seen.posterPath ??= e.posterPath;
       seen.overview ??= e.overview;
       seen.subtitle ??= e.subtitle;
       seen.runtimeMinutes ??= e.runtimeMinutes;
     }
   }
+  for (const item of byKey.values()) if (item.hasFile) delete item.queue;
   return [...byKey.values()].sort(
     (a, b) => sortTime(a) - sortTime(b) || a.title.localeCompare(b.title) || a.key.localeCompare(b.key),
   );
@@ -132,13 +163,14 @@ export class CalendarService {
     const from = new Date(Math.floor(start.getTime() / HOUR) * HOUR).toISOString();
     const to = new Date(Math.ceil(end.getTime() / HOUR) * HOUR).toISOString();
     const results = await Promise.all(
-      this.eligible().map(async ({ row, def }) => {
+      this.eligible().map(async ({ row, def, snapshot }) => {
         const instance = { id: row.id, name: row.name, adapter: def.id };
         try {
-          return { instance, def, entries: await this.read(row.id, from, to), error: null };
+          const entries = markQueued(await this.read(row.id, from, to), snapshot.queue);
+          return { instance, def, entries, error: null };
         } catch (err) {
           const error = err instanceof AdapterError ? err.kind : 'badResponse';
-          return { instance, def, entries: [] as CalendarEntry[], error };
+          return { instance, def, entries: [] as Entry[], error };
         }
       }),
     );

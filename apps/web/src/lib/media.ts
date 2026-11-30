@@ -1,7 +1,12 @@
 // Types and helpers shared by Discover, Requests and Library.
 import type { Tone } from '../components/ui';
 
-export type Availability = 'unknown' | 'requested' | 'processing' | 'partial' | 'available';
+/** `declined` and `failed` are the latest request's state while nothing of it is in the library. */
+export type Availability =
+  'unknown' | 'requested' | 'processing' | 'partial' | 'available' | 'declined' | 'failed';
+
+/** Nothing of it is in the library or on its way: a new request can be made. */
+export const isOpen = (a: Availability) => a === 'unknown' || a === 'declined' || a === 'failed';
 export type RequestStatus = 'pending' | 'approved' | 'declined' | 'failed' | 'completed';
 
 export interface DiscoverItem {
@@ -106,6 +111,9 @@ export const AVAILABILITY_TONE: Record<Availability, Tone> = {
   processing: 'info',
   partial: 'neutral',
   available: 'ok',
+  // The same tones as these states on Requests.
+  declined: 'neutral',
+  failed: 'critical',
 };
 
 export const REQUEST_TONE: Record<RequestStatus, Tone> = {

@@ -1,5 +1,5 @@
-// Queue Cleaner: every download with its rule, strikes and next step, a
-// preview of the next run, the history, and the settings per instance.
+// Stuck downloads: every download with its rule, strikes and next step, a
+// preview of the next run, the history, and the settings per connection.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import type { Msg } from '@wardarr/core';
@@ -10,8 +10,10 @@ import { ActionMenu } from '../components/ActionMenu';
 import { Columns, type ChartTone } from '../components/charts';
 import { InstanceChips, PageHeader } from '../components/dash';
 import { useToast } from '../components/Toast';
-import { ConfirmDialog, Dialog } from '../components/Dialog';
+import { ConfirmDialog, Dialog, DialogFooter } from '../components/Dialog';
 import { SaveBar, showInvalid, useSettle } from '../components/SaveBar';
+import { LeaveGuard } from '../components/settings/LeaveGuard';
+import { inAppOrder } from '../components/appOrder';
 import {
   Badge,
   Button,
@@ -23,7 +25,6 @@ import {
   RadioCards,
   Skeleton,
   StableLabel,
-  StrikeMeter,
   Tabs,
   TextField,
   tabId,
@@ -212,8 +213,12 @@ export function CleanerPage() {
     } else setSearch({ review: undefined }, true);
   };
   const data = useCleaner();
-  const instances = data.data?.instances ?? [];
+  const instances = inAppOrder(data.data?.instances ?? [], (i) => i.adapter);
   const current = instances.find((i) => i.instanceId === search.instance) ?? instances[0];
+  const counted = instances.some((i) => {
+    const n = needsYou(i);
+    return n.stuck + n.review > 0;
+  });
   const tab: Tab = VIEW_OF[search.tab ?? 'downloads'] ?? 'downloads';
   const setSearch = (s: Partial<typeof search>, replace = false) =>
     void navigate({ search: { ...search, ...s }, replace });
@@ -231,22 +236,26 @@ export function CleanerPage() {
     <div className="flex flex-col gap-6">
       <PageHeader title={t('ui.cleaner.title')} intro={t('ui.cleaner.subtitle')} />
       {instances.length > 1 ? (
-        <InstanceChips
-          label={t('ui.cleaner.instances')}
-          items={instances.map((i) => {
-            const n = needsYou(i);
-            return {
-              id: i.instanceId,
-              name: i.instanceName,
-              adapter: i.adapter,
-              count: n.stuck + n.review,
-              countLabel: t('ui.cleaner.needsYou', { count: n.stuck + n.review }),
-              tone: instanceTone(i),
-            };
-          })}
-          current={current?.instanceId}
-          onPick={(id) => setSearch({ instance: id, review: undefined }, true)}
-        />
+        <div className="flex flex-col gap-2">
+          <InstanceChips
+            label={t('ui.cleaner.instances')}
+            items={instances.map((i) => {
+              const n = needsYou(i);
+              return {
+                id: i.instanceId,
+                name: i.instanceName,
+                adapter: i.adapter,
+                count: n.stuck + n.review,
+                countLabel: t('ui.cleaner.needsYou', { count: n.stuck + n.review }),
+                tone: instanceTone(i),
+              };
+            })}
+            current={current?.instanceId}
+            onPick={(id) => setSearch({ instance: id, review: undefined }, true)}
+          />
+          {/* What the numbers on the chips count, said once in words. */}
+          {counted ? <p className="text-xs text-muted">{t('ui.cleaner.chipLegend')}</p> : null}
+        </div>
       ) : null}
 
       {data.isError ? (
@@ -273,7 +282,8 @@ export function CleanerPage() {
         <>
           <ModeCard key={current.instanceId} inst={current} />
           <Tabs
-            label={t('ui.cleaner.title')}
+            variant="pills"
+            label={t('ui.cleaner.views')}
             panel="cleaner-view"
             value={tab}
             onChange={(v) => setSearch({ tab: v === 'downloads' ? undefined : v, client: undefined }, true)}
@@ -294,7 +304,7 @@ export function CleanerPage() {
                   ) : null}
                 </div>
               ) : null}
-              {tab === 'history' ? <History instanceId={current.instanceId} /> : null}
+              {tab === 'history' ? <History inst={current} /> : null}
               {tab === 'settings' ? <Settings key={current.instanceId} inst={current} /> : null}
             </ViewTransition>
           </div>
@@ -362,6 +372,11 @@ function ModeCard({ inst }: { inst: CleanerInstance }) {
       if (next === 'dryRun' && !inst.config.dryRun) await api(`${base}/disarm`, { method: 'POST', body: {} });
     },
     onMutate: () => toast(null),
+    // Every mode answers the same way, Off too.
+    onSuccess: (_r, next) =>
+      toast({
+        text: t('ui.cleaner.modeToast', { name: inst.instanceName, mode: t(`ui.cleaner.mode.${next}`) }),
+      }),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ['cleaner'] });
       void qc.invalidateQueries({ queryKey: ['cleaner-history'] });
@@ -409,16 +424,18 @@ function ModeCard({ inst }: { inst: CleanerInstance }) {
   const meta =
     mode === 'off'
       ? t('ui.cleaner.offMeta')
-      : [
-          inst.lastRunAt ? t('ui.cleaner.lastCheck', { when: formatRelative(inst.lastRunAt, lang) }) : null,
-          // The next check when it is known, otherwise how often it checks; not both.
-          inst.nextRunAt && Date.parse(inst.nextRunAt) > now
-            ? t('ui.cleaner.nextCheck', { when: formatRelative(inst.nextRunAt, lang) })
-            : t('ui.cleaner.checksEvery', { count: inst.config.checkIntervalMinutes }),
-        ]
-          .filter(Boolean)
-          .join(' · ')
-          .replace(/^./, (c) => c.toLocaleUpperCase(lang));
+      : !inst.lastRunAt
+        ? null
+        : [
+            inst.lastRunAt ? t('ui.cleaner.lastCheck', { when: formatRelative(inst.lastRunAt, lang) }) : null,
+            // The next check when it is known, otherwise how often it checks; not both.
+            inst.nextRunAt && Date.parse(inst.nextRunAt) > now
+              ? t('ui.cleaner.nextCheck', { when: formatRelative(inst.nextRunAt, lang) })
+              : t('ui.cleaner.checksEvery', { count: inst.config.checkIntervalMinutes }),
+          ]
+            .filter(Boolean)
+            .join(' · ')
+            .replace(/^./, (c) => c.toLocaleUpperCase(lang));
 
   return (
     <Card className="flex flex-col gap-4">
@@ -543,21 +560,28 @@ function DownloadRow({
               ? () => ignore.mutate({ key: d.key, ignored: false }, { onSuccess: () => focusRowMenu(d.key) })
               : undefined,
           }),
-        onError: (err) =>
-          toast({ text: loadError(t, 'ui.cleaner.err.ignore', err).message, tone: 'critical' }),
       },
     );
   };
   // One line says what is wrong and what happens next; a fine download only says what it is doing.
   // While the cleaner is off, a strike rule shows only its badge: nothing is counted.
+  // A warning from the client is said in its own words, and that it brings no strike yet.
   const status = healthy
     ? [
         d.state === 'warning'
-          ? t('ui.cleaner.fineWarning')
+          ? d.messages?.[0]
+            ? t('ui.cleaner.fineWarningSays', { message: d.messages[0].replace(/\.$/, '') })
+            : t('ui.cleaner.fineWarning')
           : t(`ui.queue.state.${d.state}`, { defaultValue: '' }),
       ]
     : [
         STRIKE_RULES.includes(d.rule) && !live ? null : tm(t, d.reason),
+        // At the last strike preview only removes nothing: the row says so.
+        STRIKE_RULES.includes(d.rule) && live && d.strikes > 0 && d.action.type !== 'remove'
+          ? t(inst.config.dryRun ? 'ui.cleaner.removedAtPreview' : 'ui.cleaner.removedAt', {
+              max: d.maxStrikes,
+            })
+          : null,
         d.action.type === 'remove'
           ? null
           : when
@@ -586,11 +610,9 @@ function DownloadRow({
               {release.episode ?? release.year}
             </span>
           ) : null}
-          {release.tags.slice(0, 2).map((tag) => (
-            <span key={tag} className="text-xs text-muted">
-              {tag}
-            </span>
-          ))}
+          {release.tags.length ? (
+            <span className="text-xs whitespace-nowrap text-muted">{release.tags.slice(0, 2).join(' ')}</span>
+          ) : null}
         </div>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
           {!healthy ? <Badge tone={tone}>{t(`cleaner.rule.${d.rule}`)}</Badge> : null}
@@ -599,9 +621,7 @@ function DownloadRow({
               {t(inst.config.dryRun ? 'ui.cleaner.wouldRemove' : 'ui.cleaner.nextRemoves')}
             </span>
           ) : null}
-          <span title={healthy && d.state === 'warning' ? d.messages?.join('\n') : undefined}>
-            {status.filter(Boolean).join(' · ')}
-          </span>
+          <span>{status.filter(Boolean).join(' · ')}</span>
           {!d.matched ? <span className="text-warning">{t('ui.queue.unmatched')}</span> : null}
         </p>
         {appMessage ? (
@@ -612,17 +632,14 @@ function DownloadRow({
             {appMessage}
           </span>
         ) : null}
+        {ignore.isError ? (
+          <InlineError {...loadError(t, 'ui.cleaner.err.ignore', ignore.error)} onRetry={toggleIgnore} />
+        ) : null}
       </div>
       <div
         ref={menuRef}
         className={`flex shrink-0 items-center gap-2 ${reviewable ? 'justify-end sm:justify-start' : ''}`}
       >
-        {/* The reason says "strike 1 of 4"; the meter shows the same at a glance. */}
-        {d.strikes > 0 && live ? (
-          <span className="inline-flex" aria-hidden>
-            <StrikeMeter size="lg" strikes={d.strikes} max={d.maxStrikes} label="" />
-          </span>
-        ) : null}
         {reviewable ? (
           <Button
             variant={d.rule === 'importReady' ? 'primary' : 'secondary'}
@@ -675,9 +692,11 @@ function DownloadRow({
             onChange={setSearchAgain}
           />
           <p className="text-xs text-muted">{t('ui.cleaner.removeNote')}</p>
+          {/* Remove is the retry: a failure keeps its reason here, with no second button. */}
           {remove.isError ? <InlineError {...loadError(t, 'ui.cleaner.err.remove', remove.error)} /> : null}
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setRemoving(false)}>
+          <DialogFooter className="sm:justify-end">
+            {/* A removal starts on Cancel, so Enter or Space never removes or flips a switch unseen. */}
+            <Button variant="ghost" data-autofocus onClick={() => setRemoving(false)}>
               {t('ui.common.cancel')}
             </Button>
             <Button
@@ -703,7 +722,7 @@ function DownloadRow({
             >
               {t('ui.cleaner.removeConfirm')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </Dialog>
     </motion.li>
@@ -912,8 +931,9 @@ function releaseName(raw: string): string {
   return [r.title, r.episode ?? r.year].filter(Boolean).join(' ');
 }
 
-function History({ instanceId }: { instanceId: string }) {
+function History({ inst }: { inst: CleanerInstance }) {
   const { t, i18n } = useTranslation();
+  const instanceId = inst.instanceId;
   const history = useQuery({
     queryKey: ['cleaner-history', instanceId],
     queryFn: () =>
@@ -921,10 +941,15 @@ function History({ instanceId }: { instanceId: string }) {
   });
   const entries = history.data?.entries ?? [];
   return (
-    <div className="flex flex-col gap-4">
-      <Activity instanceId={instanceId} />
-      <Card>
-        {history.isPending ? <Skeleton className="h-32 rounded-lg" /> : null}
+    // One card for one history: the fortnight at a glance, then each decision.
+    <Card className="flex flex-col gap-4">
+      <Activity inst={inst} />
+      <section aria-labelledby="cleaner-latest" className="flex flex-col gap-1 border-t border-border pt-4">
+        <h2 id="cleaner-latest" className="text-base font-semibold">
+          {t('ui.cleaner.latest')}
+        </h2>
+        <p className="text-xs text-muted">{t('ui.cleaner.latestNote')}</p>
+        {history.isPending ? <Skeleton className="mt-2 h-32 rounded-lg" /> : null}
         {history.isError ? (
           <InlineError
             {...loadError(t, 'ui.cleaner.err.history', history.error)}
@@ -935,75 +960,99 @@ function History({ instanceId }: { instanceId: string }) {
           <EmptyState title={t('ui.cleaner.historyEmpty')} body={t('ui.cleaner.historyEmptyBody')} />
         ) : null}
         <ul className="flex flex-col divide-y divide-border">
-          {entries.map((e) => (
-            <li key={e.id} className="flex flex-col gap-1 py-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                {/* A strike names its rule; the reason says which strike it was. */}
-                <Badge
-                  tone={
-                    !e.ok
-                      ? 'critical'
-                      : e.kind === 'strike'
-                        ? (RULE_TONE[e.rule] ?? 'warning')
-                        : (KIND_TONE[e.kind] ?? 'neutral')
-                  }
-                >
-                  {e.kind === 'strike'
-                    ? t(`cleaner.rule.${e.rule}`, { defaultValue: e.rule })
-                    : t(`cleaner.kind.${e.kind}`, { defaultValue: e.kind })}
-                </Badge>
-                <span className="min-w-0 flex-1 truncate text-sm font-medium" title={e.title}>
-                  {e.title === '-' ? '' : releaseName(e.title)}
+          {entries.map((e) => {
+            // With preview only a removal was only noted: it says what it would have done.
+            const noted = e.dryRun && e.kind !== 'disarmed' && e.kind !== 'armed';
+            const kind =
+              e.kind === 'strike'
+                ? t(`cleaner.rule.${e.rule}`, { defaultValue: e.rule })
+                : noted && t(`ui.cleaner.wouldKind.${e.kind}`, { defaultValue: '' })
+                  ? t(`ui.cleaner.wouldKind.${e.kind}`)
+                  : t(`cleaner.kind.${e.kind}`, { defaultValue: e.kind });
+            return (
+              <li key={e.id} className="flex flex-col gap-1 py-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* A strike names its rule; the reason says which strike it was. */}
+                  <Badge
+                    tone={
+                      !e.ok
+                        ? 'critical'
+                        : e.kind === 'strike'
+                          ? 'neutral'
+                          : noted
+                            ? 'neutral'
+                            : (KIND_TONE[e.kind] ?? 'neutral')
+                    }
+                  >
+                    {kind}
+                  </Badge>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium" title={e.title}>
+                    {e.title === '-' ? '' : releaseName(e.title)}
+                  </span>
+                  <time
+                    className="text-xs text-muted"
+                    dateTime={e.at}
+                    title={new Date(e.at).toLocaleString(i18n.language)}
+                  >
+                    {formatRelative(e.at, i18n.language)}
+                  </time>
+                </div>
+                <span className="text-xs text-muted">
+                  {[
+                    e.rule === '-' || e.rule === 'manual' || e.kind === 'strike'
+                      ? null
+                      : t(`cleaner.rule.${e.rule}`, { defaultValue: e.rule }),
+                    tm(t, e.reason),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  {noted ? <span> · {t('ui.cleaner.onlyNoted')}</span> : null}
+                  {!e.ok ? <span className="text-critical"> · {t('ui.cleaner.failed')}</span> : null}
                 </span>
-                <time
-                  className="text-xs text-muted"
-                  dateTime={e.at}
-                  title={new Date(e.at).toLocaleString(i18n.language)}
-                >
-                  {formatRelative(e.at, i18n.language)}
-                </time>
-              </div>
-              <span className="text-xs text-muted">
-                {[
-                  e.rule === '-' || e.rule === 'manual' || e.kind === 'strike'
-                    ? null
-                    : t(`cleaner.rule.${e.rule}`, { defaultValue: e.rule }),
-                  tm(t, e.reason),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                {e.dryRun && e.kind !== 'disarmed' && e.kind !== 'armed' ? (
-                  <span> · {t('ui.cleaner.onlyNoted')}</span>
-                ) : null}
-                {!e.ok ? <span className="text-critical"> · {t('ui.cleaner.failed')}</span> : null}
-              </span>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
-      </Card>
-    </div>
+      </section>
+    </Card>
   );
 }
 
-function Activity({ instanceId }: { instanceId: string }) {
+function Activity({ inst }: { inst: CleanerInstance }) {
   const { t, i18n } = useTranslation();
+  const instanceId = inst.instanceId;
   const activity = useQuery({
     queryKey: ['cleaner-activity', instanceId],
     queryFn: () =>
-      api<{ days: Array<{ day: string; strikes: number; removed: number; imported: number }> }>(
-        `/api/cleaner/activity?instance=${enc(instanceId)}&days=14&tz=${-new Date().getTimezoneOffset()}`,
-      ),
+      api<{
+        days: Array<{
+          day: string;
+          strikes: number;
+          removed: number;
+          wouldRemove?: number;
+          imported: number;
+        }>;
+      }>(`/api/cleaner/activity?instance=${enc(instanceId)}&days=14&tz=${-new Date().getTimezoneOffset()}`),
   });
   const dayLabel = (day: string) =>
     new Date(`${day}T12:00:00`).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short' });
-  const series = [
-    { key: 'strikes', tone: 'warning' },
-    { key: 'removed', tone: 'critical' },
-    { key: 'imported', tone: 'ok' },
-  ] as const;
+  const days = activity.data?.days ?? [];
+  const total = (k: 'removed' | 'wouldRemove') => days.reduce((n, d) => n + (d[k] ?? 0), 0);
+  // Strikes are only counted, not a problem: no status colour. A removal that
+  // happened is red; one preview only noted is its own series, never "Removed".
+  const series = (
+    [
+      { key: 'strikes', tone: 'neutral' },
+      { key: 'wouldRemove', tone: 'warning', shown: inst.config.dryRun || total('wouldRemove') > 0 },
+      { key: 'removed', tone: 'critical', shown: !inst.config.dryRun || total('removed') > 0 },
+      { key: 'imported', tone: 'info' },
+    ] as const
+  ).filter((x) => !('shown' in x) || x.shown);
   return (
-    <Card className="flex flex-col gap-3">
-      <h2 className="text-base font-semibold">{t('ui.cleaner.activity')}</h2>
+    <section aria-labelledby="cleaner-activity" className="flex flex-col gap-3">
+      <h2 id="cleaner-activity" className="text-base font-semibold">
+        {t('ui.cleaner.activity')}
+      </h2>
       {activity.isPending ? <Skeleton className="h-40 rounded-lg" /> : null}
       {activity.isError ? (
         <InlineError
@@ -1017,19 +1066,18 @@ function Activity({ instanceId }: { instanceId: string }) {
           legend
           label={t('ui.cleaner.activityLabel')}
           emptyLabel={t('ui.cleaner.activityNone')}
-          data={activity.data.days.map((d) => ({
+          data={days.map((d) => ({
             key: d.day,
             label: dayLabel(d.day),
             parts: series.map((s) => ({
               tone: s.tone,
-              value: d[s.key],
+              value: d[s.key] ?? 0,
               label: t(`ui.cleaner.series.${s.key}`),
             })),
           }))}
         />
       ) : null}
-      <p className="text-xs text-muted">{t('ui.cleaner.activityDryRun')}</p>
-    </Card>
+    </section>
   );
 }
 
@@ -1199,27 +1247,18 @@ interface Draft {
   whitelist: string;
 }
 
-/** Unsaved edits per instance, so switching views or instances never drops them. */
-const drafts = new Map<string, Draft>();
-
 function Settings({ inst }: { inst: CleanerInstance }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const toast = useToast();
-  const [draft, setDraft] = useState<Draft>(
-    () =>
-      drafts.get(inst.instanceId) ?? {
-        form: inst.config,
-        tags: listText(inst.config.protectedTags),
-        whitelist: listText(inst.config.whitelist),
-      },
-  );
+  // Unsaved edits live here; leaving the view or the connection with them asks first.
+  const [draft, setDraft] = useState<Draft>(() => ({
+    form: inst.config,
+    tags: listText(inst.config.protectedTags),
+    whitelist: listText(inst.config.whitelist),
+  }));
   const { form, tags, whitelist } = draft;
-  const edit = (patch: Partial<Draft>) => {
-    const next = { ...draft, ...patch };
-    drafts.set(inst.instanceId, next);
-    setDraft(next);
-  };
+  const edit = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
   const set = <K extends keyof CleanerConfig>(k: K, v: CleanerConfig[K]) =>
     edit({ form: { ...form, [k]: v } });
   const setTags = (v: string) => edit({ tags: v });
@@ -1239,7 +1278,6 @@ function Settings({ inst }: { inst: CleanerInstance }) {
   const scope = useRef<HTMLFormElement>(null);
   const settle = useSettle(scope);
   const discard = () => {
-    drafts.delete(inst.instanceId);
     setDraft(saved);
     save.reset();
     toast(null);
@@ -1286,7 +1324,6 @@ function Settings({ inst }: { inst: CleanerInstance }) {
             }
           : old,
       );
-      drafts.delete(inst.instanceId);
       setDraft({
         form: { ...inst.config, ...body },
         tags: listText(body.protectedTags),
@@ -1319,6 +1356,7 @@ function Settings({ inst }: { inst: CleanerInstance }) {
               help={t('ui.cleaner.s.maxStrikesHelp')}
               min={1}
               max={50}
+              unit={t('ui.cleaner.s.strikes')}
               value={form.maxStrikes}
               invalid={invalid.maxStrikes}
               onChange={(v) => set('maxStrikes', v)}
@@ -1437,10 +1475,16 @@ function Settings({ inst }: { inst: CleanerInstance }) {
         scope={scope}
         onSave={() => save.mutate()}
         onDiscard={discard}
-        error={
-          save.isError
-            ? { ...loadError(t, 'ui.cleaner.err.save', save.error), onRetry: () => save.mutate() }
-            : undefined
+        // Save is the retry: a failed save shows its reason, and no second button.
+        error={save.isError ? loadError(t, 'ui.cleaner.err.save', save.error) : undefined}
+      />
+      <LeaveGuard
+        when={dirty}
+        scope={scope}
+        stays={(next) =>
+          next.pathname === '/cleaner' &&
+          next.search.tab === 'settings' &&
+          (next.search.instance ?? inst.instanceId) === inst.instanceId
         }
       />
     </div>

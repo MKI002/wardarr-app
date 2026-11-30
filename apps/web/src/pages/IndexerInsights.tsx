@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LiveDot } from '../components/charts';
 import { PageHeader } from '../components/dash';
-import { CompareTable } from '../components/indexers/CompareTable';
+import { COMPARE_COLS, CompareTable, type Col } from '../components/indexers/CompareTable';
 import { useInsights, useLive, useRefresh, useOpenIndexer } from '../components/indexers/data';
 import { IndexerDrawer } from '../components/indexers/IndexerDrawer';
 import { Button, Card, Choice, EmptyState, InlineError, Skeleton } from '../components/ui';
@@ -86,7 +86,12 @@ export function IndexerInsightsPage() {
             <span aria-hidden>&nbsp;</span>
           )
         }
-        intro={`${t('insights.compare.intro')} ${t('insights.compare.otherRange')}`}
+        // The scope rule only matters when the range is not the one the other tabs use.
+        intro={
+          range === '30d'
+            ? t('insights.compare.intro')
+            : `${t('insights.compare.intro')} ${t('insights.compare.otherRange', { range: t(`insights.range.long.${range}`) })}`
+        }
         actions={
           <div data-range-switch className="contents">
             <Choice
@@ -96,7 +101,7 @@ export function IndexerInsightsPage() {
               options={RANGES.map((r) => [r, t(`insights.range.${r}`)])}
               // A range is a view, not a step: Back leaves the page instead of walking the ranges.
               onChange={(r) =>
-                void navigate({ search: { range: r === '30d' ? undefined : r }, replace: true })
+                void navigate({ search: { ...search, range: r === '30d' ? undefined : r }, replace: true })
               }
             />
           </div>
@@ -148,7 +153,25 @@ export function IndexerInsightsPage() {
             aria-busy={loadingRange || undefined}
             className={stale ? 'opacity-50 transition-opacity' : undefined}
           >
-            <CompareTable report={data} onOpen={setOpen} />
+            {/* The order lives in the address too, so a reload or Back keeps it. */}
+            <CompareTable
+              report={data}
+              onOpen={setOpen}
+              sort={{
+                col: search.sort && COMPARE_COLS.has(search.sort) ? (search.sort as Col) : 'score',
+                best: search.order !== 'worst',
+              }}
+              onSort={(next) =>
+                void navigate({
+                  search: {
+                    ...search,
+                    sort: next.col === 'score' ? undefined : next.col,
+                    order: next.best ? undefined : 'worst',
+                  },
+                  replace: true,
+                })
+              }
+            />
           </div>
           <IndexerDrawer
             row={data.trackers.find((r) => r.key === open) ?? null}

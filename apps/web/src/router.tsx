@@ -20,6 +20,7 @@ import { TrashPage, type TrashTab } from './pages/Trash';
 import { StackMapPage } from './pages/StackMap';
 import { TdarrPage } from './pages/Tdarr';
 import { NotFoundPage } from './pages/NotFound';
+import { RouteError } from './components/RouteError';
 import { AuthDone } from './pages/Login';
 
 const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({ component: Root });
@@ -58,7 +59,11 @@ const cleanerRoute = createRoute({
 const huntingRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/hunting',
-  validateSearch: (s: Record<string, unknown>): { instance?: string } => ({ instance: str(s.instance) }),
+  // `tab`: the page's settings view; the searches are the default view.
+  validateSearch: (s: Record<string, unknown>): { instance?: string; tab?: 'settings' } => ({
+    instance: str(s.instance),
+    tab: s.tab === 'settings' ? 'settings' : undefined,
+  }),
   component: HuntingPage,
 });
 const discoverRoute = createRoute({
@@ -92,13 +97,42 @@ const requestsRoute = createRoute({
 const libraryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/library',
+  validateSearch: (s: Record<string, unknown>): { range?: 7 | 90 | 365 } => ({
+    range: [7, 90, 365].includes(Number(s.range)) ? (Number(s.range) as 7 | 90 | 365) : undefined,
+  }),
   component: LibraryPage,
 });
 const calendarRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/calendar',
+  validateSearch: calendarSearch,
   component: CalendarPage,
 });
+const CALENDAR_KINDS = ['episode', 'movie', 'album', 'book'] as const;
+/** The calendar's view and filters, so a reload or a link keeps them. Defaults stay out of the address. */
+function calendarSearch(s: Record<string, unknown>): {
+  view?: 'month';
+  types?: string;
+  hide?: 'downloaded';
+  missing?: '1';
+  earlier?: '1';
+} {
+  const types =
+    typeof s.types === 'string'
+      ? s.types
+          .split(',')
+          .filter((k) => (CALENDAR_KINDS as readonly string[]).includes(k))
+          .join(',')
+      : '';
+  const flag = (v: unknown) => (v === '1' || v === 1 || v === true ? ('1' as const) : undefined);
+  return {
+    view: s.view === 'month' ? 'month' : undefined,
+    types: types || (s.types === 'none' ? 'none' : undefined),
+    hide: s.hide === 'downloaded' ? 'downloaded' : undefined,
+    missing: flag(s.missing),
+    earlier: flag(s.earlier),
+  };
+}
 const indexersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/indexers',
@@ -115,27 +149,35 @@ const indexerInsightsRoute = createRoute({
   path: '/indexer-insights',
   validateSearch: (
     s: Record<string, unknown>,
-  ): { range?: '24h' | '7d' | '30d' | '90d'; indexer?: string } => ({
+  ): { range?: '24h' | '7d' | '30d' | '90d'; indexer?: string; sort?: string; order?: 'worst' } => ({
     range: INSIGHT_RANGES.has(String(s.range)) ? (s.range as '24h' | '7d' | '30d' | '90d') : undefined,
     ...indexerSearch(s),
+    // The column the table is sorted by, and whether the weakest come first.
+    sort: str(s.sort),
+    order: s.order === 'worst' ? 'worst' : undefined,
   }),
   component: IndexerInsightsPage,
 });
 const indexerPrioritiesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/indexer-priorities',
-  validateSearch: indexerSearch,
+  validateSearch: (s: Record<string, unknown>): { indexer?: string; tab?: 'history' | 'settings' } => ({
+    ...indexerSearch(s),
+    tab: s.tab === 'history' || s.tab === 'settings' ? s.tab : undefined,
+  }),
   component: IndexerPrioritiesPage,
 });
 const TRASH_TABS = new Set(['instances', 'templates', 'history', 'test', 'settings']);
 const trashRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/trash',
-  validateSearch: (s: Record<string, unknown>): { tab?: TrashTab; instance?: string; editing?: '1' } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: TrashTab; instance?: string; editing?: true } => ({
     tab: TRASH_TABS.has(String(s.tab)) ? (s.tab as TrashTab) : undefined,
     instance: str(s.instance),
-    // The template editor has its own history step, so Back closes it.
-    editing: s.editing === '1' || s.editing === 1 ? '1' : undefined,
+    // The template editor has its own history step, so Back closes it. A plain
+    // `editing=true` in the address; older links with `editing=1` still open it.
+    editing:
+      s.editing === true || s.editing === 'true' || s.editing === '1' || s.editing === 1 ? true : undefined,
   }),
   component: TrashPage,
 });
@@ -157,15 +199,20 @@ const mapRoute = createRoute({
 const gatekeeperRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/gatekeeper',
-  validateSearch: (s: Record<string, unknown>): { range?: '7d' | '90d' } => ({
+  validateSearch: (s: Record<string, unknown>): { range?: '7d' | '90d'; tab?: 'settings' } => ({
     range: s.range === '7d' || s.range === '90d' ? s.range : undefined,
+    // `tab`: the page's settings view; what was kept out is the default view.
+    tab: s.tab === 'settings' ? 'settings' : undefined,
   }),
   component: GatekeeperPage,
 });
 const storageRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/storage',
-  validateSearch: (s: Record<string, unknown>): { disk?: string } => ({ disk: str(s.disk) }),
+  validateSearch: (s: Record<string, unknown>): { disk?: string; range?: 30 | 365 } => ({
+    disk: str(s.disk),
+    range: Number(s.range) === 30 || Number(s.range) === 365 ? (Number(s.range) as 30 | 365) : undefined,
+  }),
   component: StoragePage,
 });
 const qualityRoute = createRoute({
@@ -255,6 +302,8 @@ export const router = createRouter({
   // Wardarr itself is served at `/`; the public demo lives under a sub-path.
   basepath: import.meta.env.BASE_URL,
   defaultNotFoundComponent: NotFoundPage,
+  // A page that breaks while drawing shows a styled error with Try again and Home.
+  defaultErrorComponent: RouteError,
   context: { queryClient: undefined as unknown as QueryClient },
 });
 

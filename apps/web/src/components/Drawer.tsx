@@ -3,7 +3,7 @@
 // closes it, and focus returns to what opened it (Radix).
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCalm } from './charts';
 import { useReturnFocus } from './Dialog';
@@ -27,7 +27,9 @@ export function Drawer({
   description,
   actions,
   modal = true,
+  keepOpenOn,
   onTabOut,
+  focusTitle = false,
   children,
 }: {
   open: boolean;
@@ -38,21 +40,27 @@ export function Drawer({
   /** Buttons beside the close button. */
   actions?: ReactNode;
   /**
-   * False keeps the page usable beside the panel on wide screens (no dimming,
-   * clicks outside do not close it), for example to pick another node on a map.
+   * False keeps the page usable beside the panel on wide screens (no dimming),
+   * for example to pick another node on a map. A click outside still closes
+   * it, except on what `keepOpenOn` matches (the things that change it).
    */
   modal?: boolean;
+  /** Beside the page: a selector for outside elements that do not close the panel. */
+  keepOpenOn?: string;
   /**
    * Beside the page (not modal), Tab past the panel's last control (or
    * Shift+Tab before its first) leaves it here instead of looping inside.
    */
   onTabOut?: () => void;
+  /** Starts on the title instead of the first control (the close button), for a panel that is read first. */
+  focusTitle?: boolean;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   const wide = useWide();
   const calm = useCalm();
   const returnFocus = useReturnFocus(open);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const away = wide ? { x: '100%' } : { y: '100%' };
   // A phone always gets the dimmed sheet: there is no page beside it.
   const blocking = modal || !wide;
@@ -76,9 +84,19 @@ export function Drawer({
               asChild
               forceMount
               onCloseAutoFocus={returnFocus}
+              onOpenAutoFocus={
+                focusTitle
+                  ? (e) => {
+                      e.preventDefault();
+                      titleRef.current?.focus();
+                    }
+                  : undefined
+              }
               // A click on a toast never closes it either.
               onInteractOutside={(e) => {
-                if (!blocking || (e.target as Element | null)?.closest?.('[data-toast]')) e.preventDefault();
+                const target = e.target as Element | null;
+                if (target?.closest?.('[data-toast]')) e.preventDefault();
+                else if (!blocking && keepOpenOn && target?.closest?.(keepOpenOn)) e.preventDefault();
               }}
             >
               <motion.div
@@ -117,6 +135,7 @@ export function Drawer({
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-border px-5 pt-4 pb-3">
                   <div className="min-w-0 flex-1">
                     <RadixDialog.Title
+                      ref={titleRef}
                       data-drawer-title
                       tabIndex={-1}
                       className="truncate text-lg font-semibold outline-none"

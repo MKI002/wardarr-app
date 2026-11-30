@@ -14,7 +14,7 @@
     "tbaExpired": "Title still missing",
     "importReady": "Ready to import",
     "importReadyExpired": "Import not confirmed",
-    "importBlocked": "Import blocked",
+    "importBlocked": "Import stopped",
     "failed": "Failed",
     "stalled": "Stalled",
     "slow": "Slow",

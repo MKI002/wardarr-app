@@ -7,15 +7,59 @@ import { CommandPalette } from './nav/CommandPalette';
 import { PlaceHeader, PlaceProvider, takeArrivalFocus } from './nav/HubTabs';
 import { BottomBar, MobileHeader } from './nav/MobileNav';
 import { Sidebar } from './nav/Sidebar';
-import { useCapabilityTabs, useNavBadges, usePaletteShortcut, useStored } from './nav/state';
+import { useNavBadges, useNavTabs, usePaletteShortcut, useStored } from './nav/state';
+import { useSession } from '../lib/session';
 import { ToastProvider } from './Toast';
 import { ViewTransition } from './ui';
 
 export { useCapabilityTabs as useTabs } from './nav/state';
 
+/**
+ * Says "Loading…" to screen readers when part of the page has been busy
+ * (`aria-busy`) for a second, so a slow page is not silent. Quick loads say
+ * nothing.
+ */
+function LoadingAnnouncer() {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const main = document.getElementById('main');
+    if (!main) return;
+    let timer: number | undefined;
+    const check = () => {
+      const now = !!main.querySelector('[aria-busy="true"]:not(button)');
+      if (now && timer === undefined) timer = window.setTimeout(() => setBusy(true), 1000);
+      if (!now) {
+        window.clearTimeout(timer);
+        timer = undefined;
+        setBusy(false);
+      }
+    };
+    const observer = new MutationObserver(check);
+    observer.observe(main, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['aria-busy'],
+    });
+    check();
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, []);
+  return (
+    <p role="status" aria-live="polite" className="sr-only">
+      {busy ? t('ui.common.loading') : ''}
+    </p>
+  );
+}
+
 export function Layout() {
   const { t } = useTranslation();
-  const tabs = useCapabilityTabs().data?.tabs ?? [];
+  const { me } = useSession();
+  // The places never wait for the server, so the frame stays while a page loads or fails.
+  const tabs = useNavTabs(me.role === 'admin' ? 'admin' : 'user');
   const badges = useNavBadges(tabs);
   // The router matches addresses regardless of case; the navigation does too.
   const pathname = useRouterState({ select: (s) => s.location.pathname }).toLowerCase();
@@ -72,6 +116,7 @@ export function Layout() {
             </main>
           </div>
 
+          <LoadingAnnouncer />
           <BottomBar tabs={tabs} pathname={pathname} badges={badges} />
           <CommandPalette open={palette} onOpenChange={setPalette} tabs={tabs} pathname={pathname} />
         </div>

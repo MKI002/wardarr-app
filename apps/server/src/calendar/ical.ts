@@ -66,10 +66,20 @@ export function summary(lang: Language, item: CalendarItem): string {
   }
 }
 
-function description(lang: Language, item: CalendarItem): string {
+/** The calendar's one word set: Downloaded, Downloading or In queue, Missing, Not out yet. */
+function state(item: CalendarItem, now: Date): string {
+  if (item.hasFile) return 'downloaded';
+  if (item.queue) return item.queue;
+  const day = item.allDay
+    ? Date.parse(`${item.date.slice(0, 10)}T00:00:00Z`) + 86_400_000
+    : Date.parse(item.date);
+  return day < now.getTime() && item.release !== 'cinema' ? 'missing' : 'notOut';
+}
+
+function description(lang: Language, item: CalendarItem, now: Date): string {
   const lines: string[] = [];
   if (item.overview) lines.push(item.overview, '');
-  lines.push(t(lang, item.hasFile ? 'calendar.ical.downloaded' : 'calendar.ical.notDownloaded'));
+  lines.push(t(lang, `calendar.ical.${state(item, now)}`));
   lines.push(t(lang, 'calendar.ical.from', { instances: item.instances.map((i) => i.name).join(', ') }));
   return lines.join('\n');
 }
@@ -107,7 +117,7 @@ export function buildCalendar(opts: {
     }
     lines.push(
       `SUMMARY:${icsText(summary(opts.lang, item))}`,
-      `DESCRIPTION:${icsText(description(opts.lang, item))}`,
+      `DESCRIPTION:${icsText(description(opts.lang, item, opts.now))}`,
       `CATEGORIES:${icsText(t(opts.lang, `calendar.kinds.${item.kind}`))}`,
       'TRANSP:TRANSPARENT',
       'STATUS:CONFIRMED',

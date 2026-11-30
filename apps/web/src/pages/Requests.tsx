@@ -12,15 +12,16 @@ import { ConfirmDialog, Dialog } from '../components/Dialog';
 import { Poster } from '../components/Poster';
 import { useToast } from '../components/Toast';
 import {
-  Badge,
   Button,
   Card,
   EmptyState,
   InlineError,
-  Select,
+  MenuSelect,
   Skeleton,
+  StatusChip,
   Toggle,
   spring,
+  useEdgeFade,
   type Tone,
 } from '../components/ui';
 import { api } from '../lib/api';
@@ -33,6 +34,7 @@ type Filter = 'all' | 'pending' | 'approved' | 'processing' | 'available' | 'fai
 /** The states a request is in, one at a time; together they add up to All. */
 const FILTERS: Filter[] = ['all', 'pending', 'processing', 'available', 'failed', 'declined'];
 type Shown = 'pending' | 'approved' | 'processing' | 'available' | 'failed' | 'declined';
+/** The tones of Discover's chips for the same states (AVAILABILITY_TONE). */
 const SHOWN_TONE: Record<Shown, Tone> = {
   pending: 'warning',
   approved: 'info',
@@ -78,9 +80,20 @@ export function RequestsPage() {
               to="/settings"
               search={{ section: 'users' }}
               hash="seerr-users"
-              className="inline-flex min-h-9 items-center px-1 text-sm font-medium text-accent underline-offset-4 hover:underline pointer-coarse:min-h-11"
+              title={t('ui.requests.linksHint')}
+              className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-accent underline-offset-4 hover:underline pointer-coarse:min-h-11"
             >
               {t('ui.requests.linksLink')}
+              <svg
+                viewBox="0 0 24 24"
+                className="size-3.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden
+              >
+                <path d="m9 6 6 6-6 6" />
+              </svg>
             </Link>
           ) : null
         }
@@ -139,9 +152,14 @@ function StatusFilter({
     onChange(next);
     requestAnimationFrame(() => document.getElementById(`request-filter-${next}`)?.focus());
   };
+  // On a phone the row scrolls sideways; the edge that has more fades.
+  const [row, fade] = useEdgeFade<HTMLDivElement>(value, '[aria-checked=true]');
   return (
-    // On a phone the row scrolls sideways; the fade at the right edge says there is more.
-    <div className="-mx-4 overflow-x-auto px-4 [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:mx-0 sm:px-0 sm:[mask-image:none]">
+    <div
+      ref={row}
+      style={fade}
+      className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
+    >
       <div
         role="radiogroup"
         aria-label={t('ui.requests.filter')}
@@ -231,10 +249,12 @@ function RequestList({ mine, filter }: { mine: boolean; filter: Filter }) {
 
   if (pages.isPending) {
     return (
-      <Card className="!p-0" aria-busy>
-        {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="m-3 h-16" />
-        ))}
+      <Card className="!p-0" as="div">
+        <div aria-busy>
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="m-3 h-16" />
+          ))}
+        </div>
       </Card>
     );
   }
@@ -253,11 +273,12 @@ function RequestList({ mine, filter }: { mine: boolean; filter: Filter }) {
     );
   }
   if (items.length === 0) {
+    // One title per filter, so the empty list says what it was filtered for.
     return (
       <Card>
         <EmptyState
-          title={t(filter === 'pending' ? 'ui.requests.emptyPending' : 'ui.requests.empty')}
-          body={mine ? t('ui.requests.emptyMineBody') : undefined}
+          title={t(`ui.requests.emptyFor.${filter}`)}
+          body={mine ? t('ui.requests.emptyMineBody') : t('ui.requests.emptyBody')}
         />
       </Card>
     );
@@ -324,7 +345,13 @@ function RequestRow({
         client.invalidateQueries({ queryKey: ['requests'] }),
         client.invalidateQueries({ queryKey: ['request-count'] }),
       ]);
-      toast({ text: t(`ui.requests.done.${action}`, { title }) });
+      toast({
+        text: t(`ui.requests.done.${action}`, {
+          title,
+          // Which app Seerr hands it to, known from the kind of title.
+          app: r.mediaType === 'movie' ? 'Radarr' : 'Sonarr',
+        }),
+      });
       requestAnimationFrame(() => {
         const self = document.querySelector<HTMLElement>(`[data-request-id="${r.id}"] button`);
         const near = ctx?.near
@@ -336,10 +363,9 @@ function RequestRow({
     },
   });
   const state = shownState(r);
+  const editable = r.status === 'pending' || r.status === 'approved' || r.status === 'failed';
   const menu = [
-    ...(r.status === 'pending' || r.status === 'approved' || r.status === 'failed'
-      ? [{ label: t('ui.requests.edit'), onSelect: () => setEditing(true) }]
-      : []),
+    ...(editable ? [{ label: t('ui.requests.edit'), onSelect: () => setEditing(true) }] : []),
     ...(r.status === 'pending'
       ? [{ label: t('ui.requests.decline'), danger: true, onSelect: () => setDeclining(true) }]
       : []),
@@ -359,7 +385,11 @@ function RequestRow({
         <div className="min-w-0 flex-1 basis-40">
           <p className="truncate font-medium">
             {title}
-            {r.is4k ? <span className="ml-1.5 text-xs font-semibold text-muted">4K</span> : null}
+            {r.is4k ? (
+              <span className="ml-2 rounded border border-border px-1 align-[1px] text-xs font-semibold text-text">
+                4K
+              </span>
+            ) : null}
           </p>
           <p className="truncate text-xs text-muted">
             {[
@@ -376,7 +406,7 @@ function RequestRow({
           {/* Under the title, so it lines up on every row; a filtered list already says the state. */}
           {showState ? (
             <span className="mt-1 inline-flex">
-              <Badge tone={SHOWN_TONE[state]}>{t(`ui.requests.state.${state}`)}</Badge>
+              <StatusChip tone={SHOWN_TONE[state]}>{t(`ui.requests.state.${state}`)}</StatusChip>
             </span>
           ) : null}
         </div>
@@ -390,17 +420,29 @@ function RequestRow({
               {t('ui.requests.approve')}
             </Button>
           ) : null}
+          {/* The row's one main action has the same weight on every row. */}
           {admin && r.status === 'failed' ? (
-            <Button busy={act.isPending && act.variables === 'retry'} onClick={() => act.mutate('retry')}>
+            <Button
+              variant="primary"
+              busy={act.isPending && act.variables === 'retry'}
+              onClick={() => act.mutate('retry')}
+            >
               {t('ui.requests.retry')}
             </Button>
           ) : null}
           {admin ? (
-            menu.length > 0 ? (
+            menu.length > 1 ? (
               <ActionMenu label={t('ui.requests.more', { title })} actions={menu} />
-            ) : (
-              <span className="size-9 shrink-0 pointer-coarse:size-11" aria-hidden />
-            )
+            ) : editable ? (
+              // A single action needs no menu.
+              <Button
+                variant="ghost"
+                aria-label={t('ui.requests.editNamed', { title })}
+                onClick={() => setEditing(true)}
+              >
+                {t('ui.requests.edit')}
+              </Button>
+            ) : null
           ) : null}
         </div>
       </div>
@@ -489,9 +531,15 @@ function EditDialog({
       title={t('ui.requests.editTitle', { title: r.title ?? '' })}
     >
       <div className="flex flex-col gap-4">
-        {options.isError ? <InlineError {...loadError(t, 'ui.requests.err.options', options.error)} /> : null}
+        {options.isError ? (
+          <InlineError
+            {...loadError(t, 'ui.requests.err.options', options.error)}
+            onRetry={() => void options.refetch()}
+          />
+        ) : null}
         <Toggle
           label={t('ui.discover.uhd')}
+          help={t('ui.requests.uhdHelp')}
           checked={is4k}
           onChange={(v) => {
             setIs4k(v);
@@ -501,8 +549,8 @@ function EditDialog({
           }}
         />
         {options.isPending ? <Skeleton className="h-10 w-full" /> : null}
-        {servers.length > 0 ? (
-          <Select
+        {servers.length > 1 ? (
+          <MenuSelect
             label={t('ui.discover.server')}
             value={String(server?.id ?? '')}
             onChange={(v) => {
@@ -510,28 +558,36 @@ function EditDialog({
               setProfileId(null);
               setRootFolder(null);
             }}
-            options={servers.map((s) => [String(s.id), s.name])}
+            options={servers.map((s) => ({ value: String(s.id), label: s.name }))}
           />
+        ) : server ? (
+          // One app to send it to: said, not offered as a choice.
+          <p className="text-sm">
+            <span className="font-medium">{t('ui.discover.server')}</span>{' '}
+            <span className="text-muted">{server.name}</span>
+          </p>
         ) : options.data ? (
           <InlineError message={t('ui.discover.noServer')} />
         ) : null}
         {server?.profiles ? (
-          <Select
-            label={t('ui.discover.profile')}
+          <MenuSelect
+            label={t('ui.requests.profileIn', { app: server.name })}
             value={String(profileId ?? server.defaultProfileId ?? '')}
             onChange={(v) => setProfileId(Number(v))}
-            options={server.profiles.map((p) => [String(p.id), p.name])}
+            options={server.profiles.map((p) => ({ value: String(p.id), label: p.name }))}
           />
         ) : null}
-        {server?.rootFolders ? (
-          <Select
-            label={t('ui.discover.rootFolder')}
+        {server?.rootFolders && server.rootFolders.length > 1 ? (
+          <MenuSelect
+            label={t('ui.requests.folderIn', { app: server.name })}
             value={rootFolder ?? server.defaultRootFolder ?? ''}
             onChange={setRootFolder}
-            options={server.rootFolders.map((f) => [f, f])}
+            options={server.rootFolders.map((f) => ({ value: f, label: f }))}
           />
         ) : null}
-        {save.isError ? <InlineError {...loadError(t, 'ui.requests.err.save', save.error)} /> : null}
+        {save.isError ? (
+          <InlineError {...loadError(t, 'ui.requests.err.save', save.error)} onRetry={() => save.mutate()} />
+        ) : null}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             {t('ui.common.cancel')}

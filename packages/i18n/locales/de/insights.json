@@ -54,7 +54,7 @@
     "slow": "<b>{{name}}</b> braucht im Schnitt {{seconds}} s pro Antwort.",
     "noGrabs": "<b>{{name}}</b> wurde {{queries}}-mal durchsucht, ohne dass je ein Release geholt wurde. Erwäge, ihn in Prowlarr abzuschalten.",
     "lowImport": "Nur {{percent}} der Grabs von <b>{{name}}</b> sind in der Bibliothek angekommen.",
-    "blocked": "<b>{{name}}</b> lieferte {{count}} Downloads mit gesperrten Dateien ({{percent}} seiner Grabs).",
+    "blocked": "<b>{{name}}</b> lieferte {{count}} von {{total}} Downloads mit gesperrten Dateien, {{percent}}.",
     "best": "<b>{{name}}</b> ist dein stärkster Indexer mit einer Bewertung von {{score}}."
   },
   "sections": {
@@ -147,15 +147,14 @@
     },
     "tuning": {
       "title": "Bereich und Stufen",
-      "body": "Der beste Indexer bekommt Priorität {{best}}, der schwächste {{worst}}, die anderen liegen dazwischen in Schritten von {{step}}, kleine Änderungen der Bewertung bewegen also nichts. Niedrigere Zahlen werden zuerst durchsucht.",
+      "body": "Der beste Indexer bekommt Priorität {{best}}, der schwächste {{worst}}, die anderen liegen dazwischen in Schritten von {{step}}, kleine Änderungen der Bewertung bewegen also nichts.",
       "best": "Bester",
       "worst": "Schwächster",
       "step": "Stufe",
-      "save": "Speichern",
       "errors": {
-        "range": "{{field}}: eine ganze Zahl von {{min}} bis {{max}}.",
         "order": "Der beste Indexer braucht eine kleinere Zahl als der schwächste."
-      }
+      },
+      "invalid": "Korrigiere zuerst die rot markierten Felder."
     },
     "apps": {
       "title": "Wo Prioritäten gesetzt werden",
@@ -189,7 +188,7 @@
     "intro": "Wardarr kann die Priorität jedes Indexers einmal am Tag aus seiner Bewertung setzen, damit deine Apps die besten Indexer zuerst fragen. Kleinere Zahlen werden zuerst gefragt.",
     "unavailable": "Prioritäten brauchen Prowlarr oder eine App mit eigenen Indexern. Verbinde eines in den Einstellungen.",
     "plan": "Nächster Lauf",
-    "planIntro": "Aus den Bewertungen der letzten 30 Tage. Ähnliche Bewertungen teilen sich eine Priorität, kleine Änderungen bewegen also nichts.",
+    "planIntro": "Aus den Bewertungen der letzten 30 Tage. Ähnliche Bewertungen teilen sich eine Priorität.",
     "stays": "bleibt",
     "saved": "Gespeichert.",
     "ran": {
@@ -215,8 +214,8 @@
     "whereIn_other": "{{count}} in {{name}}",
     "writesTo": "Schreibt {{where}}.",
     "wouldWrite": "Würde {{where}} schreiben.",
-    "showStaying_one": "Den 1 zeigen, der bleibt",
-    "showStaying_other": "Die {{count}} zeigen, die bleiben",
+    "showStaying_one": "Unveränderte zeigen (1)",
+    "showStaying_other": "Unveränderte zeigen ({{count}})",
     "hideStaying": "Nur Änderungen zeigen",
     "unranked": "Nicht eingeordnet: {{list}}.",
     "unrankedWhy": {
@@ -224,12 +223,6 @@
       "off": "aus",
       "orphan": "nicht mehr in Prowlarr",
       "new": "noch keine Bewertung"
-    },
-    "why": {
-      "own": "in der App angelegte Indexer",
-      "addOnly": "Prowlarr legt hier nur Indexer an und entfernt sie",
-      "disabled": "Prowlarrs Synchronisation ist hier aus",
-      "none": "nicht in Prowlarr eingerichtet"
     },
     "app": {
       "synced": "Bekommt jeden Indexer aus Prowlarr, samt Priorität.",
@@ -247,7 +240,15 @@
     "includeTitle": "Prioritäten auch in den Apps setzen?",
     "includeBody": "Wardarr setzt Prioritäten, daher schreibt es ab dem nächsten Lauf auch direkt in {{list}}.",
     "includeConfirm": "In den Apps setzen",
-    "whereOnly": "in {{name}}"
+    "whereOnly": "in {{name}}",
+    "views": "Ansichten der Prioritäten",
+    "settings": "Einstellungen",
+    "unsaved": "Noch nicht gespeichert",
+    "modeShort": {
+      "off": "Die Prioritäten bleiben, wie sie sind.",
+      "preview": "Zeigt, was ein Lauf ändern würde, und schreibt nichts.",
+      "apply": "Schreibt die Prioritäten einmal am Tag, in Prowlarr und wo nötig in den Apps."
+    }
   },
   "overview": {
     "intro": "Ob deine Indexer antworten, welche deine Bibliothek füllen und was einen Blick braucht.",
@@ -285,7 +286,7 @@
     "openIn": "In {{app}} öffnen"
   },
   "compare": {
-    "intro": "Alle Indexer nebeneinander. Eine Zeile öffnet die Details.",
+    "intro": "Welche Indexer ihren Teil leisten. Eine Zeile öffnet die Details.",
     "phoneColumn": "Zeigen",
     "sortHint": "sortieren",
     "sortedBest": "sortiert, beste zuerst",
@@ -293,13 +294,14 @@
     "legend": "Was die Spalten bedeuten",
     "dash": "Kein Wert: Prowlarr zählt Suchen nur für seine eigenen Indexer, und gesperrte Dateien zählen erst, wenn ein Indexer etwas geliefert hat.",
     "fewNote": "Wenig Daten: Die Bewertung stützt sich auf weniger als 4 ihrer 6 Teile und sagt daher weniger als eine volle Bewertung.",
-    "otherRange": "Die Bewertungen hier folgen dem gewählten Zeitraum; Status und Prioritäten nutzen immer die letzten 30 Tage.",
+    "otherRange": "Die Bewertungen hier umfassen die {{range}}; Status und Prioritäten nutzen die letzten 30 Tage.",
     "partsGroup": "Teile der Bewertung",
     "activityGroup": "Aktivität",
-    "weights": "Die Bewertung gewichtet {{list}}; 1 Grab pro 100 Suchen gibt volle Punkte.",
     "fewRanked": "Wenig oder keine Daten, daher zuletzt",
     "hidden_one": "Bei dieser Breite nicht gezeigt: {{list}}. Die Details jedes Indexers zeigen alle Werte.",
-    "hidden_other": "Bei dieser Breite nicht gezeigt: {{list}}. Die Details jedes Indexers zeigen alle Werte."
+    "hidden_other": "Bei dieser Breite nicht gezeigt: {{list}}. Die Details jedes Indexers zeigen alle Werte.",
+    "weight": "zählt {{share}} der Bewertung",
+    "yieldFull": "1 Grab pro 100 Suchen gibt volle Punkte."
   },
   "metric": {
     "searches": "Suchen",
@@ -368,8 +370,8 @@
     "nothingGrabbed": "Es wurde nichts geholt, daher zählt die Importquote ebenfalls als 0 %.",
     "noSearchCount": "Prowlarr zählt keine Suchen für Indexer, die in der App angelegt sind.",
     "noApps": "Keine App hat ihn.",
-    "blockedOf_one": "{{share}} · {{count}} von {{total}}",
-    "blockedOf_other": "{{share}} · {{count}} von {{total}}",
+    "blockedOf_one": "{{blocked}} von {{total}} Download · {{share}}",
+    "blockedOf_other": "{{blocked}} von {{total}} Downloads · {{share}}",
     "gone": "nicht mehr in Prowlarr",
     "notMeasured_one": "Prowlarr misst in der App angelegte Indexer nicht, daher bleibt {{list}} leer, und die Bewertung stützt sich auf die übrigen Teile.",
     "notMeasured_other": "Prowlarr misst in der App angelegte Indexer nicht, daher bleiben {{list}} leer, und die Bewertung stützt sich auf die übrigen Teile.",
@@ -397,7 +399,7 @@
     "score": "0 bis 100 aus den sechs Teilen der Bewertung; ein Teil ohne Daten fällt weg, die anderen zählen dann mehr",
     "searches": "Suchen, die deine Apps an ihn geschickt haben",
     "grabs": "Releases, die deine Apps von ihm geholt haben",
-    "yield": "Wie oft eine Suche zu einem Grab führt: Grabs je 100 Suchen, RSS-Abrufe nicht mitgezählt",
+    "yield": "Wie oft eine Suche zu einem Grab führt: Grabs je 100 Suchen; automatische RSS-Abrufe zählen nicht.",
     "success": "Anteil der Suchen ohne Fehler",
     "response": "Durchschnittliche Antwortzeit",
     "uptime": "Anteil der Prüfungen, bei denen er erreichbar war",
@@ -411,12 +413,12 @@
   "checkedDown_one": "Gerade geprüft. 1 Indexer ist weiterhin ausgefallen.",
   "checkedDown_other": "Gerade geprüft. {{count}} Indexer sind weiterhin ausgefallen.",
   "target": {
-    "success": "Volle Punkte bei 100 %, keine bei 0 %",
+    "success": "Volle Punkte bei {{full}}, keine bei {{none}}",
     "speed": "Volle Punkte bis 400 ms, keine ab 6 s",
-    "uptime": "Volle Punkte bei 100 %, keine bei 0 %",
+    "uptime": "Volle Punkte bei {{full}}, keine bei {{none}}",
     "yield": "Volle Punkte ab 1 pro 100, keine bei 0",
-    "imports": "Volle Punkte bei 100 %, keine bei 0 %",
-    "clean": "Volle Punkte bei 0 % gesperrt, keine ab 20 %"
+    "imports": "Volle Punkte bei {{full}}, keine bei {{none}}",
+    "clean": "Volle Punkte bei {{none}} gesperrt, keine ab {{from}}"
   },
   "checking": "Prüft alle Indexer …"
 }

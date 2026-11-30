@@ -61,7 +61,9 @@ export function registerAuthRoutes(
     async (req, reply) => {
       const body = parse(loginSchema, req.body);
       const username = body.username.trim().toLowerCase();
-      if (deps.lockout.isLocked(username)) throw new HttpError(429, 'tooManyAttempts');
+      // The wait goes with the answer, so the sign-in page can say how long.
+      const wait = deps.lockout.lockedFor(username);
+      if (wait > 0) throw new HttpError(429, 'tooManyAttempts', { retryAfter: wait });
       const found = deps.users.findLocal(username);
       const ok = found
         ? await verifyPassword(found.passwordHash, body.password)

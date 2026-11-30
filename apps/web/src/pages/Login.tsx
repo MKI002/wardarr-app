@@ -87,7 +87,10 @@ export function LoginPage() {
   const other = login.error && !wrong ? errorText(t, login.error) : null;
   return (
     // Which Wardarr this is, for someone with more than one: its address.
-    <AuthShell title={t('ui.login.title')} subtitle={window.location.host || undefined}>
+    <AuthShell
+      title={t('ui.login.title')}
+      subtitle={window.location.host ? t('ui.login.onHost', { host: window.location.host }) : undefined}
+    >
       <form ref={form} onSubmit={submit} noValidate className="flex flex-col gap-4">
         <TextField
           label={t('ui.login.username')}
@@ -103,6 +106,7 @@ export function LoginPage() {
         <TextField
           label={t('ui.login.password')}
           type="password"
+          reveal={{ show: t('ui.login.showPassword'), hide: t('ui.login.hidePassword') }}
           autoComplete="current-password"
           value={password}
           onChange={(e) => {

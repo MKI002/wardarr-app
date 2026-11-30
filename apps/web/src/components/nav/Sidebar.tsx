@@ -79,6 +79,9 @@ function PlainLink({
  * a layer of its own on the page, so a short window that scrolls the rail
  * never clips it.
  */
+/** Hides the rail tip that is showing, so pointer and keyboard never show two at once. */
+let hideShownTip: (() => void) | null = null;
+
 function RailTip({ children }: { children: string }) {
   const marker = useRef<HTMLSpanElement>(null);
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
@@ -86,7 +89,10 @@ function RailTip({ children }: { children: string }) {
     const host = marker.current?.parentElement;
     if (!host) return;
     let timer = 0;
+    const hide = () => setAt(null);
     const place = () => {
+      if (hideShownTip !== hide) hideShownTip?.();
+      hideShownTip = hide;
       const r = host.getBoundingClientRect();
       setAt({ x: r.right + 16, y: r.top + r.height / 2 });
     };
@@ -99,6 +105,7 @@ function RailTip({ children }: { children: string }) {
     };
     const leave = () => {
       window.clearTimeout(timer);
+      if (hideShownTip === hide) hideShownTip = null;
       setAt(null);
     };
     host.addEventListener('pointerenter', enter);
@@ -184,11 +191,13 @@ function NavItem({
         <span className={rail ? 'sr-only' : 'relative truncate'}>{label}</span>
         {rail ? <RailTip>{badge ? `${label} · ${badgeText}` : label}</RailTip> : null}
       </Link>
-      {/* The count is its own small link: it opens the list it counts. */}
+      {/* The count is a pointer shortcut to the list it counts. It is no second tab stop in the
+          row: the row already says the count, and the list is one tab away. */}
       {!rail && badge ? (
         <PlainLink
           to={pathOf(badgeTab)}
-          aria-label={badgeText}
+          tabIndex={-1}
+          aria-hidden
           title={badgeText}
           className="absolute top-1/2 right-2 flex h-7 min-w-7 -translate-y-1/2 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
         >
@@ -246,7 +255,8 @@ export function AccountMenu({ rail = false, side = 'top' }: { rail?: boolean; si
             sideOffset={6}
             className="menu-pop z-50 min-w-48 rounded-xl border border-border bg-surface p-1 shadow-lg"
           >
-            <div className="px-3 py-2 text-xs text-muted">{name}</div>
+            {/* Beside the full sidebar the name is already on the button. */}
+            {rail || side !== 'top' ? <div className="px-3 py-2 text-xs text-muted">{name}</div> : null}
             <DropdownMenu.Item asChild>
               <Link
                 to="/settings"
@@ -262,6 +272,7 @@ export function AccountMenu({ rail = false, side = 'top' }: { rail?: boolean; si
             >
               {t('ui.settings.passwordLink')}
             </DropdownMenu.Item>
+            <DropdownMenu.Separator className="my-1 h-px bg-border" />
             <DropdownMenu.Item
               onSelect={() => void logout()}
               className="flex cursor-pointer items-center rounded-lg px-3 py-2 text-sm pointer-coarse:min-h-11 outline-none data-[highlighted]:bg-surface-2"

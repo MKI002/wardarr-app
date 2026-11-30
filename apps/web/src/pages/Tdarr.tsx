@@ -3,9 +3,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { motion } from 'motion/react';
+import { useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BarRow, Columns, LiveDot, ProgressRing, tint, type ColumnDatum } from '../components/charts';
-import { InstanceChips, Odometer, PageHeader, SectionRule } from '../components/dash';
+import { BIG_NUMBER, InstanceChips, Odometer, PageHeader, SectionRule } from '../components/dash';
 import { useToast } from '../components/Toast';
 import {
   Badge,
@@ -139,6 +140,7 @@ export function TdarrPage() {
           now.status === 'down'
             ? t('ui.tdarr.checkedDown', { name: now.instanceName })
             : t('ui.tdarr.checkedToast', { count: jobs(now), nodes: working(now) }),
+        tone: now.status === 'down' ? 'critical' : 'info',
       });
     },
   });
@@ -146,22 +148,17 @@ export function TdarrPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow={
-          current
-            ? [current.instanceName, current.version ? `v${current.version}` : null]
-                .filter(Boolean)
-                .join(' · ')
-            : undefined
-        }
         title={t('ui.tdarr.title')}
         intro={t('ui.tdarr.intro')}
         actions={
           <>
             {current?.webUrl ? (
+              // The one link to Tdarr on the page; its version is said on hover.
               <a
                 href={current.webUrl}
                 target="_blank"
                 rel="noreferrer noopener"
+                title={current.version ? t('ui.tdarr.version', { version: current.version }) : undefined}
                 className="inline-flex min-h-9 items-center px-1 text-sm font-medium text-accent underline-offset-4 hover:underline pointer-coarse:min-h-11"
               >
                 {t('ui.tdarr.open')} ↗
@@ -235,6 +232,7 @@ export function TdarrPage() {
 
 function InstanceView({ view }: { view: TdarrView }) {
   const { t, i18n } = useTranslation();
+  const failuresHeading = useRef<HTMLHeadingElement>(null);
   if (view.status === 'down' || view.status === 'disabled' || !view.totals) {
     return (
       <Card>
@@ -257,53 +255,84 @@ function InstanceView({ view }: { view: TdarrView }) {
   }
   return (
     <div className="flex flex-col gap-6">
-      <Hero view={view} totals={view.totals} />
+      <Hero
+        view={view}
+        totals={view.totals}
+        onFailures={() => {
+          // To the list and its heading, without a #hash step in the history.
+          const h = failuresHeading.current;
+          if (!h) return;
+          const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          h.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+          h.focus({ preventScroll: true });
+        }}
+      />
       <NodesSection view={view} />
-      <div className="flex flex-col gap-4">
-        <HistoryCard history={view.history} />
-        <LibrariesCard view={view} />
-      </div>
-      <FailuresSection view={view} />
+      <HistoryCard history={view.history} />
+      <FailuresSection view={view} heading={failuresHeading} />
     </div>
   );
 }
 
 // ------------------------------------------------------------------ hero
 
-function Hero({ view, totals }: { view: TdarrView; totals: Totals }) {
+/** Files that failed and were cancelled, from the list when it holds them all. */
+function failureSplit(view: TdarrView, total: number) {
+  const list = view.failures;
+  if (!list || list.length < total) return null;
+  const cancelled = list.filter((f) => f.outcome === 'cancelled').length;
+  return { failed: list.length - cancelled, cancelled };
+}
+
+function Hero({ view, totals, onFailures }: { view: TdarrView; totals: Totals; onFailures: () => void }) {
   const { t, i18n } = useTranslation();
   const n = new Intl.NumberFormat(i18n.language);
   const busy = jobs(view);
-  const queued = totals.queued.transcode + totals.queued.healthCheck;
+  // Not processed yet: every file of the library the meter below does not count as done.
+  const left = Math.max(0, totals.files - totals.done.transcode);
   const failed = totals.failed.transcode + totals.failed.healthCheck;
+  const split = failureSplit(view, failed);
   const sentence =
     view.nodes.length === 0
       ? t('ui.tdarr.heroNoNodes')
       : busy > 0
-        ? t('ui.tdarr.heroBusy', { count: busy, nodes: working(view), queued: n.format(queued) })
-        : queued > 0
-          ? t('ui.tdarr.heroWaiting', { count: queued })
+        ? t('ui.tdarr.heroBusy', { count: busy, nodes: working(view), left: n.format(left) })
+        : left > 0
+          ? t('ui.tdarr.heroWaiting', { count: left, formatted: n.format(left) })
           : t('ui.tdarr.heroIdle');
   const share = totals.files > 0 ? Math.min(1, totals.done.transcode / totals.files) : 0;
   const week = view.history.slice(-7).reduce((sum, d) => sum + d.savedBytes, 0);
+  const libs = [...(view.libraries ?? [])]
+    .filter((l) => (l.savedBytes ?? 0) > 0)
+    .sort((a, b) => (b.savedBytes ?? 0) - (a.savedBytes ?? 0));
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
-      <Card as="div" className="flex flex-col gap-5 sm:p-7">
-        <div className="flex flex-col gap-3">
+      <Card as="div" className="grid gap-x-10 gap-y-5 lg:grid-cols-2 lg:items-center">
+        <div className="flex min-w-0 flex-col gap-3">
           <span className="text-sm font-medium text-muted">{t('ui.tdarr.saved')}</span>
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="text-6xl leading-none font-bold tracking-tight">
-              <Odometer text={formatBytes(Math.max(0, totals.savedBytes))} />
-            </span>
+          <div className="flex flex-col gap-1.5">
+            <Odometer text={formatBytes(Math.max(0, totals.savedBytes))} className={BIG_NUMBER} />
             {week > 0 ? (
-              <span className="text-lg text-muted">
+              <span className="text-sm text-muted">
                 {t('ui.tdarr.savedWeek', { size: formatBytes(week) })}
               </span>
             ) : null}
           </div>
           <p className="max-w-prose text-base font-medium text-balance">{sentence}</p>
+          {libs.length > 0 ? (
+            // Per library in one line; Tdarr rounds each, so the sum can differ from the total by a little.
+            <p className="text-xs text-muted tabular-nums">
+              {t('ui.tdarr.perLibrary', {
+                list: libs.map((l) => `${l.name} ${formatBytes(l.savedBytes)}`).join(' · '),
+              })}
+            </p>
+          ) : view.libraries === null && view.detailError ? (
+            <p className="text-xs text-muted">
+              {t('ui.tdarr.detailFailed', { reason: t(`ui.instance.testFailed.${view.detailError}`) })}
+            </p>
+          ) : null}
         </div>
-        <div className="flex max-w-xl flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <div className="flex items-baseline justify-between gap-3 text-sm">
             <span className="font-medium">
               {t('ui.tdarr.processed', { percent: Math.round(share * 100) })}
@@ -326,23 +355,32 @@ function Hero({ view, totals }: { view: TdarrView; totals: Totals }) {
           >
             <span className="block h-full rounded-full bg-accent" style={{ width: `${share * 100}%` }} />
           </span>
+          {/* Jobs, not files: a file can be checked or transcoded more than once. */}
           <p className="text-xs text-muted">
-            {t('ui.tdarr.totalsLine', {
+            {t('ui.tdarr.jobsLine', {
+              jobs: n.format(totals.transcodes + totals.healthChecks),
               transcodes: n.format(totals.transcodes),
               checks: n.format(totals.healthChecks),
             })}
-            {failed > 0 ? (
-              <>
-                {' · '}
-                <a
-                  href="#tdarr-failures"
-                  className="inline-flex items-center font-medium text-critical underline-offset-4 hover:underline pointer-coarse:min-h-11"
-                >
-                  {t('ui.tdarr.failuresCount', { count: failed })}
-                </a>
-              </>
-            ) : null}
           </p>
+          {failed > 0 ? (
+            <p className="text-sm">
+              <button
+                type="button"
+                onClick={onFailures}
+                className="inline-flex min-h-9 items-center text-left font-medium text-critical underline-offset-4 hover:underline pointer-coarse:min-h-11"
+              >
+                {split
+                  ? split.cancelled > 0
+                    ? t('ui.tdarr.failedSplit', {
+                        failed: t('ui.tdarr.failedFiles', { count: split.failed }),
+                        cancelled: t('ui.tdarr.cancelledFiles', { count: split.cancelled }),
+                      })
+                    : t('ui.tdarr.failedFiles', { count: split.failed })
+                  : t('ui.tdarr.failuresCount', { count: failed })}
+              </button>
+            </p>
+          ) : null}
         </div>
       </Card>
     </motion.div>
@@ -394,9 +432,8 @@ function NodesSection({ view }: { view: TdarrView }) {
 
 function Meter({ label, value, display }: { label: string; value: number | null; display: string }) {
   if (value === null) return null;
-  // Load is a quantity: neutral until it is high enough to matter.
-  const tone = value >= 0.95 ? 'critical' : value >= 0.85 ? 'warning' : 'neutral';
-  return <BarRow label={label} value={value} max={1} display={display} tone={tone} />;
+  // Load is a quantity, not a state: no rule says a busy node needs a look.
+  return <BarRow label={label} value={value} max={1} display={display} tone="neutral" />;
 }
 
 function NodeCard({ node, index }: { node: Node; index: number }) {
@@ -510,8 +547,11 @@ function QuietNode({
         tone={state === 'offline' ? 'critical' : 'neutral'}
         label={t(`ui.tdarr.nodeState.${state}`)}
       />
-      <span className="min-w-0 flex-1 truncate font-medium">{name}</span>
-      <span className={`text-sm ${state === 'offline' ? 'text-critical' : 'text-muted'}`}>
+      {/* The name wins: the state wraps under it on a narrow screen. */}
+      <span className="min-w-0 flex-1 font-medium break-words">{name}</span>
+      <span
+        className={`w-full pl-[1.375rem] text-sm sm:w-auto sm:pl-0 ${state === 'offline' ? 'text-critical' : 'text-muted'}`}
+      >
         {state === 'offline'
           ? t('ui.tdarr.offlineSince', { when: formatRelative(lastSeenAt ?? null, i18n.language) })
           : t('ui.tdarr.pausedBody')}
@@ -535,8 +575,8 @@ function HistoryCard({ history }: { history: Day[] }) {
   }));
   return (
     <Card>
-      <h2 className="mb-1 text-base font-semibold">{t('ui.tdarr.history')}</h2>
-      <p className="mb-3 text-xs text-muted">{t('ui.tdarr.historyHint')}</p>
+      <h2 className="text-base font-semibold">{t('ui.tdarr.history')}</h2>
+      <p className="mt-1 mb-3 text-xs text-muted">{t('ui.tdarr.historyHint')}</p>
       <Columns
         data={data}
         height={160}
@@ -557,122 +597,93 @@ function HistoryCard({ history }: { history: Day[] }) {
   );
 }
 
-function LibrariesCard({ view }: { view: TdarrView }) {
-  const { t, i18n } = useTranslation();
-  const n = new Intl.NumberFormat(i18n.language);
-  const libs = [...(view.libraries ?? [])].sort((a, b) => (b.savedBytes ?? 0) - (a.savedBytes ?? 0));
-  const max = Math.max(1, ...libs.map((l) => l.savedBytes ?? 0));
-  return (
-    <Card>
-      <h2 className="mb-3 text-base font-semibold">{t('ui.tdarr.libraries')}</h2>
-      {view.libraries === null ? (
-        view.detailError ? (
-          <p className="text-sm text-muted">
-            {t('ui.tdarr.detailFailed', { reason: t(`ui.instance.testFailed.${view.detailError}`) })}
-          </p>
-        ) : (
-          <Skeleton className="h-32" />
-        )
-      ) : libs.length === 0 ? (
-        <p className="text-sm text-muted">{t('ui.tdarr.noLibraries')}</p>
-      ) : (
-        <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
-          {libs.map((l, i) => (
-            <BarRow
-              key={l.id}
-              delay={i * 0.05}
-              label={l.name}
-              value={Math.max(0, l.savedBytes ?? 0)}
-              max={max}
-              display={[
-                l.savedBytes !== null
-                  ? t('ui.tdarr.savedShort', { size: formatBytes(Math.max(0, l.savedBytes)) })
-                  : null,
-                l.files !== null
-                  ? t('ui.tdarr.files', { count: l.files, formatted: n.format(l.files) })
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            />
-          ))}
-        </div>
-      )}
-    </Card>
-  );
-}
-
 // --------------------------------------------------------------- failures
 
-function FailuresSection({ view }: { view: TdarrView }) {
+const FAILURES_SHOWN = 5;
+
+function FailuresSection({
+  view,
+  heading,
+}: {
+  view: TdarrView;
+  heading: RefObject<HTMLHeadingElement | null>;
+}) {
   const { t, i18n } = useTranslation();
+  const [all, setAll] = useState(false);
   const list = view.failures ?? [];
+  const shown = all ? list : list.slice(0, FAILURES_SHOWN);
   const total = (view.totals?.failed.transcode ?? 0) + (view.totals?.failed.healthCheck ?? 0);
   return (
-    <section id="tdarr-failures" className="flex scroll-mt-20 flex-col gap-4">
-      <SectionRule
-        action={
-          view.webUrl && total > 0 ? (
-            <a
-              href={view.webUrl}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="inline-flex shrink-0 items-center text-sm text-accent hover:underline pointer-coarse:min-h-11"
-            >
-              {t('ui.tdarr.openErrors')}
-            </a>
-          ) : undefined
-        }
+    <Card className="!p-0">
+      <h2
+        ref={heading}
+        tabIndex={-1}
+        className="scroll-mt-24 px-5 pt-5 pb-3 text-base font-semibold outline-none"
       >
         {t('ui.tdarr.failures')}
-      </SectionRule>
-      <Card className="!p-0">
-        {total === 0 ? (
-          <EmptyState title={t('ui.tdarr.noFailuresTitle')} body={t('ui.tdarr.noFailuresBody')} />
-        ) : view.failures === null ? (
-          <p className="px-5 py-4 text-sm text-muted">
-            {view.detailError
-              ? t('ui.tdarr.detailFailed', { reason: t(`ui.instance.testFailed.${view.detailError}`) })
-              : t('ui.tdarr.failuresCount', { count: total })}
-          </p>
-        ) : (
-          <>
-            <ul className="divide-y divide-border">
-              {list.map((f, i) => (
-                <motion.li
-                  key={`${f.kind}:${f.file}`}
-                  initial={{ opacity: 0, x: 12 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ ...spring, delay: 0.05 + Math.min(i, 10) * 0.03 }}
-                  className="flex items-center gap-3 px-5 py-3"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium" title={f.file}>
-                      {baseName(f.file)}
-                    </p>
-                    <p className="truncate text-xs text-muted">
-                      {[
-                        t(`ui.tdarr.outcome.${f.outcome}`),
-                        folderOf(f.file),
-                        f.sizeBytes ? formatBytes(f.sizeBytes) : null,
-                        f.at ? formatRelative(f.at, i18n.language) : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </p>
-                  </div>
-                  <Badge tone="neutral">{t(`ui.tdarr.failedKind.${f.kind}`)}</Badge>
-                </motion.li>
-              ))}
-            </ul>
-            {total > list.length ? (
-              <p className="border-t border-border px-5 py-3 text-xs text-muted">
-                {t('ui.tdarr.moreFailures', { count: total - list.length })}
-              </p>
-            ) : null}
-          </>
-        )}
-      </Card>
-    </section>
+      </h2>
+      {total === 0 ? (
+        <EmptyState title={t('ui.tdarr.noFailuresTitle')} body={t('ui.tdarr.noFailuresBody')} />
+      ) : view.failures === null ? (
+        <p className="px-5 pb-4 text-sm text-muted">
+          {view.detailError
+            ? t('ui.tdarr.detailFailed', { reason: t(`ui.instance.testFailed.${view.detailError}`) })
+            : t('ui.tdarr.failuresCount', { count: total })}
+        </p>
+      ) : (
+        <>
+          <ul className="divide-y divide-border border-t border-border">
+            {shown.map((f, i) => (
+              <motion.li
+                key={`${f.kind}:${f.file}`}
+                initial={{ opacity: 0, x: 12 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ ...spring, delay: 0.05 + Math.min(i, 10) * 0.03 }}
+                className="flex items-start gap-3 px-5 py-3"
+              >
+                {/* An error needs a look; a cancelled job is not a failure. */}
+                <span className="mt-1.5">
+                  <StatusDot
+                    tone={f.outcome === 'error' ? 'critical' : 'neutral'}
+                    label={t(`ui.tdarr.outcome.${f.outcome}`)}
+                  />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium break-words" title={f.file}>
+                    {baseName(f.file)}
+                  </p>
+                  <p className="text-xs text-muted">
+                    {[
+                      `${t(`ui.tdarr.outcome.${f.outcome}`)}: ${t(`ui.tdarr.failedKind.${f.kind}`)}`,
+                      folderOf(f.file) ? t('ui.tdarr.inFolder', { folder: folderOf(f.file) }) : null,
+                      f.sizeBytes ? formatBytes(f.sizeBytes) : null,
+                      f.at ? formatRelative(f.at, i18n.language) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                </div>
+              </motion.li>
+            ))}
+          </ul>
+          {list.length > FAILURES_SHOWN || total > list.length ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2">
+              {list.length > FAILURES_SHOWN ? (
+                <Button variant="ghost" aria-expanded={all} onClick={() => setAll(!all)}>
+                  {all ? t('ui.tdarr.showFewer') : t('ui.tdarr.showAll', { count: list.length })}
+                </Button>
+              ) : (
+                <span />
+              )}
+              {total > list.length ? (
+                <span className="px-2 text-xs text-muted">
+                  {t('ui.tdarr.moreFailures', { count: total - list.length })}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+        </>
+      )}
+    </Card>
   );
 }

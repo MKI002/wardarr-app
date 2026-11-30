@@ -3,9 +3,8 @@ import { Link, Navigate } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LiveDot, ProgressRing, useCalm } from '../components/charts';
-import { InsightRow, Odometer, PageHeader } from '../components/dash';
-import { CATEGORY_ORDER } from '../components/InstanceForm';
+import { LiveDot, useCalm } from '../components/charts';
+import { BIG_NUMBER, Odometer, PageHeader } from '../components/dash';
 import { IssueIcon } from '../components/IssueIcon';
 import { useTabs } from '../components/Layout';
 import {
@@ -14,15 +13,14 @@ import {
   EmptyState,
   Guardian,
   InlineError,
+  ProgressBar,
   Skeleton,
-  StatusDot,
   spring,
   type Tone,
 } from '../components/ui';
 import { api, type Overview } from '../lib/api';
 import { formatDuration, formatSpeed } from '../lib/format';
 import { tm } from '../lib/i18n';
-import { serviceTone } from '../lib/instances';
 import { parseRelease } from '../lib/release';
 import { formatBytes } from '@wardarr/i18n';
 import { loadError } from '../lib/errors';
@@ -50,18 +48,13 @@ export function useOverview() {
 function OverviewSkeleton() {
   return (
     <div className="flex flex-col gap-6" aria-busy>
-      <Skeleton className="h-16 w-64" />
+      <Skeleton className="h-9 w-80 max-w-full" />
       <Skeleton className="h-28 rounded-[var(--radius-card)]" />
-      <div className="grid gap-4 lg:grid-cols-5">
-        <div className="flex flex-col gap-4 lg:col-span-3">
-          <Skeleton className="h-80 rounded-[var(--radius-card)]" />
-          <Skeleton className="h-64 rounded-[var(--radius-card)]" />
-        </div>
-        <div className="flex flex-col gap-4 lg:col-span-2">
-          <Skeleton className="h-80 rounded-[var(--radius-card)]" />
-          <Skeleton className="h-40 rounded-[var(--radius-card)]" />
-        </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Skeleton className="h-72 rounded-[var(--radius-card)]" />
+        <Skeleton className="h-72 rounded-[var(--radius-card)]" />
       </div>
+      <Skeleton className="h-64 rounded-[var(--radius-card)]" />
     </div>
   );
 }
@@ -127,90 +120,113 @@ function AdminOverview() {
 type Data = Overview;
 
 function Dashboard({ data }: { data: Data }) {
-  const { t, i18n } = useTranslation();
-  const { stats, streams, downloads } = data;
-  const today = new Intl.DateTimeFormat(i18n.language, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(new Date());
+  const { t } = useTranslation();
+  const { streams, downloads } = data;
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow={today} title={t('ui.overview.title')} intro={t('ui.overview.intro')} />
+      <PageHeader title={t('ui.overview.title')} intro={t('ui.overview.intro')} />
 
-      {/* What runs right now, in three plain numbers that say what they count. */}
+      {/* The answer in three facts, each a way to the page that has the details.
+          Who watches and what downloads have cards of their own below. */}
       <Card as="div" className="!p-0">
-        {/* Two numbers side by side even on a phone, storage under them;
-            three in a row from tablet width. */}
         <dl
           aria-label={t('ui.overview.rightNow')}
           className={`grid grid-cols-2 ${data.storage ? 'sm:grid-cols-3' : ''}`}
         >
-          <Fact
-            className="border-r border-border"
-            label={t('ui.overview.streams')}
-            value={<Odometer text={String(stats.activeStreams)} />}
-            sub={
-              stats.activeStreams === 0
-                ? t('ui.overview.nobodyWatching')
-                : stats.transcodes > 0
-                  ? t('ui.overview.transcodes', { count: stats.transcodes })
-                  : t('ui.overview.directPlay')
-            }
-          />
-          <Fact
-            className={data.storage ? 'sm:border-r sm:border-border' : ''}
-            label={t('ui.overview.downloads')}
-            value={<Odometer text={String(stats.activeDownloads)} />}
-            sub={
-              downloads.length === 0
-                ? t('ui.overview.idle')
-                : t('ui.overview.downloadsSub', {
-                    speed: formatSpeed(stats.downloadSpeed, i18n.language),
-                    count: downloads.length,
-                  })
-            }
-          />
+          <IssuesFact data={data} />
+          <ConnectionsFact data={data} />
           {data.storage ? <StorageFact storage={data.storage} /> : null}
         </dl>
       </Card>
 
-      {/* Two columns that keep their edges: what needs the person and what is
-          moving on the left, the services and who is watching on the right.
-          Each card is as tall as what it holds. */}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-5">
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-3">
-          <WorthALook data={data} />
-          <DownloadsCard downloads={downloads} />
-        </div>
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
-          <ServicesCard data={data} />
-          <StreamsCard streams={streams} />
-        </div>
+      {/* What needs the person beside who is watching, both short; the queue,
+          the longest list, across the full width under them. */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <WorthALook data={data} />
+        <StreamsCard streams={streams} />
       </div>
+      <DownloadsCard downloads={downloads} stats={data.stats} />
     </div>
   );
 }
 
-/** One fact of the "right now" strip: label, number, one line. */
+const FACT_LINK =
+  'block min-w-0 hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset';
+
+/** One fact of the strip: label with a chevron (it is a link), the number, one line. */
 function Fact({
+  to,
   label,
   value,
   sub,
   className = '',
 }: {
+  to: '/issues' | '/map' | '/storage';
   label: ReactNode;
   value: ReactNode;
   sub: ReactNode;
   className?: string;
 }) {
   return (
-    <div className={`flex min-w-0 flex-col gap-1 px-4 py-3 sm:px-5 sm:py-4 ${className}`}>
-      <dt className="text-sm font-medium text-muted">{label}</dt>
-      <dd className="text-3xl font-semibold tracking-tight">{value}</dd>
-      <dd className="text-xs text-muted">{sub}</dd>
-    </div>
+    <Link to={to} className={`${FACT_LINK} ${className}`}>
+      <div className="flex min-w-0 flex-col gap-1 px-4 py-3 sm:px-5 sm:py-4">
+        <dt className="inline-flex items-center gap-1 text-sm font-medium text-muted">
+          {label}
+          <span className="text-accent">
+            <Chevron />
+          </span>
+        </dt>
+        <dd className={BIG_NUMBER}>{value}</dd>
+        <dd className="text-xs text-muted">{sub}</dd>
+      </div>
+    </Link>
+  );
+}
+
+/** The open issues, counted like the badge in the navigation: warnings and critical ones. */
+function IssuesFact({ data }: { data: Data }) {
+  const { t } = useTranslation();
+  const { counts } = data.issues;
+  const open = counts.critical + counts.warning;
+  return (
+    <Fact
+      to="/issues"
+      className="border-r border-border max-sm:rounded-tl-[var(--radius-card)] sm:rounded-l-[var(--radius-card)]"
+      label={t('ui.overview.issuesLabel')}
+      value={<Odometer text={String(open)} />}
+      sub={
+        open === 0
+          ? t('ui.overview.issuesNone')
+          : counts.critical > 0
+            ? t('ui.overview.issuesCritical', { count: counts.critical })
+            : t('ui.overview.issuesWarnings')
+      }
+    />
+  );
+}
+
+/** How many connections answer; the Service map shows each one. */
+function ConnectionsFact({ data }: { data: Data }) {
+  const { t } = useTranslation();
+  const { instancesOnline, instancesTotal } = data.stats;
+  const down = instancesTotal - instancesOnline;
+  return (
+    <Fact
+      to="/map"
+      className={`max-sm:rounded-tr-[var(--radius-card)] ${data.storage ? 'sm:border-r sm:border-border' : 'sm:rounded-r-[var(--radius-card)]'}`}
+      label={t('ui.overview.connectionsLabel')}
+      value={<Odometer text={String(instancesTotal)} />}
+      sub={
+        down > 0 ? (
+          <span className="font-medium text-critical">
+            {t('ui.overview.connectionsDown', { count: down })}
+          </span>
+        ) : (
+          t('ui.overview.connectionsAll', { count: instancesTotal })
+        )
+      }
+    />
   );
 }
 
@@ -219,150 +235,29 @@ function StorageFact({ storage }: { storage: NonNullable<Data['storage']> }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   return (
-    <Link
+    <Fact
       to="/storage"
-      className="col-span-2 block min-w-0 border-t border-border hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset max-sm:rounded-b-[var(--radius-card)] sm:col-span-1 sm:rounded-r-[var(--radius-card)] sm:border-t-0"
-    >
-      <Fact
-        // A link: its label carries the same chevron as the page's other links.
-        label={
-          <span className="inline-flex items-center gap-1">
-            {t('ui.storage.overviewLabel')}
-            <span className="text-accent">
-              <Chevron />
-            </span>
-          </span>
-        }
-        value={
-          <Odometer text={t('ui.storage.overviewFree', { free: formatBytes(storage.freeBytes, lang) })} />
-        }
-        sub={t('ui.storage.overviewOf', {
-          total: formatBytes(storage.totalBytes, lang),
-          count: storage.disks,
-        })}
-      />
-    </Link>
-  );
-}
-
-function ServicesCard({ data }: { data: Data }) {
-  const { t } = useTranslation();
-  const { instances } = data;
-  const tones = new Map(instances.map((i) => [i.id, serviceTone(i)]));
-  const count = (tone: Tone) => instances.filter((i) => tones.get(i.id) === tone).length;
-  const down = instances.filter((i) => i.status === 'down').length;
-  const warn = count('warning') + count('critical') - down;
-  const tone: Tone = down > 0 ? 'critical' : warn > 0 ? 'warning' : 'ok';
-  const sentence =
-    down > 0
-      ? t('ui.overview.healthDown', { count: down, total: instances.length })
-      : warn > 0
-        ? t('ui.overview.healthSome', { count: warn, total: instances.length })
-        : t('ui.overview.healthAllGood', { count: instances.length });
-  // Services that need a look come first, each with why (the title of its
-  // issue, or that it is down or off). The fine ones follow as one line of
-  // names, in the order of their kind.
-  const order = (i: Data['instances'][number]) => CATEGORY_ORDER.indexOf(i.category as never);
-  const flagged = instances
-    .filter((i) => tones.get(i.id) !== 'ok')
-    .sort(
-      (a, b) =>
-        RANK[tones.get(a.id)!] - RANK[tones.get(b.id)!] ||
-        order(a) - order(b) ||
-        a.name.localeCompare(b.name),
-    );
-  const fine = instances
-    .filter((i) => tones.get(i.id) === 'ok')
-    .sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
-  return (
-    <motion.section
-      aria-labelledby="overview-services"
-      className="min-w-0"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ ...spring, delay: 0.05 }}
-    >
-      <Card as="div" className="flex flex-col gap-4">
-        <div className="flex min-h-8 items-center justify-between gap-3">
-          <h2 id="overview-services" className="text-base font-semibold">
-            {t('ui.overview.services')}
-          </h2>
-          <Link
-            to="/map"
-            className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-medium text-accent hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
-          >
-            {t('ui.overview.openMap')}
-            <Chevron />
-          </Link>
-        </div>
-        <p className="flex items-start gap-2.5 text-sm font-medium text-balance">
-          <span className="mt-[5px] flex">
-            <StatusDot tone={tone} label={t(`ui.overview.tone.${tone}`)} />
-          </span>
-          {sentence}
-        </p>
-        {/* The reasons are in "Needs a look"; here only which services, each opening on the map. */}
-        {flagged.length ? (
-          <ServiceChips
-            items={flagged}
-            tone={(i) => tones.get(i.id)!}
-            note={(i) =>
-              i.status === 'down' || tones.get(i.id) === 'neutral' ? t(`ui.status.${i.status}`) : null
-            }
-          />
-        ) : null}
-        {fine.length && flagged.length ? (
-          <div className="flex flex-col gap-1 border-t border-border pt-3">
-            <p className="text-xs text-muted">{t('ui.overview.allFine')}</p>
-            <ServiceChips items={fine} tone={() => 'ok'} />
-          </div>
-        ) : fine.length ? (
-          <ServiceChips items={fine} tone={() => 'ok'} />
-        ) : null}
-      </Card>
-    </motion.section>
-  );
-}
-
-const RANK: Record<Tone, number> = { critical: 0, warning: 1, neutral: 2, info: 3, ok: 4 };
-
-/** Services as one line of names with their dot; each opens on the map. */
-function ServiceChips({
-  items,
-  tone,
-  note,
-}: {
-  items: Data['instances'];
-  tone: (i: Data['instances'][number]) => Tone;
-  note?: (i: Data['instances'][number]) => string | null;
-}) {
-  const { t } = useTranslation();
-  return (
-    <ul className="-ml-1.5 flex flex-wrap gap-x-1 gap-y-0.5">
-      {items.map((i) => {
-        const extra = note?.(i);
-        return (
-          <li key={i.id} className="min-w-0">
-            <Link
-              to="/map"
-              search={{ node: i.id }}
-              className="flex min-h-8 min-w-0 items-center gap-1.5 rounded-lg px-1.5 text-sm hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
-            >
-              <StatusDot tone={tone(i)} label={t(`ui.overview.tone.${tone(i)}`)} />
-              <span className="max-w-40 truncate">{i.name}</span>
-              {extra ? <span className="text-xs text-muted">{extra}</span> : null}
-            </Link>
-          </li>
-        );
+      className="col-span-2 border-t border-border max-sm:rounded-b-[var(--radius-card)] sm:col-span-1 sm:rounded-r-[var(--radius-card)] sm:border-t-0"
+      label={t('ui.storage.overviewLabel')}
+      value={<Odometer text={t('ui.storage.overviewFree', { free: formatBytes(storage.freeBytes, lang) })} />}
+      sub={t('ui.storage.overviewOf', {
+        total: formatBytes(storage.totalBytes, lang),
+        count: storage.disks,
       })}
-    </ul>
+    />
   );
 }
+
+/** The few things that need the person most; the Issues page has all of them. */
+const LOOK_ROWS = 4;
 
 function WorthALook({ data }: { data: Data }) {
   const { t } = useTranslation();
   const { issues } = data;
-  const total = issues.needsAttention.length + (issues.wardarr > 0 ? 1 : 0);
+  const rows = [...issues.needsAttention].sort(byIssueOrder);
+  const shown = rows.slice(0, issues.wardarr > 0 ? LOOK_ROWS - 1 : LOOK_ROWS);
+  const hidden = rows.length - shown.length + (issues.more ?? 0);
+  const total = rows.length + (issues.wardarr > 0 ? 1 : 0);
   return (
     <motion.div
       className="min-w-0"
@@ -371,10 +266,7 @@ function WorthALook({ data }: { data: Data }) {
       transition={spring}
     >
       <Card as="div" className="flex flex-col gap-2">
-        {/* The same header row as the Services card, so both titles sit on one line. */}
-        <div className="flex min-h-8 items-center">
-          <h2 className="text-base font-semibold">{t('ui.overview.worthALook')}</h2>
-        </div>
+        <CardHead title={t('ui.overview.worthALook')} />
         {total === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-6 text-center">
             <Guardian size={56} glance />
@@ -382,19 +274,20 @@ function WorthALook({ data }: { data: Data }) {
             <p className="text-sm text-muted">{t('ui.overview.attentionNone')}</p>
           </div>
         ) : (
-          <ul className="flex flex-col divide-y divide-border">
+          <ul className="-mx-2 flex flex-col">
             <AnimatePresence initial={false}>
               {issues.wardarr > 0 ? (
-                <InsightRow key="wardarr" icon={<Guardian size={36} happy={false} />} action={<LookLink />}>
+                <LookRow key="wardarr" icon={<Guardian size={36} happy={false} />}>
                   <span className="font-medium">
                     {t('ui.overview.wardarrIssues', { count: issues.wardarr })}
                   </span>
-                </InsightRow>
+                </LookRow>
               ) : null}
-              {[...issues.needsAttention].sort(byIssueOrder).map((i, idx) => (
-                <InsightRow
+              {shown.map((i, idx) => (
+                <LookRow
                   key={i.fingerprint}
                   index={idx + 1}
+                  focus={i.fingerprint}
                   icon={
                     <IssueIcon
                       fingerprint={i.fingerprint}
@@ -402,11 +295,10 @@ function WorthALook({ data }: { data: Data }) {
                       label={t(`ui.issues.severity.${i.severity}`)}
                     />
                   }
-                  action={<LookLink focus={i.fingerprint} title={tm(t, i.title)} />}
                 >
                   <span className="font-medium">{tm(t, i.title)}</span>
                   <span className="text-muted"> · {tm(t, i.affected)}</span>
-                </InsightRow>
+                </LookRow>
               ))}
             </AnimatePresence>
           </ul>
@@ -414,11 +306,10 @@ function WorthALook({ data }: { data: Data }) {
         {total > 0 ? (
           <Link
             to="/issues"
-            className="mt-auto inline-flex min-h-8 w-fit items-center pt-1 text-sm font-medium text-accent hover:underline pointer-coarse:min-h-11"
+            className="mt-auto inline-flex min-h-8 w-fit items-center gap-1 pt-1 text-sm font-medium text-accent hover:underline pointer-coarse:min-h-11"
           >
-            {issues.more
-              ? t('ui.overview.attentionMore', { count: issues.more })
-              : t('ui.overview.attentionAll')}
+            {hidden > 0 ? t('ui.overview.attentionMore', { count: hidden }) : t('ui.overview.attentionAll')}
+            <Chevron />
           </Link>
         ) : null}
       </Card>
@@ -426,21 +317,55 @@ function WorthALook({ data }: { data: Data }) {
   );
 }
 
-function LookLink({ focus, title }: { focus?: string; title?: string }) {
-  const { t } = useTranslation();
+/** One issue: the whole row opens it on the Issues page, with a chevron at the end. */
+function LookRow({
+  icon,
+  focus,
+  index = 0,
+  children,
+}: {
+  icon: ReactNode;
+  focus?: string;
+  index?: number;
+  children: ReactNode;
+}) {
+  const calm = useCalm();
   return (
-    <Link
-      to="/issues"
-      search={focus ? { focus } : {}}
-      // Six "Look" links read the same to a screen reader; each names its issue.
-      aria-label={title ? t('ui.overview.lookAt', { title }) : undefined}
-      className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-medium hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
+    <motion.li
+      layout
+      initial={calm ? false : { opacity: 0, x: 12 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, height: 0 }}
+      transition={{ ...spring, delay: 0.1 + index * 0.05 }}
     >
-      {t('ui.overview.look')}
-      <Chevron />
-    </Link>
+      <Link
+        to="/issues"
+        search={focus ? { focus } : {}}
+        className="group flex min-h-12 items-center gap-3 rounded-lg px-2 py-2 hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset"
+      >
+        {icon}
+        <span className="min-w-0 flex-1 text-sm leading-snug">{children}</span>
+        <span className="shrink-0 text-muted group-hover:text-accent">
+          <Chevron />
+        </span>
+      </Link>
+    </motion.li>
   );
 }
+
+/** A card's title row, with facts about its content and an optional link on the right. */
+function CardHead({ title, facts, link }: { title: string; facts?: ReactNode; link?: ReactNode }) {
+  return (
+    <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1">
+      <h2 className="text-base font-semibold">{title}</h2>
+      {facts ? <p className="text-sm text-muted tabular-nums">{facts}</p> : null}
+      {link ? <div className="ml-auto shrink-0">{link}</div> : null}
+    </div>
+  );
+}
+
+const CARD_LINK =
+  'inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-sm font-medium whitespace-nowrap text-accent hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11';
 
 function Chevron() {
   return (
@@ -457,23 +382,36 @@ function Chevron() {
   );
 }
 
-function DownloadsCard({ downloads }: { downloads: Data['downloads'] }) {
+/** Every moving download shows its stripes at one calm pace. */
+const FLOW_SPEED = '1.6s';
+
+function DownloadsCard({ downloads, stats }: { downloads: Data['downloads']; stats: Data['stats'] }) {
   const { t, i18n } = useTranslation();
   const calm = useCalm();
-  const fastest = Math.max(1, ...downloads.map((d) => d.speedBytesPerSecond ?? 0));
+  const active = downloads.filter((d) => d.state === 'downloading').length;
+  const waiting = downloads.length - active;
+  const facts =
+    downloads.length === 0
+      ? null
+      : [
+          t('ui.overview.queueActive', { count: active }),
+          waiting > 0 ? t('ui.overview.queueWaiting', { count: waiting }) : null,
+          stats.downloadSpeed > 0 ? formatSpeed(stats.downloadSpeed, i18n.language) : null,
+        ]
+          .filter(Boolean)
+          .join(' · ');
   return (
     <Card className="flex flex-col gap-3">
-      {/* The same header row as the other cards, with the way to the whole queue. */}
-      <div className="flex min-h-8 items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{t('ui.overview.activeDownloads')}</h2>
-        <Link
-          to="/queue"
-          className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-medium text-accent hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
-        >
-          {t('ui.overview.openQueue')}
-          <Chevron />
-        </Link>
-      </div>
+      <CardHead
+        title={t('ui.overview.activeDownloads')}
+        facts={facts}
+        link={
+          <Link to="/cleaner" className={CARD_LINK}>
+            {t('ui.overview.openQueue')}
+            <Chevron />
+          </Link>
+        }
+      />
       {downloads.length === 0 ? (
         <EmptyLine text={t('ui.overview.noDownloads')} />
       ) : (
@@ -483,19 +421,22 @@ function DownloadsCard({ downloads }: { downloads: Data['downloads'] }) {
             const speed = d.speedBytesPerSecond ?? 0;
             const pct = Math.round(Math.max(0, Math.min(1, d.progress)) * 100);
             const moving = speed > 0 && !calm;
+            const started = pct > 0 || d.state === 'downloading';
             return (
               <motion.li
                 key={`${d.instanceId}:${d.id}`}
                 className="flex flex-col gap-1.5 py-3 first:pt-0 last:pb-0"
-                initial={{ opacity: 0, y: 6 }}
+                initial={calm ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ ...spring, delay: i * 0.04 }}
               >
                 <div className="flex items-baseline gap-2">
                   <span className="min-w-0 truncate font-medium" title={d.name}>
                     {r.title}
+                    {r.episode || r.year ? (
+                      <span className="font-normal text-muted tabular-nums"> · {r.episode ?? r.year}</span>
+                    ) : null}
                   </span>
-                  {r.episode ? <Chip>{r.episode}</Chip> : r.year ? <Chip>{r.year}</Chip> : null}
                   {/* Its speed, or in words why it does not move. */}
                   <span
                     className={`ml-auto shrink-0 text-sm tabular-nums ${speed > 0 ? 'font-semibold' : 'text-muted'}`}
@@ -507,34 +448,29 @@ function DownloadsCard({ downloads }: { downloads: Data['downloads'] }) {
                         : '–'}
                   </span>
                 </div>
-                <div className="relative h-2 w-full overflow-hidden rounded-full bg-surface-2">
-                  <motion.div
-                    className={`h-full rounded-full bg-info ${moving ? 'flow-stripes' : ''}`}
-                    style={
-                      moving
-                        ? { ['--flow-speed' as string]: `${(2.2 - 1.6 * (speed / fastest)).toFixed(2)}s` }
-                        : undefined
-                    }
-                    initial={calm ? false : { width: 0 }}
-                    animate={{ width: `${pct}%` }}
-                    transition={{ duration: 0.8, ease: [0.2, 0.8, 0.2, 1] }}
-                    role="progressbar"
-                    aria-label={[r.title, r.episode ?? r.year, d.instanceName].filter(Boolean).join(', ')}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={pct}
-                  />
-                </div>
+                {/* A download that has not started has no bar: an empty track says nothing. */}
+                {started ? (
+                  <div className="relative h-2 w-full overflow-hidden rounded-full bg-surface-2">
+                    <motion.div
+                      className={`h-full rounded-full bg-accent ${moving ? 'flow-stripes' : ''}`}
+                      style={moving ? { ['--flow-speed' as string]: FLOW_SPEED } : undefined}
+                      initial={calm ? false : { width: 0 }}
+                      animate={{ width: `${pct}%` }}
+                      transition={{ duration: 0.8, ease: [0.2, 0.8, 0.2, 1] }}
+                      role="progressbar"
+                      aria-label={[r.title, r.episode ?? r.year, d.instanceName].filter(Boolean).join(', ')}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={pct}
+                    />
+                  </div>
+                ) : null}
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-                  <span>{d.instanceName}</span>
-                  {/* The two tags that tell releases apart (resolution, source); the rest is noise here. */}
-                  {r.tags.slice(0, 2).map((tag) => (
-                    <span key={tag} className="rounded bg-surface-2 px-1.5 py-px text-xs">
-                      {tag}
-                    </span>
-                  ))}
+                  {/* Where it downloads and the two tags that tell releases apart, as one quiet line. */}
+                  <span className="min-w-0 truncate">
+                    {[d.instanceName, ...r.tags.slice(0, 2)].join(' · ')}
+                  </span>
                   <span className="ml-auto tabular-nums">
-                    {/* A download that has not started has nothing done to say. */}
                     {pct > 0 ? t('ui.overview.done', { percent: pctText(pct, i18n.language) }) : null}
                     {d.etaSeconds ? ` · ${t('ui.overview.eta', { time: formatDuration(d.etaSeconds) })}` : ''}
                   </span>
@@ -555,11 +491,38 @@ function DownloadsCard({ downloads }: { downloads: Data['downloads'] }) {
 
 function StreamsCard({ streams }: { streams: Data['streams'] }) {
   const { t, i18n } = useTranslation();
+  const calm = useCalm();
+  const converting = streams.filter((s) => s.transcoding).length;
+  const playing = streams.some((s) => s.state !== 'paused');
+  const facts =
+    streams.length === 0
+      ? null
+      : [
+          t('ui.overview.streamCount', { count: streams.length }),
+          converting > 0 ? t('ui.overview.converting', { count: converting }) : null,
+        ]
+          .filter(Boolean)
+          .join(' · ');
   return (
     <Card className="flex flex-col gap-3">
-      <div className="flex min-h-8 items-center">
-        <h2 className="text-base font-semibold">{t('ui.overview.nowPlaying')}</h2>
-      </div>
+      <CardHead
+        title={t('ui.overview.nowPlaying')}
+        facts={
+          facts ? (
+            <span className="inline-flex items-center gap-2">
+              {/* One live mark for the card: something plays right now. */}
+              {playing ? <LiveDot label={t('ui.overview.playing')} /> : null}
+              {facts}
+            </span>
+          ) : null
+        }
+        link={
+          <Link to="/library" className={CARD_LINK}>
+            {t('ui.overview.openPlays')}
+            <Chevron />
+          </Link>
+        }
+      />
       {streams.length === 0 ? (
         <EmptyLine text={t('ui.overview.noStreams')} />
       ) : (
@@ -570,47 +533,32 @@ function StreamsCard({ streams }: { streams: Data['streams'] }) {
             return (
               <motion.li
                 key={`${s.instanceId}:${s.id}`}
-                className="flex items-center gap-3"
-                initial={{ opacity: 0, y: 6 }}
+                className="flex flex-col gap-1.5"
+                initial={calm ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ ...spring, delay: i * 0.05 }}
               >
-                <ProgressRing
-                  value={s.progress}
-                  size={48}
-                  tone={paused ? 'neutral' : 'accent'}
-                  label={s.title}
-                >
-                  {pctText(pct, i18n.language)}
-                </ProgressRing>
-                {/* The title keeps the width; how it plays sits in the line under it. */}
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <div className="flex items-center gap-2">
-                    {/* Paused or playing: a mark of the same width, so the titles line up. */}
-                    {paused ? (
-                      <svg
-                        viewBox="0 0 8 8"
-                        className="size-2.5 shrink-0 text-muted"
-                        role="img"
-                        aria-label={t('ui.overview.paused')}
-                      >
-                        <path d="M1.5 1v6M6.5 1v6" stroke="currentColor" strokeWidth="2" />
-                      </svg>
-                    ) : (
-                      <LiveDot label={t('ui.overview.playing')} />
-                    )}
-                    <span className="min-w-0 truncate font-medium">{s.title}</span>
-                  </div>
-                  <span className="truncate text-xs text-muted">
-                    <span className={s.transcoding ? 'text-text' : ''}>
-                      {s.transcoding ? t('ui.overview.transcoding') : t('ui.overview.directPlay')}
-                    </span>
-                    {[s.subtitle, s.user, s.device]
-                      .filter(Boolean)
-                      .map((x) => ` · ${x}`)
-                      .join('')}
+                <div className="flex items-baseline gap-2">
+                  <span className="min-w-0 truncate font-medium">
+                    {s.title}
+                    {s.subtitle ? <span className="font-normal text-muted"> · {s.subtitle}</span> : null}
+                  </span>
+                  <span className="ml-auto shrink-0 text-xs text-muted tabular-nums">
+                    {pctText(pct, i18n.language)}
                   </span>
                 </div>
+                <ProgressBar value={s.progress} tone={paused ? 'neutral' : 'accent'} label={s.title} />
+                {/* Who, where and how it plays: paused and converting are words, not icons. */}
+                <span className="truncate text-xs text-muted">
+                  {[
+                    paused ? t('ui.overview.paused') : null,
+                    s.transcoding ? t('ui.overview.transcoding') : t('ui.overview.directPlay'),
+                    s.user,
+                    s.device,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
               </motion.li>
             );
           })}
@@ -623,15 +571,6 @@ function StreamsCard({ streams }: { streams: Data['streams'] }) {
 /** "44 %" or "44%", the way the language writes it. */
 const pctText = (pct: number, lang: string) =>
   new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 }).format(pct / 100);
-
-function Chip({ children }: { children: ReactNode }) {
-  return (
-    // Plain text on the tint: readable in light and dark.
-    <span className="shrink-0 rounded-md bg-accent/15 px-1.5 py-px text-xs font-semibold text-text tabular-nums">
-      {children}
-    </span>
-  );
-}
 
 function EmptyLine({ text }: { text: string }) {
   return (

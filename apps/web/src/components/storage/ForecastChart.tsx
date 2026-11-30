@@ -147,6 +147,11 @@ export function ForecastChart({
       aria-label={labels.chart}
       className="relative w-full rounded-lg select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
       onBlur={() => setHover(null)}
+      // Focus shows today's reading at once; the arrows move from there.
+      onFocus={(e) => {
+        if (e.target === e.currentTarget && plotW > 0 && e.currentTarget.matches(':focus-visible'))
+          setHover(x(now));
+      }}
       onKeyDown={(e) => {
         if (plotW <= 0) return;
         const step = plotW / (e.shiftKey ? 10 : 40);
@@ -214,7 +219,7 @@ export function ForecastChart({
           {cone ? (
             <motion.path
               d={cone}
-              fill={tint('accent', 16)}
+              fill={tint('accent', 24)}
               initial={calm ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.5, delay: 0.55, ease: 'easeOut' }}
@@ -303,7 +308,8 @@ export function ForecastChart({
         <span
           className="pointer-events-none absolute rounded-full border border-border bg-surface px-2 py-0.5 text-xs font-medium whitespace-nowrap shadow-sm"
           style={{
-            top: padT + 8,
+            // Under the capacity line it marks, not on it.
+            top: padT + 12,
             left: Math.min(width - 4, Math.max(4, fullX)),
             transform: fullX > width * 0.75 ? 'translateX(-100%)' : 'translateX(-50%)',
           }}

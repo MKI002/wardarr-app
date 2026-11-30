@@ -38,8 +38,12 @@ function Steps({ step }: { step: Step }) {
   return (
     <div className="mb-5 flex flex-col gap-3">
       {/* Where you are, in words; the row below shows the whole way. */}
+      {/* The step's name; where it is on the way is the row below, and said to screen readers here. */}
       <h2 ref={where} tabIndex={-1} className="text-base font-semibold outline-none">
-        {t('ui.setup.stepOf', { step: index + 1, total: steps.length, name: steps[index]![1] })}
+        <span className="sr-only">
+          {t('ui.setup.stepOf', { step: index + 1, total: steps.length, name: steps[index]![1] })}
+        </span>
+        <span aria-hidden>{steps[index]![1]}</span>
       </h2>
       <ol className="flex items-center gap-2 text-xs" aria-label={t('ui.setup.steps')}>
         {steps.map(([id, label], i) => (

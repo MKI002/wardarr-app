@@ -56,7 +56,21 @@ export function errorText(t: T, err: unknown): { message: string; next?: string 
     if (err.code === 'nothingToImport') return { message: t('ui.errors.nothingToImport') };
     if (err.code === 'notFound')
       return { message: t('ui.errors.notFound'), next: t('ui.errors.notFoundNext') };
-    if (err.code === 'tooManyRequests') return { message: t('ui.errors.tooManyAttempts') };
+    if (err.code === 'unreachable')
+      return { message: t('ui.errors.unreachable'), next: t('ui.errors.unreachableNext') };
+    if (err.code === 'tooManyRequests' || err.code === 'tooManyAttempts') {
+      // The server says how long to wait; without it, the lock's usual 15 minutes.
+      const wait = Number((err.details as { retryAfter?: unknown } | undefined)?.retryAfter);
+      if (!Number.isFinite(wait) || wait <= 0) return { message: t('ui.errors.tooManyAttempts') };
+      return {
+        message: t('ui.errors.waitFor', {
+          time:
+            wait < 60
+              ? t('ui.errors.seconds', { count: Math.ceil(wait) })
+              : t('ui.errors.minutes', { count: Math.ceil(wait / 60) }),
+        }),
+      };
+    }
     // The same code means "wrong login" (401) or "credential fields invalid" (400).
     if (err.code === 'invalidCredentials' && err.status === 400)
       return { message: t('ui.errors.validation') };

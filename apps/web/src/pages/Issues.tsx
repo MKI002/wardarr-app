@@ -152,7 +152,13 @@ function IssueActions({ issue }: { issue: IssueView }) {
   const m = useIssueMutations(issue.fingerprint);
   const [steps, setSteps] = useState<IssueAction | null>(null);
   const [confirm, setConfirm] = useState<IssueAction | null>(null);
-  const [feedback, setFeedback] = useState<{ ok: boolean; text: string; error?: boolean } | null>(null);
+  const [feedback, setFeedback] = useState<{
+    ok: boolean;
+    text: string;
+    error?: boolean;
+    /** A failed step that can run again: shown as one error box with Try again. */
+    retry?: () => void;
+  } | null>(null);
   const toast = useToast();
   const title = tm(t, issue.group.title);
   const mute = (minutes?: number) => {
@@ -177,7 +183,12 @@ function IssueActions({ issue }: { issue: IssueView }) {
               ),
         }),
       onError: (err) =>
-        toast({ text: `${t('ui.issues.muteFailed')} ${errorText(t, err).message}`, tone: 'critical' }),
+        setFeedback({
+          ok: false,
+          error: true,
+          text: `${t('ui.issues.muteFailed')} ${errorText(t, err).message}`,
+          retry: () => mute(minutes),
+        }),
     });
   };
   const unmute = () => {
@@ -186,35 +197,49 @@ function IssueActions({ issue }: { issue: IssueView }) {
       // Replaces a "muted" toast that may still be up.
       onSuccess: () => toast({ text: t('ui.issues.unmutedToast', { title }) }),
       onError: (err) =>
-        toast({ text: `${t('ui.issues.unmuteFailed')} ${errorText(t, err).message}`, tone: 'critical' }),
+        setFeedback({
+          ok: false,
+          error: true,
+          text: `${t('ui.issues.unmuteFailed')} ${errorText(t, err).message}`,
+          retry: unmute,
+        }),
     });
   };
 
-  const run = (a: IssueAction) => {
-    setFeedback(null);
-    if (a.kind === 'recheck') {
-      m.recheck.mutate(undefined, {
-        onSuccess: (next) =>
-          setFeedback(
-            next.status === 'resolved'
-              ? { ok: true, text: t('ui.issues.recheckResolved') }
-              : {
-                  ok: false,
-                  text: t('ui.issues.recheckStill', {
+  const recheck = (done?: string) =>
+    m.recheck.mutate(undefined, {
+      onSuccess: (next) =>
+        setFeedback(
+          next.status === 'resolved'
+            ? { ok: true, text: [done, t('ui.issues.recheckResolved')].filter(Boolean).join(' ') }
+            : {
+                ok: false,
+                text: [
+                  done,
+                  t('ui.issues.recheckStill', {
                     time: new Date().toLocaleTimeString(i18n.language, {
                       hour: '2-digit',
                       minute: '2-digit',
                     }),
                   }),
-                },
-          ),
-        onError: (err) =>
-          setFeedback({
-            ok: false,
-            error: true,
-            text: t('ui.issues.recheckFailed', { reason: errorText(t, err).message }),
-          }),
-      });
+                ]
+                  .filter(Boolean)
+                  .join(' '),
+              },
+        ),
+      onError: (err) =>
+        setFeedback({
+          ok: false,
+          error: true,
+          text: t('ui.issues.recheckFailed', { reason: errorText(t, err).message }),
+          retry: () => recheck(done),
+        }),
+    });
+
+  const run = (a: IssueAction) => {
+    setFeedback(null);
+    if (a.kind === 'recheck') {
+      recheck();
       return;
     }
     if (a.kind === 'guide') {
@@ -232,21 +257,27 @@ function IssueActions({ issue }: { issue: IssueView }) {
     m.action.mutate(
       { id: a.id, confirmed: a.class === 'risky' },
       {
-        onSuccess: (r) =>
-          setFeedback(
-            r.ok
-              ? {
-                  ok: true,
-                  // The issue stays until the next check sees it gone; say how to see that now.
-                  text: `${t('ui.issues.actionOkNamed', { action: tm(t, a.label) })}${r.message ? ` ${r.message}` : ''} ${t('ui.issues.actionOkNext')}`,
-                }
-              : { ok: false, error: true, text: t('ui.issues.actionFailed', { reason: r.message ?? '' }) },
-          ),
+        onSuccess: (r) => {
+          if (!r.ok) {
+            setFeedback({
+              ok: false,
+              error: true,
+              text: t('ui.issues.actionFailed', { reason: r.message ?? '' }),
+              retry: () => runServer(a),
+            });
+            return;
+          }
+          // The issue stays until the next check sees it gone: Wardarr checks right away.
+          const done = `${t('ui.issues.actionOkNamed', { action: tm(t, a.label) })}${r.message ? ` ${r.message}` : ''}`;
+          setFeedback({ ok: true, text: `${done} ${t('ui.issues.checkingAgain')}` });
+          recheck(done);
+        },
         onError: (err) =>
           setFeedback({
             ok: false,
             error: true,
             text: t('ui.issues.actionFailed', { reason: errorText(t, err).message }),
+            retry: () => runServer(a),
           }),
         onSettled: () => setConfirm(null),
       },
@@ -330,14 +361,18 @@ function IssueActions({ issue }: { issue: IssueView }) {
         })}
       </div>
       <AnimatePresence>
-        {feedback ? (
+        {feedback?.error ? (
+          <motion.div key={feedback.text} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}>
+            <InlineError message={feedback.text} onRetry={feedback.retry} />
+          </motion.div>
+        ) : feedback ? (
           <motion.p
             key={feedback.text}
             role="status"
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className={`text-sm ${feedback.ok ? 'text-ok' : feedback.error ? 'text-critical' : 'text-muted'}`}
+            className={`text-sm ${feedback.ok ? 'text-ok' : 'text-muted'}`}
           >
             {feedback.text}
           </motion.p>
@@ -499,7 +534,7 @@ function IssueCard({ issue, focused }: { issue: IssueView; focused: boolean }) {
             className="overflow-hidden"
           >
             {/* The body starts where the title starts. */}
-            <div className="flex flex-col gap-4 pr-4 pb-4 pl-4 sm:pl-16">
+            <div className="mx-4 flex flex-col gap-4 border-t border-border pt-4 pb-4 sm:ml-16">
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <h4 className="mb-1 text-sm font-medium text-muted">{t('ui.issues.why')}</h4>
@@ -585,7 +620,8 @@ function useKeepFocus(shown: IssueView[]) {
       const next = now[Math.min(gone, now.length - 1)];
       const target = next
         ? document.querySelector<HTMLElement>(`[data-issue="${CSS.escape(next)}"] [data-issue-toggle]`)
-        : document.querySelector<HTMLElement>('[data-view-switch] input:checked');
+        : // The list is empty now: its empty state says so and takes the focus.
+          document.querySelector<HTMLElement>('[data-issues-empty]');
       target?.focus();
     }, 250);
     return () => window.clearTimeout(id);
@@ -643,7 +679,7 @@ export function IssuesPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title={t('ui.issues.title')}
-        intro={t('ui.issues.intro')}
+        intro={t(`ui.issues.introFor.${view}`)}
         actions={
           // Without the list there is nothing to switch between.
           issues.isError && !issues.data ? undefined : (
@@ -696,29 +732,36 @@ export function IssuesPage() {
         </div>
       ) : null}
 
+      {search.focus && issues.data && !focusIssue ? (
+        <p role="status" className="-mt-2 text-sm text-muted">
+          {t('ui.issues.focusGone')}
+        </p>
+      ) : null}
       {issues.data && shown.length === 0 ? (
-        <Card>
-          {view === 'open' ? (
-            <EmptyState
-              title={t('ui.issues.allClear')}
-              body={
-                counts.muted > 0
-                  ? t('ui.issues.allClearMuted', { count: counts.muted })
-                  : t('ui.issues.allClearBody')
-              }
-            />
-          ) : (
-            <EmptyState
-              title={t(`ui.issues.emptyTitle.${view}`)}
-              body={
-                view === 'muted'
-                  ? t('ui.issues.noMuted')
-                  : view === 'notes'
-                    ? t('ui.issues.noNotes')
-                    : t('ui.issues.noResolved')
-              }
-            />
-          )}
+        <Card className="outline-none" as="div">
+          <div data-issues-empty tabIndex={-1} className="outline-none">
+            {view === 'open' ? (
+              <EmptyState
+                title={t('ui.issues.allClear')}
+                body={
+                  counts.muted > 0
+                    ? t('ui.issues.allClearMuted', { count: counts.muted })
+                    : t('ui.issues.allClearBody')
+                }
+              />
+            ) : (
+              <EmptyState
+                title={t(`ui.issues.emptyTitle.${view}`)}
+                body={
+                  view === 'muted'
+                    ? t('ui.issues.noMuted')
+                    : view === 'notes'
+                      ? t('ui.issues.noNotes')
+                      : t('ui.issues.noResolved')
+                }
+              />
+            )}
+          </div>
         </Card>
       ) : null}
 

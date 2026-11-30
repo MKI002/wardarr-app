@@ -30,8 +30,8 @@
     "clearWarningsConfirm": "Das leert die ganze Warnungsliste von {{name}}, auch Warnungen, die zu anderen Meldungen gehören. Meldungen, die nur aus diesen Warnungen kamen, schließen sich nach der nächsten Prüfung. Sonst ändert sich nichts in {{name}}."
   },
   "indexerUnavailable": {
-    "title": "{{indexer}} ist nicht erreichbar",
-    "titleLongTerm": "{{indexer}} seit mehr als 6 Stunden nicht erreichbar",
+    "title": "Indexer {{indexer}} ist nicht erreichbar",
+    "titleLongTerm": "Indexer {{indexer}} seit mehr als 6 Stunden nicht erreichbar",
     "explanation_one": "Eine App meldet, dass {{indexer}} immer wieder ausfällt. Suchen über diesen Indexer liefern nichts, bis er wieder funktioniert.",
     "explanation_other": "{{count}} Apps melden, dass {{indexer}} immer wieder ausfällt. Suchen über diesen Indexer liefern nichts, bis er wieder funktioniert.",
     "fix": "Teste den Indexer in Prowlarr und prüfe den Status des Anbieters.",
@@ -125,7 +125,7 @@
     "title_one": "1 Download in {{instance}} fehlgeschlagen",
     "title_other": "{{count}} Downloads in {{instance}} fehlgeschlagen",
     "explanation": "Der Download-Client hat diese Downloads als fehlgeschlagen gemeldet.",
-    "fix": "Ist der Queue Cleaner an, entfernt Wardarr sie und sucht beim nächsten Lauf neu. Willst du sofort handeln, öffne Hängende Downloads, dort stehen auch fehlgeschlagene."
+    "fix": "Steht „Hängende Downloads“ auf Entfernen, entfernt Wardarr sie und sucht bei der nächsten Prüfung neu. Willst du sofort handeln, öffne Hängende Downloads, dort stehen auch fehlgeschlagene."
   },
   "mediaKind": {
     "episode_one": "1 Folge",
@@ -196,8 +196,8 @@
     "item": "Gesperrte Datei: {{file}}"
   },
   "cleanerPaused": {
-    "title": "Download-Bereinigung für {{instance}} pausiert",
-    "explanation": "Wardarr hat ein Problem gefunden, das kein Download von selbst lösen kann. Die Download-Bereinigung für {{instance}} wartet und verteilt keine Verwarnungen, damit nichts aus dem falschen Grund entfernt wird. Sie macht von selbst weiter, sobald das Problem behoben ist.",
+    "title": "Hängende Downloads für {{instance}} pausiert",
+    "explanation": "Wardarr hat ein Problem gefunden, das kein Download von selbst lösen kann. „Hängende Downloads“ wartet für {{instance}} und verteilt keine Verwarnungen, damit nichts aus dem falschen Grund entfernt wird. Es macht von selbst weiter, sobald das Problem behoben ist.",
     "fix": {
       "diskFull": "Schaffe Platz auf dem Laufwerk der Downloads oder der Bibliothek",
       "pathMissing": "Prüfe, ob der Download-Pfad existiert und in beiden Containern eingebunden ist",
@@ -300,8 +300,8 @@
     "fix": "Starte einen Tdarr-Knoten oder schalte den im Server eingebauten Knoten ein."
   },
   "transcodeFailures": {
-    "title_one": "1 Datei in {{instance}} fehlgeschlagen",
-    "title_other": "{{count}} Dateien in {{instance}} fehlgeschlagen",
+    "title_one": "1 Datei in {{instance}} fehlgeschlagen oder abgebrochen",
+    "title_other": "{{count}} Dateien in {{instance}} fehlgeschlagen oder abgebrochen",
     "titleBurst_one": "1 neuer Fehler in {{instance}} heute",
     "titleBurst_other": "{{count}} neue Fehler in {{instance}} heute",
     "affectedTranscode_one": "1 Transkodierung",

@@ -52,18 +52,6 @@ const PICKER_ORDER: AdapterInfo['category'][] = [
   'transcoder',
 ];
 // A group takes as many of the four columns as it has products (two on a phone).
-const GROUP_SPAN: Record<number, string> = {
-  1: 'col-span-1',
-  2: 'col-span-2',
-  3: 'col-span-2 sm:col-span-3',
-  4: 'col-span-2 sm:col-span-4',
-};
-const GROUP_COLS: Record<number, string> = {
-  1: 'grid-cols-1',
-  2: 'grid-cols-2',
-  3: 'grid-cols-2 sm:grid-cols-3',
-  4: 'grid-cols-2 sm:grid-cols-4',
-};
 
 /** Arrow keys move between the tiles of a grid by where they stand; Tab leaves it. */
 export function moveInGrid(e: KeyboardEvent<HTMLElement>) {
@@ -124,7 +112,8 @@ export function ProductPicker({
   const tabId = ordered.find((a) => a.id === focusId)?.id ?? ordered[0]?.id;
   return (
     <div
-      className="grid grid-cols-2 gap-x-2 gap-y-3 sm:grid-cols-4"
+      // Each kind on its own row, so every heading starts at the left edge.
+      className="flex flex-col gap-3"
       onKeyDown={moveInGrid}
       role="group"
       aria-label={t('ui.instance.chooseProduct')}
@@ -132,13 +121,12 @@ export function ProductPicker({
       {PICKER_ORDER.map((cat) => {
         const items = list.filter((a) => a.category === cat);
         if (items.length === 0) return null;
-        const span = Math.min(items.length, 4);
         return (
-          <section key={cat} className={GROUP_SPAN[span]} aria-labelledby={`pick-${cat}`}>
+          <section key={cat} aria-labelledby={`pick-${cat}`}>
             <h3 id={`pick-${cat}`} className="mb-1.5 truncate text-sm font-medium text-muted">
               {t(`adapters.category.${cat}`)}
             </h3>
-            <ul className={`grid gap-2 ${GROUP_COLS[span]}`}>
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {items.map((a) => {
                 const count = instances.filter((i) => i.adapter === a.id).length;
                 // Every tile says what the product does; how many are connected is a quiet count beside the name.
@@ -651,7 +639,7 @@ export function InstanceForm({
               save.reset();
               settle();
             }}
-            error={saveError ? { ...saveError, onRetry: runSave } : undefined}
+            error={saveError ?? undefined}
           />
           <ConfirmDialog
             open={blocker.status === 'blocked'}

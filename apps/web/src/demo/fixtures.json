@@ -503,7 +503,7 @@
        "affected": {
         "key": "issues.common.instances",
         "params": {
-         "instances": "Radarr"
+         "instances": "Radarr, Prowlarr"
         }
        }
       },
@@ -8331,14 +8331,16 @@
       "affected": {
        "key": "issues.common.instances",
        "params": {
-        "instances": "Radarr"
+        "instances": "Radarr, Prowlarr"
        }
       },
       "explanation": {
-       "key": "issues.indexerUnavailable.explanation",
+       "key": "issues.indexerUnavailable.explanationIn",
        "params": {
         "indexer": "Nightjar",
-        "count": 1
+        "count": 1,
+        "apps": "Radarr",
+        "prowlarr": "Prowlarr"
        }
       },
       "fix": {
@@ -9561,14 +9563,16 @@
       "affected": {
        "key": "issues.common.instances",
        "params": {
-        "instances": "Radarr"
+        "instances": "Radarr, Prowlarr"
        }
       },
       "explanation": {
-       "key": "issues.indexerUnavailable.explanation",
+       "key": "issues.indexerUnavailable.explanationIn",
        "params": {
         "indexer": "Nightjar",
-        "count": 1
+        "count": 1,
+        "apps": "Radarr",
+        "prowlarr": "Prowlarr"
        }
       },
       "fix": {
@@ -11379,6 +11383,723 @@
       "ok": true,
       "error": null,
       "actorUserId": null
+     },
+     {
+      "id": 1035,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-29T20:15:00.000Z",
+      "downloadKey": "demo-history-0-12-9",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "removeBlocklist",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.removeUnmatched"
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1036,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-29T18:15:00.000Z",
+      "downloadKey": "demo-history-0-12-20",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "import",
+      "rule": "manual",
+      "reason": {
+       "key": "cleaner.reason.manualImport",
+       "params": {
+        "count": 1
+       }
+      },
+      "dryRun": false,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1034,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-29T15:15:00.000Z",
+      "downloadKey": "demo-history-0-12-3",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 4,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1033,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-29T12:15:00.000Z",
+      "downloadKey": "demo-history-0-12-2",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1032,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-29T09:15:00.000Z",
+      "downloadKey": "demo-history-0-12-1",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1031,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-29T06:15:00.000Z",
+      "downloadKey": "demo-history-0-12-0",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1030,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-28T09:15:00.000Z",
+      "downloadKey": "demo-history-0-11-1",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1029,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-28T06:15:00.000Z",
+      "downloadKey": "demo-history-0-11-0",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1028,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-27T18:15:00.000Z",
+      "downloadKey": "demo-history-0-10-20",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "import",
+      "rule": "manual",
+      "reason": {
+       "key": "cleaner.reason.manualImport",
+       "params": {
+        "count": 1
+       }
+      },
+      "dryRun": false,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1027,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-26T12:15:00.000Z",
+      "downloadKey": "demo-history-0-9-2",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1026,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-26T09:15:00.000Z",
+      "downloadKey": "demo-history-0-9-1",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1025,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-26T06:15:00.000Z",
+      "downloadKey": "demo-history-0-9-0",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1023,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-25T20:15:00.000Z",
+      "downloadKey": "demo-history-0-8-9",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "removeBlocklist",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.removeUnmatched"
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1024,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-25T18:15:00.000Z",
+      "downloadKey": "demo-history-0-8-20",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "import",
+      "rule": "manual",
+      "reason": {
+       "key": "cleaner.reason.manualImport",
+       "params": {
+        "count": 1
+       }
+      },
+      "dryRun": false,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1022,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-25T06:15:00.000Z",
+      "downloadKey": "demo-history-0-8-0",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1021,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-24T15:15:00.000Z",
+      "downloadKey": "demo-history-0-7-3",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 4,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1020,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-24T12:15:00.000Z",
+      "downloadKey": "demo-history-0-7-2",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1019,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-24T09:15:00.000Z",
+      "downloadKey": "demo-history-0-7-1",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1018,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-24T06:15:00.000Z",
+      "downloadKey": "demo-history-0-7-0",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1017,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-23T18:15:00.000Z",
+      "downloadKey": "demo-history-0-6-20",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "import",
+      "rule": "manual",
+      "reason": {
+       "key": "cleaner.reason.manualImport",
+       "params": {
+        "count": 1
+       }
+      },
+      "dryRun": false,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1016,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-23T09:15:00.000Z",
+      "downloadKey": "demo-history-0-6-1",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1015,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-23T06:15:00.000Z",
+      "downloadKey": "demo-history-0-6-0",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1013,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-21T20:15:00.000Z",
+      "downloadKey": "demo-history-0-4-9",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "removeBlocklist",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.removeUnmatched"
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1014,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-21T18:15:00.000Z",
+      "downloadKey": "demo-history-0-4-20",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "import",
+      "rule": "manual",
+      "reason": {
+       "key": "cleaner.reason.manualImport",
+       "params": {
+        "count": 1
+       }
+      },
+      "dryRun": false,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1012,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-21T12:15:00.000Z",
+      "downloadKey": "demo-history-0-4-2",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1011,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-21T09:15:00.000Z",
+      "downloadKey": "demo-history-0-4-1",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1010,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-21T06:15:00.000Z",
+      "downloadKey": "demo-history-0-4-0",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1009,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-20T06:15:00.000Z",
+      "downloadKey": "demo-history-0-3-0",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1008,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-19T18:15:00.000Z",
+      "downloadKey": "demo-history-0-2-20",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "import",
+      "rule": "manual",
+      "reason": {
+       "key": "cleaner.reason.manualImport",
+       "params": {
+        "count": 1
+       }
+      },
+      "dryRun": false,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1007,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-19T15:15:00.000Z",
+      "downloadKey": "demo-history-0-2-3",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 4,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1006,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-19T12:15:00.000Z",
+      "downloadKey": "demo-history-0-2-2",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1005,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-19T09:15:00.000Z",
+      "downloadKey": "demo-history-0-2-1",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1004,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-19T06:15:00.000Z",
+      "downloadKey": "demo-history-0-2-0",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1003,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-18T09:15:00.000Z",
+      "downloadKey": "demo-history-0-1-1",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1002,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-18T06:15:00.000Z",
+      "downloadKey": "demo-history-0-1-0",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1000,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-17T20:15:00.000Z",
+      "downloadKey": "demo-history-0-0-9",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "removeBlocklist",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.removeUnmatched"
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1001,
+      "instanceId": "00000000-0000-4000-8000-000000000002",
+      "at": "2026-11-17T18:15:00.000Z",
+      "downloadKey": "demo-history-0-0-20",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "import",
+      "rule": "manual",
+      "reason": {
+       "key": "cleaner.reason.manualImport",
+       "params": {
+        "count": 1
+       }
+      },
+      "dryRun": false,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
      }
     ]
    }
@@ -11390,80 +12111,93 @@
      {
       "day": "2026-11-17",
       "strikes": 0,
-      "removed": 1,
-      "imported": 1
+      "removed": 0,
+      "imported": 1,
+      "wouldRemove": 1
      },
      {
       "day": "2026-11-18",
       "strikes": 2,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-19",
       "strikes": 4,
       "removed": 0,
-      "imported": 1
+      "imported": 1,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-20",
       "strikes": 1,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-21",
       "strikes": 3,
-      "removed": 1,
-      "imported": 1
+      "removed": 0,
+      "imported": 1,
+      "wouldRemove": 1
      },
      {
       "day": "2026-11-22",
       "strikes": 0,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-23",
       "strikes": 2,
       "removed": 0,
-      "imported": 1
+      "imported": 1,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-24",
       "strikes": 4,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-25",
       "strikes": 1,
-      "removed": 1,
-      "imported": 1
+      "removed": 0,
+      "imported": 1,
+      "wouldRemove": 1
      },
      {
       "day": "2026-11-26",
       "strikes": 3,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-27",
       "strikes": 0,
       "removed": 0,
-      "imported": 1
+      "imported": 1,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-28",
       "strikes": 2,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-29",
       "strikes": 4,
-      "removed": 1,
-      "imported": 1
+      "removed": 0,
+      "imported": 1,
+      "wouldRemove": 1
      },
      {
       "day": "2026-11-30",
@@ -11484,7 +12218,556 @@
   "/api/cleaner/history?instance=00000000-0000-4000-8000-000000000003&limit=100": {
    "status": 200,
    "body": {
-    "entries": []
+    "entries": [
+     {
+      "id": 1127,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-29T09:15:00.000Z",
+      "downloadKey": "demo-history-1-12-1",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1126,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-29T06:15:00.000Z",
+      "downloadKey": "demo-history-1-12-0",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1125,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-28T20:15:00.000Z",
+      "downloadKey": "demo-history-1-11-9",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "removeBlocklist",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.removeUnmatched"
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1124,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-27T12:15:00.000Z",
+      "downloadKey": "demo-history-1-10-2",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1123,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-27T09:15:00.000Z",
+      "downloadKey": "demo-history-1-10-1",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1122,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-27T06:15:00.000Z",
+      "downloadKey": "demo-history-1-10-0",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1121,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-26T06:15:00.000Z",
+      "downloadKey": "demo-history-1-9-0",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1120,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-25T15:15:00.000Z",
+      "downloadKey": "demo-history-1-8-3",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 4,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1119,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-25T12:15:00.000Z",
+      "downloadKey": "demo-history-1-8-2",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1118,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-25T09:15:00.000Z",
+      "downloadKey": "demo-history-1-8-1",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1117,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-25T06:15:00.000Z",
+      "downloadKey": "demo-history-1-8-0",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1116,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-24T20:15:00.000Z",
+      "downloadKey": "demo-history-1-7-9",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "removeBlocklist",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.removeUnmatched"
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1115,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-24T09:15:00.000Z",
+      "downloadKey": "demo-history-1-7-1",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1114,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-24T06:15:00.000Z",
+      "downloadKey": "demo-history-1-7-0",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1113,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-22T12:15:00.000Z",
+      "downloadKey": "demo-history-1-5-2",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1112,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-22T09:15:00.000Z",
+      "downloadKey": "demo-history-1-5-1",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1111,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-22T06:15:00.000Z",
+      "downloadKey": "demo-history-1-5-0",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1110,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-21T06:15:00.000Z",
+      "downloadKey": "demo-history-1-4-0",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1109,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-20T20:15:00.000Z",
+      "downloadKey": "demo-history-1-3-9",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "removeBlocklist",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.removeUnmatched"
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1108,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-20T15:15:00.000Z",
+      "downloadKey": "demo-history-1-3-3",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 4,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1107,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-20T12:15:00.000Z",
+      "downloadKey": "demo-history-1-3-2",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1106,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-20T09:15:00.000Z",
+      "downloadKey": "demo-history-1-3-1",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1105,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-20T06:15:00.000Z",
+      "downloadKey": "demo-history-1-3-0",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1104,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-19T09:15:00.000Z",
+      "downloadKey": "demo-history-1-2-1",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1103,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-19T06:15:00.000Z",
+      "downloadKey": "demo-history-1-2-0",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1102,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-17T12:15:00.000Z",
+      "downloadKey": "demo-history-1-0-2",
+      "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1101,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-17T09:15:00.000Z",
+      "downloadKey": "demo-history-1-0-1",
+      "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1100,
+      "instanceId": "00000000-0000-4000-8000-000000000003",
+      "at": "2026-11-17T06:15:00.000Z",
+      "downloadKey": "demo-history-1-0-0",
+      "title": "Lanternfall.S02E01.1080p.WEB.H264",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     }
+    ]
    }
   },
   "/api/cleaner/activity?instance=00000000-0000-4000-8000-000000000003&days=14": {
@@ -11495,79 +12778,92 @@
       "day": "2026-11-17",
       "strikes": 3,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-18",
       "strikes": 0,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-19",
       "strikes": 2,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-20",
       "strikes": 4,
-      "removed": 1,
-      "imported": 0
+      "removed": 0,
+      "imported": 0,
+      "wouldRemove": 1
      },
      {
       "day": "2026-11-21",
       "strikes": 1,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-22",
       "strikes": 3,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-23",
       "strikes": 0,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-24",
       "strikes": 2,
-      "removed": 1,
-      "imported": 0
+      "removed": 0,
+      "imported": 0,
+      "wouldRemove": 1
      },
      {
       "day": "2026-11-25",
       "strikes": 4,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-26",
       "strikes": 1,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-27",
       "strikes": 3,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-28",
       "strikes": 0,
-      "removed": 1,
-      "imported": 0
+      "removed": 0,
+      "imported": 0,
+      "wouldRemove": 1
      },
      {
       "day": "2026-11-29",
       "strikes": 2,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-30",
@@ -11595,7 +12891,536 @@
   "/api/cleaner/history?instance=00000000-0000-4000-8000-000000000004&limit=100": {
    "status": 200,
    "body": {
-    "entries": []
+    "entries": [
+     {
+      "id": 1226,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-28T12:15:00.000Z",
+      "downloadKey": "demo-history-2-11-2",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1225,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-28T09:15:00.000Z",
+      "downloadKey": "demo-history-2-11-1",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1224,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-28T06:15:00.000Z",
+      "downloadKey": "demo-history-2-11-0",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1223,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-27T20:15:00.000Z",
+      "downloadKey": "demo-history-2-10-9",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "removeBlocklist",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.removeUnmatched"
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1222,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-27T06:15:00.000Z",
+      "downloadKey": "demo-history-2-10-0",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1221,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-26T15:15:00.000Z",
+      "downloadKey": "demo-history-2-9-3",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 4,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1220,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-26T12:15:00.000Z",
+      "downloadKey": "demo-history-2-9-2",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1219,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-26T09:15:00.000Z",
+      "downloadKey": "demo-history-2-9-1",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1218,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-26T06:15:00.000Z",
+      "downloadKey": "demo-history-2-9-0",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1217,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-25T09:15:00.000Z",
+      "downloadKey": "demo-history-2-8-1",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1216,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-25T06:15:00.000Z",
+      "downloadKey": "demo-history-2-8-0",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1215,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-23T20:15:00.000Z",
+      "downloadKey": "demo-history-2-6-9",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "removeBlocklist",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.removeUnmatched"
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1214,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-23T12:15:00.000Z",
+      "downloadKey": "demo-history-2-6-2",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1213,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-23T09:15:00.000Z",
+      "downloadKey": "demo-history-2-6-1",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1212,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-23T06:15:00.000Z",
+      "downloadKey": "demo-history-2-6-0",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1211,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-22T06:15:00.000Z",
+      "downloadKey": "demo-history-2-5-0",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1210,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-21T15:15:00.000Z",
+      "downloadKey": "demo-history-2-4-3",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 4,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1209,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-21T12:15:00.000Z",
+      "downloadKey": "demo-history-2-4-2",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1208,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-21T09:15:00.000Z",
+      "downloadKey": "demo-history-2-4-1",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1207,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-21T06:15:00.000Z",
+      "downloadKey": "demo-history-2-4-0",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1206,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-20T09:15:00.000Z",
+      "downloadKey": "demo-history-2-3-1",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1205,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-20T06:15:00.000Z",
+      "downloadKey": "demo-history-2-3-0",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1204,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-19T20:15:00.000Z",
+      "downloadKey": "demo-history-2-2-9",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "removeBlocklist",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.removeUnmatched"
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1203,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-18T12:15:00.000Z",
+      "downloadKey": "demo-history-2-1-2",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1202,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-18T09:15:00.000Z",
+      "downloadKey": "demo-history-2-1-1",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1201,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-18T06:15:00.000Z",
+      "downloadKey": "demo-history-2-1-0",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1200,
+      "instanceId": "00000000-0000-4000-8000-000000000004",
+      "at": "2026-11-17T06:15:00.000Z",
+      "downloadKey": "demo-history-2-0-0",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     }
+    ]
    }
   },
   "/api/cleaner/activity?instance=00000000-0000-4000-8000-000000000004&days=14": {
@@ -11606,79 +13431,92 @@
       "day": "2026-11-17",
       "strikes": 1,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-18",
       "strikes": 3,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-19",
       "strikes": 0,
-      "removed": 1,
-      "imported": 0
+      "removed": 0,
+      "imported": 0,
+      "wouldRemove": 1
      },
      {
       "day": "2026-11-20",
       "strikes": 2,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-21",
       "strikes": 4,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-22",
       "strikes": 1,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-23",
       "strikes": 3,
-      "removed": 1,
-      "imported": 0
+      "removed": 0,
+      "imported": 0,
+      "wouldRemove": 1
      },
      {
       "day": "2026-11-24",
       "strikes": 0,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-25",
       "strikes": 2,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-26",
       "strikes": 4,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-27",
       "strikes": 1,
-      "removed": 1,
-      "imported": 0
+      "removed": 0,
+      "imported": 0,
+      "wouldRemove": 1
      },
      {
       "day": "2026-11-28",
       "strikes": 3,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-29",
       "strikes": 0,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-30",
@@ -11807,6 +13645,728 @@
       "ok": true,
       "error": null,
       "actorUserId": null
+     },
+     {
+      "id": 1336,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-29T12:15:00.000Z",
+      "downloadKey": "demo-history-3-12-2",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1335,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-29T09:15:00.000Z",
+      "downloadKey": "demo-history-3-12-1",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1334,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-29T06:15:00.000Z",
+      "downloadKey": "demo-history-3-12-0",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1333,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-28T18:15:00.000Z",
+      "downloadKey": "demo-history-3-11-20",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "import",
+      "rule": "manual",
+      "reason": {
+       "key": "cleaner.reason.manualImport",
+       "params": {
+        "count": 1
+       }
+      },
+      "dryRun": false,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1332,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-28T06:15:00.000Z",
+      "downloadKey": "demo-history-3-11-0",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1331,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-27T15:15:00.000Z",
+      "downloadKey": "demo-history-3-10-3",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 4,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1330,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-27T12:15:00.000Z",
+      "downloadKey": "demo-history-3-10-2",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1329,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-27T09:15:00.000Z",
+      "downloadKey": "demo-history-3-10-1",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1328,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-27T06:15:00.000Z",
+      "downloadKey": "demo-history-3-10-0",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1326,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-26T20:15:00.000Z",
+      "downloadKey": "demo-history-3-9-9",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "removeBlocklist",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.removeUnmatched"
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1327,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-26T18:15:00.000Z",
+      "downloadKey": "demo-history-3-9-20",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "import",
+      "rule": "manual",
+      "reason": {
+       "key": "cleaner.reason.manualImport",
+       "params": {
+        "count": 1
+       }
+      },
+      "dryRun": false,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1325,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-26T09:15:00.000Z",
+      "downloadKey": "demo-history-3-9-1",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1324,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-26T06:15:00.000Z",
+      "downloadKey": "demo-history-3-9-0",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1323,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-24T18:15:00.000Z",
+      "downloadKey": "demo-history-3-7-20",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "import",
+      "rule": "manual",
+      "reason": {
+       "key": "cleaner.reason.manualImport",
+       "params": {
+        "count": 1
+       }
+      },
+      "dryRun": false,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1322,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-24T12:15:00.000Z",
+      "downloadKey": "demo-history-3-7-2",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1321,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-24T09:15:00.000Z",
+      "downloadKey": "demo-history-3-7-1",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1320,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-24T06:15:00.000Z",
+      "downloadKey": "demo-history-3-7-0",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1319,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-23T06:15:00.000Z",
+      "downloadKey": "demo-history-3-6-0",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1317,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-22T20:15:00.000Z",
+      "downloadKey": "demo-history-3-5-9",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "removeBlocklist",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.removeUnmatched"
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1318,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-22T18:15:00.000Z",
+      "downloadKey": "demo-history-3-5-20",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "import",
+      "rule": "manual",
+      "reason": {
+       "key": "cleaner.reason.manualImport",
+       "params": {
+        "count": 1
+       }
+      },
+      "dryRun": false,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1316,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-22T15:15:00.000Z",
+      "downloadKey": "demo-history-3-5-3",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 4,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1315,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-22T12:15:00.000Z",
+      "downloadKey": "demo-history-3-5-2",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1314,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-22T09:15:00.000Z",
+      "downloadKey": "demo-history-3-5-1",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1313,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-22T06:15:00.000Z",
+      "downloadKey": "demo-history-3-5-0",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1312,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-21T09:15:00.000Z",
+      "downloadKey": "demo-history-3-4-1",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1311,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-21T06:15:00.000Z",
+      "downloadKey": "demo-history-3-4-0",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1310,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-20T18:15:00.000Z",
+      "downloadKey": "demo-history-3-3-20",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "import",
+      "rule": "manual",
+      "reason": {
+       "key": "cleaner.reason.manualImport",
+       "params": {
+        "count": 1
+       }
+      },
+      "dryRun": false,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1309,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-19T12:15:00.000Z",
+      "downloadKey": "demo-history-3-2-2",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1308,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-19T09:15:00.000Z",
+      "downloadKey": "demo-history-3-2-1",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1307,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-19T06:15:00.000Z",
+      "downloadKey": "demo-history-3-2-0",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1305,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-18T20:15:00.000Z",
+      "downloadKey": "demo-history-3-1-9",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "removeBlocklist",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.removeUnmatched"
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1306,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-18T18:15:00.000Z",
+      "downloadKey": "demo-history-3-1-20",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "import",
+      "rule": "manual",
+      "reason": {
+       "key": "cleaner.reason.manualImport",
+       "params": {
+        "count": 1
+       }
+      },
+      "dryRun": false,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1304,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-18T06:15:00.000Z",
+      "downloadKey": "demo-history-3-1-0",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1303,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-17T15:15:00.000Z",
+      "downloadKey": "demo-history-3-0-3",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 4,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1302,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-17T12:15:00.000Z",
+      "downloadKey": "demo-history-3-0-2",
+      "title": "Intolerance.1916.Restored.2160p.WEB.H265",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1301,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-17T09:15:00.000Z",
+      "downloadKey": "demo-history-3-0-1",
+      "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1300,
+      "instanceId": "00000000-0000-4000-8000-000000000005",
+      "at": "2026-11-17T06:15:00.000Z",
+      "downloadKey": "demo-history-3-0-0",
+      "title": "Nosferatu.1922.1080p.BluRay.x264-EXAMPLE",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
      }
     ]
    }
@@ -11819,79 +14379,92 @@
       "day": "2026-11-17",
       "strikes": 4,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-18",
       "strikes": 1,
-      "removed": 1,
-      "imported": 1
+      "removed": 0,
+      "imported": 1,
+      "wouldRemove": 1
      },
      {
       "day": "2026-11-19",
       "strikes": 3,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-20",
       "strikes": 0,
       "removed": 0,
-      "imported": 1
+      "imported": 1,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-21",
       "strikes": 2,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-22",
       "strikes": 4,
-      "removed": 1,
-      "imported": 1
+      "removed": 0,
+      "imported": 1,
+      "wouldRemove": 1
      },
      {
       "day": "2026-11-23",
       "strikes": 1,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-24",
       "strikes": 3,
       "removed": 0,
-      "imported": 1
+      "imported": 1,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-25",
       "strikes": 0,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-26",
       "strikes": 2,
-      "removed": 1,
-      "imported": 1
+      "removed": 0,
+      "imported": 1,
+      "wouldRemove": 1
      },
      {
       "day": "2026-11-27",
       "strikes": 4,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-28",
       "strikes": 1,
       "removed": 0,
-      "imported": 1
+      "imported": 1,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-29",
       "strikes": 3,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-30",
@@ -12104,6 +14677,610 @@
       "ok": true,
       "error": null,
       "actorUserId": null
+     },
+     {
+      "id": 1430,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-29T20:15:00.000Z",
+      "downloadKey": "demo-history-4-12-9",
+      "title": "Marrow & Pine-Low Tide",
+      "kind": "removeBlocklist",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.removeUnmatched"
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1429,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-29T06:15:00.000Z",
+      "downloadKey": "demo-history-4-12-0",
+      "title": "The Lamplighters-Night Shift",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1428,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-28T15:15:00.000Z",
+      "downloadKey": "demo-history-4-11-3",
+      "title": "The Lamplighters-Night Shift",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 4,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1427,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-28T12:15:00.000Z",
+      "downloadKey": "demo-history-4-11-2",
+      "title": "Marrow & Pine-Low Tide",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1426,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-28T09:15:00.000Z",
+      "downloadKey": "demo-history-4-11-1",
+      "title": "The Lamplighters-Night Shift",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1425,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-28T06:15:00.000Z",
+      "downloadKey": "demo-history-4-11-0",
+      "title": "Marrow & Pine-Low Tide",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1424,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-27T09:15:00.000Z",
+      "downloadKey": "demo-history-4-10-1",
+      "title": "Marrow & Pine-Low Tide",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1423,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-27T06:15:00.000Z",
+      "downloadKey": "demo-history-4-10-0",
+      "title": "The Lamplighters-Night Shift",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1422,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-25T20:15:00.000Z",
+      "downloadKey": "demo-history-4-8-9",
+      "title": "Marrow & Pine-Low Tide",
+      "kind": "removeBlocklist",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.removeUnmatched"
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1421,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-25T12:15:00.000Z",
+      "downloadKey": "demo-history-4-8-2",
+      "title": "The Lamplighters-Night Shift",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1420,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-25T09:15:00.000Z",
+      "downloadKey": "demo-history-4-8-1",
+      "title": "Marrow & Pine-Low Tide",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1419,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-25T06:15:00.000Z",
+      "downloadKey": "demo-history-4-8-0",
+      "title": "The Lamplighters-Night Shift",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1418,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-24T06:15:00.000Z",
+      "downloadKey": "demo-history-4-7-0",
+      "title": "Marrow & Pine-Low Tide",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1417,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-23T15:15:00.000Z",
+      "downloadKey": "demo-history-4-6-3",
+      "title": "Marrow & Pine-Low Tide",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 4,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1416,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-23T12:15:00.000Z",
+      "downloadKey": "demo-history-4-6-2",
+      "title": "The Lamplighters-Night Shift",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1415,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-23T09:15:00.000Z",
+      "downloadKey": "demo-history-4-6-1",
+      "title": "Marrow & Pine-Low Tide",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1414,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-23T06:15:00.000Z",
+      "downloadKey": "demo-history-4-6-0",
+      "title": "The Lamplighters-Night Shift",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1413,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-22T09:15:00.000Z",
+      "downloadKey": "demo-history-4-5-1",
+      "title": "The Lamplighters-Night Shift",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1412,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-22T06:15:00.000Z",
+      "downloadKey": "demo-history-4-5-0",
+      "title": "Marrow & Pine-Low Tide",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1411,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-21T20:15:00.000Z",
+      "downloadKey": "demo-history-4-4-9",
+      "title": "Marrow & Pine-Low Tide",
+      "kind": "removeBlocklist",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.removeUnmatched"
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1410,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-20T12:15:00.000Z",
+      "downloadKey": "demo-history-4-3-2",
+      "title": "Marrow & Pine-Low Tide",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1409,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-20T09:15:00.000Z",
+      "downloadKey": "demo-history-4-3-1",
+      "title": "The Lamplighters-Night Shift",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1408,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-20T06:15:00.000Z",
+      "downloadKey": "demo-history-4-3-0",
+      "title": "Marrow & Pine-Low Tide",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1407,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-19T06:15:00.000Z",
+      "downloadKey": "demo-history-4-2-0",
+      "title": "The Lamplighters-Night Shift",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1406,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-18T15:15:00.000Z",
+      "downloadKey": "demo-history-4-1-3",
+      "title": "The Lamplighters-Night Shift",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 4,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1405,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-18T12:15:00.000Z",
+      "downloadKey": "demo-history-4-1-2",
+      "title": "Marrow & Pine-Low Tide",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 3,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1404,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-18T09:15:00.000Z",
+      "downloadKey": "demo-history-4-1-1",
+      "title": "The Lamplighters-Night Shift",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1403,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-18T06:15:00.000Z",
+      "downloadKey": "demo-history-4-1-0",
+      "title": "Marrow & Pine-Low Tide",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1402,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-17T20:15:00.000Z",
+      "downloadKey": "demo-history-4-0-9",
+      "title": "Marrow & Pine-Low Tide",
+      "kind": "removeBlocklist",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.removeUnmatched"
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1401,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-17T09:15:00.000Z",
+      "downloadKey": "demo-history-4-0-1",
+      "title": "Marrow & Pine-Low Tide",
+      "kind": "strike",
+      "rule": "stalled",
+      "reason": {
+       "key": "cleaner.reason.stalled",
+       "params": {
+        "strikes": 2,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
+     },
+     {
+      "id": 1400,
+      "instanceId": "00000000-0000-4000-8000-000000000006",
+      "at": "2026-11-17T06:15:00.000Z",
+      "downloadKey": "demo-history-4-0-0",
+      "title": "The Lamplighters-Night Shift",
+      "kind": "strike",
+      "rule": "failed",
+      "reason": {
+       "key": "cleaner.reason.failed",
+       "params": {
+        "strikes": 1,
+        "max": 4
+       }
+      },
+      "dryRun": true,
+      "ok": true,
+      "error": null,
+      "actorUserId": null
      }
     ]
    }
@@ -12115,80 +15292,93 @@
      {
       "day": "2026-11-17",
       "strikes": 2,
-      "removed": 1,
-      "imported": 0
+      "removed": 0,
+      "imported": 0,
+      "wouldRemove": 1
      },
      {
       "day": "2026-11-18",
       "strikes": 4,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-19",
       "strikes": 1,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-20",
       "strikes": 3,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-21",
       "strikes": 0,
-      "removed": 1,
-      "imported": 0
+      "removed": 0,
+      "imported": 0,
+      "wouldRemove": 1
      },
      {
       "day": "2026-11-22",
       "strikes": 2,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-23",
       "strikes": 4,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-24",
       "strikes": 1,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-25",
       "strikes": 3,
-      "removed": 1,
-      "imported": 0
+      "removed": 0,
+      "imported": 0,
+      "wouldRemove": 1
      },
      {
       "day": "2026-11-26",
       "strikes": 0,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-27",
       "strikes": 2,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-28",
       "strikes": 4,
       "removed": 0,
-      "imported": 0
+      "imported": 0,
+      "wouldRemove": 0
      },
      {
       "day": "2026-11-29",
       "strikes": 1,
-      "removed": 1,
-      "imported": 0
+      "removed": 0,
+      "imported": 0,
+      "wouldRemove": 1
      },
      {
       "day": "2026-11-30",
@@ -12259,11 +15449,11 @@
        }
       },
       "stats": {
-       "searches": 40,
-       "finished": 38,
-       "found": 16,
-       "imported": 11,
-       "rate": 0.42105263157894735
+       "searches": 16,
+       "finished": 14,
+       "found": 6,
+       "imported": 4,
+       "rate": 0.42857142857142855
       },
       "searches": [
        {
@@ -12292,6 +15482,174 @@
         "at": "2026-11-30T00:57:21.968Z",
         "manual": false,
         "result": "pending"
+       },
+       {
+        "id": 3,
+        "key": "demo:sonarr:0",
+        "title": "Lanternfall – Lanternfall S02E01",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-27T23:14:33.985Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 4,
+        "key": "demo:sonarr:1",
+        "title": "Lanternfall – Lanternfall S02E02",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-25T21:31:42.556Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 5,
+        "key": "demo:sonarr:2",
+        "title": "Kestrel Station – S01",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-23T19:48:51.128Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 6,
+        "key": "demo:sonarr:3",
+        "title": "The Salt Archive – The Salt Archive S02E06",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-21T18:05:59.699Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 7,
+        "key": "demo:sonarr:4",
+        "title": "Kestrel Station – Kestrel Station S01E03",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-19T16:23:08.271Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 8,
+        "key": "demo:sonarr:5",
+        "title": "Lanternfall – Lanternfall S02E01",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-17T14:40:16.842Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 9,
+        "key": "demo:sonarr:6",
+        "title": "Lanternfall – Lanternfall S02E02",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-15T12:57:25.414Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 10,
+        "key": "demo:sonarr:7",
+        "title": "Kestrel Station – S01",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-13T11:14:33.985Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 11,
+        "key": "demo:sonarr:8",
+        "title": "The Salt Archive – The Salt Archive S02E06",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-11T09:31:42.556Z",
+        "manual": false,
+        "result": "grabbed"
+       },
+       {
+        "id": 12,
+        "key": "demo:sonarr:9",
+        "title": "Kestrel Station – Kestrel Station S01E03",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-09T07:48:51.128Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 13,
+        "key": "demo:sonarr:10",
+        "title": "Lanternfall – Lanternfall S02E01",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-07T06:05:59.699Z",
+        "manual": false,
+        "result": "grabbed"
+       },
+       {
+        "id": 14,
+        "key": "demo:sonarr:11",
+        "title": "Lanternfall – Lanternfall S02E02",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-05T04:23:08.271Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 15,
+        "key": "demo:sonarr:12",
+        "title": "Kestrel Station – S01",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-03T02:40:16.842Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 16,
+        "key": "demo:sonarr:13",
+        "title": "The Salt Archive – The Salt Archive S02E06",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-01T00:57:25.414Z",
+        "manual": false,
+        "result": "nothing"
        }
       ],
       "exclusions": []
@@ -12352,13 +15710,218 @@
        }
       },
       "stats": {
-       "searches": 47,
-       "finished": 45,
-       "found": 21,
-       "imported": 15,
-       "rate": 0.4666666666666667
+       "searches": 17,
+       "finished": 17,
+       "found": 8,
+       "imported": 6,
+       "rate": 0.47058823529411764
       },
-      "searches": [],
+      "searches": [
+       {
+        "id": 1,
+        "key": "demo:sonarr:0",
+        "title": "Lanternfall – Lanternfall S02E02",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-28T08:00:57.178Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 2,
+        "key": "demo:sonarr:1",
+        "title": "Kestrel Station – S01",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-26T15:04:28.943Z",
+        "manual": false,
+        "result": "grabbed"
+       },
+       {
+        "id": 3,
+        "key": "demo:sonarr:2",
+        "title": "The Salt Archive – The Salt Archive S02E06",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-24T22:08:00.708Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 4,
+        "key": "demo:sonarr:3",
+        "title": "Kestrel Station – Kestrel Station S01E03",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-23T05:11:32.472Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 5,
+        "key": "demo:sonarr:4",
+        "title": "Lanternfall – Lanternfall S02E01",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-21T12:15:04.237Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 6,
+        "key": "demo:sonarr:5",
+        "title": "Lanternfall – Lanternfall S02E02",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-19T19:18:36.002Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 7,
+        "key": "demo:sonarr:6",
+        "title": "Kestrel Station – S01",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-18T02:22:07.766Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 8,
+        "key": "demo:sonarr:7",
+        "title": "The Salt Archive – The Salt Archive S02E06",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-16T09:25:39.531Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 9,
+        "key": "demo:sonarr:8",
+        "title": "Kestrel Station – Kestrel Station S01E03",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-14T16:29:11.296Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 10,
+        "key": "demo:sonarr:9",
+        "title": "Lanternfall – Lanternfall S02E01",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-12T23:32:43.061Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 11,
+        "key": "demo:sonarr:10",
+        "title": "Lanternfall – Lanternfall S02E02",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-11T06:36:14.825Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 12,
+        "key": "demo:sonarr:11",
+        "title": "Kestrel Station – S01",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-09T13:39:46.590Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 13,
+        "key": "demo:sonarr:12",
+        "title": "The Salt Archive – The Salt Archive S02E06",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-07T20:43:18.355Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 14,
+        "key": "demo:sonarr:13",
+        "title": "Kestrel Station – Kestrel Station S01E03",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-06T03:46:50.119Z",
+        "manual": false,
+        "result": "grabbed"
+       },
+       {
+        "id": 15,
+        "key": "demo:sonarr:14",
+        "title": "Lanternfall – Lanternfall S02E01",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-04T10:50:21.884Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 16,
+        "key": "demo:sonarr:15",
+        "title": "Lanternfall – Lanternfall S02E02",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-02T17:53:53.649Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 17,
+        "key": "demo:sonarr:16",
+        "title": "Kestrel Station – S01",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-01T00:57:25.414Z",
+        "manual": false,
+        "result": "nothing"
+       }
+      ],
       "exclusions": []
      },
      {
@@ -12422,11 +15985,11 @@
        }
       },
       "stats": {
-       "searches": 54,
-       "finished": 52,
-       "found": 27,
-       "imported": 19,
-       "rate": 0.5192307692307693
+       "searches": 22,
+       "finished": 20,
+       "found": 10,
+       "imported": 7,
+       "rate": 0.5
       },
       "searches": [
        {
@@ -12452,6 +16015,246 @@
         "at": "2026-11-30T00:57:21.985Z",
         "manual": false,
         "result": "pending"
+       },
+       {
+        "id": 5,
+        "key": "demo:radarr:0",
+        "title": "Intolerance (1916)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-28T14:09:25.414Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 6,
+        "key": "demo:radarr:1",
+        "title": "Nanook of the North (1922)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-27T03:21:25.414Z",
+        "manual": false,
+        "result": "grabbed"
+       },
+       {
+        "id": 7,
+        "key": "demo:radarr:2",
+        "title": "The Great Train Robbery (1903)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-25T16:33:25.414Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 8,
+        "key": "demo:radarr:3",
+        "title": "Nosferatu (1922)",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-24T05:45:25.414Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 9,
+        "key": "demo:radarr:4",
+        "title": "A Trip to the Moon (1902)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-22T18:57:25.414Z",
+        "manual": false,
+        "result": "grabbed"
+       },
+       {
+        "id": 10,
+        "key": "demo:radarr:5",
+        "title": "Intolerance (1916)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-21T08:09:25.414Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 11,
+        "key": "demo:radarr:6",
+        "title": "Nanook of the North (1922)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-19T21:21:25.414Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 12,
+        "key": "demo:radarr:7",
+        "title": "The Great Train Robbery (1903)",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-18T10:33:25.414Z",
+        "manual": false,
+        "result": "grabbed"
+       },
+       {
+        "id": 13,
+        "key": "demo:radarr:8",
+        "title": "Nosferatu (1922)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-16T23:45:25.414Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 14,
+        "key": "demo:radarr:9",
+        "title": "A Trip to the Moon (1902)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-15T12:57:25.414Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 15,
+        "key": "demo:radarr:10",
+        "title": "Intolerance (1916)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-14T02:09:25.414Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 16,
+        "key": "demo:radarr:11",
+        "title": "Nanook of the North (1922)",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-12T15:21:25.414Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 17,
+        "key": "demo:radarr:12",
+        "title": "The Great Train Robbery (1903)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-11T04:33:25.414Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 18,
+        "key": "demo:radarr:13",
+        "title": "Nosferatu (1922)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-09T17:45:25.414Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 19,
+        "key": "demo:radarr:14",
+        "title": "A Trip to the Moon (1902)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-08T06:57:25.414Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 20,
+        "key": "demo:radarr:15",
+        "title": "Intolerance (1916)",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-06T20:09:25.414Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 21,
+        "key": "demo:radarr:16",
+        "title": "Nanook of the North (1922)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-05T09:21:25.414Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 22,
+        "key": "demo:radarr:17",
+        "title": "The Great Train Robbery (1903)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-03T22:33:25.414Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 23,
+        "key": "demo:radarr:18",
+        "title": "Nosferatu (1922)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-02T11:45:25.414Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 24,
+        "key": "demo:radarr:19",
+        "title": "A Trip to the Moon (1902)",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-01T00:57:25.414Z",
+        "manual": false,
+        "result": "nothing"
        }
       ],
       "exclusions": []
@@ -12549,11 +16352,11 @@
        }
       },
       "stats": {
-       "searches": 61,
-       "finished": 59,
-       "found": 34,
-       "imported": 24,
-       "rate": 0.576271186440678
+       "searches": 25,
+       "finished": 23,
+       "found": 13,
+       "imported": 9,
+       "rate": 0.5652173913043478
       },
       "searches": [
        {
@@ -12579,6 +16382,282 @@
         "at": "2026-11-30T00:57:22.005Z",
         "manual": false,
         "result": "pending"
+       },
+       {
+        "id": 7,
+        "key": "demo:radarr:0",
+        "title": "Nanook of the North (1922)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-28T18:41:46.283Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 8,
+        "key": "demo:radarr:1",
+        "title": "The Great Train Robbery (1903)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-27T12:26:07.153Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 9,
+        "key": "demo:radarr:2",
+        "title": "Nosferatu (1922)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-26T06:10:28.022Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 10,
+        "key": "demo:radarr:3",
+        "title": "A Trip to the Moon (1902)",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-24T23:54:48.892Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 11,
+        "key": "demo:radarr:4",
+        "title": "Intolerance (1916)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-23T17:39:09.761Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 12,
+        "key": "demo:radarr:5",
+        "title": "Nanook of the North (1922)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-22T11:23:30.631Z",
+        "manual": false,
+        "result": "grabbed"
+       },
+       {
+        "id": 13,
+        "key": "demo:radarr:6",
+        "title": "The Great Train Robbery (1903)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-21T05:07:51.500Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 14,
+        "key": "demo:radarr:7",
+        "title": "Nosferatu (1922)",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-19T22:52:12.370Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 15,
+        "key": "demo:radarr:8",
+        "title": "A Trip to the Moon (1902)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-18T16:36:33.240Z",
+        "manual": false,
+        "result": "grabbed"
+       },
+       {
+        "id": 16,
+        "key": "demo:radarr:9",
+        "title": "Intolerance (1916)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-17T10:20:54.109Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 17,
+        "key": "demo:radarr:10",
+        "title": "Nanook of the North (1922)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-16T04:05:14.979Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 18,
+        "key": "demo:radarr:11",
+        "title": "The Great Train Robbery (1903)",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-14T21:49:35.848Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 19,
+        "key": "demo:radarr:12",
+        "title": "Nosferatu (1922)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-13T15:33:56.718Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 20,
+        "key": "demo:radarr:13",
+        "title": "A Trip to the Moon (1902)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-12T09:18:17.587Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 21,
+        "key": "demo:radarr:14",
+        "title": "Intolerance (1916)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-11T03:02:38.457Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 22,
+        "key": "demo:radarr:15",
+        "title": "Nanook of the North (1922)",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-09T20:46:59.327Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 23,
+        "key": "demo:radarr:16",
+        "title": "The Great Train Robbery (1903)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-08T14:31:20.196Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 24,
+        "key": "demo:radarr:17",
+        "title": "Nosferatu (1922)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-07T08:15:41.066Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 25,
+        "key": "demo:radarr:18",
+        "title": "A Trip to the Moon (1902)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-06T02:00:01.935Z",
+        "manual": false,
+        "result": "grabbed"
+       },
+       {
+        "id": 26,
+        "key": "demo:radarr:19",
+        "title": "Intolerance (1916)",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-04T19:44:22.805Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 27,
+        "key": "demo:radarr:20",
+        "title": "Nanook of the North (1922)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-03T13:28:43.674Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 28,
+        "key": "demo:radarr:21",
+        "title": "The Great Train Robbery (1903)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-02T07:13:04.544Z",
+        "manual": false,
+        "result": "grabbed"
+       },
+       {
+        "id": 29,
+        "key": "demo:radarr:22",
+        "title": "Nosferatu (1922)",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-01T00:57:25.414Z",
+        "manual": false,
+        "result": "nothing"
        }
       ],
       "exclusions": []
@@ -12639,13 +16718,326 @@
        }
       },
       "stats": {
-       "searches": 68,
-       "finished": 66,
-       "found": 41,
-       "imported": 29,
-       "rate": 0.6212121212121212
+       "searches": 26,
+       "finished": 26,
+       "found": 16,
+       "imported": 11,
+       "rate": 0.6153846153846154
       },
-      "searches": [],
+      "searches": [
+       {
+        "id": 1,
+        "key": "demo:lidarr:0",
+        "title": "The Lamplighters – Harbour Songs",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-28T22:11:16.183Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 2,
+        "key": "demo:lidarr:1",
+        "title": "Marrow & Pine – Low Tide",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-27T19:25:06.952Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 3,
+        "key": "demo:lidarr:2",
+        "title": "The Lamplighters – Night Shift",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-26T16:38:57.721Z",
+        "manual": false,
+        "result": "grabbed"
+       },
+       {
+        "id": 4,
+        "key": "demo:lidarr:3",
+        "title": "The Lamplighters – Harbour Songs",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-25T13:52:48.490Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 5,
+        "key": "demo:lidarr:4",
+        "title": "Marrow & Pine – Low Tide",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-24T11:06:39.260Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 6,
+        "key": "demo:lidarr:5",
+        "title": "The Lamplighters – Night Shift",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-23T08:20:30.029Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 7,
+        "key": "demo:lidarr:6",
+        "title": "The Lamplighters – Harbour Songs",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-22T05:34:20.798Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 8,
+        "key": "demo:lidarr:7",
+        "title": "Marrow & Pine – Low Tide",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-21T02:48:11.567Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 9,
+        "key": "demo:lidarr:8",
+        "title": "The Lamplighters – Night Shift",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-20T00:02:02.337Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 10,
+        "key": "demo:lidarr:9",
+        "title": "The Lamplighters – Harbour Songs",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-18T21:15:53.106Z",
+        "manual": false,
+        "result": "grabbed"
+       },
+       {
+        "id": 11,
+        "key": "demo:lidarr:10",
+        "title": "Marrow & Pine – Low Tide",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-17T18:29:43.875Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 12,
+        "key": "demo:lidarr:11",
+        "title": "The Lamplighters – Night Shift",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-16T15:43:34.644Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 13,
+        "key": "demo:lidarr:12",
+        "title": "The Lamplighters – Harbour Songs",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-15T12:57:25.414Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 14,
+        "key": "demo:lidarr:13",
+        "title": "Marrow & Pine – Low Tide",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-14T10:11:16.183Z",
+        "manual": false,
+        "result": "grabbed"
+       },
+       {
+        "id": 15,
+        "key": "demo:lidarr:14",
+        "title": "The Lamplighters – Night Shift",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-13T07:25:06.952Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 16,
+        "key": "demo:lidarr:15",
+        "title": "The Lamplighters – Harbour Songs",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-12T04:38:57.721Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 17,
+        "key": "demo:lidarr:16",
+        "title": "Marrow & Pine – Low Tide",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-11T01:52:48.490Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 18,
+        "key": "demo:lidarr:17",
+        "title": "The Lamplighters – Night Shift",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-09T23:06:39.260Z",
+        "manual": false,
+        "result": "grabbed"
+       },
+       {
+        "id": 19,
+        "key": "demo:lidarr:18",
+        "title": "The Lamplighters – Harbour Songs",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-08T20:20:30.029Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 20,
+        "key": "demo:lidarr:19",
+        "title": "Marrow & Pine – Low Tide",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-07T17:34:20.798Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 21,
+        "key": "demo:lidarr:20",
+        "title": "The Lamplighters – Night Shift",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-06T14:48:11.567Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 22,
+        "key": "demo:lidarr:21",
+        "title": "The Lamplighters – Harbour Songs",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-05T12:02:02.337Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 23,
+        "key": "demo:lidarr:22",
+        "title": "Marrow & Pine – Low Tide",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-04T09:15:53.106Z",
+        "manual": false,
+        "result": "nothing"
+       },
+       {
+        "id": 24,
+        "key": "demo:lidarr:23",
+        "title": "The Lamplighters – Night Shift",
+        "list": "cutoff",
+        "reason": {
+         "key": "hunting.reason.upgradeNeverSearched"
+        },
+        "at": "2026-11-03T06:29:43.875Z",
+        "manual": false,
+        "result": "imported"
+       },
+       {
+        "id": 25,
+        "key": "demo:lidarr:24",
+        "title": "The Lamplighters – Harbour Songs",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-02T03:43:34.644Z",
+        "manual": false,
+        "result": "grabbed"
+       },
+       {
+        "id": 26,
+        "key": "demo:lidarr:25",
+        "title": "Marrow & Pine – Low Tide",
+        "list": "missing",
+        "reason": {
+         "key": "hunting.reason.neverSearched"
+        },
+        "at": "2026-11-01T00:57:25.414Z",
+        "manual": false,
+        "result": "nothing"
+       }
+      ],
       "exclusions": []
      }
     ]
@@ -12793,7 +17185,7 @@
       "backdropPath": null,
       "rating": 8,
       "status": "available",
-      "status4k": "processing"
+      "status4k": "failed"
      },
      {
       "tmdbId": 91903,
@@ -12829,7 +17221,7 @@
       "backdropPath": null,
       "rating": 7.4,
       "status": "requested",
-      "status4k": "unknown"
+      "status4k": "declined"
      },
      {
       "tmdbId": 92001,
@@ -12899,7 +17291,7 @@
       "backdropPath": null,
       "rating": 8,
       "status": "available",
-      "status4k": "processing"
+      "status4k": "failed"
      },
      {
       "tmdbId": 91903,
@@ -12935,7 +17327,7 @@
       "backdropPath": null,
       "rating": 7.4,
       "status": "requested",
-      "status4k": "unknown"
+      "status4k": "declined"
      }
     ]
    }
@@ -13015,7 +17407,7 @@
     "backdropPath": null,
     "rating": 8,
     "status": "available",
-    "status4k": "processing",
+    "status4k": "failed",
     "seasons": [],
     "tvdbId": null
    }
@@ -13066,7 +17458,7 @@
     "backdropPath": null,
     "rating": 7.4,
     "status": "requested",
-    "status4k": "unknown",
+    "status4k": "declined",
     "seasons": [],
     "tvdbId": null
    }
@@ -41636,7 +46028,8 @@
         "name": "Sonarr",
         "adapter": "sonarr"
        }
-      ]
+      ],
+      "queue": "queued"
      },
      {
       "id": "episode:11203",
@@ -41668,7 +46061,8 @@
         "name": "Sonarr 4K",
         "adapter": "sonarr"
        }
-      ]
+      ],
+      "queue": "queued"
      },
      {
       "id": "episode:12105",

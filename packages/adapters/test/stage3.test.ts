@@ -180,6 +180,41 @@ describe('Seerr', () => {
     expect(movies.results[0]).toMatchObject({ mediaType: 'movie', title: 'Another Film' });
   });
 
+  it('says a declined or failed latest request, as Requests does', async () => {
+    const { mapDiscoverItem } = await import('../src/requests/seerr.js');
+    const item = mapDiscoverItem({
+      id: 7,
+      mediaType: 'movie',
+      title: 'Example',
+      mediaInfo: {
+        status: 2,
+        status4k: 1,
+        requests: [
+          { id: 3, status: 3, is4k: true },
+          { id: 4, status: 1, is4k: false },
+        ],
+      },
+    });
+    expect(item).toMatchObject({ status: 'requested', status4k: 'declined' });
+    // A newer request wins; something in the library wins over any request.
+    expect(
+      mapDiscoverItem({
+        id: 8,
+        mediaType: 'movie',
+        title: 'Example',
+        mediaInfo: {
+          status: 5,
+          status4k: 3,
+          requests: [
+            { id: 5, status: 3, is4k: true },
+            { id: 6, status: 4, is4k: true },
+            { id: 7, status: 3, is4k: false },
+          ],
+        },
+      }),
+    ).toMatchObject({ status: 'available', status4k: 'failed' });
+  });
+
   it('reads seasons without specials', async () => {
     const { adapter } = make(seerr, { apiKey: KEY }, routes);
     const d = (await adapter.mediaDetails!('tv', 202)) as {

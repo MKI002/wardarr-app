@@ -1,18 +1,49 @@
 // Short confirmations after an action ("Request approved", "Muted for 7 days"),
-// with an optional Undo. One at a time, bottom centre, above the phone's
-// bottom bar; read out politely by screen readers. Errors that need a decision
-// stay on the page instead. While a dialog is open a toast waits: it never
+// with an optional Undo. One at a time, bottom right (centred on a phone,
+// above its bottom bar), with a mark for done, started or failed; read out
+// politely by screen readers. Errors that need a decision stay on the page
+// instead. While a dialog is open a toast waits: it never
 // lies over the dialog, and a click on it can never close the dialog.
 import { AnimatePresence, motion } from 'motion/react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useCalm } from './charts';
-import { spring } from './ui';
+import { ErrorMark, spring } from './ui';
+
+/** The small mark that tells a done action from a started one and from a failure. */
+function ToastMark({ tone }: { tone: ToastInput['tone'] }) {
+  if (tone === 'critical') return <ErrorMark />;
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={`size-4 shrink-0 ${tone === 'info' ? 'text-muted' : 'text-ok'}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      {tone === 'info' ? (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v5.5M12 7.5h.01" />
+        </>
+      ) : (
+        <path d="m5 12.5 4.5 4.5L19 7.5" />
+      )}
+    </svg>
+  );
+}
 
 export interface ToastInput {
   text: string;
-  tone?: 'neutral' | 'critical';
+  /**
+   * `neutral` confirms something that is done (a check), `info` says that
+   * work has started or gives a hint (an i), `critical` that it failed.
+   */
+  tone?: 'neutral' | 'info' | 'critical';
   /** Shows an Undo button; the toast closes after it runs. */
   undo?: () => void;
   /**
@@ -127,7 +158,7 @@ export function ToastProvider({
       {/* While a save bar is open the toast rises above it instead of covering it. */}
       <div
         aria-live="polite"
-        className={`pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 lg:bottom-6 [body:has([data-save-bar])_&]:bottom-[calc(11rem+env(safe-area-inset-bottom))] [body:has([data-save-bar])_&]:lg:bottom-28 ${inset}`}
+        className={`pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-4 lg:bottom-6 lg:justify-end lg:px-8 [body:has([data-save-bar])_&]:bottom-[calc(11rem+env(safe-area-inset-bottom))] [body:has([data-save-bar])_&]:lg:bottom-28 ${inset}`}
       >
         <AnimatePresence onExitComplete={landed}>
           {shown && !held ? (
@@ -143,8 +174,9 @@ export function ToastProvider({
               onPointerLeave={resume}
               onFocus={hold}
               onBlur={resume}
-              className={`pointer-events-auto flex max-w-md items-center gap-3 rounded-xl border px-4 py-2.5 text-sm shadow-lg ${shown.tone === 'critical' ? 'border-critical/40 bg-critical-bg text-critical' : 'border-border bg-surface text-text'}`}
+              className="pointer-events-auto flex max-w-md items-center gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm text-text shadow-lg"
             >
+              <ToastMark tone={shown.tone} />
               <span className="min-w-0">{shown.text}</span>
               {shown.undo ? (
                 <button

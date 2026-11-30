@@ -30,6 +30,7 @@ export function findingValues(i: Insight, lang: string): Record<string, string |
   if (typeof i.params.apps === 'string') out.apps = joinNames(i.params.apps.split(', '), lang);
   if (typeof i.params.percent === 'number') out.percent = percent(i.params.percent / 100, lang, 1);
   if (typeof i.params.queries === 'number') out.queries = number(i.params.queries, lang);
+  if (typeof i.params.total === 'number') out.total = number(i.params.total, lang);
   if (typeof i.params.ms === 'number')
     out.seconds = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(i.params.ms / 1000);
   return out;

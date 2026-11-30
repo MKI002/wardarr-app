@@ -47,7 +47,7 @@ test('the map shows every connected service and opens details on click', async (
 
   // The same services as a list, each with its state and its connections.
   await page.getByRole('radio', { name: 'List' }).check({ force: true });
-  const list = page.getByRole('list', { name: 'Connections between the services' });
+  const list = page.getByRole('list', { name: 'Links between the connections' });
   await expect(list).toBeVisible();
   await expect(list.getByRole('button', { name: first.name, exact: true }).first()).toBeVisible();
 });
@@ -115,7 +115,7 @@ test('failed files show up in the issue center', async () => {
   const issues = (await (await page.request.get('/api/issues')).json()) as Array<{ fingerprint: string }>;
   expect(issues.some((i) => i.fingerprint.startsWith('transcode-failures:'))).toBe(true);
   await page.goto('/issues');
-  await expect(page.getByText(/10 files failed in Tdarr/).first()).toBeVisible();
+  await expect(page.getByText(/10 files failed or were cancelled in Tdarr/).first()).toBeVisible();
 });
 
 test('Tdarr appears on the stack map', async () => {

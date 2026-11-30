@@ -219,8 +219,12 @@ export function analyzeQuality(
     const score = ids.reduce((s, id) => s + (plan.scores.get(id) ?? 0), 0);
     const percent = Math.max(0, Math.min(1, score / plan.perfect));
     const penalties = ids.filter((id) => (plan.scores.get(id) ?? 0) < 0);
+    // A penalty only marks the file as one to replace while the app would still
+    // upgrade it: a file at or over its upgrade target is not searched again,
+    // so it counts with the files that reached the target.
+    const belowTarget = plan.target !== null && score < plan.target;
     const tier: QualityTier =
-      penalties.length > 0 || score < 0
+      score < 0 || (penalties.length > 0 && belowTarget)
         ? 'penalised'
         : score >= plan.perfect
           ? 'perfect'

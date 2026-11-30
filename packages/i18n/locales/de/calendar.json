@@ -1,13 +1,13 @@
 {
-  "title": "Was kommt",
+  "title": "Kalender",
   "intro": "Neue Folgen, Filme und Alben aus allen Diensten in einem Kalender.",
   "hero": {
     "today_one": "Eine davon heute.",
     "today_other": "{{count}} davon heute.",
     "todayNone": "Heute nichts.",
     "quiet": "Eine ruhige Woche: Es kommt nichts Neues.",
-    "missing_one": "1 Veröffentlichung der letzten Woche hat noch keine Datei.",
-    "missing_other": "{{count}} Veröffentlichungen der letzten Woche haben noch keine Datei.",
+    "missing_one": "1 Veröffentlichung der letzten Woche fehlt.",
+    "missing_other": "{{count}} Veröffentlichungen der letzten Woche fehlen.",
     "headline_one": "1 Veröffentlichung in den nächsten 7 Tagen: {{list}}.",
     "headline_other": "{{count}} Veröffentlichungen in den nächsten 7 Tagen: {{list}}.",
     "showMissing_one": "Zeigen",
@@ -31,10 +31,10 @@
   },
   "release": {
     "airing": "Ausstrahlung",
-    "cinema": "im Kino",
-    "digital": "digital",
+    "cinema": "Im Kino",
+    "digital": "Digital",
     "physical": "Blu-ray & DVD",
-    "release": "Erscheint"
+    "release": "Album erscheint"
   },
   "premiere": {
     "series": "Serienstart",
@@ -56,24 +56,27 @@
   },
   "filters": {
     "label": "Zeigen",
-    "hideDownloaded": "Geladene ausblenden",
-    "missingOnly": "Nur fehlende"
+    "hideDownloaded": "Heruntergeladene ausblenden",
+    "missingOnly": "Nur fehlende",
+    "earlier": "Letzte 7 Tage"
   },
   "day": {
     "today": "Heute",
     "tomorrow": "Morgen",
-    "yesterday": "Gestern"
+    "yesterday": "Gestern",
+    "count_one": "1 Veröffentlichung",
+    "count_other": "{{count}} Veröffentlichungen"
   },
   "entry": {
     "allDay": "Ganztägig",
-    "downloaded": "Geladen",
+    "downloaded": "Heruntergeladen",
     "missing": "Fehlt",
     "from": "Aus {{instances}}",
-    "minutes": "{{count}} Min."
+    "minutes": "{{count}} Min.",
+    "downloading": "Wird geladen",
+    "queued": "In der Warteschlange"
   },
   "agenda": {
-    "earlier": "Letzte 7 Tage zeigen",
-    "hideEarlier": "Letzte 7 Tage ausblenden",
     "later": "4 weitere Wochen zeigen"
   },
   "month": {
@@ -81,18 +84,20 @@
     "next": "Nächste Wochen",
     "today": "Heute",
     "more": "+{{count}} weitere",
-    "nothing": "An diesem Tag kommt nichts."
+    "nothingOn": "{{day}}: nichts im Kalender"
   },
   "empty": {
     "title": "Im Kalender steht nichts",
     "body": "Hier erscheinen Folgen, Filme und Alben, die Sonarr, Radarr oder Lidarr erwarten.",
     "noSources": "Verbinde Sonarr, Radarr oder Lidarr, um zu sehen, was kommt.",
-    "filtered": "Nichts passt zum Filter."
+    "filtered": "Nichts passt zum Filter.",
+    "reset": "Alles zeigen",
+    "showEarlier": "Die letzten 7 Tage zeigen"
   },
   "sourceError": "{{name}} ist nicht erreichbar, seine Termine fehlen deshalb.",
   "feed": {
     "title": "In einer Kalender-App abonnieren",
-    "intro": "Abonniere den Kalender in Google Kalender, Apple Kalender, Outlook oder Thunderbird. Kalender-Apps holen ihn etwa einmal pro Stunde ab.",
+    "intro": "Füge den Kalender von Wardarr in Google, Apple, Outlook oder Thunderbird hinzu; sie aktualisieren ihn etwa einmal pro Stunde.",
     "create": "Link erstellen",
     "rotate": "Neuer Link",
     "revoke": "Widerrufen",
@@ -102,8 +107,8 @@
     "label": "Dein Kalender-Link",
     "warning": "Wer diesen Link hat, sieht den Kalender ohne Anmeldung. Teile ihn nur mit Leuten, die ihn sehen dürfen. Er wird nur jetzt angezeigt; erstelle einen neuen, wenn du ihn verlierst.",
     "rotateHint": "Ein neuer Link ersetzt den alten, der sofort nicht mehr funktioniert.",
-    "active": "Link erstellt {{created}}, zuletzt abgerufen {{used}}. Der Link selbst wurde nur einmal gezeigt; erstelle einen neuen, wenn du ihn wieder brauchst.",
-    "activeNever": "Link erstellt {{created}}, noch nicht abgerufen. Der Link selbst wurde nur einmal gezeigt; erstelle einen neuen, wenn du ihn wieder brauchst.",
+    "active": "Link erstellt {{created}}, zuletzt abgerufen {{used}}. Aus Sicherheitsgründen wird der Link nur einmal gezeigt; erstelle einen neuen, wenn du ihn wieder brauchst.",
+    "activeNever": "Link erstellt {{created}}, noch nicht abgerufen. Aus Sicherheitsgründen wird der Link nur einmal gezeigt; erstelle einen neuen, wenn du ihn wieder brauchst.",
     "none": "Noch kein Link.",
     "revoked": "Der Link wurde widerrufen. Kalender-Apps bekommen darüber keine Updates mehr.",
     "household": "Links anderer Personen",
@@ -126,11 +131,19 @@
     "copiedLive": "Link in die Zwischenablage kopiert."
   },
   "ical": {
-    "downloaded": "Bereits geladen.",
-    "notDownloaded": "Noch nicht geladen.",
-    "from": "Aus {{instances}}"
+    "downloaded": "Heruntergeladen.",
+    "from": "Aus {{instances}}",
+    "missing": "Fehlt.",
+    "notOut": "Noch nicht erschienen.",
+    "downloading": "Wird geladen.",
+    "queued": "In der Warteschlange."
   },
   "err": {
     "load": "Der Kalender konnte nicht geladen werden."
+  },
+  "releaseShort": {
+    "cinema": "Kino",
+    "digital": "digital",
+    "physical": "Disc"
   }
 }

@@ -25,12 +25,18 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     if (csrfToken) headers['x-csrf-token'] = csrfToken;
     else headers['x-wardarr-request'] = '1';
   }
-  const res = await fetch(path, {
-    method,
-    headers,
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
-    credentials: 'same-origin',
-  });
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      headers,
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      credentials: 'same-origin',
+    });
+  } catch {
+    // No answer at all: the server is down or this device cannot reach it.
+    throw new ApiError(0, 'unreachable');
+  }
   if (res.status === 204) return undefined as T;
   const data = (await res.json().catch(() => ({}))) as { error?: string; details?: unknown };
   if (!res.ok) throw new ApiError(res.status, data.error ?? 'unknown', data.details);

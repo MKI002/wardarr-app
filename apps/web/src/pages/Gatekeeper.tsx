@@ -1,6 +1,6 @@
-// Gatekeeper ("Torwache"): which file types never get through, where they are
-// blocked, and what got caught. The summary answers "is anything slipping
-// through, and from where?"; the settings below say what is blocked where.
+// Blocked files (the gatekeeper): which file types never get through, where
+// they are blocked, and what got caught. The first view answers "is anything
+// slipping through, and from where?"; the Settings view says what is blocked where.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import {
@@ -19,6 +19,7 @@ import { useCalm } from '../components/charts';
 import { Odometer, PageHeader } from '../components/dash';
 import { ServiceLogo } from '../components/ServiceLogo';
 import { SaveBar, useSettle } from '../components/SaveBar';
+import { LeaveGuard } from '../components/settings/LeaveGuard';
 import { useToast } from '../components/Toast';
 import {
   Button,
@@ -30,12 +31,15 @@ import {
   RadioCards,
   Skeleton,
   StatusDot,
+  Tabs,
   TextField,
   Toggle,
   spring,
+  tabId,
   type Tone,
 } from '../components/ui';
 import { api } from '../lib/api';
+import { percent } from '../lib/insights';
 import { loadError } from '../lib/errors';
 import { formatRelative } from '../lib/format';
 import { parseRelease } from '../lib/release';
@@ -157,14 +161,7 @@ const TONE_TEXT: Record<Tone, string> = {
 
 const sameConfig = (a: Config, b: Config) => JSON.stringify(a) === JSON.stringify(b);
 
-function usePercent() {
-  const { i18n } = useTranslation();
-  return (v: number) =>
-    new Intl.NumberFormat(i18n.language, {
-      style: 'percent',
-      maximumFractionDigits: v > 0 && v < 0.1 ? 1 : 0,
-    }).format(v);
-}
+type View = 'overview' | 'settings';
 
 export function GatekeeperPage() {
   const { t } = useTranslation();
@@ -173,7 +170,10 @@ export function GatekeeperPage() {
   // The range lives in the address, so Back and a reload keep it.
   const range: Range = search.range ?? '30d';
   const setRange = (r: Range) =>
-    void navigate({ search: { range: r === '30d' ? undefined : r }, replace: true });
+    void navigate({ search: { ...search, range: r === '30d' ? undefined : r }, replace: true });
+  const view: View = search.tab === 'settings' ? 'settings' : 'overview';
+  const setView = (v: View) =>
+    void navigate({ search: { ...search, tab: v === 'settings' ? 'settings' : undefined }, replace: true });
   const query = useQuery({
     queryKey: ['gatekeeper', range],
     queryFn: () => api<GatekeeperData>(`/api/gatekeeper?range=${range}&tz=${encodeURIComponent(TIME_ZONE)}`),
@@ -189,7 +189,8 @@ export function GatekeeperPage() {
         title={t('gatekeeper.title')}
         intro={t('gatekeeper.intro')}
         actions={
-          query.data?.configured ? (
+          // The range belongs to what was kept out, not to the settings.
+          query.data?.configured && view === 'overview' ? (
             <Choice
               label={t('gatekeeper.range')}
               hideLabel
@@ -207,7 +208,7 @@ export function GatekeeperPage() {
         />
       ) : null}
       {query.data ? (
-        <GatekeeperBody data={query.data} stale={stale} />
+        <GatekeeperBody data={query.data} stale={stale} view={view} onView={setView} />
       ) : query.isError ? null : (
         <div className="flex flex-col gap-4" aria-busy>
           <div className="grid gap-4 lg:grid-cols-5">
@@ -221,31 +222,66 @@ export function GatekeeperPage() {
   );
 }
 
-function GatekeeperBody({ data, stale }: { data: GatekeeperData; stale: boolean }) {
+function GatekeeperBody({
+  data,
+  stale,
+  view,
+  onView,
+}: {
+  data: GatekeeperData;
+  stale: boolean;
+  view: View;
+  onView: (v: View) => void;
+}) {
   const { t } = useTranslation();
   const days = RANGE_DAYS[data.range];
+  // Before it is switched on, the page explains itself and shows the settings to switch it on with.
+  if (!data.configured)
+    return (
+      <>
+        <SetupCard />
+        <Settings data={data} />
+      </>
+    );
   return (
     <>
-      {data.configured ? (
-        <div aria-busy={stale || undefined} className={`transition-opacity ${stale ? 'opacity-60' : ''}`}>
-          <Summary data={data} days={days} />
-        </div>
-      ) : (
-        <SetupCard />
-      )}
-      {data.configured ? (
-        <section
-          aria-labelledby="gatekeeper-recent"
-          aria-busy={stale || undefined}
-          className={`flex flex-col gap-3 transition-opacity ${stale ? 'opacity-60' : ''}`}
-        >
-          <h2 id="gatekeeper-recent" className="text-xl font-semibold tracking-tight">
-            {t('gatekeeper.recent.title')}
-          </h2>
-          <RecentList recent={data.recent} />
-        </section>
-      ) : null}
-      <Settings data={data} />
+      <Tabs
+        variant="pills"
+        label={t('gatekeeper.views')}
+        panel="gatekeeper-view"
+        value={view}
+        onChange={onView}
+        options={[
+          ['overview', t('gatekeeper.view.overview')],
+          ['settings', t('gatekeeper.view.settings')],
+        ]}
+      />
+      <div
+        role="tabpanel"
+        id="gatekeeper-view"
+        aria-labelledby={tabId('gatekeeper-view', view)}
+        className="flex flex-col gap-6"
+      >
+        {view === 'overview' ? (
+          <>
+            <div aria-busy={stale || undefined} className={`transition-opacity ${stale ? 'opacity-60' : ''}`}>
+              <Summary data={data} days={days} onSettings={() => onView('settings')} />
+            </div>
+            <section
+              aria-labelledby="gatekeeper-recent"
+              aria-busy={stale || undefined}
+              className={`flex flex-col gap-3 transition-opacity ${stale ? 'opacity-60' : ''}`}
+            >
+              <h2 id="gatekeeper-recent" className="text-xl font-semibold tracking-tight">
+                {t('gatekeeper.recent.title')}
+              </h2>
+              <RecentList recent={data.recent} />
+            </section>
+          </>
+        ) : (
+          <Settings data={data} />
+        )}
+      </div>
     </>
   );
 }
@@ -253,36 +289,38 @@ function GatekeeperBody({ data, stale }: { data: GatekeeperData; stale: boolean 
 // ------------------------------------------------------------- summary
 
 /** How many downloads had blocked files, where they came from, and whether blocking works. */
-function Summary({ data, days }: { data: GatekeeperData; days: number }) {
+function Summary({ data, days, onSettings }: { data: GatekeeperData; days: number; onSettings: () => void }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const client = useQueryClient();
   const { caught, previous, indexers } = data.totals;
   const enabled = data.targets.filter((x) => x.enabled);
-  const full = enabled.filter((x) => x.sync === 'inSync').length;
-  const partly = enabled.filter((x) => x.sync === 'partial').length;
-  const active = full + partly;
+  const full = enabled.filter((x) => x.sync === 'inSync');
+  const partly = enabled.filter((x) => x.sync === 'partial');
+  const off = data.targets.filter((x) => !x.enabled);
+  const active = full.length + partly.length;
   const troubled = enabled.filter((x) => x.sync !== 'inSync' && x.sync !== 'partial');
-  const tone: Tone =
+  // Only a problem gets a status colour; blocking that works, fully or partly, is plain text.
+  const tone: Tone | null =
     active === 0
       ? 'warning'
       : troubled.length
         ? troubled.some((x) => x.sync === 'error')
           ? 'critical'
           : 'warning'
-        : // Partly protected is not a fault, but it is not the all-clear green either.
-          partly
-          ? 'info'
-          : 'ok';
+        : null;
+  const names = (list: Target[]) =>
+    new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(list.map((x) => x.name));
+  // Each service by name: where it is blocked, where only partly, where not.
   const status = [
-    !active
-      ? t('gatekeeper.hero.unprotected')
-      : partly
-        ? t('gatekeeper.hero.protectedPartly', { active: full, partly, total: data.targets.length })
-        : t('gatekeeper.hero.protected', { active, total: data.targets.length }),
-    // The services that do not do what their switch says, by name.
+    !active ? t('gatekeeper.hero.unprotected') : null,
+    full.length ? t('gatekeeper.hero.fullIn', { names: names(full) }) : null,
+    partly.length ? t('gatekeeper.hero.partlyIn', { count: partly.length, names: names(partly) }) : null,
     ...troubled.map((x) => t('gatekeeper.hero.troubled', { name: x.name, state: syncLabel(t, x) })),
-  ].join(' · ');
+    off.length ? t('gatekeeper.hero.offIn', { names: names(off) }) : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
   const check = useMutation({
     mutationFn: () => api('/api/gatekeeper/collect', { method: 'POST' }),
     onMutate: () => toast(null),
@@ -299,10 +337,14 @@ function Summary({ data, days }: { data: GatekeeperData; days: number }) {
       <div className="grid gap-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="flex flex-col gap-2">
           <h2 className="text-sm text-muted">{t('gatekeeper.hero.label')}</h2>
-          <Odometer
-            text={new Intl.NumberFormat(i18n.language).format(caught)}
-            className="text-5xl font-bold"
-          />
+          {/* The rolling digits are only a picture; the number is read once, as text. */}
+          <span aria-hidden>
+            <Odometer
+              text={new Intl.NumberFormat(i18n.language).format(caught)}
+              className="text-5xl font-bold"
+            />
+          </span>
+          <span className="sr-only">{new Intl.NumberFormat(i18n.language).format(caught)}</span>
           <p className="text-sm text-pretty">
             {caught
               ? t('gatekeeper.hero.fromIndexers', { count: indexers, days })
@@ -333,11 +375,13 @@ function Summary({ data, days }: { data: GatekeeperData; days: number }) {
       {/* Whether blocking works, when it last looked, and a way to look now. */}
       <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-2 text-sm">
-          <span className="pt-1.5">
-            <StatusDot tone={tone} label={status} />
-          </span>
+          {tone ? (
+            <span className="pt-1.5">
+              <StatusDot tone={tone} label={status} />
+            </span>
+          ) : null}
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span aria-hidden className="text-pretty">
+            <span aria-hidden={tone ? true : undefined} className="max-w-prose text-pretty">
               {status}
             </span>
             {data.lastRun ? (
@@ -347,13 +391,17 @@ function Summary({ data, days }: { data: GatekeeperData; days: number }) {
             ) : null}
           </span>
         </div>
-        <Button
-          className="shrink-0 self-start sm:self-auto"
-          onClick={() => check.mutate()}
-          busy={check.isPending}
-        >
-          {check.isPending ? t('gatekeeper.checking') : t('gatekeeper.check')}
-        </Button>
+        <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-auto">
+          {/* Something does not block: the way to the switches is right here. */}
+          {tone ? (
+            <Button variant="ghost" onClick={onSettings}>
+              {t('gatekeeper.openSettings')}
+            </Button>
+          ) : null}
+          <Button onClick={() => check.mutate()} busy={check.isPending}>
+            {check.isPending ? t('gatekeeper.checking') : t('gatekeeper.check')}
+          </Button>
+        </div>
       </div>
       {check.isError ? (
         <InlineError {...loadError(t, 'gatekeeper.err.check', check.error)} onRetry={() => check.mutate()} />
@@ -415,28 +463,33 @@ function useLabels() {
 /** Each indexer that sent blocked files: how many, its share of grabs, and the file types. */
 function SourceList({ flow }: { flow: Flow }) {
   const { t } = useTranslation();
+  const { i18n } = useTranslation();
   const calm = useCalm();
-  const pct = usePercent();
   const label = useLabels();
-  const max = Math.max(1, ...flow.indexers.map((i) => i.caught));
+  const nf = new Intl.NumberFormat(i18n.language);
   return (
     <ul className="flex flex-col gap-4">
       {flow.indexers.map((ix, n) => (
         <li key={ix.key} className="flex flex-col gap-1.5">
           <div className="flex items-baseline justify-between gap-3 text-sm">
             <span className="min-w-0 truncate font-medium">{label.ix(ix)}</span>
+            {/* One wording and one rounding with the indexer pages: "11 of 40 downloads · 27.5%". */}
             <span className="shrink-0 text-xs text-muted tabular-nums">
-              {t('gatekeeper.map.blocked', { count: ix.caught })}
-              {' · '}
               {ix.grabs > 0
-                ? t('gatekeeper.map.ofGrabs', { rate: pct(ix.rate ?? 0), grabs: ix.grabs })
-                : t('gatekeeper.map.noGrabs')}
+                ? t('gatekeeper.map.ofDownloads', {
+                    blocked: nf.format(ix.caught),
+                    count: ix.grabs,
+                    total: nf.format(ix.grabs),
+                    share: percent(ix.caught / ix.grabs, i18n.language, 1),
+                  })
+                : `${t('gatekeeper.map.blocked', { count: ix.caught })} · ${t('gatekeeper.map.noGrabs')}`}
             </span>
           </div>
+          {/* The bar is the share of its downloads, the same number as the label. */}
           <div className="h-1.5 w-full rounded-full bg-surface-2" aria-hidden>
             <motion.div
               className="h-full rounded-full bg-accent"
-              style={{ width: `${(ix.caught / max) * 100}%`, originX: 0 }}
+              style={{ width: `${ix.grabs > 0 ? Math.min(1, ix.caught / ix.grabs) * 100 : 0}%`, originX: 0 }}
               initial={calm ? false : { scaleX: 0 }}
               animate={{ scaleX: 1 }}
               transition={{ duration: 0.5, delay: n * 0.05, ease: [0.2, 0.8, 0.2, 1] }}
@@ -471,21 +524,20 @@ function initialDraft(data: GatekeeperData): Config | null {
   return { ...data.config, targets };
 }
 
-/** Unsaved edits, kept when the person leaves the page and comes back. */
-let keptDraft: Config | null = null;
-
 function Settings({ data }: { data: GatekeeperData }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
   const toast = useToast();
   const scope = useRef<HTMLDivElement>(null);
-  const [draft, setDraftState] = useState<Config | null>(() => keptDraft ?? initialDraft(data));
-  const setDraft = (next: Config | null) => {
-    keptDraft = next && data.configured ? next : null;
-    setDraftState(next);
-  };
+  // Unsaved edits live here; leaving with them asks first, nothing is kept silently.
+  const [draft, setDraft] = useState<Config | null>(() => initialDraft(data));
   const config = draft ?? data.config;
   const dirty = draft !== null && (!data.configured || !sameConfig(draft, data.config));
+  // Before the first switch-on the suggestion is not an edit of the person's; only a change of it is.
+  const suggested = initialDraft(data);
+  const edited = data.configured
+    ? dirty
+    : draft !== null && suggested !== null && !sameConfig(draft, suggested);
   const set = (patch: Partial<Config>) => setDraft({ ...config, ...patch });
   // The bar goes away after a save or discard: the focus goes back to the last control used.
   const settle = useSettle(scope);
@@ -525,14 +577,15 @@ function Settings({ data }: { data: GatekeeperData }) {
 
   return (
     <div ref={scope} className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold tracking-tight">{t('ui.tabs.settings')}</h2>
-        {needsApply ? (
+      {/* The view's tab names it; only a list that went out of date needs a word here. */}
+      {needsApply ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-warning">{t('gatekeeper.needsApply')}</p>
           <Button variant="ghost" onClick={() => apply.mutate()} busy={apply.isPending}>
             {t('gatekeeper.apply')}
           </Button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {/* One under the other: what is blocked, then where. */}
       <div className="flex flex-col gap-4">
         <ListEditor extensions={config.extensions} onChange={(extensions) => set({ extensions })} />
@@ -556,10 +609,14 @@ function Settings({ data }: { data: GatekeeperData }) {
               }
             : undefined
         }
-        error={
-          save.isError
-            ? { ...loadError(t, 'gatekeeper.err.save', save.error), onRetry: () => save.mutate(config) }
-            : undefined
+        // Save is the retry: a failed save shows its reason, and no second button.
+        error={save.isError ? loadError(t, 'gatekeeper.err.save', save.error) : undefined}
+      />
+      <LeaveGuard
+        when={edited}
+        scope={scope}
+        stays={(next) =>
+          next.pathname === '/gatekeeper' && (!data.configured || next.search.tab === 'settings')
         }
       />
     </div>
@@ -572,10 +629,12 @@ function presetState(p: ExtensionPreset, list: Set<string>) {
 }
 
 function ListEditor({ extensions, onChange }: { extensions: string[]; onChange: (v: string[]) => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const calm = useCalm();
   const [text, setText] = useState('');
   const [error, setError] = useState<string | undefined>();
+  // What an entry added, said in words: "a b" adds two, and the person should know.
+  const [added, setAdded] = useState<string | null>(null);
   const list = new Set(extensions);
   const chips = useRef<HTMLUListElement>(null);
   const input = useRef<HTMLDivElement>(null);
@@ -605,14 +664,20 @@ function ListEditor({ extensions, onChange }: { extensions: string[]; onChange: 
     }
     setError(undefined);
     setText('');
+    setAdded(
+      t('gatekeeper.list.added', {
+        count: fresh.length,
+        list: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(fresh.map((e) => `.${e}`)),
+      }),
+    );
     onChange(uniqueExtensions([...extensions, ...fresh]));
   };
 
   return (
     <Card className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h3 className="text-base font-semibold">{t('gatekeeper.list.title')}</h3>
-        <p className="text-sm text-muted">{t('gatekeeper.list.help')}</p>
+        <h2 className="text-base font-semibold">{t('gatekeeper.list.title')}</h2>
+        <p className="max-w-prose text-sm text-muted">{t('gatekeeper.list.help')}</p>
       </div>
       {/* One switch per group of file types; the full list sits below. */}
       <ul className="flex flex-col divide-y divide-border">
@@ -630,7 +695,6 @@ function ListEditor({ extensions, onChange }: { extensions: string[]; onChange: 
           return (
             <li key={p.id} className="py-3 first:pt-0 last:pb-0">
               <Toggle
-                wide
                 label={t(`gatekeeper.presets.${p.id}.name`)}
                 help={help}
                 checked={state === 'all'}
@@ -696,6 +760,7 @@ function ListEditor({ extensions, onChange }: { extensions: string[]; onChange: 
               onChange={(e) => {
                 setText(e.target.value);
                 setError(undefined);
+                setAdded(null);
               }}
             />
           </div>
@@ -703,7 +768,12 @@ function ListEditor({ extensions, onChange }: { extensions: string[]; onChange: 
             {t('gatekeeper.list.add')}
           </Button>
         </form>
+        <p role="status" className="text-xs text-muted empty:hidden">
+          {added}
+        </p>
       </Disclosure>
+      {/* A footnote, below the list it is about. */}
+      <p className="max-w-prose text-xs text-muted">{t('gatekeeper.list.handNote')}</p>
     </Card>
   );
 }
@@ -738,8 +808,8 @@ function TargetsCard({
   return (
     <Card className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h3 className="text-base font-semibold">{t('gatekeeper.targets.title')}</h3>
-        <p className="text-sm text-muted">{t('gatekeeper.targets.help')}</p>
+        <h2 className="text-base font-semibold">{t('gatekeeper.targets.title')}</h2>
+        <p className="max-w-prose text-sm text-muted">{t('gatekeeper.targets.help')}</p>
       </div>
       {targets.length === 0 ? (
         <p className="text-sm">{t('gatekeeper.targets.none')}</p>
@@ -757,12 +827,12 @@ function TargetsCard({
             <section
               key={level}
               aria-labelledby={`gk-level-${level}`}
-              className="flex flex-col gap-2 border-t border-border pt-4 first-of-type:border-t-0 first-of-type:pt-0"
+              className="flex flex-col gap-3 border-t border-border pt-4 first-of-type:border-t-0 first-of-type:pt-0"
             >
-              <div className="flex flex-col gap-0.5">
-                <h4 id={`gk-level-${level}`} className="text-sm font-semibold">
+              <div className="flex max-w-prose flex-col gap-0.5">
+                <h3 id={`gk-level-${level}`} className="text-sm font-semibold">
                   {t(`gatekeeper.targets.group.${level}`)}
-                </h4>
+                </h3>
                 <p className="text-xs text-pretty text-muted">{t(`gatekeeper.targets.groupHelp.${level}`)}</p>
                 {partial.length ? (
                   <p className="text-xs text-pretty text-muted">
@@ -810,10 +880,11 @@ function TargetsCard({
           );
         })
       )}
-      <p className="border-t border-border pt-4 text-xs text-muted">{t('gatekeeper.targets.notSupported')}</p>
+      <p className="max-w-prose border-t border-border pt-4 text-xs text-muted">
+        {t('gatekeeper.targets.notSupported')}
+      </p>
       <div className="border-t border-border pt-4">
         <Toggle
-          wide
           label={t('gatekeeper.options.autoRepair')}
           help={t('gatekeeper.options.autoRepairHelp')}
           checked={config.autoRepair}
@@ -905,19 +976,21 @@ function TargetRow({
     details.push(
       t('gatekeeper.targets.detail.applyFailed', { when: formatRelative(x.lastApplied.at, i18n.language) }),
     );
+  // Switched off: what that means here, in one short line.
+  if (!checked && x.sync !== 'blocked') details.push(t(`gatekeeper.targets.detail.offHere.${x.level}`));
   // Only a state that is not what the switch says gets a word.
   // "Partly" is said for the group above; switched on but not written yet says so.
   const odd = x.enabled && x.sync !== 'inSync' && x.sync !== 'partial';
   const redownloadOff =
     checked && check && check.redownload !== null && (!check.redownload || check.completedHandling === false);
   return (
+    // One rhythm for every row; the logo sits on the label's line.
     <li className="flex gap-3 py-3 first:pt-0 last:pb-0">
-      <span className="pt-0.5">
-        <ServiceLogo adapter={x.adapter} name={x.name} size={24} />
+      <span className="flex h-5 shrink-0 items-center">
+        <ServiceLogo adapter={x.adapter} name={x.name} size={20} />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <Toggle
-          wide
           label={x.name}
           help={details.join(' ') || undefined}
           checked={checked}
@@ -1032,22 +1105,21 @@ function RecentList({ recent }: { recent: Catch[] }) {
                     ? t('gatekeeper.recent.from', { name: c.indexer.name })
                     : t('gatekeeper.recent.unknownIndexer'),
                   t(`gatekeeper.recent.outcome.${c.outcome}`),
-                ].join(' · ')}
+                  // Who caught it, in words, not only as icons.
+                  c.seenBy.length
+                    ? t('gatekeeper.recent.caughtBy', {
+                        names: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(
+                          c.seenBy.map((x) => x.name),
+                        ),
+                      })
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
               <BlockedFiles c={c} />
-              <span
-                className="flex items-center gap-1"
-                title={t('gatekeeper.recent.seenBy', { names: c.seenBy.map((s) => s.name).join(', ') })}
-              >
-                {c.seenBy.map((s) => (
-                  <ServiceLogo key={s.instanceId} adapter={s.adapter} name={s.name} size={18} />
-                ))}
-                <span className="sr-only">
-                  {t('gatekeeper.recent.seenBy', { names: c.seenBy.map((s) => s.name).join(', ') })}
-                </span>
-              </span>
             </div>
           </motion.li>
         ))}

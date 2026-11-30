@@ -16,7 +16,7 @@ import {
   type SyncPlan,
   type TrashInstance,
 } from '../../lib/trash';
-import { Dialog } from '../Dialog';
+import { Dialog, DialogFooter } from '../Dialog';
 import { useToast } from '../Toast';
 import { Badge, Button, InlineError, Skeleton, Toggle, type Tone } from '../ui';
 
@@ -217,14 +217,15 @@ export function PreviewDialog({
               <p className="text-sm text-muted">{t('trash.preview.firstSync')}</p>
             ) : null}
             {plan.warnings.length ? (
-              <ul className="flex flex-col gap-1 border-l-2 border-warning-mark pl-3 text-sm text-warning">
+              // The one warning callout of the app: a filled amber box.
+              <ul className="flex flex-col gap-1 rounded-lg bg-warning-bg px-3 py-2 text-sm text-warning">
                 {plan.warnings.map((w, i) => (
                   <li key={i}>{warningText(t, w)}</li>
                 ))}
               </ul>
             ) : null}
             {preview.data!.brakes.length ? (
-              <p className="border-l-2 border-border pl-3 text-sm text-muted">
+              <p className="rounded-lg bg-surface-2 px-3 py-2 text-sm text-muted">
                 {t('trash.preview.brakes', {
                   reasons: preview
                     .data!.brakes.map((b) => t(`issues.trashSyncPaused.reason.${b}`))
@@ -233,7 +234,7 @@ export function PreviewDialog({
               </p>
             ) : null}
             {pending === 0 && !plan.counts.remove ? (
-              <p className="rounded-lg bg-ok-bg p-3 text-sm text-ok">{t('trash.preview.inSync')}</p>
+              <p className="rounded-lg bg-surface-2 px-3 py-2 text-sm">{t('trash.preview.inSync')}</p>
             ) : null}
             {KINDS.map((kind) => {
               const list = plan.objects.filter(
@@ -271,25 +272,25 @@ export function PreviewDialog({
                 onChange={setRemovals}
               />
             ) : null}
-            {/* The note on its own line, the two buttons together on the right; on a phone it stays in view. */}
-            <div className="sticky bottom-0 -mx-5 -mb-[calc(1.25rem+env(safe-area-inset-bottom))] flex flex-col gap-3 border-t border-border bg-surface px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:mb-0 sm:bg-transparent sm:px-0 sm:pb-0">
-              {sync.isError ? <InlineError {...errorText(t, sync.error)} /> : null}
-              <p className="text-xs text-muted">{t('trash.preview.backupNote')}</p>
-              <div className="flex justify-end gap-2">
-                <Button variant="ghost" onClick={() => onOpenChange(false)}>
-                  {t('ui.common.cancel')}
-                </Button>
-                <Button
-                  ref={primary}
-                  variant="primary"
-                  disabled={pending === 0}
-                  busy={sync.isPending}
-                  onClick={() => sync.mutate()}
-                >
-                  {t('trash.preview.apply', { count: pending })}
-                </Button>
-              </div>
-            </div>
+            {sync.isError ? (
+              <InlineError {...errorText(t, sync.error)} onRetry={() => sync.mutate()} />
+            ) : null}
+            <p className="text-xs text-muted">{t('trash.preview.backupNote')}</p>
+            {/* The shared footer: stays in view, and stacks the buttons on a phone like every confirm. */}
+            <DialogFooter className="sm:justify-end">
+              <Button variant="ghost" onClick={() => onOpenChange(false)}>
+                {t('ui.common.cancel')}
+              </Button>
+              <Button
+                ref={primary}
+                variant="primary"
+                disabled={pending === 0}
+                busy={sync.isPending}
+                onClick={() => sync.mutate()}
+              >
+                {t('trash.preview.apply', { count: pending })}
+              </Button>
+            </DialogFooter>
           </>
         ) : null}
         {result ? (

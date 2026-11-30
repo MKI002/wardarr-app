@@ -118,14 +118,14 @@ test('a user requests as their own Seerr user and an admin approves it', async (
 
 test('the library shows statistics of the test setup', async () => {
   await admin.goto('/library');
-  const server = admin.locator('section', { hasText: 'Media servers' });
-  await server.getByRole('button', { name: 'Count again' }).click();
+  const server = admin.locator('section', { hasText: 'Libraries in' });
+  await server.getByRole('button', { name: 'Check now' }).click();
   const films = server.locator('li', { hasText: 'Films' }).first();
   await expect(films).toContainText('3 movies');
   await expect(films).toContainText('4K');
   await expect(server.locator('li', { hasText: 'Series' }).first()).toContainText('2 series');
   await expect(admin.getByText('Example Harbor').first()).toBeVisible();
-  await expect(admin.locator('section', { hasText: 'Recent plays' })).toContainText('Example Viewer');
+  await expect(admin.locator('section', { hasText: 'Last plays' })).toContainText('Example Viewer');
 });
 
 test('indexers show statistics and the apps that use them', async () => {

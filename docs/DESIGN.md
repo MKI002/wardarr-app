@@ -65,18 +65,23 @@ the text is about that product. The place's name (`ui.hubs.<id>`) is the
 title on every page of the place.
 
 The sidebar lists the places without section headings; it folds to an icon
-rail, remembered per browser. Phones get a bottom bar with the four most used
-places, in the sidebar's order, and "Menu", a sheet that lists single-page
-places as rows and the others as a quiet label over their pages, so no
-target appears twice. `Ctrl K`, `⌘K` or `/` opens the command palette (not on
+rail, remembered per browser. The place list never waits for data: while
+`/api/capabilities` loads or fails, the sidebar, the place tabs and the place
+title show the last known list (or every place), so the frame and the titles
+stay the same in every state. Phones get a bottom bar with the sidebar's first
+four places, in its order, and "Menu", a sheet that lists single-page places
+as rows and the others as a heading without an icon over their pages (each
+page with its icon, one left edge), so no target appears twice. The sheet is a
+step in the history: Back closes it. The Menu tab says which place is open
+when it stands for one. `Ctrl K`, `⌘K` or `/` opens the command palette (not on
 top of another dialog; pressed again it closes): grouped under places,
 Settings and Connections before anything is typed, and as "Place › Page"
 results when searching, with the current page marked. A count badge sits on
 the place and again on the tab of the page it counts: it counts warnings and
 critical issues (the "To do" view of Issues; notes wait under "Notes"), is a
 soft amber for warnings and solid red when something is critical, and in the
-full sidebar is its own link to the list it counts. The background glows
-stand still.
+full sidebar is a pointer shortcut to the list it counts (no second tab stop:
+the row already says the count). The background glows stand still.
 
 Adding a page:
 
@@ -117,13 +122,28 @@ From top to bottom:
    making the page longer.
 
 Navigation and filtering never look alike: pages and the views inside a page
-are underlined tabs (`Tabs`), filters and settings are a `Choice` pill track. A selected pill is a raised fill; the
-accent ring means keyboard focus only.
+are underlined tabs (`Tabs`), filters and settings are a `Choice` pill track. The one
+exception is a page's own sub-views under the place tabs (for example Overview / History / Settings on
+Stuck downloads): they use `Tabs` with `variant="pills"` so they never look like a second place tab row.
+A page with settings shows them in such a Settings view, saved through the `SaveBar` with the leave guard.
+A selected pill is a raised fill; the
+accent ring means keyboard focus only. A row of tabs, pills or chips that does
+not fit a phone scrolls sideways, and the edge with more fades (`useEdgeFade`).
+Views, filters and ranges live in the address (`replace: true`), so a reload
+or a link keeps them.
 
 Cards (`Card`) hold things that belong together or that you can act on. Do not
 put every section in a card, do not nest cards, and do not stretch a card to
 match its neighbour's height (`items-start` on grids). Use `bg-surface-2`
 blocks inside a card.
+
+- **One padding**: every card has 20 px inside (`Card`'s own `p-5`). A list
+  card that runs its rows edge to edge is `!p-0` and gives each row 20 px
+  (`px-5`); nothing uses 28 or 40 px. (`p-0` without `!` loses against
+  `p-5`, which is how a 40 px inset happens.)
+- **Headings**: one card, its title inside it (`text-base` semibold, as
+  `SectionTitle`). Several cards of one kind (the nodes of Tdarr), one
+  `SectionRule` above them. A heading never sits above a single card.
 
 ## Tokens
 
@@ -153,7 +173,10 @@ themes. Never use a literal colour in a component.
 
 - Page title: `text-2xl` / `sm:text-3xl`, semibold.
 - The answer sentence: `text-lg` / `sm:text-xl`, medium. A big number beside
-  it may use `text-4xl`; one per page.
+  it uses `BIG_NUMBER` from `dash.tsx` (`text-4xl` semibold, tabular), one
+  per page, with its unit or caption under it in `text-sm text-muted`, 6 px
+  apart. The facts of the Home strip use the same style; no page has a bigger
+  or bolder number.
 - Section headings between groups: `text-lg` semibold (`SectionRule`).
   Card titles: `text-base` semibold (`SectionTitle`). Nothing else is a
   heading. Sentence case; no uppercase labels with letter spacing anywhere,
@@ -172,6 +195,10 @@ and accessibility.
 | `PageHeader`, `SectionRule` | `dash.tsx`        | page and section structure                                          |
 | `PlaceProvider`             | `nav/HubTabs.tsx` | the place's title and tab row for `PageHeader` (set by the layout)  |
 | `Card`, `Badge`, `Button`   | `ui.tsx`          | grouping, a short state word, actions                               |
+| `StatusChip`                | `ui.tsx`          | the state of a title (dot and word), the same on a poster and a row |
+| `Disclosure`                | `ui.tsx`          | the one way to fold something away: a quiet line with a caret       |
+| `InlineError`, `ErrorMark`  | `ui.tsx`          | a failure: neutral box, red mark, what failed, what to try, Retry   |
+| `RouteError`                | `RouteError.tsx`  | a page that broke: in the frame, with Try again and Home            |
 | `Choice`                    | `ui.tsx`          | a small set of exclusive options; the selection slides between them |
 | `Drawer`                    | `Drawer.tsx`      | details of one row or item, from the right (bottom sheet on phones) |
 | `Dialog`                    | `Dialog.tsx`      | a decision that needs confirming                                    |
@@ -221,6 +248,12 @@ More than six parts fold into "Other".
 - Gridlines are hairlines; label the axis ends and the maximum, not every
   tick. Axes carry units.
 - Text in charts uses text tokens, never the series colour.
+- Progress is the accent: downloads, plays, processed files. A load meter
+  (CPU, memory) is neutral; amber and red only where a rule says the value
+  needs a look.
+- A `Heatmap` cell is a low, wide block (16 px high), the map says its answer
+  in a sentence above, and the cells have the same keyboard and hover
+  readout as `Columns`.
 - Every chart has an accessible name and a hover/focus tooltip where values
   are not printed. One series needs no legend; two or more always get one.
 
@@ -230,31 +263,41 @@ More than six parts fold into "Other".
 - Name features by what they do. The same thing has the same name in every
   place, in both languages:
 
-| Say (en)                        | Sagen (de)             | Not                                                    |
-| ------------------------------- | ---------------------- | ------------------------------------------------------ |
-| Stuck downloads                 | Hängende Downloads     | Queue Cleaner, Queue                                   |
-| download cleanup (what it does) | Download-Bereinigung   | Queue Cleaner                                          |
-| Auto search                     | Auto-Suche             | Hunting, Find upgrades                                 |
-| Blocked files                   | Gesperrte Dateien      | Gatekeeper, Torwache                                   |
-| file blocking (what it does)    | Dateisperre            | the gatekeeper                                         |
-| Profile sync                    | Profilabgleich         | TRaSH Guides, Profiles (clashes with quality profiles) |
-| Transcoding                     | Transkodierung         | Tdarr (as a title)                                     |
-| Service map                     | Dienstekarte           | Stack map, Map                                         |
-| Connections (settings)          | Verbindungen           | Services, Instances                                    |
-| Issues                          | Probleme               | Issue Center                                           |
-| failed attempt                  | Fehlversuch            | strike                                                 |
-| Watch only                      | Nur beobachten         | Dry run                                                |
-| Act                             | Eingreifen             | Arm                                                    |
-| Downloads without a job         | Downloads ohne Auftrag | Orphaned                                               |
+| Say (en)                                      | Sagen (de)                                      | Not                                                    |
+| --------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------ |
+| Stuck downloads                               | Hängende Downloads                              | Queue Cleaner, Queue                                   |
+| download cleanup (what it does)               | Download-Bereinigung                            | Queue Cleaner                                          |
+| Auto search                                   | Auto-Suche                                      | Hunting, Find upgrades                                 |
+| Blocked files                                 | Gesperrte Dateien                               | Gatekeeper, Torwache                                   |
+| file blocking (what it does)                  | Dateisperre                                     | the gatekeeper                                         |
+| Profile sync                                  | Profilabgleich                                  | TRaSH Guides, Profiles (clashes with quality profiles) |
+| Transcoding                                   | Transkodierung                                  | Tdarr (as a title)                                     |
+| converted for playback (Jellyfin, Plex, Emby) | für die Wiedergabe umgewandelt                  | transcoded (that word is Tdarr's)                      |
+| Service map                                   | Dienstekarte                                    | Stack map, Map                                         |
+| connection (a configured app)                 | Verbindung                                      | service, instance                                      |
+| link (a line on the service map)              | Verknüpfung                                     | connection                                             |
+| See its issues                                | Probleme ansehen                                | Show issues, Open issues                               |
+| Downloaded / Missing / Not out yet (calendar) | Heruntergeladen / Fehlt / Noch nicht erschienen | no file yet, Geladen                                   |
+| Downloading / In queue                        | Wird geladen / In der Warteschlange             | Missing (for something in the queue)                   |
+| Slots (Tdarr)                                 | Slots                                           | Worker, Workern                                        |
+| Issues                                        | Probleme                                        | Issue Center                                           |
+| failed attempt                                | Fehlversuch                                     | strike                                                 |
+| Watch only                                    | Nur beobachten                                  | Dry run                                                |
+| Act                                           | Eingreifen                                      | Arm                                                    |
+| Downloads without a job                       | Downloads ohne Auftrag                          | Orphaned                                               |
 
 Product names (Sonarr, Prowlarr, TRaSH Guides, Tdarr) stay where they name
 the product itself.
 
 - One action, one word: re-reading a service is "Check now" / "Jetzt
-  prüfen" everywhere; a range picker is "Time range" / "Zeitraum".
+  prüfen" everywhere (also "count again" and "reload"); a range picker is
+  "Time range" / "Zeitraum".
+- A count says what it counts: "Last plays: the last 25, whatever the range",
+  "2,009 jobs on 1,452 files". A cancelled job is "cancelled", not "failed".
 - Numbers come with their unit and a time frame.
 - Empty states show the guardian and say what will appear and how to get
-  there. Errors say what failed and what to try.
+  there; an empty filter result says what it was filtered for and offers to
+  show everything. Errors say what failed and what to try.
 - Every string goes through i18n, in English and German. German reads like
   German ("Auto-Suche", not "Hunting").
 
@@ -270,8 +313,9 @@ Implemented with `motion/react`; CSS keyframes only for live loops.
 - **Change**: a value or state that changes moves to its new place
   (springs from `spring` in `ui.tsx`); a number may roll (`Odometer`) only
   when it changes while the page is open.
-- **Live**: something running right now may pulse (`LiveDot`) or carry
-  moving stripes (downloads). Nothing else loops.
+- **Live**: something running right now may pulse (`LiveDot`, one per card)
+  or carry moving stripes (downloads, all at one calm speed). Nothing else
+  loops.
 - **Reduced motion**: use `useCalm()` and pass `initial={false}` when calm.
   CSS loops are off for `prefers-reduced-motion` and `data-motion="reduce"`.
   A calm UI shows the final state immediately.
@@ -295,6 +339,13 @@ Implemented with `motion/react`; CSS keyframes only for live loops.
   puts focus on the page title (`focusPageTitle`), which shows no ring
   because it is not something to press.
 - Colour is never the only signal: status comes with an icon or a word.
+- Loading over a second says so: busy regions carry `aria-busy`, and the
+  layout announces "Loading…" politely when one stays busy that long.
+  A page load retries a server error once, then shows its error.
+- Feedback: a toast is a neutral surface with a mark (a check for done, an
+  info circle for something that runs on, the red mark for a failure), at the
+  bottom right on a desktop and above the bottom bar on a phone. A failure
+  that can be retried is an `InlineError` with "Try again", not a red toast.
 - Contrast: text 4.5:1, marks 3:1, in both themes.
 - Touch targets are at least 44 × 44 px on touch screens (`pointer-coarse:`).
 

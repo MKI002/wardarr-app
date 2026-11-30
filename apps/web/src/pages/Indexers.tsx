@@ -386,8 +386,14 @@ function IndexerList({
             </Fragment>
           ))}
         </ul>
+        {/* The footnote of the marker, inside the list it explains. */}
+        {anyFew ? (
+          <p className="border-t border-border px-5 py-2.5 text-xs text-muted">
+            <span aria-hidden>* </span>
+            {t('insights.compare.fewNote')}
+          </p>
+        ) : null}
       </Card>
-      {anyFew ? <p className="-mt-1 text-xs text-muted">* {t('insights.compare.fewNote')}</p> : null}
     </>
   );
 }
@@ -452,10 +458,12 @@ function Row({
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-baseline gap-x-2">
             <span className={`font-medium ${state === 'off' ? 'text-muted' : ''}`}>{row.name}</span>
-            {/* Only "down" is spelled out; "needs a look" is the amber dot,
-                the same as in the section above. */}
-            {state === 'down' ? (
-              <span aria-hidden className="text-xs font-medium whitespace-nowrap text-critical">
+            {/* The dot's meaning in a word on the row, so it reads without hover or a screen reader. */}
+            {state === 'down' || state === 'look' ? (
+              <span
+                aria-hidden
+                className={`text-xs font-medium whitespace-nowrap ${state === 'down' ? 'text-critical' : 'text-warning'}`}
+              >
                 {word}
               </span>
             ) : null}

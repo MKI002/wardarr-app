@@ -133,7 +133,9 @@ describe('Queue Cleaner API', () => {
     const res = (await api('GET', `/api/cleaner/activity?instance=${id}&days=7`)).json();
     expect(res.days).toHaveLength(7);
     const today = res.days.at(-1);
-    expect(today.removed).toBeGreaterThanOrEqual(1);
+    // Preview only so far: the removal is one it would make, not one that happened.
+    expect(today.wouldRemove).toBeGreaterThanOrEqual(1);
+    expect(today.removed).toBe(0);
   });
 
   it('shows a preview of the next run', async () => {
