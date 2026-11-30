@@ -2,7 +2,7 @@
 // with a preview and a backup, and a guard per instance that watches for
 // changes in the guide and in the instance.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useRouter, useSearch } from '@tanstack/react-router';
+import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionMenu } from '../components/ActionMenu';
@@ -13,16 +13,16 @@ import { SaveBar, showInvalid, useSettle } from '../components/SaveBar';
 import { useToast } from '../components/Toast';
 import { ConfirmDialog } from '../components/Dialog';
 import { PreviewDialog } from '../components/trash/PreviewDialog';
-import { TemplateEditor, type EditorInput } from '../components/trash/TemplateEditor';
+import { TemplateEditor, editorKey, type EditorInput } from '../components/trash/TemplateEditor';
 import {
   Badge,
   Button,
   Card,
-  Choice,
   Disclosure,
   EmptyState,
   InlineError,
   MenuSelect,
+  RadioCards,
   NumberField,
   SectionTitle,
   Skeleton,
@@ -32,6 +32,7 @@ import {
   TextField,
   tabId,
   type Tone,
+  useLoadError,
 } from '../components/ui';
 import { api } from '../lib/api';
 import { loadError } from '../lib/errors';
@@ -237,9 +238,14 @@ function InstanceCard({
   const client = useQueryClient();
   const [preview, setPreview] = useState(false);
   const [arming, setArming] = useState<GuardMode | null>(null);
-  // Bumped when a mode failed to save: the control goes back to the saved one.
-  const [guardRevert, setGuardRevert] = useState(0);
   const select = useRef<HTMLButtonElement>(null);
+  // The mode cards; after a confirm, an Undo or a failure the focus goes back to the checked one.
+  const modeBox = useRef<HTMLDivElement>(null);
+  const checkedMode = () => modeBox.current?.querySelector<HTMLInputElement>('input:checked');
+  // The card moves at once to the pick being saved, until the saved mode arrives or the save fails.
+  const [picked, setPicked] = useState<GuardMode | null>(null);
+  if (picked && picked === instance.guardMode) setPicked(null);
+  const shownMode = picked ?? instance.guardMode;
   const invalidate = () => void client.invalidateQueries({ queryKey: ['trash'] });
   const base = `/api/trash/instances/${enc(instance.id)}`;
   const toast = useToast();
@@ -267,17 +273,32 @@ function InstanceCard({
     },
   });
   const guard = useMutation({
-    mutationFn: (v: { mode: GuardMode; confirm?: boolean }) =>
-      api(`${base}/guard`, { method: 'PUT', body: v }),
-    onMutate: () => toast(null),
-    onSuccess: (_res, v) => {
+    mutationFn: (v: { mode: GuardMode; confirm?: boolean; undo?: boolean }) =>
+      api(`${base}/guard`, { method: 'PUT', body: { mode: v.mode, confirm: v.confirm } }),
+    onMutate: (v) => {
+      toast(null);
+      setPicked(v.mode);
+      return { before: instance.guardMode };
+    },
+    onError: () => setPicked(null),
+    onSuccess: (_res, v, ctx) => {
       setArming(null);
       invalidate();
-      toast({
-        text: t('trash.instances.guardToast', { instance: instance.name, mode: t(`trash.guard.${v.mode}`) }),
+      const text = t('trash.instances.guardToast', {
+        instance: instance.name,
+        mode: t(`trash.guard.${v.mode}`),
       });
+      // A mode can be put back at once, like a template; the mode it had was already confirmed.
+      toast(
+        v.undo || !ctx || ctx.before === v.mode
+          ? { text }
+          : {
+              text,
+              undo: () => guard.mutate({ mode: ctx.before, confirm: true, undo: true }),
+              focusAfter: checkedMode,
+            },
+      );
     },
-    onError: () => setGuardRevert((n) => n + 1),
   });
   const check = useMutation({
     mutationFn: () => api(`${base}/check`, { method: 'POST' }),
@@ -310,6 +331,7 @@ function InstanceCard({
         name: t('trash.instances.suggestedName', { name: instance.name }),
         product: res.product,
         config: res.config,
+        from: instance.id,
       }),
   });
   const own = templates.filter((x) => x.product === instance.product);
@@ -318,11 +340,12 @@ function InstanceCard({
     ? t(`trash.badge.${badge.key}`, { count: badge.count ?? 0, instance: instance.name })
     : '';
   const s = instance.state;
-  // Every failure shows, each naming its action, until that action works.
-  const failures = [
+  // One error box per card: the action tried last speaks; it clears once that action works.
+  const failure = [
     assign.isError
       ? {
           key: 'assign',
+          at: assign.submittedAt,
           ...loadError(t, 'trash.err.assign', assign.error),
           retry: () => assign.variables && assign.mutate(assign.variables),
         }
@@ -330,20 +353,38 @@ function InstanceCard({
     guard.isError && !arming
       ? {
           key: 'guard',
+          at: guard.submittedAt,
           ...loadError(t, 'trash.err.guard', guard.error),
           retry: () => guard.variables && guard.mutate(guard.variables),
         }
       : null,
     check.isError
-      ? { key: 'check', ...loadError(t, 'trash.err.check', check.error), retry: () => check.mutate() }
+      ? {
+          key: 'check',
+          at: check.submittedAt,
+          ...loadError(t, 'trash.err.check', check.error),
+          retry: () => check.mutate(),
+        }
       : null,
     suggest.isError
-      ? { key: 'suggest', ...loadError(t, 'trash.err.suggest', suggest.error), retry: () => suggest.mutate() }
+      ? {
+          key: 'suggest',
+          at: suggest.submittedAt,
+          ...loadError(t, 'trash.err.suggest', suggest.error),
+          retry: () => suggest.mutate(),
+        }
       : null,
     resume.isError
-      ? { key: 'resume', ...loadError(t, 'trash.err.resume', resume.error), retry: () => resume.mutate() }
+      ? {
+          key: 'resume',
+          at: resume.submittedAt,
+          ...loadError(t, 'trash.err.resume', resume.error),
+          retry: () => resume.mutate(),
+        }
       : null,
-  ].filter((x) => x !== null);
+  ]
+    .filter((x) => x !== null)
+    .sort((x, y) => y.at - x.at)[0];
 
   return (
     <Card as="li" className={`flex min-w-0 flex-col gap-4 ${focused ? 'ring-2 ring-accent' : ''}`}>
@@ -414,27 +455,37 @@ function InstanceCard({
             ...own.map((x) => ({ value: x.id, label: x.name })),
           ]}
         />
+        {/* The same control as Stuck downloads and Priorities: one card per mode. What each
+            mode does is said once, over the connections, not again on every card. */}
         {instance.templateId ? (
-          <Choice
-            manual
-            revert={guardRevert}
-            label={t('trash.instances.guard')}
-            value={instance.guardMode}
-            options={GUARD_MODES.map((m): [GuardMode, string] => [m, t(`trash.guard.${m}`)])}
-            onChange={(mode) => {
-              // Changing on its own asks first; the control moves once confirmed.
-              if (mode === 'auto' || mode === 'strict') {
-                setArming(mode);
-                return false;
-              }
-              guard.mutate({ mode });
-            }}
-          />
+          <div ref={modeBox} className="contents">
+            <RadioCards
+              manual
+              label={t('trash.instances.guard')}
+              value={shownMode}
+              options={GUARD_MODES.map((m) => ({ id: m, title: t(`trash.guard.${m}`), body: '' }))}
+              onChange={(mode) => {
+                if (mode === shownMode) return false;
+                // Changing on its own asks first; the control moves once confirmed.
+                if (mode === 'auto' || mode === 'strict') {
+                  setArming(mode);
+                  return false;
+                }
+                setPicked(mode);
+                guard.mutate({ mode });
+              }}
+            />
+          </div>
         ) : null}
       </div>
-      {failures.map((f) => (
-        <InlineError key={f.key} message={f.message} next={f.next} onRetry={f.retry} />
-      ))}
+      {failure ? (
+        <InlineError
+          key={failure.key}
+          message={failure.message}
+          next={failure.next}
+          onRetry={failure.retry}
+        />
+      ) : null}
       <div className="mt-auto flex flex-wrap gap-2">
         {/* One action per card, the same emphasis on every card; comparing again is in the menu. */}
         {instance.templateId ? (
@@ -460,7 +511,9 @@ function InstanceCard({
         })}
         body={arming ? t(`trash.arm.body.${arming}`) : ''}
         confirmLabel={t('trash.arm.confirm')}
+        startOnCancel
         busy={guard.isPending}
+        returnFocusTo={checkedMode}
         error={arming && guard.isError ? loadError(t, 'trash.err.guard', guard.error) : null}
         onConfirm={() => arming && guard.mutate({ mode: arming, confirm: true })}
       />
@@ -485,7 +538,6 @@ function InstancesTab({
       </Card>
     );
   }
-  const managed = data.instances.some((i) => i.templateId);
   return (
     <div className="flex flex-col gap-6">
       {data.templates.length === 0 ? (
@@ -501,35 +553,20 @@ function InstancesTab({
           </Button>
         </Card>
       ) : null}
-      {/* What each choice of "When something changes" does, said once for every card. */}
-      {managed ? (
-        <section aria-labelledby="trash-modes" className="flex flex-col gap-2">
-          <h2 id="trash-modes" className="text-sm font-medium">
-            {t('trash.instances.guard')}
-          </h2>
-          <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
-            {GUARD_MODES.map((m) => (
-              <div key={m} className="flex gap-2">
-                <dt className="shrink-0 font-medium">{t(`trash.guard.${m}`)}:</dt>
-                <dd className="text-muted">
-                  {m === 'notify' ? (
-                    <>
-                      {t('trash.guardHelp.notify')}{' '}
-                      <Link to="/issues" className="text-accent underline-offset-4 hover:underline">
-                        {t('trash.guardHelp.notifyLink')}
-                      </Link>
-                    </>
-                  ) : (
-                    t(`trash.guardHelp.${m}`)
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+      {/* What each mode does, once for every card below. */}
+      {data.instances.some((i) => i.templateId) ? (
+        <dl className="grid gap-x-6 gap-y-1 text-xs text-muted sm:grid-cols-2">
+          {GUARD_MODES.map((m) => (
+            <div key={m} className="flex gap-1.5">
+              <dt className="font-medium text-text">{t(`trash.guard.${m}`)}:</dt>
+              <dd>{t(`trash.guardShort.${m}`)}</dd>
+            </div>
+          ))}
+        </dl>
       ) : null}
       {/* One list in the app order: every card names its connection, a heading per app would repeat it. */}
-      <ul className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      {/* Cards in a row share one height; the action sits at the bottom of each. */}
+      <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {inAppOrder(data.instances, (i) => i.product).map((i) => (
           <InstanceCard
             key={i.id}
@@ -668,6 +705,7 @@ function HistoryTab({ data }: { data: TrashOverview }) {
     queryKey: ['trash', 'history'],
     queryFn: () => api<{ entries: HistoryEntry[] }>('/api/trash/history?limit=100'),
   });
+  const historyFailed = useLoadError(history);
   const undo = useMutation({
     mutationFn: (id: string) =>
       api(`/api/trash/history/${enc(id)}/rollback`, { method: 'POST', body: { confirm: true } }),
@@ -689,14 +727,15 @@ function HistoryTab({ data }: { data: TrashOverview }) {
     },
   });
   void data;
-  if (history.isPending) return <Skeleton className="h-40 rounded-[var(--radius-card)]" />;
-  if (history.isError)
+  if (historyFailed.error)
     return (
       <InlineError
-        {...loadError(t, 'trash.err.history', history.error)}
+        {...loadError(t, 'trash.err.history', historyFailed.error)}
         onRetry={() => void history.refetch()}
+        busy={historyFailed.retrying}
       />
     );
+  if (!history.data) return <Skeleton className="h-40 rounded-[var(--radius-card)]" />;
   const entries = history.data.entries;
   if (!entries.length) {
     return (
@@ -1041,12 +1080,64 @@ export function TrashPage() {
   const navigate = useNavigate({ from: '/trash' });
   const router = useRouter();
   const data = useTrash();
+  const failed = useLoadError(data);
   const [draft, setEditing] = useState<EditorInput | null>(null);
   // Each opening is a fresh editor: a new template never shows what the last one held.
   const [opened, setOpened] = useState(0);
   // The editor is open while its history step is: the browser's Back closes it too.
-  const editing = search.editing ? draft : null;
+  // After a reload only the address is left: it names the template, a new one
+  // suggested from a connection (made again from it), or a new empty one.
+  const own = draft && editorKey(draft) === search.editing ? draft : null;
+  const named = search.editing ? data.data?.templates.find((x) => x.id === search.editing) : undefined;
+  const fromId = !own && search.editing?.startsWith('new:') ? search.editing.slice(4) : null;
+  const source = fromId ? data.data?.instances.find((i) => i.id === fromId) : undefined;
+  const remade = useQuery({
+    queryKey: ['trash', 'suggest', fromId],
+    queryFn: () =>
+      api<{ product: TrashProduct; config: EditorInput['config'] }>(
+        `/api/trash/instances/${enc(fromId ?? '')}/suggest`,
+        { method: 'POST' },
+      ),
+    enabled: !!source,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+  const editing: EditorInput | null = !search.editing
+    ? null
+    : own
+      ? own
+      : named
+        ? { id: named.id, name: named.name, product: named.product, config: named.config }
+        : source && remade.data
+          ? {
+              name: t('trash.instances.suggestedName', { name: source.name }),
+              product: remade.data.product,
+              config: remade.data.config,
+              from: source.id,
+            }
+          : search.editing === 'new' && data.data
+            ? { name: '', product: data.data.instances[0]?.product ?? 'radarr', config: emptyConfig() }
+            : null;
+  // An address that names nothing that can be opened (a deleted template, a
+  // connection that is gone, a suggestion that failed): back to the list, with a note.
+  const lost =
+    !!search.editing &&
+    !!data.data &&
+    !editing &&
+    !(source && remade.isPending) &&
+    !(search.editing === 'new');
+  const toast = useToast();
+  useEffect(() => {
+    if (!lost) return;
+    toast({ text: t('trash.editor.lost'), tone: 'info' });
+    void navigate({ search: { tab: search.tab }, replace: true });
+    // Once, when the address turns out to name nothing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lost]);
   const opener = useRef<HTMLElement | null>(null);
+  // After Save the focus goes to the saved template's row (its Edit button), once the list shows it.
+  const saved = useRef<string | null>(null);
   const tab: TrashTab = search.tab ?? 'instances';
   const setTab = (next: TrashTab) =>
     void navigate({ search: { tab: next === 'instances' ? undefined : next }, replace: true });
@@ -1054,49 +1145,64 @@ export function TrashPage() {
     opener.current = document.activeElement as HTMLElement | null;
     setEditing(input);
     setOpened((n) => n + 1);
-    void navigate({ search: { ...search, editing: true } });
+    void navigate({ search: { ...search, editing: editorKey(input) } });
   };
+  // "Back to templates" goes to the Templates view: one step back when it was
+  // opened from there, otherwise the editor's step becomes that view.
   const closeEditor = () => {
-    if (search.editing) router.history.back();
+    if (!search.editing) return;
+    if (draft && search.tab === 'templates') router.history.back();
+    else void navigate({ search: { tab: 'templates' }, replace: true });
   };
   // Closed by Back, Save or Delete: the focus goes back to what opened it, or to the tabs.
   const wasOpen = useRef(false);
+  const isOpen = editing !== null;
   useEffect(() => {
-    if (editing) {
+    if (isOpen) {
       wasOpen.current = true;
       return;
     }
     if (!wasOpen.current) return;
     wasOpen.current = false;
     // The opener went away with its tab while the editor was open: the same button, drawn again, takes it.
-    const label = opener.current?.getAttribute('aria-label');
-    requestAnimationFrame(() => {
-      const again = label ? document.querySelector<HTMLElement>(`[aria-label="${CSS.escape(label)}"]`) : null;
-      const el = opener.current?.isConnected
-        ? opener.current
-        : (again ?? document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]'));
-      el?.focus();
-    });
-  }, [editing]);
+    const label = saved.current ?? opener.current?.getAttribute('aria-label');
+    saved.current = null;
+    const find = () =>
+      label ? document.querySelector<HTMLElement>(`[aria-label="${CSS.escape(label)}"]`) : null;
+    const place = (tries: number) => {
+      const el = opener.current?.isConnected ? opener.current : find();
+      // A new template's row arrives with the next list: wait a few frames for it.
+      if (!el && tries > 0) return requestAnimationFrame(() => place(tries - 1));
+      (el ?? document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]'))?.focus();
+    };
+    requestAnimationFrame(() => place(30));
+  }, [isOpen]);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t('trash.title')} intro={t('trash.subtitle')} />
-      {data.isError ? (
-        <InlineError {...loadError(t, 'trash.err.load', data.error)} onRetry={() => void data.refetch()} />
+      {failed.error ? (
+        <InlineError
+          {...loadError(t, 'trash.err.load', failed.error)}
+          onRetry={() => void data.refetch()}
+          busy={failed.retrying}
+        />
       ) : null}
-      {data.isPending ? <Skeleton className="h-64 rounded-[var(--radius-card)]" /> : null}
+      {data.isPending && !failed.error ? <Skeleton className="h-64 rounded-[var(--radius-card)]" /> : null}
       {data.data ? (
         editing ? (
           <TemplateEditor
-            key={`${editing.id ?? 'new'}:${opened}`}
+            key={`${editorKey(editing)}:${opened}`}
             input={editing}
             onClose={closeEditor}
-            onSaved={() => {
+            onSaved={(tpl) => {
               opener.current = null;
+              saved.current = t('trash.templates.editName', { name: tpl.name });
               void navigate({ search: { tab: 'templates' }, replace: true });
             }}
           />
+        ) : source && remade.isPending ? (
+          <Skeleton className="h-64 rounded-[var(--radius-card)]" />
         ) : (
           <>
             <GuideHeader data={data.data} />

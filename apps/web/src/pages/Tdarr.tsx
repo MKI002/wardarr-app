@@ -3,10 +3,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { motion } from 'motion/react';
-import { useRef, useState, type RefObject } from 'react';
+import { Fragment, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BarRow, Columns, LiveDot, ProgressRing, tint, type ColumnDatum } from '../components/charts';
-import { BIG_NUMBER, InstanceChips, Odometer, PageHeader, SectionRule } from '../components/dash';
+import { BarRow, Columns, LiveDot, tint, type ColumnDatum } from '../components/charts';
+import { BIG_NUMBER, InstanceChips, Odometer, PageHeader } from '../components/dash';
 import { useToast } from '../components/Toast';
 import {
   Badge,
@@ -14,15 +14,18 @@ import {
   Card,
   EmptyState,
   InlineError,
+  ProgressBar,
   Skeleton,
   StableLabel,
+  StatusChip,
   StatusDot,
   ViewTransition,
   spring,
+  useLoadError,
 } from '../components/ui';
 import { api, type InstanceStatus } from '../lib/api';
 import { loadError } from '../lib/errors';
-import { formatBytes, formatRelative } from '../lib/format';
+import { formatBytes, formatDuration, formatRelative } from '../lib/format';
 import { STATUS_TONE } from '../lib/instances';
 
 interface Worker {
@@ -111,6 +114,15 @@ const folderOf = (path: string) => {
 const slots = (n: Node) =>
   n.limits.transcodeCpu + n.limits.transcodeGpu + n.limits.healthCheckCpu + n.limits.healthCheckGpu;
 const jobs = (v: TdarrView) => v.nodes.reduce((sum, node) => sum + node.workers.length, 0);
+/**
+ * Tdarr's time left ("0:21:30") in the app's one shape for a duration
+ * ("21 min"), like the download queue. Anything else stays as Tdarr wrote it.
+ */
+function etaText(eta: string): string {
+  const m = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(eta.trim());
+  if (!m) return eta;
+  return formatDuration(Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]));
+}
 /** Nodes that run at least one job right now; paused and idle ones do not count. */
 const working = (v: TdarrView) => v.nodes.filter((n) => n.workers.length > 0).length;
 
@@ -132,18 +144,20 @@ export function TdarrPage() {
     onMutate: () => toast(null),
     onSuccess: (fresh) => {
       client.setQueryData(['tdarr'], fresh);
-      // Say what the check found, for the server on screen.
+      // The same sentence as every Check now; a server that does not answer says so instead.
       const now = fresh.instances.find((i) => i.instanceId === current?.instanceId) ?? fresh.instances[0];
       if (!now) return;
       toast({
         text:
           now.status === 'down'
             ? t('ui.tdarr.checkedDown', { name: now.instanceName })
-            : t('ui.tdarr.checkedToast', { count: jobs(now), nodes: working(now) }),
+            : t('ui.common.checkedToast'),
         tone: now.status === 'down' ? 'critical' : 'info',
       });
     },
   });
+  // A retry that fails again keeps the box, busy while it runs.
+  const failed = useLoadError(data);
 
   return (
     <div className="flex flex-col gap-6">
@@ -165,7 +179,7 @@ export function TdarrPage() {
               </a>
             ) : null}
             {/* A failed load offers Try again below; a second "Check now" would do the same. */}
-            {data.isError && !data.data ? null : (
+            {failed.error && !data.data ? null : (
               <Button busy={reload.isPending} onClick={() => reload.mutate()}>
                 <StableLabel
                   shown={reload.isPending ? t('ui.tdarr.checking') : t('ui.tdarr.reload')}
@@ -176,8 +190,12 @@ export function TdarrPage() {
           </>
         }
       />
-      {data.isError ? (
-        <InlineError {...loadError(t, 'ui.tdarr.err.load', data.error)} onRetry={() => void data.refetch()} />
+      {failed.error ? (
+        <InlineError
+          {...loadError(t, 'ui.tdarr.err.load', failed.error)}
+          busy={failed.retrying}
+          onRetry={() => void data.refetch()}
+        />
       ) : null}
       {reload.isError ? (
         <InlineError {...loadError(t, 'ui.tdarr.err.reload', reload.error)} onRetry={() => reload.mutate()} />
@@ -200,7 +218,7 @@ export function TdarrPage() {
         />
       ) : null}
 
-      {data.isPending ? (
+      {failed.error && !data.data ? null : data.isPending ? (
         <div className="flex flex-col gap-4" aria-busy>
           <Skeleton className="h-52 rounded-[var(--radius-card)]" />
           <div className="grid gap-4 lg:grid-cols-2">
@@ -209,7 +227,7 @@ export function TdarrPage() {
             ))}
           </div>
         </div>
-      ) : data.isError && !current ? null : !current ? (
+      ) : !current ? (
         <Card>
           <EmptyState
             title={t('ui.tdarr.none')}
@@ -307,16 +325,17 @@ function Hero({ view, totals, onFailures }: { view: TdarrView; totals: Totals; o
     .sort((a, b) => (b.savedBytes ?? 0) - (a.savedBytes ?? 0));
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={spring}>
-      <Card as="div" className="grid gap-x-10 gap-y-5 lg:grid-cols-2 lg:items-center">
+      {/* Both halves start on one top line. */}
+      <Card as="div" className="grid gap-x-10 gap-y-5 lg:grid-cols-2 lg:items-start">
         <div className="flex min-w-0 flex-col gap-3">
-          <span className="text-sm font-medium text-muted">{t('ui.tdarr.saved')}</span>
-          <div className="flex flex-col gap-1.5">
+          {/* The big number, then what it is under it: the shape of every big number. */}
+          <div className="flex flex-col gap-1">
             <Odometer text={formatBytes(Math.max(0, totals.savedBytes))} className={BIG_NUMBER} />
-            {week > 0 ? (
-              <span className="text-sm text-muted">
-                {t('ui.tdarr.savedWeek', { size: formatBytes(week) })}
-              </span>
-            ) : null}
+            <span className="text-sm text-muted">
+              {week > 0
+                ? t('ui.tdarr.savedUnderWeek', { size: formatBytes(week) })
+                : t('ui.tdarr.savedUnder')}
+            </span>
           </div>
           <p className="max-w-prose text-base font-medium text-balance">{sentence}</p>
           {libs.length > 0 ? (
@@ -333,7 +352,7 @@ function Hero({ view, totals, onFailures }: { view: TdarrView; totals: Totals; o
           ) : null}
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
-          <div className="flex items-baseline justify-between gap-3 text-sm">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
             <span className="font-medium">
               {t('ui.tdarr.processed', { percent: Math.round(share * 100) })}
             </span>
@@ -363,13 +382,15 @@ function Hero({ view, totals, onFailures }: { view: TdarrView; totals: Totals; o
               checks: n.format(totals.healthChecks),
             })}
           </p>
+          {/* A link to the list, with a dot for the state: not a sentence in red. */}
           {failed > 0 ? (
             <p className="text-sm">
               <button
                 type="button"
                 onClick={onFailures}
-                className="inline-flex min-h-9 items-center text-left font-medium text-critical underline-offset-4 hover:underline pointer-coarse:min-h-11"
+                className="inline-flex min-h-9 items-center gap-2 rounded text-left font-medium text-accent underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
               >
+                <span className="size-2 shrink-0 rounded-full bg-critical" aria-hidden />
                 {split
                   ? split.cancelled > 0
                     ? t('ui.tdarr.failedSplit', {
@@ -378,6 +399,16 @@ function Hero({ view, totals, onFailures }: { view: TdarrView; totals: Totals; o
                       })
                     : t('ui.tdarr.failedFiles', { count: split.failed })
                   : t('ui.tdarr.failuresCount', { count: failed })}
+                <svg
+                  viewBox="0 0 24 24"
+                  className="size-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
               </button>
             </p>
           ) : null}
@@ -391,42 +422,29 @@ function Hero({ view, totals, onFailures }: { view: TdarrView; totals: Totals; o
 
 function NodesSection({ view }: { view: TdarrView }) {
   const { t } = useTranslation();
+  const active = view.nodes.filter((x) => !x.paused);
+  const paused = view.nodes.filter((x) => x.paused);
+  // One card with its title inside, a block per node one under the other (so no node is taller
+  // than its neighbour), and paused and offline nodes as rows at the end of the same list.
   return (
-    <section className="flex flex-col gap-4">
-      <SectionRule>{t('ui.tdarr.nodes')}</SectionRule>
+    <Card className="!p-0">
+      <h2 className="px-5 pt-5 pb-3 text-base font-semibold">{t('ui.tdarr.nodes')}</h2>
       {view.nodes.length === 0 && view.offline.length === 0 ? (
-        <Card>
-          <EmptyState title={t('ui.tdarr.noNodes')} body={t('ui.tdarr.noNodesBody')} />
-        </Card>
+        <EmptyState title={t('ui.tdarr.noNodes')} body={t('ui.tdarr.noNodesBody')} />
       ) : (
-        <>
-          {view.nodes.some((x) => !x.paused) ? (
-            // Columns, not a grid: a short node card does not leave a hole beside a tall one.
-            <div className="gap-4 lg:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid">
-              {view.nodes
-                .filter((x) => !x.paused)
-                .map((node, i) => (
-                  <NodeCard key={node.id} node={node} index={i} />
-                ))}
-            </div>
-          ) : null}
-          {view.offline.length > 0 || view.nodes.some((x) => x.paused) ? (
-            <Card className="!p-0">
-              <ul className="divide-y divide-border">
-                {view.nodes
-                  .filter((x) => x.paused)
-                  .map((node) => (
-                    <QuietNode key={node.id} name={node.name} state="paused" />
-                  ))}
-                {view.offline.map((node) => (
-                  <QuietNode key={node.id} name={node.name} state="offline" lastSeenAt={node.lastSeenAt} />
-                ))}
-              </ul>
-            </Card>
-          ) : null}
-        </>
+        <ul className="divide-y divide-border border-t border-border">
+          {active.map((node, i) => (
+            <NodeBlock key={node.id} node={node} index={i} />
+          ))}
+          {paused.map((node) => (
+            <QuietNode key={node.id} name={node.name} state="paused" />
+          ))}
+          {view.offline.map((node) => (
+            <QuietNode key={node.id} name={node.name} state="offline" lastSeenAt={node.lastSeenAt} />
+          ))}
+        </ul>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -436,7 +454,7 @@ function Meter({ label, value, display }: { label: string; value: number | null;
   return <BarRow label={label} value={value} max={1} display={display} tone="neutral" />;
 }
 
-function NodeCard({ node, index }: { node: Node; index: number }) {
+function NodeBlock({ node, index }: { node: Node; index: number }) {
   const { t } = useTranslation();
   const total = slots(node);
   const busy = node.workers.length;
@@ -445,17 +463,19 @@ function NodeCard({ node, index }: { node: Node; index: number }) {
       ? node.memoryUsedBytes / node.memoryTotalBytes
       : null;
   return (
-    <motion.div
+    <motion.li
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ ...spring, delay: index * 0.05 }}
-      className="min-w-0"
+      // Wide screens: the node and its load on the left, its jobs on the right.
+      className="grid min-w-0 grid-cols-1 gap-x-10 gap-y-4 px-5 py-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
     >
-      <Card as="article" className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <div className="flex min-w-0 items-center gap-2.5">
             {busy ? (
-              <LiveDot tone="ok" label={t('ui.tdarr.nodeState.busy')} />
+              // Working is the normal state, not news: the accent, not green.
+              <LiveDot tone="accent" label={t('ui.tdarr.nodeState.busy')} />
             ) : (
               <StatusDot tone="neutral" label={t('ui.tdarr.nodeState.idle')} />
             )}
@@ -466,7 +486,7 @@ function NodeCard({ node, index }: { node: Node; index: number }) {
           </span>
         </div>
         {node.cpuPercent !== null || mem !== null ? (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
             <Meter
               label={t('ui.tdarr.cpu')}
               value={node.cpuPercent === null ? null : node.cpuPercent / 100}
@@ -479,17 +499,17 @@ function NodeCard({ node, index }: { node: Node; index: number }) {
             />
           </div>
         ) : null}
-        {node.workers.length ? (
-          <ul className="flex flex-col divide-y divide-border">
-            {node.workers.map((w) => (
-              <WorkerRow key={w.id} worker={w} />
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted">{t('ui.tdarr.idleBody')}</p>
-        )}
-      </Card>
-    </motion.div>
+      </div>
+      {node.workers.length ? (
+        <ul className="flex min-w-0 flex-col gap-3">
+          {node.workers.map((w) => (
+            <WorkerRow key={w.id} worker={w} />
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted">{t('ui.tdarr.idleBody')}</p>
+      )}
+    </motion.li>
   );
 }
 
@@ -499,38 +519,49 @@ function WorkerRow({ worker: w }: { worker: Worker }) {
   const stuck = w.stuckMinutes !== null;
   const facts = [
     w.fps ? t('ui.tdarr.fps', { fps: Math.round(w.fps) }) : null,
-    w.eta && !stuck ? t('ui.tdarr.eta', { eta: w.eta }) : null,
+    w.eta && !stuck ? t('ui.tdarr.eta', { eta: etaText(w.eta) }) : null,
     w.originalBytes
       ? w.estimatedBytes
         ? `${formatBytes(w.originalBytes)} → ${formatBytes(w.estimatedBytes)}`
         : formatBytes(w.originalBytes)
       : null,
   ].filter(Boolean);
+  // A bar like every other progress in the app: the name and percent above it, the facts under it.
   return (
-    <li className="flex items-center gap-3 py-2.5">
-      <ProgressRing
+    <li className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <p
+          className="line-clamp-2 min-w-0 text-sm font-medium [overflow-wrap:anywhere] sm:truncate"
+          title={w.file ?? undefined}
+        >
+          {w.file ? baseName(w.file) : t('ui.tdarr.unknownFile')}
+        </p>
+        <span className="shrink-0 text-sm text-muted tabular-nums">
+          {t('ui.common.percent', { value: pct })}
+        </span>
+      </div>
+      <ProgressBar
         value={w.progress}
         tone={stuck ? 'warning' : 'accent'}
         label={t('ui.tdarr.progress', { file: w.file ? baseName(w.file) : '', pct })}
-      >
-        <span className="text-[10px] font-semibold whitespace-nowrap tabular-nums">
-          {t('ui.common.percent', { value: pct })}
-        </span>
-      </ProgressRing>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium" title={w.file ?? undefined}>
-          {w.file ? baseName(w.file) : t('ui.tdarr.unknownFile')}
+      />
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <p className="min-w-0 text-xs text-muted">
+          {[t(`ui.tdarr.kind.${w.kind}`), w.gpu ? 'GPU' : 'CPU', ...facts].map((f, i) => (
+            // Value and unit stay together: a line breaks only between facts, after the dot.
+            <Fragment key={i}>
+              {i > 0 ? ' · ' : ''}
+              <span className="whitespace-nowrap">{f}</span>
+            </Fragment>
+          ))}
         </p>
-        <p className="truncate text-xs text-muted">
-          {[t(`ui.tdarr.kind.${w.kind}`), w.gpu ? 'GPU' : 'CPU', ...facts].join(' · ')}
-        </p>
+        {stuck ? <Badge tone="warning">{t('ui.tdarr.stuck', { minutes: w.stuckMinutes })}</Badge> : null}
       </div>
-      {stuck ? <Badge tone="warning">{t('ui.tdarr.stuck', { minutes: w.stuckMinutes })}</Badge> : null}
     </li>
   );
 }
 
-/** Paused and offline nodes do no work, so they get one line instead of a card. */
+/** Paused and offline nodes do no work: one row each, at the end of the node list, with a state chip. */
 function QuietNode({
   name,
   state,
@@ -542,18 +573,14 @@ function QuietNode({
 }) {
   const { t, i18n } = useTranslation();
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-5 py-3">
-      <StatusDot
-        tone={state === 'offline' ? 'critical' : 'neutral'}
-        label={t(`ui.tdarr.nodeState.${state}`)}
-      />
-      {/* The name wins: the state wraps under it on a narrow screen. */}
-      <span className="min-w-0 flex-1 font-medium break-words">{name}</span>
-      <span
-        className={`w-full pl-[1.375rem] text-sm sm:w-auto sm:pl-0 ${state === 'offline' ? 'text-critical' : 'text-muted'}`}
-      >
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3">
+      <span className="min-w-0 font-semibold break-words">{name}</span>
+      <StatusChip tone={state === 'offline' ? 'critical' : 'neutral'}>
+        {t(`ui.tdarr.nodeState.${state}`)}
+      </StatusChip>
+      <span className="w-full text-sm text-muted sm:ml-auto sm:w-auto">
         {state === 'offline'
-          ? t('ui.tdarr.offlineSince', { when: formatRelative(lastSeenAt ?? null, i18n.language) })
+          ? t('ui.tdarr.lastSeen', { when: formatRelative(lastSeenAt ?? null, i18n.language) })
           : t('ui.tdarr.pausedBody')}
       </span>
     </li>
@@ -641,20 +668,18 @@ function FailuresSection({
                 transition={{ ...spring, delay: 0.05 + Math.min(i, 10) * 0.03 }}
                 className="flex items-start gap-3 px-5 py-3"
               >
-                {/* An error needs a look; a cancelled job is not a failure. */}
-                <span className="mt-1.5">
-                  <StatusDot
-                    tone={f.outcome === 'error' ? 'critical' : 'neutral'}
-                    label={t(`ui.tdarr.outcome.${f.outcome}`)}
-                  />
-                </span>
+                {/* The card's title says they failed: no red dot on every row. A cancelled job
+                    says so in words. A failed file is a matter for Tdarr (Open Tdarr above), not
+                    for Discover, so the name is plain text. */}
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium break-words" title={f.file}>
                     {baseName(f.file)}
                   </p>
                   <p className="text-xs text-muted">
                     {[
-                      `${t(`ui.tdarr.outcome.${f.outcome}`)}: ${t(`ui.tdarr.failedKind.${f.kind}`)}`,
+                      f.outcome === 'cancelled'
+                        ? t('ui.tdarr.cancelledKind', { kind: t(`ui.tdarr.kind.${f.kind}`) })
+                        : t(`ui.tdarr.failedKind.${f.kind}`),
                       folderOf(f.file) ? t('ui.tdarr.inFolder', { folder: folderOf(f.file) }) : null,
                       f.sizeBytes ? formatBytes(f.sizeBytes) : null,
                       f.at ? formatRelative(f.at, i18n.language) : null,
@@ -667,9 +692,10 @@ function FailuresSection({
             ))}
           </ul>
           {list.length > FAILURES_SHOWN || total > list.length ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-2">
               {list.length > FAILURES_SHOWN ? (
-                <Button variant="ghost" aria-expanded={all} onClick={() => setAll(!all)}>
+                // On the rows' text column, like every "Show all".
+                <Button variant="ghost" className="-ml-3.5" aria-expanded={all} onClick={() => setAll(!all)}>
                   {all ? t('ui.tdarr.showFewer') : t('ui.tdarr.showAll', { count: list.length })}
                 </Button>
               ) : (

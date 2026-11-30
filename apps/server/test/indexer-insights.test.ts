@@ -215,8 +215,8 @@ describe('indexer insights', () => {
     expect(lantern.metrics.queries).toBe(240);
     expect(lantern.metrics.successRate).toBe(1);
     expect(lantern.metrics.averageResponseMs).toBe(300);
-    // B failed, C imported; A is older than 24 hours.
-    expect(lantern.metrics).toMatchObject({ arrGrabs: 2, imported: 1, failedDownloads: 1, importRate: null });
+    // B failed, C imported; A is older than 24 hours. The rate is imported of all grabs.
+    expect(lantern.metrics).toMatchObject({ arrGrabs: 2, imported: 1, failedDownloads: 1, importRate: 0.5 });
     // Grabs from both copies of the site count for it.
     const week = (await get('/api/indexer-insights?range=7d')).json();
     const lanternWeek = week.trackers.find((x: { name: string }) => x.name === 'Lantern');

@@ -113,7 +113,9 @@ export function ToastProvider({
   // removed node, and once more after it left in case the page re-rendered.
   const leave = (input: Shown, run?: () => void) => {
     const a = document.activeElement;
-    const had = !a || a === document.body || !!box.current?.contains(a);
+    // Every toast shares one box ref, and a toast that just left clears it: ask
+    // the element itself whether it sits in a toast.
+    const had = !a || a === document.body || !!box.current?.contains(a) || !!a.closest('[data-toast]');
     if (had) {
       landing.current = input.focusAfter ?? (() => null);
       focusOn(input.focusAfter?.());

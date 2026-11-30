@@ -95,7 +95,8 @@ export class StreamHistoryService {
               progress,
               transcoding: s.transcoding,
               resolution: s.resolution ?? null,
-              client: s.client ?? s.device ?? null,
+              // The device name, as Home's "Now playing" shows it; the player app only without one.
+              client: s.device ?? s.client ?? null,
             })
             .run();
         }

@@ -2,7 +2,7 @@
 // smooth curves. Downloads in progress run along their edge as small dots.
 // All colours come from the theme tokens, so light and dark both work.
 import { motion } from 'motion/react';
-import { useMemo, useState, type KeyboardEvent } from 'react';
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatBytes, formatSpeed } from '../../lib/format';
 import { tm } from '../../lib/i18n';
@@ -161,8 +161,11 @@ function Node({
   calm,
   order,
   compact,
+  tabbable,
   onSelect,
   onHover,
+  onMove,
+  onActive,
 }: {
   p: PlacedNode;
   t: T;
@@ -171,8 +174,12 @@ function Node({
   calm: boolean;
   order: number;
   compact: boolean;
+  /** The map's one Tab stop; the arrow keys move it to the next node. */
+  tabbable: boolean;
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
+  onMove: (from: string, key: string) => boolean;
+  onActive: (id: string) => void;
 }) {
   const n = p.node;
   const tone = n.status;
@@ -182,7 +189,7 @@ function Node({
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       onSelect(n.id);
-    }
+    } else if (onMove(n.id, e.key)) e.preventDefault();
   };
   return (
     <motion.g
@@ -191,14 +198,17 @@ function Node({
       transition={{ ...spring, delay: calm ? 0 : 0.05 * p.column + 0.025 * order }}
       className="map-node cursor-pointer outline-none"
       role="button"
-      tabIndex={0}
+      tabIndex={tabbable ? 0 : -1}
       aria-pressed={selected}
       aria-label={nodeLabel(t, n)}
       onClick={() => onSelect(n.id)}
       onKeyDown={keyDown}
       onMouseEnter={() => onHover(n.id)}
       onMouseLeave={() => onHover(null)}
-      onFocus={() => onHover(n.id)}
+      onFocus={() => {
+        onHover(n.id);
+        onActive(n.id);
+      }}
       onBlur={() => onHover(null)}
       data-node={n.id}
     >
@@ -418,10 +428,59 @@ export function StackMapCanvas({
     );
   }, [layout.nodes]);
   const lastColumn = Math.max(0, ...layout.nodes.map((p) => p.column));
+  // In reading order, column by column from the top, so the keys follow the picture.
+  const ordered = useMemo(
+    () => [...layout.nodes].sort((a, b) => a.column - b.column || a.y - b.y || a.x - b.x),
+    [layout.nodes],
+  );
+
+  // One Tab stop for the whole map (the node last used, the open one, or the
+  // first); the arrow keys move to the nearest node in their direction, Home
+  // and End to the first and last.
+  const svg = useRef<SVGSVGElement>(null);
+  const [active, setActive] = useState<string | null>(null);
+  const has = (id: string | null) => !!id && layout.nodes.some((p) => p.node.id === id);
+  const stop = has(active) ? active : has(selected) ? selected : (ordered[0]?.node.id ?? null);
+  const move = (from: string, key: string): boolean => {
+    const here = layout.nodes.find((p) => p.node.id === from);
+    if (!here) return false;
+    const dir: Record<string, [number, number]> = {
+      ArrowRight: [1, 0],
+      ArrowLeft: [-1, 0],
+      ArrowDown: [0, 1],
+      ArrowUp: [0, -1],
+    };
+    let next: PlacedNode | undefined;
+    if (key === 'Home') next = ordered[0];
+    else if (key === 'End') next = ordered.at(-1);
+    else if (dir[key]) {
+      const [dx, dy] = dir[key];
+      let best = Infinity;
+      for (const p of layout.nodes) {
+        if (p === here) continue;
+        const ax = p.x - here.x;
+        const ay = p.y - here.y;
+        const along = ax * dx + ay * dy;
+        if (along <= 1) continue;
+        // Straight ahead wins over a node far off to the side.
+        const score = along + 2.5 * Math.abs(ax * dy - ay * dx);
+        if (score < best) {
+          best = score;
+          next = p;
+        }
+      }
+    } else return false;
+    if (next) {
+      setActive(next.node.id);
+      svg.current?.querySelector<SVGElement>(`[data-node="${CSS.escape(next.node.id)}"]`)?.focus();
+    }
+    return true;
+  };
 
   return (
     <div className="relative" style={{ width: layout.width * scale, height: layout.height * scale }}>
       <svg
+        ref={svg}
         width={layout.width * scale}
         height={layout.height * scale}
         viewBox={`0 0 ${layout.width} ${layout.height}`}
@@ -450,23 +509,23 @@ export function StackMapCanvas({
             ))}
         </g>
         <g>
-          {/* In reading order, column by column from the top, so Tab follows the picture. */}
-          {[...layout.nodes]
-            .sort((a, b) => a.column - b.column || a.y - b.y || a.x - b.x)
-            .map((p) => (
-              <Node
-                key={p.node.id}
-                p={p}
-                t={t}
-                dim={!!lit && !lit.nodes.has(p.node.id)}
-                selected={selected === p.node.id}
-                calm={calm}
-                order={orderInColumn.get(p.node.id) ?? 0}
-                compact={layout.orientation === 'vertical'}
-                onSelect={onSelect}
-                onHover={setHoverNode}
-              />
-            ))}
+          {ordered.map((p) => (
+            <Node
+              key={p.node.id}
+              p={p}
+              t={t}
+              dim={!!lit && !lit.nodes.has(p.node.id)}
+              selected={selected === p.node.id}
+              calm={calm}
+              order={orderInColumn.get(p.node.id) ?? 0}
+              compact={layout.orientation === 'vertical'}
+              tabbable={p.node.id === stop}
+              onSelect={onSelect}
+              onHover={setHoverNode}
+              onMove={move}
+              onActive={setActive}
+            />
+          ))}
         </g>
       </svg>
       {hoverEdge ? (

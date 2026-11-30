@@ -1,6 +1,6 @@
 {
   "collecting": "Sammelt",
-  "refresh": "Alle Indexer prüfen",
+  "refresh": "Jetzt prüfen",
   "range": {
     "label": "Zeitraum",
     "24h": "24 Std.",
@@ -28,7 +28,7 @@
   },
   "empty": {
     "title": "Noch keine Indexer zum Auswerten",
-    "body": "Verbinde Prowlarr oder eine Sonarr-, Radarr- oder Lidarr-Instanz in den Einstellungen. Wardarr liest dann deren Indexer und sammelt Zahlen."
+    "body": "Verbinde Prowlarr, Sonarr, Radarr oder Lidarr in den Einstellungen. Wardarr liest dann deren Indexer und sammelt Zahlen."
   },
   "source": {
     "synced": "Aus Prowlarr",
@@ -39,7 +39,7 @@
     "orphan": "Nicht mehr in Prowlarr"
   },
   "insight": {
-    "failing": "<b>{{name}}</b> ist gerade ausgefallen.",
+    "failing": "<b>{{name}}</b> ist gerade nicht erreichbar.",
     "failingApps": "{{apps}} suchen ohne ihn.",
     "duplicate": "<b>{{name}}</b> ist doppelt in {{app}}: einmal aus Prowlarr und einmal in der App angelegt. Jede Suche trifft die Seite zweimal.",
     "missing_one": "<b>{{name}}</b> sollte aus Prowlarr nach {{app}} kommen, fehlt dort aber.",
@@ -54,8 +54,9 @@
     "slow": "<b>{{name}}</b> braucht im Schnitt {{seconds}} s pro Antwort.",
     "noGrabs": "<b>{{name}}</b> wurde {{queries}}-mal durchsucht, ohne dass je ein Release geholt wurde. Erwäge, ihn in Prowlarr abzuschalten.",
     "lowImport": "Nur {{percent}} der Grabs von <b>{{name}}</b> sind in der Bibliothek angekommen.",
-    "blocked": "<b>{{name}}</b> lieferte {{count}} von {{total}} Downloads mit gesperrten Dateien, {{percent}}.",
-    "best": "<b>{{name}}</b> ist dein stärkster Indexer mit einer Bewertung von {{score}}."
+    "blocked": "<b>{{name}}</b>: {{count}} von {{total}} Grabs kamen mit gesperrten Dateien ({{percent}}).",
+    "best": "<b>{{name}}</b> ist dein stärkster Indexer mit einer Bewertung von {{score}}.",
+    "blockedNoTotal": "<b>{{name}}</b>: {{count}} Grabs kamen mit gesperrten Dateien ({{percent}} seiner Grabs)."
   },
   "sections": {
     "sources": "Woher die Indexer kommen"
@@ -91,7 +92,7 @@
       "semiPrivate": "halbprivat",
       "private": "privat"
     },
-    "failing": "Ausgefallen",
+    "failing": "Nicht erreichbar",
     "disabled": "In Prowlarr aus. Deine Apps durchsuchen ihn nicht.",
     "importTime": "Median {{time}} vom Grab bis zum Import",
     "outages_one": "{{count}} Ausfall, insgesamt {{time}}",
@@ -143,7 +144,8 @@
     "rowKeep": "{{name}}, Bewertung {{score}}: Priorität bleibt {{value}}",
     "reason": {
       "close": "Die Bewertung hat sich kaum bewegt, deshalb bleibt die Priorität.",
-      "closeShort": "kaum verändert"
+      "closeShort": "kaum verändert",
+      "downShort": "gerade nicht erreichbar"
     },
     "tuning": {
       "title": "Bereich und Stufen",
@@ -182,6 +184,8 @@
       },
       "previewLine_one": "Vorschau: 1 Priorität würde sich ändern",
       "previewLine_other": "Vorschau: {{count}} Prioritäten würden sich ändern",
+      "times_one": "{{count}}-mal",
+      "times_other": "{{count}}-mal",
       "runLine_one": "1 Priorität gesetzt",
       "runLine_other": "{{count}} Prioritäten gesetzt"
     },
@@ -190,7 +194,7 @@
     "plan": "Nächster Lauf",
     "planIntro": "Aus den Bewertungen der letzten 30 Tage. Ähnliche Bewertungen teilen sich eine Priorität.",
     "stays": "bleibt",
-    "saved": "Gespeichert.",
+    "saved": "Einstellungen der Prioritäten gespeichert.",
     "ran": {
       "preview_one": "Vorschau fertig: 1 Priorität würde sich ändern.",
       "preview_other": "Vorschau fertig: {{count}} Prioritäten würden sich ändern.",
@@ -209,7 +213,7 @@
     "priority": "Priorität",
     "includeAppsOn": "An: Wardarr schreibt sie auch in {{list}}.",
     "includeAppsOff": "Aus: Wardarr lässt {{list}} in Ruhe; ihre Prioritäten bleiben, wie sie sind.",
-    "runFailed": "Der Lauf ist fehlgeschlagen.",
+    "runFailed": "Die Prioritäten konnten nicht gesetzt werden.",
     "whereIn_one": "{{count}} in {{name}}",
     "whereIn_other": "{{count}} in {{name}}",
     "writesTo": "Schreibt {{where}}.",
@@ -225,10 +229,10 @@
       "new": "noch keine Bewertung"
     },
     "app": {
-      "synced": "Bekommt jeden Indexer aus Prowlarr, samt Priorität.",
-      "mixed_one": "Bekommt {{synced}} aus Prowlarr samt Priorität; den einen in der App angelegten setzt Wardarr direkt in {{app}}.",
-      "mixed_other": "Bekommt {{synced}} aus Prowlarr samt Priorität; die {{own}} in der App angelegten setzt Wardarr direkt in {{app}}.",
-      "addOnly": "Prowlarr legt hier nur Indexer an und entfernt sie, ohne Prioritäten, daher setzt Wardarr sie in {{app}}.",
+      "synced": "Prowlarr synchronisiert sie mit „Full Sync“: jeder Indexer kommt samt Priorität.",
+      "mixed_one": "Prowlarr synchronisiert sie mit „Full Sync“, samt Priorität, für {{synced}} ihrer Indexer; den einen in {{app}} angelegten setzt Wardarr selbst.",
+      "mixed_other": "Prowlarr synchronisiert sie mit „Full Sync“, samt Priorität, für {{synced}} ihrer Indexer; die {{own}} in {{app}} angelegten setzt Wardarr selbst.",
+      "addOnly": "Prowlarr synchronisiert sie mit „Add and Remove Only“: Indexer kommen ohne Priorität, daher setzt Wardarr sie in {{app}}.",
       "disabled": "Prowlarrs Synchronisation zu dieser App ist aus, daher setzt Wardarr die Prioritäten in {{app}}.",
       "none_one": "Nicht in Prowlarr eingerichtet: ihr Indexer ist in der App angelegt, daher setzt Wardarr die Priorität dort.",
       "none_other": "Nicht in Prowlarr eingerichtet: ihre {{count}} Indexer sind in der App angelegt, daher setzt Wardarr sie dort.",
@@ -247,13 +251,16 @@
     "modeShort": {
       "off": "Die Prioritäten bleiben, wie sie sind.",
       "preview": "Zeigt, was ein Lauf ändern würde, und schreibt nichts.",
-      "apply": "Schreibt die Prioritäten einmal am Tag, in Prowlarr und wo nötig in den Apps."
-    }
+      "apply": "Schreibt die Prioritäten einmal am Tag."
+    },
+    "previewFailed": "Die Vorschau des nächsten Laufs ist fehlgeschlagen.",
+    "modeToast": "Indexer-Prioritäten: {{mode}}.",
+    "nothingToSet": "Gerade nichts zu ändern."
   },
   "overview": {
     "intro": "Ob deine Indexer antworten, welche deine Bibliothek füllen und was einen Blick braucht.",
-    "down_one": "{{count}} von {{total}} aktiven Indexern ist ausgefallen.",
-    "down_other": "{{count}} von {{total}} aktiven Indexern sind ausgefallen.",
+    "down_one": "{{count}} von {{total}} aktiven Indexern ist nicht erreichbar.",
+    "down_other": "{{count}} von {{total}} aktiven Indexern sind nicht erreichbar.",
     "allUp_one": "Dein Indexer antwortet.",
     "allUp_other": "Alle {{count}} aktiven Indexer antworten.",
     "stranded_one": "{{apps}} hat keinen funktionierenden Indexer mehr und findet nichts Neues.",
@@ -286,7 +293,7 @@
     "openIn": "In {{app}} öffnen"
   },
   "compare": {
-    "intro": "Welche Indexer ihren Teil leisten. Eine Zeile öffnet die Details.",
+    "intro": "Vergleiche deine Indexer nebeneinander. Eine Zeile öffnet die Details.",
     "phoneColumn": "Zeigen",
     "sortHint": "sortieren",
     "sortedBest": "sortiert, beste zuerst",
@@ -332,9 +339,9 @@
   "drawer": {
     "via": "von {{prowlarr}}",
     "byHand": "in der App angelegt",
-    "down": "Gerade ausgefallen. Deine Apps suchen ohne ihn.",
-    "downStranded_one": "Gerade ausgefallen. {{apps}} hat keinen anderen funktionierenden Indexer und findet nichts Neues.",
-    "downStranded_other": "Gerade ausgefallen. {{apps}} haben keinen anderen funktionierenden Indexer und finden nichts Neues.",
+    "down": "Gerade nicht erreichbar. Deine Apps suchen ohne ihn.",
+    "downStranded_one": "Gerade nicht erreichbar. {{apps}} hat keinen anderen funktionierenden Indexer und findet nichts Neues.",
+    "downStranded_other": "Gerade nicht erreichbar. {{apps}} haben keinen anderen funktionierenden Indexer und finden nichts Neues.",
     "score": "Bewertung",
     "ofHundred": "von 100",
     "parts": "Woraus sich die Bewertung ergibt",
@@ -364,14 +371,14 @@
     "look_one": "Braucht einen Blick: 1 Hinweis unten.",
     "look_other": "Braucht einen Blick: {{count}} Hinweise unten.",
     "liveFailed": "Der aktuelle Stand aus Prowlarr ließ sich nicht lesen, daher ist der Test gerade nicht verfügbar.",
-    "downNow": "gerade ausgefallen",
+    "downNow": "gerade nicht erreichbar",
     "missingParts_one": "{{list}} hat noch keine Daten, daher zählen die anderen Teile mehr.",
     "missingParts_other": "{{list}} haben noch keine Daten, daher zählen die anderen Teile mehr.",
     "nothingGrabbed": "Es wurde nichts geholt, daher zählt die Importquote ebenfalls als 0 %.",
     "noSearchCount": "Prowlarr zählt keine Suchen für Indexer, die in der App angelegt sind.",
     "noApps": "Keine App hat ihn.",
-    "blockedOf_one": "{{blocked}} von {{total}} Download · {{share}}",
-    "blockedOf_other": "{{blocked}} von {{total}} Downloads · {{share}}",
+    "blockedOf_one": "{{blocked}} von {{total}} Grab · {{share}}",
+    "blockedOf_other": "{{blocked}} von {{total}} Grabs · {{share}}",
     "gone": "nicht mehr in Prowlarr",
     "notMeasured_one": "Prowlarr misst in der App angelegte Indexer nicht, daher bleibt {{list}} leer, und die Bewertung stützt sich auf die übrigen Teile.",
     "notMeasured_other": "Prowlarr misst in der App angelegte Indexer nicht, daher bleiben {{list}} leer, und die Bewertung stützt sich auf die übrigen Teile.",
@@ -380,7 +387,8 @@
     "lastOutages": "Zuletzt: {{list}}",
     "unknown": "Dieser Indexer ist nicht mehr in der Liste.",
     "fewPartsFixed": "Die Bewertung stützt sich auf {{count}} von {{total}} Teilen.",
-    "emptyHanded": "Es wurde durchsucht und hat nichts gebracht, daher bringen Antworten, Tempo und Erreichbarkeit keine Punkte."
+    "emptyHanded": "Es wurde durchsucht und hat nichts gebracht, daher bringen Antworten, Tempo und Erreichbarkeit keine Punkte.",
+    "testCouldNot": "Der Test hat {{name}} nicht erreicht."
   },
   "score": {
     "none": {
@@ -403,22 +411,26 @@
     "success": "Anteil der Suchen ohne Fehler",
     "response": "Durchschnittliche Antwortzeit",
     "uptime": "Anteil der Prüfungen, bei denen er erreichbar war",
-    "imports": "Anteil seiner fertigen Downloads, die importiert wurden; laufende Downloads zählen nicht. Ein oft durchsuchter Indexer, der nie etwas geliefert hat, zählt als 0 %",
-    "clean": "Anteil seiner Downloads mit gesperrten Dateien; nur für Indexer, die etwas geliefert haben",
+    "imports": "Anteil seiner Grabs, die importiert wurden, von allen Grabs im Zeitraum (laufende Downloads zählen noch als nicht importiert). Ein oft durchsuchter Indexer, der nie etwas geliefert hat, zählt als 0 %",
+    "clean": "Anteil seiner Grabs mit gesperrten Dateien; nur für Indexer, die etwas geliefert haben",
     "imported": "Releases von ihm, die deine Apps importiert haben"
   },
   "loadingRange": "Lädt diesen Zeitraum",
   "checkFailed": "Die Indexer konnten nicht geprüft werden.",
   "checkedOk": "Gerade geprüft. Jeder Indexer antwortet.",
-  "checkedDown_one": "Gerade geprüft. 1 Indexer ist weiterhin ausgefallen.",
-  "checkedDown_other": "Gerade geprüft. {{count}} Indexer sind weiterhin ausgefallen.",
+  "checkedDown_one": "Gerade geprüft. 1 Indexer ist weiterhin nicht erreichbar.",
+  "checkedDown_other": "Gerade geprüft. {{count}} Indexer sind weiterhin nicht erreichbar.",
   "target": {
     "success": "Volle Punkte bei {{full}}, keine bei {{none}}",
-    "speed": "Volle Punkte bis 400 ms, keine ab 6 s",
+    "speed": "Volle Punkte bis 400 ms, ein Viertel weniger bei jeder Verdopplung (die Hälfte bei 1,6 s), keine ab 6 s",
     "uptime": "Volle Punkte bei {{full}}, keine bei {{none}}",
     "yield": "Volle Punkte ab 1 pro 100, keine bei 0",
     "imports": "Volle Punkte bei {{full}}, keine bei {{none}}",
-    "clean": "Volle Punkte bei {{none}} gesperrt, keine ab {{from}}"
+    "clean": "Volle Punkte bei {{none}} gesperrt, keine ab {{from}}",
+    "gated": "Keine Punkte, solange er nichts bringt"
   },
-  "checking": "Prüft alle Indexer …"
+  "checking": "Prüft …",
+  "columnShort": {
+    "yield": "Grabs / 100"
+  }
 }

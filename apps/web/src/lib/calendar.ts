@@ -19,6 +19,8 @@ export interface CalendarItem {
   finale?: 'series' | 'season' | 'midseason';
   year: number | null;
   posterPath: string | null;
+  /** TMDB id of the movie or series: its title dialog in Discover. */
+  tmdbId?: number | null;
   network: string | null;
   overview: string | null;
   instances: Array<{ id: string; name: string; adapter: string }>;

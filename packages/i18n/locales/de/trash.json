@@ -19,7 +19,7 @@
     "skipped_one": "{{count}} Guide-Datei war nicht lesbar; Wardarr nutzt den Rest. Eine Vorlage, die sie braucht, zeigt eine Warnung.",
     "skipped_other": "{{count}} Guide-Dateien waren nicht lesbar; Wardarr nutzt den Rest. Eine Vorlage, die eine davon braucht, zeigt eine Warnung.",
     "refresh": "Auf Updates prüfen",
-    "updated": "Neuer Guide-Stand geladen. Instanzen mit Vorlage werden jetzt geprüft.",
+    "updated": "Neuer Guide-Stand geladen. Verbindungen mit Vorlage werden jetzt geprüft.",
     "upToDate": "Der Guide ist aktuell.",
     "refreshing": "Prüft…",
     "upToDateSkipped_one": "Der Guide ist aktuell, aber {{count}} seiner Dateien war nicht lesbar.",
@@ -38,8 +38,8 @@
     "failed": "Letzter Abgleich fehlgeschlagen",
     "neverSynced": "Noch nicht abgeglichen",
     "guardOff": "nicht verglichen",
-    "drift_one": "{{count}} Abweichung",
-    "drift_other": "{{count}} Abweichungen",
+    "drift_one": "1 Abweichung von der Vorlage",
+    "drift_other": "{{count}} Abweichungen von der Vorlage",
     "unchecked": "noch nicht verglichen",
     "inSync": "entspricht der Vorlage",
     "driftLocal_one": "1 Änderung in {{instance}}",
@@ -51,7 +51,7 @@
   "instances": {
     "none": "Kein Sonarr oder Radarr verbunden",
     "noneBody": "Verbinde Sonarr v4 oder Radarr in den Einstellungen. Für andere Apps gibt es keine TRaSH-Guides-Daten.",
-    "firstTemplate": "Fang mit einer Vorlage an: TRaSH-Profile einmal auswählen und für beliebig viele Instanzen nutzen.",
+    "firstTemplate": "Fang mit einer Vorlage an: TRaSH-Profile einmal auswählen und für beliebig viele Verbindungen nutzen.",
     "template": "Vorlage",
     "noTemplate": "Keine Vorlage",
     "guard": "Wenn sich etwas ändert",
@@ -66,8 +66,8 @@
     "unassignedToast": "{{instance}} nutzt keine Vorlage mehr.",
     "guardToast": "Wenn sich in {{instance}} etwas ändert: {{mode}}.",
     "checkedClean": "{{instance}} entspricht seiner Vorlage.",
-    "checkedDrift_one": "{{instance}} weicht an 1 Stelle von seiner Vorlage ab.",
-    "checkedDrift_other": "{{instance}} weicht an {{count}} Stellen von seiner Vorlage ab.",
+    "checkedDrift_one": "{{instance}} hat 1 Abweichung von der Vorlage.",
+    "checkedDrift_other": "{{instance}} hat {{count}} Abweichungen von der Vorlage.",
     "more": "Mehr zu {{name}}",
     "resumedToast": "Wardarr macht mit {{instance}} weiter."
   },
@@ -77,18 +77,17 @@
     "auto": "Übernehmen",
     "strict": "Erzwingen"
   },
-  "guardHelp": {
-    "off": "Wardarr vergleicht die Verbindung nicht mit ihrer Vorlage.",
-    "notify": "Wardarr vergleicht regelmäßig und meldet Abweichungen; ohne dich ändert sich nichts.",
-    "auto": "Änderungen aus Guide und Vorlage werden mit Backup übernommen; Änderungen in der App werden nur gemeldet.",
-    "strict": "Wie Übernehmen, und Änderungen in der App werden mit Backup auf die Vorlage zurückgesetzt.",
-    "notifyLink": "Zu den Problemen"
+  "guardShort": {
+    "off": "Wardarr vergleicht nicht.",
+    "notify": "Vergleicht und meldet Abweichungen; ändert nichts.",
+    "auto": "Übernimmt Änderungen aus Guide und Vorlage, mit Backup.",
+    "strict": "Wie Übernehmen, und setzt Änderungen in Sonarr oder Radarr zurück."
   },
   "arm": {
     "title": "„{{mode}}“ für {{instance}} einschalten?",
     "body": {
-      "auto": "Wardarr ändert Custom Formats, Qualitätsprofile, Größen und Benennung dieser Instanz selbst, sobald sich die TRaSH Guides oder die Vorlage ändern. Jede Änderung wird gesichert und lässt sich im Verlauf zurückrollen. Große Änderungen warten weiterhin auf dich.",
-      "strict": "Wardarr setzt außerdem jede Änderung in der Instanz auf das zurück, was die Vorlage vorgibt. Nur nutzen, wenn kein anderes Werkzeug wie Recyclarr diese Einstellungen verwaltet. Jede Änderung wird gesichert und lässt sich im Verlauf zurückrollen."
+      "auto": "Wardarr ändert Custom Formats, Qualitätsprofile, Größen und Benennung in dieser App selbst, sobald sich die TRaSH Guides oder die Vorlage ändern. Jede Änderung wird gesichert und lässt sich im Verlauf zurückrollen. Große Änderungen warten weiterhin auf dich.",
+      "strict": "Wardarr setzt außerdem jede Änderung in der App auf das zurück, was die Vorlage vorgibt. Nur nutzen, wenn kein anderes Werkzeug wie Recyclarr diese Einstellungen verwaltet. Jede Änderung wird gesichert und lässt sich im Verlauf zurückrollen."
     },
     "confirm": "Einschalten"
   },
@@ -101,7 +100,7 @@
     "countUnchanged": "{{count}} unverändert",
     "firstSync": "Erster Abgleich: Vorhandene Custom Formats und Profile mit gleichem Namen werden übernommen statt doppelt angelegt.",
     "brakes": "„Übernehmen“ würde diese Änderung nicht selbst machen: {{reasons}}.",
-    "inSync": "Die Instanz entspricht der Vorlage. Nichts zu tun.",
+    "inSync": "{{instance}} entspricht der Vorlage. Nichts abzugleichen.",
     "adopted": "übernommen",
     "field": "Einstellung",
     "before": "Jetzt",
@@ -130,7 +129,7 @@
   },
   "origin": {
     "guide": "Guide oder Vorlage",
-    "local": "In der Instanz geändert",
+    "local": "In der App geändert",
     "initial": "Erster Abgleich"
   },
   "kind": {
@@ -200,7 +199,7 @@
   "templates": {
     "new": "Neue Vorlage",
     "none": "Noch keine Vorlagen",
-    "noneBody": "Eine Vorlage legt fest, welche TRaSH-Profile, Format-Gruppen, eigenen Scores, Größen und Benennung eine Instanz bekommt.",
+    "noneBody": "Eine Vorlage legt fest, welche TRaSH-Profile, Format-Gruppen, eigenen Scores, Größen und Benennung eine Verbindung bekommt.",
     "updated": "geändert {{when}}",
     "summary_one": "1 Qualitätsprofil",
     "summary_other": "{{count}} Qualitätsprofile",
@@ -220,7 +219,7 @@
     "profileGone": "Der Guide hat dieses Profil nicht mehr.",
     "removeProfile": "Entfernen",
     "readGuide": "Im Guide lesen",
-    "profileName": "Name in der Instanz",
+    "profileName": "Name in der App",
     "profileNameHelp": "Leer lassen für den Namen aus dem Guide. Ein vorhandenes Profil mit diesem Namen wird übernommen.",
     "groups": "Custom-Format-Gruppen",
     "noGroups": "Der Guide hat für dieses Profil keine Format-Gruppen.",
@@ -246,17 +245,15 @@
     "rename": "Umbenennen einschalten",
     "renameHelp": "Sonarr oder Radarr benennt Dateien beim Import nach dem gewählten Schema um.",
     "summary": "Was ein Abgleich setzt",
-    "saveNote": "Speichern ändert nichts in deinen Instanzen. Instanzen mit dieser Vorlage werden geprüft und zeigen die Abweichungen.",
+    "saveNote": "Speichern ändert nichts in deinen Apps. Verbindungen mit dieser Vorlage werden geprüft und zeigen die Abweichungen.",
     "deleteTitle": "{{name}} löschen?",
-    "deleteBody": "Die Vorlage wird entfernt. Bereits abgeglichene Einstellungen in den Instanzen bleiben, wie sie sind.",
+    "deleteBody": "Die Vorlage wird entfernt. Bereits abgeglichene Einstellungen in deinen Apps bleiben, wie sie sind.",
     "summaryCounts_one": "{{profiles}} Qualitätsprofil mit {{formats}} Custom Formats",
     "summaryCounts_other": "{{profiles}} Qualitätsprofile mit {{formats}} Custom Formats",
     "savedToast": "Vorlage {{name}} gespeichert.",
     "deletedToast": "Vorlage {{name}} gelöscht.",
     "delete": "Vorlage löschen",
-    "leaveTitle": "Ohne Speichern verlassen?",
     "leaveBody": "Deine Änderungen an dieser Vorlage gehen verloren.",
-    "leaveConfirm": "Ohne Speichern verlassen",
     "switchTitle": "Zu {{product}} wechseln?",
     "switchBody_one": "Das hinzugefügte Profil gehört zur anderen App und wird entfernt.",
     "switchBody_other": "Die {{count}} hinzugefügten Profile gehören zur anderen App und werden entfernt.",
@@ -265,13 +262,14 @@
     "noProfiles": "Füge ein TRaSH-Profil hinzu, um zu sehen, was ein Abgleich setzt.",
     "saveNeeds": "Gib der Vorlage einen Namen und füge ein Profil hinzu, um sie zu speichern.",
     "formats": "Formate von {{group}}",
-    "back": "Zurück zu den Vorlagen"
+    "back": "Zurück zu den Vorlagen",
+    "lost": "Die Vorlage aus der Adresse ließ sich nicht wieder öffnen, deshalb siehst du die Liste."
   },
   "history": {
     "none": "Noch keine Abgleiche",
     "noneBody": "Jeder Abgleich und jedes Zurückrollen erscheint hier, mit Backup.",
     "when": "Wann",
-    "instance": "Instanz",
+    "instance": "Verbindung",
     "what": "Was",
     "by": "Durch",
     "result": "Ergebnis",
@@ -283,11 +281,11 @@
     "admin": "Admin",
     "undo": "Zurückrollen",
     "undoTitle": "Abgleich von {{instance}} zurückrollen?",
-    "undoBody": "Wardarr stellt alle Custom Formats, Profile, Größen und Benennungen wie vor diesem Abgleich wieder her und entfernt, was der Abgleich angelegt hat. „Wenn sich etwas ändert“ wechselt für diese Instanz auf „Melden“, damit die Änderung nicht erneut angewendet wird.",
+    "undoBody": "Wardarr stellt alle Custom Formats, Profile, Größen und Benennungen wie vor diesem Abgleich wieder her und entfernt, was der Abgleich angelegt hat. „Wenn sich etwas ändert“ wechselt für diese Verbindung auf „Melden“, damit die Änderung nicht erneut angewendet wird.",
     "rolledBackToast": "{{instance}} ist wieder so wie vor diesem Abgleich."
   },
   "test": {
-    "intro": "Gib einen Releasenamen ein. Die Instanz wertet ihn selbst aus, du siehst also genau, welche Custom Formats greifen und welchen Score er in jedem Profil bekommt.",
+    "intro": "Gib einen Releasenamen ein und sieh, wie die App ihn bewerten würde: welche Custom Formats greifen und welchen Score er in jedem Profil bekommt. Es wird nichts heruntergeladen.",
     "instance": "Verbindung",
     "release": "Releasename",
     "run": "Testen",
@@ -310,8 +308,8 @@
     "refreshHours": "Auf Guide-Updates prüfen alle",
     "guardHours": "Verbindungen vergleichen alle",
     "hours": "Stunden",
-    "maxAutoChanges": "Vorher fragen ab mehr Änderungen als",
-    "maxAutoChangesHelp": "Größere Änderungen warten auf dich.",
+    "maxAutoChanges": "Vorher fragen bei mehr als",
+    "maxAutoChangesHelp": "Übernehmen und Erzwingen schreiben bis zu so viele Änderungen auf einmal selbst; ein größerer Abgleich wartet auf dich.",
     "backups": "Pro Verbindung behalten",
     "backupsHelp": "Ältere Abgleiche bleiben ohne Backup im Verlauf.",
     "license": "Die TRaSH Guides werden vom TRaSH-Guides-Team unter der MIT-Lizenz veröffentlicht. Wardarr lädt sie zur Laufzeit herunter und liefert sie nicht mit.",
@@ -325,8 +323,8 @@
   "errors": {
     "guideMissing": "Die TRaSH Guides wurden noch nicht heruntergeladen.",
     "guideFetchFailed": "Die TRaSH Guides konnten nicht heruntergeladen werden. Wardarr behält den letzten Stand.",
-    "templateInUse": "Instanzen nutzen diese Vorlage noch. Gib ihnen zuerst eine andere Vorlage.",
-    "noTemplate": "Wähle zuerst eine Vorlage für diese Instanz.",
+    "templateInUse": "Verbindungen nutzen diese Vorlage noch. Gib ihnen zuerst eine andere Vorlage.",
+    "noTemplate": "Wähle zuerst eine Vorlage für diese Verbindung.",
     "syncFirst": "Gleiche einmal von Hand ab, bevor Wardarr Änderungen selbst übernehmen darf.",
     "wrongProduct": "Die Vorlage ist für eine andere App.",
     "noBackup": "Für diesen Abgleich gibt es kein Backup mehr.",
@@ -341,8 +339,8 @@
     "attentionNames_other": "Sieh dir {{names}} an.",
     "why": {
       "neverSynced": "{{name}} ist noch nicht abgeglichen.",
-      "drift_one": "{{name}} weicht an 1 Stelle von seiner Vorlage ab.",
-      "drift_other": "{{name}} weicht an {{count}} Stellen von seiner Vorlage ab.",
+      "drift_one": "{{name}} hat 1 Abweichung von der Vorlage.",
+      "drift_other": "{{name}} hat {{count}} Abweichungen von der Vorlage.",
       "paused": "{{name}} wartet auf dich.",
       "failed": "Der letzte Abgleich von {{name}} ist fehlgeschlagen.",
       "unreachable": "{{name}} ist nicht erreichbar."
@@ -355,8 +353,10 @@
     "refresh": "Ein neuer Guide ließ sich nicht prüfen.",
     "assign": "Die Vorlage ließ sich nicht ändern.",
     "guard": "Das Verhalten bei Änderungen ließ sich nicht ändern.",
-    "check": "Diese Instanz ließ sich nicht vergleichen.",
-    "suggest": "Die Einrichtung dieser Instanz ließ sich nicht lesen.",
+    "check": "Diese Verbindung ließ sich nicht mit ihrer Vorlage vergleichen.",
+    "preview": "{{instance}} ließ sich nicht mit der Vorlage vergleichen.",
+    "sync": "In {{instance}} ließ sich nichts schreiben.",
+    "suggest": "Die Einrichtung dieser Verbindung ließ sich nicht lesen.",
     "resume": "Fortsetzen hat nicht geklappt.",
     "save": "Die Einstellungen ließen sich nicht speichern.",
     "history": "Der Verlauf der Abgleiche ließ sich nicht laden.",

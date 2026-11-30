@@ -13,6 +13,7 @@ import { Poster } from '../components/Poster';
 import { useToast } from '../components/Toast';
 import {
   Button,
+  buttonClass,
   Card,
   EmptyState,
   InlineError,
@@ -20,8 +21,10 @@ import {
   Skeleton,
   StatusChip,
   Toggle,
+  ROW_TARGET,
   spring,
-  useEdgeFade,
+  StableLabel,
+  useLoadError,
   type Tone,
 } from '../components/ui';
 import { api } from '../lib/api';
@@ -39,7 +42,7 @@ const SHOWN_TONE: Record<Shown, Tone> = {
   pending: 'warning',
   approved: 'info',
   processing: 'info',
-  available: 'ok',
+  available: 'neutral',
   failed: 'critical',
   declined: 'neutral',
 };
@@ -116,7 +119,16 @@ export function RequestsPage() {
           </div>
         ) : null}
       </div>
-      <RequestList mine={mine} filter={filter} />
+      <RequestList
+        mine={mine}
+        filter={filter}
+        // An admin who sees only their own requests can widen the list from an empty one.
+        onEveryone={
+          isAdmin && mine
+            ? () => void navigate({ search: (s) => ({ ...s, view: undefined }), replace: true })
+            : undefined
+        }
+      />
     </div>
   );
 }
@@ -152,18 +164,13 @@ function StatusFilter({
     onChange(next);
     requestAnimationFrame(() => document.getElementById(`request-filter-${next}`)?.focus());
   };
-  // On a phone the row scrolls sideways; the edge that has more fades.
-  const [row, fade] = useEdgeFade<HTMLDivElement>(value, '[aria-checked=true]');
+  // On a phone the states wrap onto a second line: nothing is cut at the edge.
   return (
-    <div
-      ref={row}
-      style={fade}
-      className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
-    >
+    <div className="min-w-0">
       <div
         role="radiogroup"
         aria-label={t('ui.requests.filter')}
-        className="inline-flex gap-1 rounded-xl bg-surface-2 p-1"
+        className="inline-flex flex-wrap gap-1 rounded-xl bg-surface-2 p-1"
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight' || e.key === 'ArrowDown') pick(1);
           else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') pick(-1);
@@ -232,7 +239,15 @@ function FilterOption({
   );
 }
 
-function RequestList({ mine, filter }: { mine: boolean; filter: Filter }) {
+function RequestList({
+  mine,
+  filter,
+  onEveryone,
+}: {
+  mine: boolean;
+  filter: Filter;
+  onEveryone?: () => void;
+}) {
   const { t } = useTranslation();
   const pages = useInfiniteQuery({
     queryKey: ['requests', mine ? 'mine' : 'all', filter],
@@ -246,7 +261,17 @@ function RequestList({ mine, filter }: { mine: boolean; filter: Filter }) {
   });
   const items = (pages.data?.pages ?? []).flatMap((p) => p.results);
   const first = pages.data?.pages[0];
+  // A retry that fails again keeps the box, busy while it runs.
+  const failed = useLoadError(pages);
 
+  if (failed.error && !pages.data)
+    return (
+      <InlineError
+        {...loadError(t, 'ui.requests.err.load', failed.error)}
+        busy={failed.retrying}
+        onRetry={() => void pages.refetch()}
+      />
+    );
   if (pages.isPending) {
     return (
       <Card className="!p-0" as="div">
@@ -258,13 +283,6 @@ function RequestList({ mine, filter }: { mine: boolean; filter: Filter }) {
       </Card>
     );
   }
-  if (pages.isError)
-    return (
-      <InlineError
-        {...loadError(t, 'ui.requests.err.load', pages.error)}
-        onRetry={() => void pages.refetch()}
-      />
-    );
   if (mine && first?.linked === false) {
     return (
       <Card>
@@ -276,9 +294,23 @@ function RequestList({ mine, filter }: { mine: boolean; filter: Filter }) {
     // One title per filter, so the empty list says what it was filtered for.
     return (
       <Card>
+        {/* And one sentence per filter that says what would show up under it. */}
         <EmptyState
           title={t(`ui.requests.emptyFor.${filter}`)}
-          body={mine ? t('ui.requests.emptyMineBody') : t('ui.requests.emptyBody')}
+          body={
+            filter === 'all' && mine
+              ? t('ui.requests.emptyMineBody')
+              : t(`ui.requests.emptyBodyFor.${filter}`)
+          }
+          action={
+            onEveryone ? (
+              <Button onClick={onEveryone}>{t('ui.requests.showEveryone')}</Button>
+            ) : filter === 'all' && mine ? (
+              <Link to="/discover" replace className={buttonClass('secondary')}>
+                {t('ui.requests.openDiscover')}
+              </Link>
+            ) : undefined
+          }
         />
       </Card>
     );
@@ -380,16 +412,23 @@ function RequestRow({
       data-request-id={r.id}
       className="flex flex-col gap-2 px-4 py-3 sm:px-5"
     >
-      <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap sm:gap-4">
+      {/* On a wide screen the actions sit at the title row's right; on a phone they go on a
+          line of their own under the title, so they never cover it or its state. */}
+      <div className="relative flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap sm:gap-4">
         <Poster path={r.posterPath} title={title} size="w185" className="w-10 shrink-0 sm:w-11" />
-        <div className="min-w-0 flex-1 basis-40">
+        <div className="min-w-0 flex-1">
           <p className="truncate font-medium">
-            {title}
-            {r.is4k ? (
-              <span className="ml-2 rounded border border-border px-1 align-[1px] text-xs font-semibold text-text">
-                4K
-              </span>
-            ) : null}
+            {/* The row stands for the title: it opens the title in Discover. */}
+            <Link
+              to="/discover"
+              search={{ title: `${r.mediaType}:${r.tmdbId}` }}
+              // Discover is the other tab of this place: the switch replaces, like the tab row.
+              replace
+              className={`rounded underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none ${ROW_TARGET}`}
+            >
+              {title}
+            </Link>
+            {r.is4k ? <span className="ml-1.5 text-sm font-normal text-muted">· 4K</span> : null}
           </p>
           <p className="truncate text-xs text-muted">
             {[
@@ -410,14 +449,28 @@ function RequestRow({
             </span>
           ) : null}
         </div>
-        <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
+        {/* The same slots on every row: the main action (if any), then "…" with the rest. */}
+        <div
+          className={`relative z-[1] shrink-0 items-center gap-2 pl-[3.25rem] sm:ml-auto sm:flex sm:w-auto sm:justify-end sm:pl-0 ${
+            admin && (r.status === 'pending' || r.status === 'failed' || menu.length)
+              ? 'flex w-full'
+              : 'hidden'
+          }`}
+        >
           {admin && r.status === 'pending' ? (
             <Button
               variant="primary"
               busy={act.isPending && act.variables === 'approve'}
               onClick={() => act.mutate('approve')}
             >
-              {t('ui.requests.approve')}
+              <StableLabel
+                shown={
+                  act.isPending && act.variables === 'approve'
+                    ? t('ui.requests.approving')
+                    : t('ui.requests.approve')
+                }
+                labels={[t('ui.requests.approve'), t('ui.requests.approving')]}
+              />
             </Button>
           ) : null}
           {/* The row's one main action has the same weight on every row. */}
@@ -427,22 +480,23 @@ function RequestRow({
               busy={act.isPending && act.variables === 'retry'}
               onClick={() => act.mutate('retry')}
             >
-              {t('ui.requests.retry')}
+              <StableLabel
+                shown={
+                  act.isPending && act.variables === 'retry'
+                    ? t('ui.common.retrying')
+                    : t('ui.requests.retry')
+                }
+                labels={[t('ui.requests.retry'), t('ui.common.retrying')]}
+              />
             </Button>
           ) : null}
           {admin ? (
-            menu.length > 1 ? (
+            menu.length ? (
               <ActionMenu label={t('ui.requests.more', { title })} actions={menu} />
-            ) : editable ? (
-              // A single action needs no menu.
-              <Button
-                variant="ghost"
-                aria-label={t('ui.requests.editNamed', { title })}
-                onClick={() => setEditing(true)}
-              >
-                {t('ui.requests.edit')}
-              </Button>
-            ) : null
+            ) : (
+              // Nothing more to do: the slot stays, so the main actions line up on every row.
+              <span className="size-9 shrink-0 pointer-coarse:size-11" aria-hidden />
+            )
           ) : null}
         </div>
       </div>
@@ -497,6 +551,8 @@ function EditDialog({
   const [serverId, setServerId] = useState<number | null>(r.serverId);
   const [profileId, setProfileId] = useState<number | null>(r.profileId);
   const [rootFolder, setRootFolder] = useState<string | null>(r.rootFolder);
+  // Save waits for a change: saving what is already there does nothing.
+  const [changed, setChanged] = useState(false);
   const options = useQuery({
     queryKey: ['discover-options'],
     queryFn: () => api<RequestOptions>('/api/discover/options'),
@@ -542,6 +598,7 @@ function EditDialog({
           help={t('ui.requests.uhdHelp')}
           checked={is4k}
           onChange={(v) => {
+            setChanged(true);
             setIs4k(v);
             setServerId(null);
             setProfileId(null);
@@ -554,6 +611,7 @@ function EditDialog({
             label={t('ui.discover.server')}
             value={String(server?.id ?? '')}
             onChange={(v) => {
+              setChanged(true);
               setServerId(Number(v));
               setProfileId(null);
               setRootFolder(null);
@@ -573,7 +631,10 @@ function EditDialog({
           <MenuSelect
             label={t('ui.requests.profileIn', { app: server.name })}
             value={String(profileId ?? server.defaultProfileId ?? '')}
-            onChange={(v) => setProfileId(Number(v))}
+            onChange={(v) => {
+              setChanged(true);
+              setProfileId(Number(v));
+            }}
             options={server.profiles.map((p) => ({ value: String(p.id), label: p.name }))}
           />
         ) : null}
@@ -581,7 +642,10 @@ function EditDialog({
           <MenuSelect
             label={t('ui.requests.folderIn', { app: server.name })}
             value={rootFolder ?? server.defaultRootFolder ?? ''}
-            onChange={setRootFolder}
+            onChange={(v) => {
+              setChanged(true);
+              setRootFolder(v);
+            }}
             options={server.rootFolders.map((f) => ({ value: f, label: f }))}
           />
         ) : null}
@@ -592,7 +656,12 @@ function EditDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             {t('ui.common.cancel')}
           </Button>
-          <Button variant="primary" busy={save.isPending} disabled={!server} onClick={() => save.mutate()}>
+          <Button
+            variant="primary"
+            busy={save.isPending}
+            disabled={!server || !changed}
+            onClick={() => save.mutate()}
+          >
             {t('ui.common.save')}
           </Button>
         </div>

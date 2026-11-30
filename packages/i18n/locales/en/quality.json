@@ -27,13 +27,12 @@
     "unsupported": "this version is not supported"
   },
   "hero": {
-    "tiers": "Files by state",
-    "tiersHint": "Pick a state to list its files."
+    "tiers": "Files by state"
   },
   "tier": {
     "perfect": "Best possible",
     "target": "Reached target",
-    "upgrading": "Below target",
+    "upgrading": "Below target, no penalty",
     "penalised": "Below target, with a penalty"
   },
   "category": {
@@ -79,7 +78,7 @@
     "introBy": {
       "perfect": "Files that have everything their profile rewards: the best possible file.",
       "target": "Files that reached their upgrade target, lowest first. What they still lack is optional.",
-      "upgrading": "Files below their upgrade target, worst first, with what each one lacks.",
+      "upgrading": "Files below their upgrade target without a penalty, worst first, with what each one lacks.",
       "penalised": "Files below their upgrade target that carry a penalty, worst first, with what costs them points."
     }
   },
@@ -121,7 +120,9 @@
     "penaltyPart_one": "{{name}} in 1 of {{files}} files",
     "penaltyPart_other": "{{name}} in {{count}} of {{files}} files",
     "scoreNegative": "{{score}} points, below zero",
-    "language": "{{name}} audio"
+    "language": "{{name}} audio",
+    "average_one": "1 file",
+    "average_other": "average of {{count}} files"
   },
   "rescanning": "Checking…",
   "answer": {
@@ -132,19 +133,21 @@
     "penalised_other": "{{formatted}} of them have a penalty.",
     "search_one": "Search the worst file",
     "search_other": "Search the worst {{formatted}} files",
-    "body": "Below the upgrade target, Sonarr and Radarr still take a better release. A penalty is a format your profile avoids, such as a release group.",
-    "headlineOnly": "The 1 file is below its upgrade target."
+    "headlineOnly": "The 1 file is below its upgrade target.",
+    "bodyBelow": "Below the upgrade target, Sonarr and Radarr still take a better release.",
+    "bodyPenalty": "A penalty is a format your profile avoids, such as a release group."
   },
   "lacks": {
-    "title": "What costs the most points",
-    "intro": "Penalties that files carry, then formats your profiles reward that many files do not have. A file can count in more than one row.",
+    "title": "What holds files back",
+    "intro": "Penalties that files carry, then formats your profiles reward that many files do not have. Each row counts files; a file can count in more than one row.",
     "penalty": "Penalty",
     "hasPenalty_one": "found in 1 file",
     "hasPenalty_other": "found in {{formatted}} files",
     "missingIn_one": "missing in 1 file",
     "missingIn_other": "missing in {{formatted}} files",
     "more_one": "Show 1 more",
-    "more_other": "Show {{count}} more"
+    "more_other": "Show {{count}} more",
+    "introMissing": "Formats your profiles reward that many files do not have. Each row counts files; a file can count in more than one row."
   },
   "err": {
     "load": "Could not load the file scores.",

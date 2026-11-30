@@ -569,10 +569,10 @@ try {
   }
 
   // The calendar asks for ranges around the visitor's today. The demo cuts
-  // them out of one recording that spans about five weeks.
+  // them out of one recording that spans the six weeks of the month view and a little more.
   const calendarQuery = new URLSearchParams({
-    start: new Date(Date.now() - 8 * 86_400_000).toISOString(),
-    end: new Date(Date.now() + 29 * 86_400_000).toISOString(),
+    start: new Date(Date.now() - 15 * 86_400_000).toISOString(),
+    end: new Date(Date.now() + 37 * 86_400_000).toISOString(),
   });
   await get(`/api/calendar?${calendarQuery}`);
   fixtures['/api/calendar'] = fixtures[`/api/calendar?${calendarQuery}`];
@@ -697,11 +697,7 @@ function inventSearches(inst, n, now) {
       'Nanook of the North (1922)',
       'The Great Train Robbery (1903)',
     ],
-    lidarr: [
-      'The Lamplighters – Night Shift',
-      'The Lamplighters – Harbour Songs',
-      'Marrow & Pine – Low Tide',
-    ],
+    lidarr: ['The Lamplighters – Night Shift', 'The Lamplighters – Tidewater', 'Marrow & Pine – Low Tide'],
   };
   const titles = HUNT_TITLES[inst.adapter] ?? HUNT_TITLES.radarr;
   const finished = 14 + n * 3;
@@ -799,7 +795,8 @@ function inventCleanerDays(inst, n, activity, history) {
           k % 2 ? 'stalled' : 'failed',
           {
             key: `cleaner.reason.${k % 2 ? 'stalled' : 'failed'}`,
-            params: { strikes: (k % max) + 1, max },
+            // The last strike is never a strike entry: the engine records it as the removal.
+            params: { strikes: (k % (max - 1)) + 1, max },
           },
           preview,
         ),

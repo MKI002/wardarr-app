@@ -69,9 +69,15 @@ const huntingRoute = createRoute({
 const discoverRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/discover',
-  validateSearch: (s: Record<string, unknown>): { list?: 'movies' | 'tv'; q?: string } => ({
+  // `title` (`movie:123`, `tv:456`) opens that title's dialog at once: rows on other pages link here.
+  // `open` (`movie`, `tv`) with `q` does the same for a name, once the search finds it exactly.
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { list?: 'movies' | 'tv'; q?: string; title?: string; open?: 'movie' | 'tv' } => ({
     list: s.list === 'movies' || s.list === 'tv' ? s.list : undefined,
     q: str(s.q),
+    title: typeof s.title === 'string' && /^(movie|tv):\d{1,9}$/.test(s.title) ? s.title : undefined,
+    open: s.open === 'movie' || s.open === 'tv' ? s.open : undefined,
   }),
   component: DiscoverPage,
 });
@@ -114,8 +120,8 @@ function calendarSearch(s: Record<string, unknown>): {
   view?: 'month';
   types?: string;
   hide?: 'downloaded';
-  missing?: '1';
-  earlier?: '1';
+  missing?: true;
+  earlier?: true;
 } {
   const types =
     typeof s.types === 'string'
@@ -124,7 +130,9 @@ function calendarSearch(s: Record<string, unknown>): {
           .filter((k) => (CALENDAR_KINDS as readonly string[]).includes(k))
           .join(',')
       : '';
-  const flag = (v: unknown) => (v === '1' || v === 1 || v === true ? ('1' as const) : undefined);
+  // Real booleans in the address (missing=true); older links with "1" still work.
+  const flag = (v: unknown) =>
+    v === true || v === 'true' || v === '1' || v === 1 ? (true as const) : undefined;
   return {
     view: s.view === 'month' ? 'month' : undefined,
     types: types || (s.types === 'none' ? 'none' : undefined),
@@ -171,13 +179,16 @@ const TRASH_TABS = new Set(['instances', 'templates', 'history', 'test', 'settin
 const trashRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/trash',
-  validateSearch: (s: Record<string, unknown>): { tab?: TrashTab; instance?: string; editing?: true } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: TrashTab; instance?: string; editing?: string } => ({
     tab: TRASH_TABS.has(String(s.tab)) ? (s.tab as TrashTab) : undefined,
     instance: str(s.instance),
-    // The template editor has its own history step, so Back closes it. A plain
-    // `editing=true` in the address; older links with `editing=1` still open it.
+    // The template editor has its own history step, so Back closes it. The address
+    // names the template (`editing=<id>`, or `new`), so a reload opens it again;
+    // older links with `editing=true` or `editing=1` open a new one.
     editing:
-      s.editing === true || s.editing === 'true' || s.editing === '1' || s.editing === 1 ? true : undefined,
+      s.editing === true || s.editing === 'true' || s.editing === '1' || s.editing === 1
+        ? 'new'
+        : str(s.editing),
   }),
   component: TrashPage,
 });

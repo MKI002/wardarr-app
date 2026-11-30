@@ -1,10 +1,14 @@
-// Command palette (⌘K / Ctrl K / "/"): jump to any page, settings section or
-// connected service by typing a few letters.
+// Command palette (⌘K / Ctrl K / "/"): jump to any page, settings section,
+// connected service, open issue or indexer by typing a few letters.
 import * as RadixDialog from '@radix-ui/react-dialog';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { api, type IssueView } from '../../lib/api';
+import { tm } from '../../lib/i18n';
+import type { InsightsReport } from '../../lib/insights';
 import { useSession } from '../../lib/session';
 import { useInstances } from '../InstanceForm';
 import { ServiceLogo } from '../ServiceLogo';
@@ -13,7 +17,15 @@ import { useCalm } from '../charts';
 import { focusPageTitle, useNavPath } from './HubTabs';
 import { NavIcon, hubLabelKey, hubsFor, pathOf } from './model';
 
-type Kind = 'pages' | 'settings' | 'services';
+type Kind = 'pages' | 'settings' | 'services' | 'issues' | 'indexers' | 'discover';
+
+const TIME_ZONE = (() => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+})();
 
 interface Entry {
   key: string;
@@ -23,6 +35,8 @@ interface Entry {
   icon: { tab: string } | { adapter: string; name: string };
   /** Extra words that should find this entry, in both languages. */
   words: string;
+  /** Other names that count like the label: a page's own name and its address. */
+  names?: string[];
   /** The page that is open right now. */
   current?: boolean;
   /** The heading it sits under before anything is typed, and its name there. */
@@ -71,16 +85,20 @@ const fold = (s: string) =>
 function score(e: Entry, query: string): number {
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (!words.length) return 1;
-  const label = fold(e.label);
+  const names = [e.label, ...(e.names ?? [])].map(fold);
   const extra = fold(`${e.hint ?? ''} ${e.words}`).split(/[\s-]+/);
   let total = 0;
   for (const w of words) {
-    if (label.startsWith(w)) total += 4;
-    else if (label.split(/[\s-]+/).some((part) => part.startsWith(w))) total += 3;
-    else if (label.includes(w)) total += 2;
+    if (names.some((n) => n.startsWith(w))) total += 4;
+    else if (names.some((n) => n.split(/[\s-]+/).some((part) => part.startsWith(w)))) total += 3;
+    else if (names.some((n) => n.includes(w))) total += 2;
     else if (extra.some((part) => part.startsWith(w))) total += 1;
     else return 0;
   }
+  // A page named exactly ("tdarr", "storage") is what was meant: ahead of a connection or
+  // an issue that only shares the word.
+  const whole = words.join(' ');
+  if (e.kind === 'pages' && names.some((n) => n === whole)) total += 2;
   return total;
 }
 
@@ -183,7 +201,24 @@ function PaletteBody({
   const instances = useInstances();
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
+  // Picked with the arrows or the pointer since the last keystroke.
+  const [chosen, setChosen] = useState(false);
   const listId = useId();
+  const searching = query.trim() !== '';
+  // Issues and indexers are found by name once something is typed; the same data (and cache)
+  // as their pages, loaded only for a search.
+  const issues = useQuery({
+    queryKey: ['issues', 'all'],
+    queryFn: () => api<IssueView[]>('/api/issues?status=all'),
+    enabled: searching && tabs.includes('issues'),
+    staleTime: 60_000,
+  });
+  const indexers = useQuery({
+    queryKey: ['indexerInsights', '30d'],
+    queryFn: () => api<InsightsReport>(`/api/indexer-insights?range=30d&tz=${encodeURIComponent(TIME_ZONE)}`),
+    enabled: searching && tabs.includes('indexers'),
+    staleTime: 5 * 60_000,
+  });
 
   const entries = useMemo<Entry[]>(() => {
     const go = (fn: () => Promise<void>) => () => {
@@ -204,6 +239,7 @@ function PaletteBody({
           short: hub.tabs.length > 1 ? page : place,
           icon: { tab: hub.tabs.length > 1 ? id : hub.id },
           words: `${id} ${page} ${SYNONYMS[id] ?? ''}`,
+          names: [page, id],
           current: pathOf(id) === pathname,
           go: go(() => navigate({ to: pathOf(id) })),
         };
@@ -238,25 +274,87 @@ function PaletteBody({
           go: go(() => navigate({ to: '/settings/instances/$id', params: { id: i.id } })),
         }))
       : [];
-    return [...pages, ...sections, ...services];
-  }, [tabs, pathname, isAdmin, instances.data, t, navigate, close, onJump]);
+    const open: Entry[] = (issues.data ?? [])
+      .filter((i) => i.status === 'open')
+      .map((i) => ({
+        key: `issue:${i.fingerprint}`,
+        kind: 'issues',
+        label: tm(t, i.group.title),
+        hint: t('ui.palette.issueHint'),
+        group: t('ui.palette.groups.issues'),
+        short: tm(t, i.group.title),
+        icon: { tab: 'issues' },
+        words: `${tm(t, i.group.affected)} ${i.group.instances.map((x) => x.name).join(' ')}`,
+        go: go(() =>
+          navigate({
+            to: '/issues',
+            search: { focus: i.fingerprint, view: i.muted ? 'muted' : undefined },
+          }),
+        ),
+      }));
+    const trackers: Entry[] = (indexers.data?.trackers ?? [])
+      .filter((r) => r.present)
+      .map((r) => ({
+        key: `indexer:${r.key}`,
+        kind: 'indexers',
+        label: r.name,
+        hint: t('ui.palette.indexerHint'),
+        group: t('ui.palette.groups.indexers'),
+        short: r.name,
+        icon: { tab: 'indexers' },
+        words: `indexer ${r.prowlarr?.instanceName ?? ''}`,
+        go: go(() => navigate({ to: '/indexers', search: { indexer: r.key } })),
+      }));
+    return [...pages, ...sections, ...services, ...open, ...trackers];
+  }, [tabs, pathname, isAdmin, instances.data, issues.data, indexers.data, t, navigate, close, onJump]);
+
+  const searchDiscover = () => {
+    onJump();
+    close();
+    void navigate({ to: '/discover', search: { q: query.trim() } });
+  };
 
   const results = useMemo(() => {
-    if (!query.trim()) return entries;
-    return entries
+    // Before a search: the pages, settings and connections. Issues and indexers only answer a search.
+    if (!query.trim()) return entries.filter((e) => e.kind !== 'issues' && e.kind !== 'indexers');
+    const found = entries
       .map((e, i) => ({ e, s: score(e, query), i }))
       .filter((r) => r.s > 0)
       .sort((a, b) => b.s - a.s || a.i - b.i)
       .map((r) => r.e);
-  }, [entries, query]);
+    // Titles are not pages: a search for one in Discover is always the last offer, never ahead of
+    // a page, issue or indexer that matches.
+    return tabs.includes('discover')
+      ? [
+          ...found,
+          {
+            key: 'discover-search',
+            kind: 'discover' as const,
+            label: t('ui.palette.searchDiscover', { query: query.trim() }),
+            group: '',
+            short: '',
+            icon: { tab: 'discover' },
+            words: '',
+            go: searchDiscover,
+          },
+        ]
+      : found;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- searchDiscover reads the same query
+  }, [entries, query, tabs, t]);
 
-  const active = Math.min(cursor, Math.max(results.length - 1, 0));
-  const activeKey = results[active]?.key;
+  // Nothing matched: the Discover search is offered, not picked, so Enter does not jump to an
+  // empty search by accident; an arrow key or the pointer picks it.
+  const matched = results.filter((r) => r.kind !== 'discover').length;
+  const active =
+    searching && matched === 0 && !chosen ? -1 : Math.min(cursor, Math.max(results.length - 1, 0));
+  const activeKey = active === -1 ? undefined : results[active]?.key;
   const optionId = (key: string) => `${listId}-${key.replace(/[^a-z0-9-]/gi, '_')}`;
 
   const move = (to: number) => {
-    const next = (to + results.length) % Math.max(results.length, 1);
+    const n = Math.max(results.length, 1);
+    const next = ((to % n) + n) % n;
     setCursor(next);
+    setChosen(true);
     const key = results[next]?.key;
     if (key) document.getElementById(optionId(key))?.scrollIntoView({ block: 'nearest' });
   };
@@ -276,21 +374,13 @@ function PaletteBody({
       move(results.length - 1);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (results[active]) results[active].go();
-      else if (query.trim() && tabs.includes('discover')) searchDiscover();
+      results[active]?.go();
     }
-  };
-
-  const searchDiscover = () => {
-    onJump();
-    close();
-    void navigate({ to: '/discover', search: { q: query.trim() } });
   };
 
   // Before anything is typed, the list is grouped under its places, settings
   // and connections, each named once; a search lists the best matches with
   // their full names instead.
-  const searching = query.trim() !== '';
   const grouped = [...new Set(results.map((r) => r.group))].map((group) => ({
     kind: group,
     items: results.filter((r) => r.group === group),
@@ -309,18 +399,13 @@ function PaletteBody({
           onChange={(e) => {
             setQuery(e.target.value);
             setCursor(0);
+            setChosen(false);
           }}
           onKeyDown={onKeyDown}
           role="combobox"
           aria-expanded="true"
           aria-controls={listId}
-          aria-activedescendant={
-            activeKey
-              ? optionId(activeKey)
-              : query.trim() && tabs.includes('discover')
-                ? optionId('discover-search')
-                : undefined
-          }
+          aria-activedescendant={activeKey ? optionId(activeKey) : undefined}
           aria-autocomplete="list"
           aria-label={t('ui.palette.title')}
           placeholder={t('ui.palette.placeholder')}
@@ -349,26 +434,9 @@ function PaletteBody({
         </RadixDialog.Close>
       </div>
       <ul id={listId} role="listbox" aria-label={t('ui.palette.title')} className="overflow-y-auto p-2">
-        {flat.length === 0 ? (
+        {searching && matched === 0 ? (
           <li className="px-3 py-6 text-center text-sm text-muted" role="presentation">
             {t('ui.palette.empty', { query })}
-          </li>
-        ) : null}
-        {/* Titles are not pages: a search that finds nothing offers Discover's search. */}
-        {flat.length === 0 && tabs.includes('discover') ? (
-          <li
-            id={optionId('discover-search')}
-            role="option"
-            aria-selected
-            onClick={searchDiscover}
-            className="relative flex min-h-10 cursor-pointer items-center gap-3 rounded-lg bg-surface-2 px-3 py-1.5 text-sm pointer-coarse:min-h-11"
-          >
-            <span className="flex size-6 shrink-0 items-center justify-center text-accent">
-              <NavIcon id="discover" className="size-[18px]" />
-            </span>
-            <span className="min-w-0 flex-1 truncate font-medium">
-              {t('ui.palette.searchDiscover', { query: query.trim() })}
-            </span>
           </li>
         ) : null}
         {(searching ? [{ kind: null, items: flat }] : grouped).map((g) => {
@@ -396,10 +464,14 @@ function PaletteBody({
                       id={optionId(e.key)}
                       role="option"
                       aria-selected={selected}
-                      onMouseMove={() => setCursor(index)}
+                      onMouseMove={() => {
+                        setCursor(index);
+                        setChosen(true);
+                      }}
                       onClick={e.go}
                       aria-current={e.current ? 'page' : undefined}
-                      className={`relative flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-sm pointer-coarse:min-h-11 ${selected ? 'bg-surface-2 text-text' : 'text-text'}`}
+                      // The Discover search is set apart by a rule: the last offer, not a match.
+                      className={`relative flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-sm pointer-coarse:min-h-11 ${selected ? 'bg-surface-2 text-text' : 'text-text'} ${e.kind === 'discover' && matched > 0 ? 'mt-1 before:absolute before:inset-x-3 before:-top-0.5 before:h-px before:bg-border' : ''}`}
                     >
                       <span
                         className={`flex size-6 shrink-0 items-center justify-center ${selected ? 'text-accent' : 'text-muted'}`}

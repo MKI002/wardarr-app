@@ -13,7 +13,7 @@
     "tbaWaiting": "Waiting for title",
     "tbaExpired": "Title still missing",
     "importReady": "Ready to import",
-    "importReadyExpired": "Import not confirmed",
+    "importReadyExpired": "Import not reviewed",
     "importBlocked": "Import stopped",
     "failed": "Failed",
     "stalled": "Stalled",
@@ -45,8 +45,8 @@
     "paused": "Paused: {{kind}}",
     "tbaWaiting": "The episode title is not known yet; waiting without strikes",
     "tbaExpired": "The title is still unknown after the waiting time",
-    "importReady": "Nothing is imported until you look at it",
-    "importReadyExpired": "Nobody confirmed the import within the waiting time",
+    "importReady": "Nothing is imported until you review it",
+    "importReadyExpired": "Nobody reviewed the import within the waiting time",
     "importBlocked": "Strike {{strikes}} of {{max}}",
     "failed": "Strike {{strikes}} of {{max}}",
     "stalled": "Strike {{strikes}} of {{max}}",
@@ -67,10 +67,16 @@
     "manualIgnore": "Ignored by hand",
     "manualUnignore": "No longer ignored",
     "manualReset": "Attempts reset by hand",
-    "manualImport_one": "Imported 1 file after confirmation",
-    "manualImport_other": "Imported {{count}} files after confirmation",
+    "manualImport_one": "Imported 1 file after review",
+    "manualImport_other": "Imported {{count}} files after review",
     "orphanDeleted": "Deleted after confirmation",
     "armed": "Stuck downloads are removed from now on",
     "disarmed": "Stuck downloads are only previewed from now on"
+  },
+  "reasonWould": {
+    "removeInLibrary": "Already in the library: would remove without blocklist or search",
+    "removeUnmatched": "No library match: would remove and blocklist",
+    "removeExhausted": "All {{attempts}} attempts used: would remove and blocklist, no new search",
+    "removeSearch": "Would remove and blocklist; the next release would follow (try {{attempt}})"
   }
 }

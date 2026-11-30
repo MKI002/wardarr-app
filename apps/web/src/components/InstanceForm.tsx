@@ -1,13 +1,14 @@
 // Product picker and the add/edit form for one instance.
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useBlocker, useLocation } from '@tanstack/react-router';
+import { useLocation } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, api, type AdapterInfo, type Instance } from '../lib/api';
 import { errorText, loadError } from '../lib/errors';
-import { ConfirmDialog, DialogFooter } from './Dialog';
+import { DialogFooter } from './Dialog';
 import { SaveBar, showInvalid, useSettle } from './SaveBar';
+import { LeaveGuard } from './settings/LeaveGuard';
 import { Button, Card, Checkbox, InlineError, StableLabel, TextField, Toggle, spring } from './ui';
 import { ServiceLogo } from './ServiceLogo';
 
@@ -144,6 +145,8 @@ export function ProductPicker({
                       data-tile
                       data-adapter={a.id}
                       data-autofocus={focusId && a.id === focusId ? true : undefined}
+                      // The picker is the dialog's one field: it starts on the tile Tab reaches.
+                      data-field={tabbable ? true : undefined}
                       tabIndex={tabbable ? 0 : -1}
                       whileHover={{ y: -2 }}
                       whileTap={{ scale: 0.97 }}
@@ -430,13 +433,8 @@ export function InstanceForm({
     runSave();
   };
 
-  // Leaving the page with unsaved changes asks first.
+  // Leaving the page with unsaved changes asks first, with the app's one leave question.
   const here = useLocation({ select: (l) => l.pathname });
-  const blocker = useBlocker({
-    shouldBlockFn: ({ next }) => page && dirty && next.pathname !== here,
-    enableBeforeUnload: () => page && dirty,
-    withResolver: true,
-  });
 
   const isHttps = baseUrl.trim().toLowerCase().startsWith('https://');
   const result = test.data && test.variables === testKey ? test.data : null;
@@ -541,6 +539,7 @@ export function InstanceForm({
       )}
       {isHttps || insecure ? (
         <Toggle
+          wide
           label={t('ui.instance.insecureTls')}
           help={t('ui.instance.insecureTlsHelp')}
           checked={insecure}
@@ -555,9 +554,9 @@ export function InstanceForm({
       <div aria-live="polite" className="-mt-1 flex flex-col gap-2 empty:hidden">
         <AnimatePresence initial={false}>
           {result ? (
+            // The region around it already speaks: no second live region inside, or it is read twice.
             <motion.p
               key={result.ok ? 'ok' : result.error}
-              role="status"
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
@@ -641,14 +640,11 @@ export function InstanceForm({
             }}
             error={saveError ?? undefined}
           />
-          <ConfirmDialog
-            open={blocker.status === 'blocked'}
-            onOpenChange={(o) => !o && blocker.reset?.()}
-            title={t('ui.instance.leaveTitle')}
+          <LeaveGuard
+            when={dirty}
+            scope={form}
             body={t('ui.instance.leaveBody', { name: saved.name })}
-            confirmLabel={t('ui.instance.leaveConfirm')}
-            danger
-            onConfirm={() => blocker.proceed?.()}
+            stays={(next) => next.pathname === here}
           />
         </>
       ) : (

@@ -125,8 +125,11 @@ Navigation and filtering never look alike: pages and the views inside a page
 are underlined tabs (`Tabs`), filters and settings are a `Choice` pill track. The one
 exception is a page's own sub-views under the place tabs (for example Overview / History / Settings on
 Stuck downloads): they use `Tabs` with `variant="pills"` so they never look like a second place tab row.
-A page with settings shows them in such a Settings view, saved through the `SaveBar` with the leave guard.
-A selected pill is a raised fill; the
+These view pills are separate outlined pills, the chosen one with an accent outline and tint; a `Choice`
+is one grey track whose chosen option is a raised fill. So a view and a value never look alike, and two
+bars of the same look are never stacked: a range or filter sits in the card it filters, not beside the views.
+A page with settings shows them in such a Settings view, saved through the `SaveBar` with the leave guard
+(`LeaveGuard`: "Leave without saving?" with "Keep editing" and "Leave", the one wording everywhere). The
 accent ring means keyboard focus only. A row of tabs, pills or chips that does
 not fit a phone scrolls sideways, and the edge with more fades (`useEdgeFade`).
 Views, filters and ranges live in the address (`replace: true`), so a reload
@@ -134,8 +137,16 @@ or a link keeps them.
 
 Cards (`Card`) hold things that belong together or that you can act on. Do not
 put every section in a card, do not nest cards, and do not stretch a card to
-match its neighbour's height (`items-start` on grids). Use `bg-surface-2`
-blocks inside a card.
+match its neighbour's height (`items-start` on grids). Two exceptions share their
+height (`items-stretch`, `h-full`): a pair of cards that answer one question side by
+side (Home's "Needs a look" and "Now playing"), and a grid of cards of one kind with
+an action at the bottom of each (the connection cards of Profile sync), so the
+actions line up. Use `bg-surface-2` blocks inside a card.
+
+**Setting rows** follow one rule: the label and its description on the left,
+the `Toggle` at the right edge of the row (`wide`), in a card or a dialog alike.
+All switches of a page then form one column at the card edge, and a switch
+never floats in the middle of a card.
 
 - **One padding**: every card has 20 px inside (`Card`'s own `p-5`). A list
   card that runs its rows edge to edge is `!p-0` and gives each row 20 px
@@ -177,6 +188,10 @@ themes. Never use a literal colour in a component.
   per page, with its unit or caption under it in `text-sm text-muted`, 6 px
   apart. The facts of the Home strip use the same style; no page has a bigger
   or bolder number.
+- **One shape for a number**: the number first, then its caption under it
+  ("24 days" / "until it is full on Media"). Never a label above the number,
+  never a caption beside it, never a bordered stat tile. Small stats (the
+  map's drawer) are the same shape at `text-2xl`, in a `<dl>` grid.
 - Section headings between groups: `text-lg` semibold (`SectionRule`).
   Card titles: `text-base` semibold (`SectionTitle`). Nothing else is a
   heading. Sentence case; no uppercase labels with letter spacing anywhere,
@@ -190,30 +205,31 @@ themes. Never use a literal colour in a component.
 Use these before writing anything new. They share colours, motion, tooltips
 and accessibility.
 
-| Component                   | File              | For                                                                 |
-| --------------------------- | ----------------- | ------------------------------------------------------------------- |
-| `PageHeader`, `SectionRule` | `dash.tsx`        | page and section structure                                          |
-| `PlaceProvider`             | `nav/HubTabs.tsx` | the place's title and tab row for `PageHeader` (set by the layout)  |
-| `Card`, `Badge`, `Button`   | `ui.tsx`          | grouping, a short state word, actions                               |
-| `StatusChip`                | `ui.tsx`          | the state of a title (dot and word), the same on a poster and a row |
-| `Disclosure`                | `ui.tsx`          | the one way to fold something away: a quiet line with a caret       |
-| `InlineError`, `ErrorMark`  | `ui.tsx`          | a failure: neutral box, red mark, what failed, what to try, Retry   |
-| `RouteError`                | `RouteError.tsx`  | a page that broke: in the frame, with Try again and Home            |
-| `Choice`                    | `ui.tsx`          | a small set of exclusive options; the selection slides between them |
-| `Drawer`                    | `Drawer.tsx`      | details of one row or item, from the right (bottom sheet on phones) |
-| `Dialog`                    | `Dialog.tsx`      | a decision that needs confirming                                    |
-| `ActionMenu`                | `ActionMenu.tsx`  | the rare actions of a row behind a "more" button                    |
-| `InsightRow`                | `dash.tsx`        | "worth a look" rows: icon, sentence, one action                     |
-| `IssueIcon`                 | `IssueIcon.tsx`   | what kind of problem an issue is, tinted by severity                |
-| `InstanceChips`             | `dash.tsx`        | picking one instance of a feature                                   |
-| `Sparkline`                 | `charts.tsx`      | a trend over time with hover values                                 |
-| `Columns`                   | `charts.tsx`      | counts per day or hour, with axis and tooltip                       |
-| `SegmentBar`                | `charts.tsx`      | parts of a whole (≤ 6 parts)                                        |
-| `BarRow`                    | `charts.tsx`      | a ranked list of items                                              |
-| `Funnel`                    | `charts.tsx`      | stages that narrow (searched → grabbed → imported)                  |
-| `Heatmap`                   | `charts.tsx`      | when something happens (weekday × hour)                             |
-| `LiveDot`                   | `charts.tsx`      | something running right now                                         |
-| `Guardian`                  | `ui.tsx`          | the logo and empty states                                           |
+| Component                   | File              | For                                                                         |
+| --------------------------- | ----------------- | --------------------------------------------------------------------------- |
+| `PageHeader`, `SectionRule` | `dash.tsx`        | page and section structure                                                  |
+| `PlaceProvider`             | `nav/HubTabs.tsx` | the place's title and tab row for `PageHeader` (set by the layout)          |
+| `Card`, `Badge`, `Button`   | `ui.tsx`          | grouping, a short state word, actions                                       |
+| `StatusChip`                | `ui.tsx`          | the state of a title (dot and word), the same on a poster and a row         |
+| `StateLabel`                | `ui.tsx`          | the state of a row in a list: a small dot and a word, grey unless a problem |
+| `Disclosure`                | `ui.tsx`          | the one way to fold something away: a quiet line with a caret               |
+| `InlineError`, `ErrorMark`  | `ui.tsx`          | a failure: neutral box, red mark, what failed, what to try, Retry           |
+| `RouteError`                | `RouteError.tsx`  | a page that broke: in the frame, with Try again and Home                    |
+| `Choice`                    | `ui.tsx`          | a small set of exclusive options; the selection slides between them         |
+| `Drawer`                    | `Drawer.tsx`      | details of one row or item, from the right (bottom sheet on phones)         |
+| `Dialog`                    | `Dialog.tsx`      | a decision that needs confirming                                            |
+| `ActionMenu`                | `ActionMenu.tsx`  | the rare actions of a row behind a "more" button                            |
+| `InsightRow`                | `dash.tsx`        | "worth a look" rows: icon, sentence, one action                             |
+| `IssueIcon`                 | `IssueIcon.tsx`   | what kind of problem an issue is, tinted by severity                        |
+| `InstanceChips`             | `dash.tsx`        | picking one instance of a feature                                           |
+| `Sparkline`                 | `charts.tsx`      | a trend over time with hover values                                         |
+| `Columns`                   | `charts.tsx`      | counts per day or hour, with axis and tooltip                               |
+| `SegmentBar`                | `charts.tsx`      | parts of a whole (≤ 6 parts)                                                |
+| `BarRow`                    | `charts.tsx`      | a ranked list of items                                                      |
+| `Funnel`                    | `charts.tsx`      | stages that narrow (searched → grabbed → imported)                          |
+| `Heatmap`                   | `charts.tsx`      | when something happens (weekday × hour)                                     |
+| `LiveDot`                   | `charts.tsx`      | something running right now                                                 |
+| `Guardian`                  | `ui.tsx`          | the logo and empty states                                                   |
 
 Rings, gauges, the radar and rows of key-figure tiles (`KpiCard`) are being
 phased out: a ring for "4 of 5" says less than the words, and a row of tiles
@@ -279,7 +295,8 @@ More than six parts fold into "Other".
 | See its issues                                | Probleme ansehen                                | Show issues, Open issues                               |
 | Downloaded / Missing / Not out yet (calendar) | Heruntergeladen / Fehlt / Noch nicht erschienen | no file yet, Geladen                                   |
 | Downloading / In queue                        | Wird geladen / In der Warteschlange             | Missing (for something in the queue)                   |
-| Slots (Tdarr)                                 | Slots                                           | Worker, Workern                                        |
+| Slots, jobs (Tdarr)                           | Plätze, Aufträge                                | Slots, Jobs, Worker, Workern                           |
+| Needs a look                                  | Zu prüfen                                       | einen Blick brauchen                                   |
 | Issues                                        | Probleme                                        | Issue Center                                           |
 | failed attempt                                | Fehlversuch                                     | strike                                                 |
 | Watch only                                    | Nur beobachten                                  | Dry run                                                |
@@ -291,7 +308,13 @@ the product itself.
 
 - One action, one word: re-reading a service is "Check now" / "Jetzt
   prüfen" everywhere (also "count again" and "reload"); a range picker is
-  "Time range" / "Zeitraum".
+  "Time range" / "Zeitraum". Its result is one sentence pattern: the line
+  says "Checked {when}." (`ui.common.checkedWhen`) and the toast "Checked
+  just now." (`ui.common.checkedToast`); the button reads "Checking…" while
+  it runs.
+- Times of day go through `formatClock` (`lib/format.ts`): Intl with the
+  language's own clock (`9:00 PM` in English, `21:00` in German), never a
+  hand-picked `2-digit` hour.
 - A count says what it counts: "Last plays: the last 25, whatever the range",
   "2,009 jobs on 1,452 files". A cancelled job is "cancelled", not "failed".
 - Numbers come with their unit and a time frame.
@@ -311,11 +334,12 @@ Implemented with `motion/react`; CSS keyframes only for live loops.
 - **Enter**: 150–250 ms, a fade and at most 8 px rise. Lists stagger by at
   most 30 ms per item and at most 8 items.
 - **Change**: a value or state that changes moves to its new place
-  (springs from `spring` in `ui.tsx`); a number may roll (`Odometer`) only
-  when it changes while the page is open.
-- **Live**: something running right now may pulse (`LiveDot`, one per card)
-  or carry moving stripes (downloads, all at one calm speed). Nothing else
-  loops.
+  (springs from `spring` in `ui.tsx`); a number (`Odometer`) shows its new
+  value whole, with a short fade and rise, only when it changes while the
+  page is open. Digits never roll or clip.
+- **Live**: something running right now may pulse (`LiveDot`, one per card,
+  in the accent: running is normal, not news). Progress is a plain bar
+  (`ProgressBar`), never striped or animated in a loop. Nothing else loops.
 - **Reduced motion**: use `useCalm()` and pass `initial={false}` when calm.
   CSS loops are off for `prefers-reduced-motion` and `data-motion="reduce"`.
   A calm UI shows the final state immediately.
@@ -331,9 +355,28 @@ Implemented with `motion/react`; CSS keyframes only for live loops.
 
 - Keyboard: everything clickable is a button or link with a visible focus
   ring; chart marks with tooltips are focusable. Escape closes panels and
-  dialogs, and focus returns to what opened them. A dialog starts in its
-  first field. After an action removes the focused item, focus moves to the
-  item that takes its place.
+  dialogs, and focus returns to what opened them. After an action removes
+  the focused item, focus moves to the item that takes its place, never to
+  `<body>`.
+- **Focus in dialogs** (enforced by `Dialog`, `Drawer` and `ConfirmDialog`):
+  - A form starts on its first field (a radio starts on the checked one).
+  - A plain info dialog or a drawer starts on its title (`tabIndex -1`, no
+    ring), never on Close.
+  - A confirm starts on Cancel when it is destructive (`danger`) or writes
+    something that cannot be taken back (`irreversible`, e.g. "Make a new
+    link?" ends the old link); otherwise on its primary button.
+  - A form dialog never starts on Cancel. A dialog with steps (loading, a
+    form, a done screen) starts again when the step changes (`step`); a
+    control can claim the start with `data-autofocus`.
+  - A dialog that is a place of its own on a phone (Discover's title
+    dialog) is a step in the history (`historyKey`): Back closes it.
+- A group of many targets (the service map's nodes, the calendar's month
+  grid) is one Tab stop; the arrow keys move inside it (roving `tabIndex`),
+  Home and End go to the first and last.
+- Skip link: "Skip to content" moves the focus to `#main`.
+- A load that fails keeps its `InlineError` while Try again runs (busy, with
+  "Trying again…"); when it works the focus goes to the first heading of
+  what came in, when it fails again it stays on Try again.
 - Focus after navigation: a control that stays on screen (sidebar, tab row)
   keeps focus. A jump from an overlay that closes (palette, phone menu)
   puts focus on the page title (`focusPageTitle`), which shows no ring

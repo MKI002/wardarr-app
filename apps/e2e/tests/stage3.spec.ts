@@ -131,7 +131,7 @@ test('the library shows statistics of the test setup', async () => {
 test('indexers show statistics and the apps that use them', async () => {
   await admin.goto('/indexers');
   // Read the numbers now instead of waiting for the next collection run.
-  await admin.getByRole('button', { name: 'Check all indexers' }).click();
+  await admin.getByRole('button', { name: 'Check now' }).click();
   const row = admin.getByRole('button', { name: 'Details for ExampleIndexer' });
   await expect(row).toContainText('Used by');
   // The mock answers every daily window with the same numbers, so only the

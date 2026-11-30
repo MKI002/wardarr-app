@@ -29,7 +29,7 @@ export function Drawer({
   modal = true,
   keepOpenOn,
   onTabOut,
-  focusTitle = false,
+  focusTitle = true,
   children,
 }: {
   open: boolean;
@@ -52,7 +52,10 @@ export function Drawer({
    * Shift+Tab before its first) leaves it here instead of looping inside.
    */
   onTabOut?: () => void;
-  /** Starts on the title instead of the first control (the close button), for a panel that is read first. */
+  /**
+   * A panel is read first: it starts on its title, never on Close. False
+   * leaves the start to Radix (the first control), for a panel that is a form.
+   */
   focusTitle?: boolean;
   children: ReactNode;
 }) {

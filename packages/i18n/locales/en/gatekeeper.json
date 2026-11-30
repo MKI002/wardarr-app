@@ -17,7 +17,9 @@
     "fullIn": "Blocked in {{names}}.",
     "partlyIn_one": "Partly in {{names}}, which cannot block every type on the list.",
     "partlyIn_other": "Partly in {{names}}, which cannot block every type on the list.",
-    "offIn": "Off in {{names}}."
+    "offIn": "Off in {{names}}.",
+    "offInArr_one": "Off in {{names}}; its own check for executable and dangerous files still runs.",
+    "offInArr_other": "Off in {{names}}; their own check for executable and dangerous files still runs."
   },
   "setup": {
     "title": "Decide which files never get through",
@@ -28,7 +30,7 @@
   },
   "map": {
     "title": "Where they came from",
-    "noGrabs": "no downloads known",
+    "noGrabs": "no grabs known",
     "unknownIndexer": "Indexer unknown",
     "unknownExt": "Type unknown",
     "other": "Other",
@@ -38,8 +40,8 @@
     "blocked_other": "{{count}} blocked",
     "scoreNote": "Each blocked download lowers the score of the indexer that sent it.",
     "scoreLink": "See the indexer scores",
-    "ofDownloads_one": "{{blocked}} of {{total}} download · {{share}}",
-    "ofDownloads_other": "{{blocked}} of {{total}} downloads · {{share}}"
+    "ofDownloads_one": "{{blocked}} of {{total}} grab · {{share}}",
+    "ofDownloads_other": "{{blocked}} of {{total}} grabs · {{share}}"
   },
   "list": {
     "title": "File types to block",
@@ -156,7 +158,9 @@
     },
     "showAll": "Show all {{count}}",
     "showFewer": "Show fewer",
-    "caughtBy": "caught by {{names}}"
+    "caughtBy": "caught by {{names}}",
+    "caughtByOwn": "caught by the own check of {{names}}",
+    "outcomeHint": "Aborted: the download client stopped the download before the file arrived. Marked as failed: the app refused the import and can look for another release."
   },
   "redownload": {
     "off": "Redownload Failed is off: {{name}} keeps the failed download and does not search for another release.",
@@ -180,7 +184,7 @@
   "savedNotAll": "Saved. Not written to {{names}} yet.",
   "views": "Blocked files views",
   "view": {
-    "overview": "What was kept out",
+    "overview": "Blocked",
     "settings": "Settings"
   },
   "openSettings": "Open settings",

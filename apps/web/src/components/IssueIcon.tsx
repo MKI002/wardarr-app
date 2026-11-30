@@ -67,6 +67,15 @@ const PATHS: Record<Kind, string[]> = {
   ],
 };
 
+/** A quiet mark: the outline icon in its tone, without a filled tile. */
+const QUIET: Record<Tone, string> = {
+  critical: 'text-critical',
+  warning: 'text-warning',
+  info: 'text-muted',
+  ok: 'text-muted',
+  neutral: 'text-muted',
+};
+
 const TINT: Record<Tone, string> = {
   critical: 'bg-critical-bg text-critical',
   warning: 'bg-warning-bg text-warning',
@@ -84,18 +93,21 @@ export function IssueIcon({
   tone,
   label,
   size = 'md',
+  quiet = false,
 }: {
   fingerprint: string;
   tone: Tone;
   label: string;
   size?: 'sm' | 'md';
+  /** In a list of several findings: the outline icon only, so a column of them stays calm. */
+  quiet?: boolean;
 }) {
   const found = issueKind(fingerprint);
   // A note is not a warning: without a kind of its own it gets the info mark.
   const kind = found === 'alert' && tone === 'info' ? 'info' : found;
   return (
     <span
-      className={`inline-grid shrink-0 place-items-center rounded-lg ${TINT[tone]} ${size === 'sm' ? 'size-7' : 'size-9'}`}
+      className={`inline-grid shrink-0 place-items-center rounded-lg ${quiet ? QUIET[tone] : TINT[tone]} ${size === 'sm' ? 'size-7' : 'size-9'}`}
       role="img"
       aria-label={label}
       title={label}

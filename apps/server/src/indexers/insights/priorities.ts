@@ -219,6 +219,8 @@ export class PriorityWatchdog {
       prowlarrs: sources.prowlarrs.filter((p) => !p.error),
       scores,
       config,
+      // Unreachable now: never asked sooner, whatever its days before the outage score.
+      down: new Set(report.trackers.filter((t) => t.failing).map((t) => t.key)),
     });
     const apps = sources.analysis.arrs.map((a) => ({
       instanceId: a.instanceId,

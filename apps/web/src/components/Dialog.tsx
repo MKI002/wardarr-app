@@ -1,5 +1,6 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { AnimatePresence, motion } from 'motion/react';
+import { useRouter, useRouterState } from '@tanstack/react-router';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCalm } from './charts';
@@ -59,6 +60,69 @@ export function useReturnFocus(
   };
 }
 
+/**
+ * An open dialog as a step in the history, like the phone's menu sheet: the
+ * system Back closes it instead of leaving the page. Closing it any other way
+ * takes the step back out. A reload keeps the step but not the dialog.
+ */
+export function useHistoryStep(open: boolean, onClose: () => void, key: string | undefined) {
+  const router = useRouter();
+  const marked = useRouterState({
+    select: (s) => !!key && (s.location.state as unknown as Record<string, unknown>)[key] === true,
+  });
+  const pushed = useRef(false);
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    if (!key) return;
+    const { href, state } = router.history.location;
+    const on = (state as unknown as Record<string, unknown>)[key] === true;
+    if (open && !on) {
+      router.history.push(href, { ...state, [key]: true });
+      pushed.current = true;
+    } else if (!open && on) {
+      if (pushed.current) router.history.back();
+      else router.history.replace(href, { ...state, [key]: undefined });
+      pushed.current = false;
+    }
+    // Only a change of `open` adds or removes the step.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, key]);
+  // Back took the step away while the dialog is open: it closes. Only once the step was seen in
+  // the location: right after the push the router has not caught up yet.
+  const seen = useRef(false);
+  useEffect(() => {
+    if (!key || !open) {
+      seen.current = false;
+      return;
+    }
+    if (marked) seen.current = true;
+    else if (seen.current && pushed.current) {
+      seen.current = false;
+      pushed.current = false;
+      close.current();
+    }
+  }, [marked, open, key]);
+}
+
+/**
+ * Where a dialog starts (docs/DESIGN.md, "Focus in dialogs"): the control the
+ * body marks with `data-autofocus`, else its first field, else its title. Never
+ * the close button, and never Cancel unless the body marks it.
+ */
+const FIELDS =
+  'input:not([type=hidden]):not([disabled]), textarea:not([disabled]), select:not([disabled]), [role=radio]:not([aria-disabled=true]), [role=switch]:not([disabled]), [role=tab], [role=combobox], [data-field]';
+
+/** A text field nobody has filled in yet. */
+const isEmptyField = (el: HTMLElement) =>
+  (el instanceof HTMLTextAreaElement ||
+    (el instanceof HTMLInputElement &&
+      ['text', 'url', 'email', 'password', 'number', 'search', 'tel'].includes(el.type))) &&
+  !el.readOnly &&
+  el.value === '';
+
 export function Dialog({
   open,
   onOpenChange,
@@ -71,6 +135,7 @@ export function Dialog({
   step,
   confirmClose,
   focusOnClose,
+  historyKey,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -95,9 +160,15 @@ export function Dialog({
   confirmClose?: () => boolean;
   /** Takes the focus on close even though the opener is still there, e.g. the row just added. */
   focusOnClose?: () => HTMLElement | null | undefined;
+  /**
+   * Makes the open dialog a step in the history under this key, so the
+   * system Back on a phone closes it (a dialog a page opens from its own list).
+   */
+  historyKey?: string;
 }) {
   const { t } = useTranslation();
   const returnFocus = useReturnFocus(open, returnFocusTo, focusOnClose);
+  useHistoryStep(open, () => onOpenChange(false), historyKey);
   const [asking, setAsking] = useState(false);
   if (!open && asking) setAsking(false);
   const requestChange = (next: boolean) => {
@@ -108,35 +179,47 @@ export function Dialog({
   const body = useRef<HTMLDivElement>(null);
   const depth = useContext(Depth);
   useHoldToasts(open);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   // Start on the control the body marks (`data-autofocus`), else in the first
-  // field, or on the first button of the body, never on the close button.
-  const startFocus = (e?: Event) => {
-    // A choice starts on its picked option, not on the first one.
+  // field; a dialog without fields is read first and starts on its title.
+  const startFocus = (e?: Event, emptyFirst = false) => {
+    const scope = body.current;
+    const fields = [...(scope?.querySelectorAll<HTMLElement>(FIELDS) ?? [])].filter(
+      (el) => el.getClientRects().length > 0,
+    );
     let target =
-      body.current?.querySelector<HTMLElement>('[data-autofocus]:not([disabled])') ??
-      body.current?.querySelector<HTMLElement>(
-        'input:not([type=hidden]):not([disabled]), textarea:not([disabled]), select:not([disabled])',
-      ) ??
-      body.current?.querySelector<HTMLElement>('button:not([disabled]), a[href]');
+      scope?.querySelector<HTMLElement>('[data-autofocus]:not([disabled])') ??
+      // A new step starts where there is something to fill in.
+      (emptyFirst ? fields.find(isEmptyField) : undefined) ??
+      fields[0] ??
+      null;
+    // A choice starts on its picked option, not on the first one.
     if (target instanceof HTMLInputElement && target.type === 'radio' && !target.checked) {
       target =
-        body.current?.querySelector<HTMLInputElement>(
+        scope?.querySelector<HTMLInputElement>(
           `input[type=radio][name="${CSS.escape(target.name)}"]:checked`,
         ) ?? target;
     }
     // A tab row starts on its chosen view.
     if (target?.getAttribute('role') === 'tab')
-      target = body.current?.querySelector<HTMLElement>('[role=tab][aria-selected=true]') ?? target;
-    if (target) {
-      e?.preventDefault();
-      target.focus();
-    }
+      target = scope?.querySelector<HTMLElement>('[role=tab][aria-selected=true]') ?? target;
+    e?.preventDefault();
+    (target ?? titleRef.current)?.focus();
   };
   const shownStep = useRef(step);
   useEffect(() => {
     if (shownStep.current === step) return;
     shownStep.current = step;
-    if (open) requestAnimationFrame(() => startFocus());
+    // The new step starts like a new dialog, in its first empty field (or, back on a list,
+    // on the item picked before), unless the person already moved on inside it. The
+    // dialog box itself holds the focus only because the control that had it is gone.
+    if (open)
+      requestAnimationFrame(() => {
+        const a = document.activeElement;
+        const content = titleRef.current?.closest('[role=dialog]');
+        if (a && a !== titleRef.current && a !== content && content?.contains(a)) return;
+        startFocus(undefined, true);
+      });
     // Only a change of step moves the focus.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
@@ -182,7 +265,13 @@ export function Dialog({
               >
                 <div className="mb-4 flex shrink-0 items-start justify-between gap-4 px-5">
                   <div>
-                    <RadixDialog.Title className="text-lg font-semibold">{title}</RadixDialog.Title>
+                    <RadixDialog.Title
+                      ref={titleRef}
+                      tabIndex={-1}
+                      className="text-lg font-semibold outline-none"
+                    >
+                      {title}
+                    </RadixDialog.Title>
                     {description ? (
                       <RadixDialog.Description className="mt-1 text-sm text-muted">
                         {description}
@@ -269,9 +358,11 @@ export function ConfirmDialog({
   onConfirm,
   busy,
   danger,
+  irreversible,
   error,
   returnFocusTo,
   cancelLabel,
+  startOnCancel,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -282,11 +373,22 @@ export function ConfirmDialog({
   cancelLabel?: string;
   onConfirm: () => void;
   busy?: boolean;
+  /** Deletes or removes something: a red confirm button, and the dialog starts on Cancel. */
   danger?: boolean;
+  /**
+   * Writes something that cannot be undone without being a deletion (a new
+   * link that ends the old one): the confirm stays primary, the dialog starts on Cancel.
+   */
+  irreversible?: boolean;
   /** A failed confirm shows here, in the dialog, not behind it. */
   error?: { message: string; next?: string } | null;
   /** Takes the focus when what opened the dialog is gone, e.g. the row that was deleted. */
   returnFocusTo?: () => HTMLElement | null | undefined;
+  /**
+   * Starts on Cancel like a destructive confirm, without the red button: for
+   * a confirm that writes to an app or switches on automatic writes.
+   */
+  startOnCancel?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -304,15 +406,20 @@ export function ConfirmDialog({
         </div>
       ) : null}
       <DialogFooter className="sm:justify-end">
-        <Button variant="ghost" onClick={() => onOpenChange(false)}>
+        {/* A plain confirmation starts on its action; a destructive or irreversible one
+            on Cancel, so Enter never deletes or replaces something by accident. */}
+        <Button
+          variant="ghost"
+          onClick={() => onOpenChange(false)}
+          data-autofocus={danger || irreversible || startOnCancel ? true : undefined}
+        >
           {cancelLabel ?? t('ui.common.cancel')}
         </Button>
-        {/* A plain confirmation starts on its action; a destructive one on Cancel, so Enter never deletes by accident. */}
         <Button
           variant={danger ? 'danger' : 'primary'}
           busy={busy}
           onClick={onConfirm}
-          data-autofocus={danger ? undefined : true}
+          data-autofocus={danger || irreversible || startOnCancel ? undefined : true}
         >
           {confirmLabel}
         </Button>

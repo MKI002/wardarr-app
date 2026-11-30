@@ -110,7 +110,7 @@ test('switching Discover lists brings every list in the same way', async () => {
 test('the indexer pages show sources, numbers, what needs a look and priorities', async () => {
   await page.goto('/indexers');
   // Read everything now instead of waiting for the next collection run.
-  await page.getByRole('button', { name: 'Check all indexers' }).click();
+  await page.getByRole('button', { name: 'Check now' }).click();
   await expect(page.getByText(/^Checked just now/)).toBeVisible();
   const pages = page.getByRole('navigation', { name: 'Pages in Indexers' });
   await pages.getByRole('link', { name: 'Compare', exact: true }).click();
@@ -164,7 +164,7 @@ test('the indexer pages show sources, numbers, what needs a look and priorities'
   ).toBeVisible();
   // Prowlarr syncs Radarr fully, so Radarr is left to Prowlarr.
   await expect(
-    main.getByText('Gets every indexer from Prowlarr, priorities included.').first(),
+    main.getByText('Prowlarr syncs it with “Full Sync”: every indexer comes with its priority.').first(),
   ).toBeVisible();
   const preview = page.getByRole('radio', { name: 'Preview only' });
   await preview.check({ force: true });

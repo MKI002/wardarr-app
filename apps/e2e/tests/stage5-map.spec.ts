@@ -104,7 +104,8 @@ test('the Tdarr view shows space saved, nodes, workers and failed files', async 
     .getByRole('link', { name: 'Transcoding', exact: true })
     .click();
   await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
-  await expect(page.getByText('Space saved', { exact: true })).toBeVisible();
+  // The big number's caption sits under it now (one shape for every big number).
+  await expect(page.getByText(/^saved by transcoding/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Server node' })).toBeVisible();
   await expect(page.getByText('Nosferatu (1922) Remux-1080p.mkv')).toBeVisible();
   await expect(page.getByText('Paused in Tdarr. It takes no new jobs.')).toBeVisible();

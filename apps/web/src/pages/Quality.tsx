@@ -30,14 +30,17 @@ import {
   NumberField,
   Skeleton,
   StableLabel,
+  StateLabel,
   Tabs,
   ViewTransition,
   tabId,
+  useLoadError,
 } from '../components/ui';
 import { api } from '../lib/api';
 import { errorText, loadError } from '../lib/errors';
 import { useToast } from '../components/Toast';
 import { formatRelative } from '../lib/format';
+import { parseRelease } from '../lib/release';
 import { percent as formatPercent } from '../lib/insights';
 import {
   MAX_SEARCH,
@@ -108,6 +111,7 @@ export function QualityPage() {
   const refreshing = rescan.isPending || shown.some((i) => i.refreshing);
   const files = report?.files ?? 0;
   // The oldest check of the shown apps: the numbers are at least that fresh.
+  const failed = useLoadError(query);
   const checked = shown
     .map((i) => i.at)
     .filter((at): at is string => !!at)
@@ -158,10 +162,11 @@ export function QualityPage() {
           ]}
         />
       ) : null}
-      {query.isError ? (
+      {failed.error ? (
         <InlineError
-          {...loadError(t, 'quality.err.load', query.error)}
+          {...loadError(t, 'quality.err.load', failed.error)}
           onRetry={() => void query.refetch()}
+          busy={failed.retrying}
         />
       ) : null}
       {rescan.isError ? (
@@ -172,13 +177,20 @@ export function QualityPage() {
       ) : null}
       <StatusNotes instances={shown} lang={i18n.language} hasReport={!!report} />
 
-      {query.isPending ? (
+      {failed.error ? null : query.isPending ? (
         // The shape of the page: the answer, then the list of what files lack.
         <div className="flex flex-col gap-6" aria-busy>
-          <Skeleton className="h-48 rounded-[var(--radius-card)]" />
-          <Skeleton className="h-72 rounded-[var(--radius-card)]" />
+          <Skeleton className="h-60 rounded-[var(--radius-card)]" />
+          <div className="flex flex-col gap-3">
+            <Skeleton className="h-6 w-56 rounded-md" />
+            <Skeleton className="h-64 rounded-[var(--radius-card)]" />
+          </div>
+          <div className="flex flex-col gap-3">
+            <Skeleton className="h-6 w-64 rounded-md" />
+            <Skeleton className="h-96 rounded-[var(--radius-card)]" />
+          </div>
         </div>
-      ) : query.isError ? null : instances.length === 0 ? (
+      ) : instances.length === 0 ? (
         <Card>
           <EmptyState title={t('quality.noneTitle')} body={t('quality.noneBody')} />
         </Card>
@@ -359,7 +371,7 @@ function Report({
 
 /** A title that opens in its app, with the app named for screen readers and on hover. */
 function TitleLink({ title, url, label }: { title: string; url?: string | null; label: string }) {
-  if (!url) return <span className="font-medium">{title}</span>;
+  if (!url) return <span className="self-start font-medium">{title}</span>;
   return (
     <a
       href={url}
@@ -367,7 +379,7 @@ function TitleLink({ title, url, label }: { title: string; url?: string | null; 
       rel="noreferrer"
       title={label}
       aria-label={`${title}, ${label}`}
-      className="inline-flex items-baseline rounded font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11 pointer-coarse:items-center"
+      className="inline-flex items-baseline self-start rounded font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11 pointer-coarse:items-center"
     >
       {title}
       <span className="ml-1 text-xs text-muted" aria-hidden>
@@ -384,8 +396,41 @@ const plain = (name: string) => name.replace(/^[^:]{1,20}:\s*/, '');
 function formatName(
   t: (k: string, o?: Record<string, unknown>) => string,
   f: { name: string; category?: string },
+  lang?: string,
 ): string {
-  return f.category === 'language' ? t('quality.titles.language', { name: plain(f.name) }) : plain(f.name);
+  return f.category === 'language'
+    ? t('quality.titles.language', { name: languageName(plain(f.name), lang) })
+    : plain(f.name);
+}
+
+/** The codes of the language names the guides use, so a German page says "Deutsch", not "German". */
+const LANGUAGE_CODES: Record<string, string> = {
+  german: 'de',
+  english: 'en',
+  french: 'fr',
+  spanish: 'es',
+  italian: 'it',
+  dutch: 'nl',
+  japanese: 'ja',
+  korean: 'ko',
+  chinese: 'zh',
+  portuguese: 'pt',
+  russian: 'ru',
+  polish: 'pl',
+  swedish: 'sv',
+  danish: 'da',
+  norwegian: 'no',
+  finnish: 'fi',
+};
+
+function languageName(name: string, lang?: string): string {
+  const code = LANGUAGE_CODES[name.trim().toLowerCase()];
+  if (!code || !lang) return name;
+  try {
+    return new Intl.DisplayNames([lang], { type: 'language' }).of(code) ?? name;
+  } catch {
+    return name;
+  }
 }
 
 /**
@@ -478,7 +523,17 @@ function Answer({
               </>
             ) : null}
           </p>
-          <p className="max-w-[42rem] text-sm text-muted">{t('quality.answer.body')}</p>
+          {/* Each sentence explains a state only when the files shown are in it. */}
+          {below > 0 || report.tiers.penalised > 0 ? (
+            <p className="max-w-[42rem] text-sm text-muted">
+              {[
+                below > 0 ? t('quality.answer.bodyBelow') : null,
+                report.tiers.penalised > 0 ? t('quality.answer.bodyPenalty') : null,
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            </p>
+          ) : null}
         </div>
         {below > 0 ? (
           <Button
@@ -536,7 +591,6 @@ function Answer({
             </li>
           ))}
         </ul>
-        <p className="text-xs text-muted">{t('quality.hero.tiersHint')}</p>
       </div>
       {waiting.length > 0 ? <BuildingFiles reading={waiting} compact /> : null}
       <Dialog
@@ -584,7 +638,7 @@ function Answer({
 
 /** What costs the most points, penalties first: one list, the kind in words beside each. */
 function Lacks({ report }: { report: MergedReport }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const num = useNumber();
   const [all, setAll] = useState(false);
   const rows = [
@@ -599,7 +653,10 @@ function Lacks({ report }: { report: MergedReport }) {
         <h2 id="quality-lacks" className="text-lg font-semibold tracking-tight">
           {t('quality.lacks.title')}
         </h2>
-        <p className="text-sm text-muted">{t('quality.lacks.intro')}</p>
+        {/* Penalties are explained only when a file carries one. */}
+        <p className="text-sm text-muted">
+          {report.formats.some((f) => f.penalty) ? t('quality.lacks.intro') : t('quality.lacks.introMissing')}
+        </p>
       </div>
       <Card className="flex flex-col gap-1">
         <ul className="flex flex-col divide-y divide-border">
@@ -610,12 +667,17 @@ function Lacks({ report }: { report: MergedReport }) {
               className="flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-center sm:gap-5"
             >
               <span className="flex min-w-0 items-baseline gap-2 text-sm sm:w-64 sm:shrink-0">
-                <span className="truncate font-medium">{formatName(t, f)}</span>
-                <span className={`shrink-0 text-xs ${f.penalty ? 'text-critical' : 'text-muted'}`}>
-                  {f.penalty ? t('quality.lacks.penalty') : t(`quality.category.${f.category}`)}
-                </span>
+                <span className="truncate font-medium">{formatName(t, f, i18n.language)}</span>
+                {f.penalty ? (
+                  <StateLabel tone="critical" className="shrink-0">
+                    {t('quality.lacks.penalty')}
+                  </StateLabel>
+                ) : (
+                  <span className="shrink-0 text-xs text-muted">{t(`quality.category.${f.category}`)}</span>
+                )}
               </span>
-              <span className="flex min-w-0 flex-1 items-center gap-3 sm:max-w-[30rem]">
+              {/* The bar takes the room, the count ends at the card's edge in a column of its own. */}
+              <span className="flex min-w-0 flex-1 items-center gap-3">
                 <span className="h-1.5 min-w-0 flex-1 rounded-full bg-surface-2" aria-hidden>
                   <span
                     // A count, not an action: missing formats are neutral, only a penalty is red.
@@ -623,7 +685,7 @@ function Lacks({ report }: { report: MergedReport }) {
                     style={{ width: `${Math.max(1, (f.files / report.files) * 100)}%` }}
                   />
                 </span>
-                <span className="w-32 shrink-0 text-xs text-muted tabular-nums">
+                <span className="w-40 shrink-0 text-right text-xs text-muted tabular-nums">
                   {f.penalty
                     ? t('quality.lacks.hasPenalty', { count: f.files, formatted: num(f.files) })
                     : t('quality.lacks.missingIn', { count: f.files, formatted: num(f.files) })}
@@ -728,7 +790,7 @@ function LacksLine({
     ? t('quality.titles.lacks', {
         count: missing.length,
         list: [
-          ...missing.slice(0, LACKS).map((m) => formatName(t, m)),
+          ...missing.slice(0, LACKS).map((m) => formatName(t, m, i18n.language)),
           ...(missing.length > LACKS
             ? [t('quality.titles.lacksMore', { count: missing.length - LACKS })]
             : []),
@@ -795,14 +857,12 @@ function Titles({ report, showOrigin }: { report: MergedReport; showOrigin: bool
             className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:gap-5"
           >
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <div className="flex flex-wrap items-baseline gap-x-2">
-                <TitleLink
-                  title={title.title}
-                  url={title.webUrl}
-                  label={t('quality.titles.open', { app: title.adapterName })}
-                />
-                {title.year ? <span className="text-sm text-muted">{title.year}</span> : null}
-              </div>
+              {/* "Title · Year", with the way to its app at the end. */}
+              <TitleLink
+                title={[title.title, title.year].filter(Boolean).join(' · ')}
+                url={title.webUrl}
+                label={t('quality.titles.open', { app: title.instanceName })}
+              />
               <span className="flex items-center gap-1.5 text-xs text-muted">
                 {showOrigin ? (
                   <>
@@ -816,7 +876,13 @@ function Titles({ report, showOrigin }: { report: MergedReport; showOrigin: bool
               </span>
               <LacksLine penalties={title.penalties} missing={title.missing} files={title.files} />
             </div>
-            <MeterRow percent={title.percent} target={title.target} perfect={title.perfect} />
+            {/* A title with several files shows their average, and says so. */}
+            <MeterRow
+              percent={title.percent}
+              target={title.target}
+              perfect={title.perfect}
+              caption={title.files > 1 ? t('quality.titles.average', { count: title.files }) : undefined}
+            />
           </li>
         ))}
       </ul>
@@ -1005,18 +1071,18 @@ function FileRow({ file, showOrigin }: { file: QualityFile; showOrigin: boolean 
     <li className="flex flex-col gap-2 px-5 py-3 sm:flex-row sm:items-center sm:gap-4">
       {/* Three lines: the title (the file's name on hover), where it is from, and what it lacks. */}
       <div className="flex min-w-0 flex-1 flex-col gap-1" title={file.name ?? undefined}>
-        <div className="flex flex-wrap items-baseline gap-x-2">
-          <TitleLink
-            title={file.title}
-            url={file.webUrl}
-            label={t('quality.titles.open', { app: file.adapterName })}
-          />
-          {file.season !== null ? (
-            <span className="text-sm text-muted">{t('quality.files.season', { season: file.season })}</span>
-          ) : file.year ? (
-            <span className="text-sm text-muted">{file.year}</span>
-          ) : null}
-        </div>
+        {/* "Title · S01E03" when the file names its episode, else the season or the year. */}
+        <TitleLink
+          title={[
+            file.title,
+            (file.name ? parseRelease(file.name).episode : null) ??
+              (file.season !== null ? t('quality.files.season', { season: file.season }) : file.year),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+          url={file.webUrl}
+          label={t('quality.titles.open', { app: file.instanceName })}
+        />
         <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
           {showOrigin ? (
             <>

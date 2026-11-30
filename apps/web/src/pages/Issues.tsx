@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader, SectionRule } from '../components/dash';
+import { samePlace } from '../components/nav/model';
 import { ConfirmDialog } from '../components/Dialog';
 import { IssueIcon } from '../components/IssueIcon';
 import { ServiceLogo } from '../components/ServiceLogo';
@@ -18,13 +19,14 @@ import {
   Choice,
   EmptyState,
   InlineError,
+  useLoadError,
   Skeleton,
   spring,
   type Tone,
 } from '../components/ui';
 import { api, type IssueView } from '../lib/api';
 import { errorText, loadError } from '../lib/errors';
-import { formatRelative } from '../lib/format';
+import { formatClock, formatRelative } from '../lib/format';
 import { tm } from '../lib/i18n';
 
 type View = 'open' | 'notes' | 'muted' | 'resolved';
@@ -217,10 +219,7 @@ function IssueActions({ issue }: { issue: IssueView }) {
                 text: [
                   done,
                   t('ui.issues.recheckStill', {
-                    time: new Date().toLocaleTimeString(i18n.language, {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    }),
+                    time: formatClock(Date.now(), i18n.language),
                   }),
                 ]
                   .filter(Boolean)
@@ -332,7 +331,8 @@ function IssueActions({ issue }: { issue: IssueView }) {
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                   e.preventDefault();
-                  void navigate({ href });
+                  // To another tab of Home (the map) it replaces, like the tab row.
+                  void navigate({ href, replace: samePlace('/issues', href) });
                 }}
                 className={buttonClass(index === 0 ? 'primary' : 'secondary')}
               >
@@ -674,6 +674,7 @@ export function IssuesPage() {
   const wardarr = shown.filter((i) => i.group.origin === 'wardarr');
 
   const tabs: View[] = ['open', 'notes', 'muted', 'resolved'];
+  const loadFailed = useLoadError(issues);
 
   return (
     <div className="flex flex-col gap-6">
@@ -682,8 +683,8 @@ export function IssuesPage() {
         intro={t(`ui.issues.introFor.${view}`)}
         actions={
           // Without the list there is nothing to switch between.
-          issues.isError && !issues.data ? undefined : (
-            <div data-view-switch className="max-w-full">
+          loadFailed.error && !issues.data ? undefined : (
+            <div data-view-switch className="max-w-full min-w-0">
               <Choice
                 hideLabel
                 label={t('ui.issues.show')}
@@ -718,13 +719,14 @@ export function IssuesPage() {
           </button>
         </p>
       ) : null}
-      {issues.isError ? (
+      {loadFailed.error ? (
         <InlineError
-          {...loadError(t, 'ui.issues.loadFailed', issues.error)}
+          {...loadError(t, 'ui.issues.loadFailed', loadFailed.error)}
           onRetry={() => void issues.refetch()}
+          busy={loadFailed.retrying}
         />
       ) : null}
-      {issues.isPending ? (
+      {issues.isPending && !loadFailed.error ? (
         <div className="flex flex-col gap-3" aria-busy>
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-24 rounded-[var(--radius-card)]" />

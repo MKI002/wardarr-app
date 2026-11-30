@@ -158,7 +158,7 @@ export interface ScorePart {
   part: number;
   /** Share of the score this part has for this indexer, 0..1. */
   share: number;
-  /** Score points this part costs: share × (1 − part) × 100. */
+  /** Score points this part costs: share × (1 − part) × 100, to one decimal. */
   cost: number;
 }
 
@@ -191,22 +191,14 @@ export function scoreParts(m: TrackerMetrics): ScorePart[] {
   const present = raw.filter((r): r is [PartKey, number, number] => r[1] !== null);
   if (m.score === null || present.length === 0) return [];
   const total = present.reduce((s, [, , w]) => s + w, 0);
-  const parts = present.map(([key, value, weight]) => {
+  // Each line to one decimal, straight from its share and value, so every line
+  // can be worked out from what the drawer shows; together they are 100 − the
+  // score before it was rounded.
+  return present.map(([key, value, weight]) => {
     const part = Math.max(0, Math.min(1, value));
     const share = weight / total;
-    return { key, part, share, cost: share * (1 - part) * 100 };
+    return { key, part, share, cost: Math.round(share * (1 - part) * 1000) / 10 };
   });
-  // Round so the points lost add up to exactly 100 − score (largest remainder).
-  const lost = Math.max(0, 100 - m.score);
-  const floors = parts.map((p) => Math.floor(p.cost));
-  let left = lost - floors.reduce((a, b) => a + b, 0);
-  const order = parts.map((p, i) => [p.cost - floors[i]!, i] as const).sort((a, b) => b[0] - a[0]);
-  for (const [, i] of order) {
-    if (left <= 0) break;
-    floors[i]! += 1;
-    left -= 1;
-  }
-  return parts.map((p, i) => ({ ...p, cost: Math.max(0, floors[i]!) }));
 }
 
 /** Whole percentages for the shares that add up to exactly 100. */
@@ -244,10 +236,9 @@ export function byScore(a: TrackerRow, b: TrackerRow): number {
 
 /** The text colour for a score: green from 80, amber below 60, plain between. */
 /** A score is plain text; only a weak one gets the warning colour. A good score is not a status. */
+/** A score is a value, not a state: neutral at any height; the row's dot says what is wrong. */
 export function scoreClass(score: number | null): string {
-  if (score === null) return 'text-muted';
-  if (score < 60) return 'text-warning';
-  return 'text-text';
+  return score === null ? 'text-muted' : 'text-text';
 }
 
 /**

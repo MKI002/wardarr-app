@@ -36,6 +36,16 @@ export function findingValues(i: Insight, lang: string): Record<string, string |
   return out;
 }
 
+/**
+ * The sentence for a finding. A count of blocked files without the grabs it
+ * is a share of (an older report) says the share alone, never a bare
+ * placeholder.
+ */
+export function findingKey(i: Insight): string {
+  if (i.kind === 'blocked' && typeof i.params.total !== 'number') return 'insights.insight.blockedNoTotal';
+  return `insights.insight.${i.kind}`;
+}
+
 const LIMIT = 6;
 
 const RANK = { critical: 0, warning: 1, info: 2, ok: 3 };
@@ -81,6 +91,7 @@ export function FindingList({ list, onOpen }: { list: Insight[]; onOpen?: (key: 
               index={idx}
               icon={
                 <IssueIcon
+                  quiet
                   fingerprint={iconFor(i)}
                   tone={i.tone === 'ok' ? 'info' : i.tone}
                   label={t(`ui.issues.severity.${i.tone === 'ok' ? 'info' : i.tone}`)}
@@ -117,7 +128,7 @@ export function FindingList({ list, onOpen }: { list: Insight[]; onOpen?: (key: 
               }
             >
               <Trans
-                i18nKey={`insights.insight.${i.kind}`}
+                i18nKey={findingKey(i)}
                 values={findingValues(i, i18n.language)}
                 count={typeof i.params.count === 'number' ? i.params.count : undefined}
                 components={{ b: <strong className="font-semibold" /> }}

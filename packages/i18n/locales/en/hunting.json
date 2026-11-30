@@ -9,7 +9,7 @@
     "manual": "Searched by hand"
   },
   "notice": {
-    "indexer": "Some indexers are failing. Auto search keeps going with the others."
+    "indexer": "Some indexers are unreachable. Auto search keeps going with the others."
   },
   "pause": {
     "off": "Auto search is off",
@@ -33,6 +33,6 @@
   },
   "list": {
     "missing": "Missing",
-    "cutoff": "Upgrades"
+    "cutoff": "Upgrade"
   }
 }

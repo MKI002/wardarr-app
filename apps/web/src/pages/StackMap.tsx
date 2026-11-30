@@ -12,7 +12,16 @@ import { DiskIcon, NodeDetails } from '../components/map/NodeDetails';
 import { StackMapCanvas, TONE_VAR, edgeText, nodeSubline } from '../components/map/StackMapCanvas';
 import type { MapTone, StackMap } from '../components/map/types';
 import { ServiceLogo } from '../components/ServiceLogo';
-import { Button, Card, Choice, EmptyState, InlineError, Skeleton } from '../components/ui';
+import {
+  Button,
+  Card,
+  Choice,
+  EmptyState,
+  InlineError,
+  Skeleton,
+  StableLabel,
+  useLoadError,
+} from '../components/ui';
 import { useToast } from '../components/Toast';
 import { api } from '../lib/api';
 import { loadError } from '../lib/errors';
@@ -162,12 +171,14 @@ export function StackMapPage() {
     refetchInterval: 60_000,
   });
   const toast = useToast();
+  const failed = useLoadError(query);
   const reload = useMutation({
     mutationFn: () => api<StackMap>('/api/topology?refresh=1'),
+    onMutate: () => toast(null),
     onSuccess: (fresh) => {
       // Read just now, whatever time the answer carries.
       client.setQueryData(['topology'], { ...fresh, readAt: new Date().toISOString() });
-      toast({ text: t('ui.map.reloaded') });
+      toast({ text: t('ui.common.checkedToast') });
     },
   });
   // The view and the open service live in the address: Back closes the
@@ -287,7 +298,9 @@ export function StackMapPage() {
                   ? t('ui.map.eyebrowDisks', { count: map.nodes.filter((n) => n.type === 'storage').length })
                   : null,
                 t('ui.map.eyebrowLinks', { count: map.edges.filter((e) => !e.redundant).length }),
-                map.readAt ? t('ui.map.readAt', { when: formatRelative(map.readAt, i18n.language) }) : null,
+                map.readAt
+                  ? t('ui.common.checkedWhen', { when: formatRelative(map.readAt, i18n.language) })
+                  : null,
               ]
                 .filter(Boolean)
                 .join(' · ')
@@ -309,17 +322,21 @@ export function StackMapPage() {
                 ]}
               />
               <Button busy={reload.isPending} onClick={() => reload.mutate()}>
-                {t('ui.map.reload')}
+                <StableLabel
+                  shown={reload.isPending ? t('ui.map.checking') : t('ui.map.reload')}
+                  labels={[t('ui.map.checking'), t('ui.map.reload')]}
+                />
               </Button>
             </>
           ) : undefined
         }
       />
 
-      {query.isError ? (
+      {failed.error ? (
         <InlineError
-          {...loadError(t, 'ui.map.loadFailed', query.error)}
+          {...loadError(t, 'ui.map.loadFailed', failed.error)}
           onRetry={() => void query.refetch()}
+          busy={failed.retrying}
         />
       ) : null}
       {reload.isError ? (
@@ -338,7 +355,7 @@ export function StackMapPage() {
       <div>
         <div ref={ref} className="min-w-0">
           {!map ? (
-            query.isPending ? (
+            query.isPending && !failed.error ? (
               <div aria-busy>
                 <Skeleton className="h-[36rem] rounded-[var(--radius-card)]" />
               </div>

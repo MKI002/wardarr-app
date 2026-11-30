@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
-import { errorText } from '../../lib/errors';
+import { loadError } from '../../lib/errors';
 import { minutes, ms, number, percent, type InsightsReport, type TrackerRow } from '../../lib/insights';
 import { Drawer } from '../Drawer';
 import { IssueIcon } from '../IssueIcon';
@@ -32,7 +32,7 @@ import {
   type ScorePart,
   isEmptyHanded,
 } from './data';
-import { findingValues, iconFor, targetOf } from './NeedsALook';
+import { findingKey, findingValues, iconFor, targetOf } from './NeedsALook';
 
 export function IndexerDrawer({
   row,
@@ -221,6 +221,7 @@ function Body({
         {findings.map((i) => (
           <div key={`${i.kind}:${i.instanceId ?? ''}`} className="contents">
             <IssueIcon
+              quiet
               fingerprint={iconFor(i)}
               tone={i.tone === 'critical' ? 'critical' : 'warning'}
               label={t(`ui.issues.severity.${i.tone}`)}
@@ -228,7 +229,7 @@ function Body({
             />
             <p className="self-center text-sm">
               <Trans
-                i18nKey={`insights.insight.${i.kind}`}
+                i18nKey={findingKey(i)}
                 values={findingValues(i, lang)}
                 count={typeof i.params.count === 'number' ? i.params.count : undefined}
                 components={{ b: <strong className="font-semibold" /> }}
@@ -269,7 +270,10 @@ function Body({
               <div className="basis-full">
                 <InlineError
                   {...(test.isError
-                    ? errorText(t, test.error)
+                    ? {
+                        ...loadError(t, 'insights.drawer.testCouldNot', test.error),
+                        message: t('insights.drawer.testCouldNot', { name: row.name }),
+                      }
                     : {
                         message: test.data!.message
                           ? `${t('ui.indexers.testFailed')} ${test.data!.message}`
@@ -378,6 +382,9 @@ const TARGET: Record<string, string> = {
   clean: 'insights.target.clean',
 };
 
+/** The parts that earn nothing while an indexer brings nothing (`isEmptyHanded`). */
+const GATED = new Set(['success', 'speed', 'uptime']);
+
 function ScoreBreakdown({
   parts,
   row,
@@ -407,14 +414,14 @@ function ScoreBreakdown({
               m.grabRate < 10 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 0 },
             ).format(m.grabRate),
           }),
-    // The rate counts finished downloads, so the drawer names them; grabs still running do not count.
+    // One base with the grabs the drawer shows: imported of every grab ("93 of 103").
     imports:
       m.importRate === null
         ? percent(importsForScore(m), lang)
         : t('insights.drawer.importsOf', {
             share: percent(m.importRate, lang),
             count: m.imported,
-            total: number(m.imported + m.failedDownloads, lang),
+            total: number(m.arrGrabs, lang),
           }),
     // One wording with Blocked files and the findings: "11 of 40 downloads · 27.5%".
     clean: t('insights.drawer.blockedOf', {
@@ -425,6 +432,9 @@ function ScoreBreakdown({
     }),
   };
   const share = new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 });
+  const points = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
+  // Searched and brought nothing: that, not the part that happens to weigh most, is why it lost.
+  const gated = isEmptyHanded(m);
   const lost = parts.filter((p) => p.cost > 0).sort((a, b) => b.cost - a.cost);
   const weights = sharePercents(parts);
   const missing = PART_KEYS.filter((k) => !parts.some((p) => p.key === k));
@@ -458,11 +468,7 @@ function ScoreBreakdown({
           total: PART_KEYS.length,
         })
       : null,
-    isEmptyHanded(m)
-      ? t('insights.drawer.emptyHanded')
-      : nothingGrabbed
-        ? t('insights.drawer.nothingGrabbed')
-        : null,
+    gated ? null : nothingGrabbed ? t('insights.drawer.nothingGrabbed') : null,
   ].filter(Boolean);
   return (
     <div className="flex flex-col gap-3">
@@ -478,9 +484,14 @@ function ScoreBreakdown({
         ) : null}
       </p>
       <p className="text-sm text-muted">
-        {lost.length
-          ? t('insights.drawer.lostMost', { part: t(`insights.part.${lost[0]!.key}`), points: lost[0]!.cost })
-          : t('insights.drawer.lostNothing')}
+        {gated
+          ? t('insights.drawer.emptyHanded')
+          : lost.length
+            ? t('insights.drawer.lostMost', {
+                part: t(`insights.part.${lost[0]!.key}`),
+                points: points.format(lost[0]!.cost),
+              })
+            : t('insights.drawer.lostNothing')}
       </p>
       <table className="w-full text-sm" aria-label={t('insights.drawer.parts')}>
         <thead className="text-xs text-muted">
@@ -506,11 +517,13 @@ function ScoreBreakdown({
                 <span className="block">{t(`insights.part.${p.key}`)}</span>
                 <span className="block text-xs text-pretty text-muted">
                   {/* The percents come formatted for the language, never typed into the sentence. */}
-                  {t(TARGET[p.key]!, {
-                    full: percent(1, lang),
-                    none: percent(0, lang),
-                    from: percent(0.2, lang),
-                  })}
+                  {gated && GATED.has(p.key)
+                    ? t('insights.target.gated')
+                    : t(TARGET[p.key]!, {
+                        full: percent(1, lang),
+                        none: percent(0, lang),
+                        from: percent(0.2, lang),
+                      })}
                 </span>
               </th>
               <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">{value[p.key]}</td>
@@ -520,7 +533,7 @@ function ScoreBreakdown({
               <td
                 className={`w-14 py-2 text-right tabular-nums ${p.cost > 0 ? 'font-medium text-text' : 'text-muted'}`}
               >
-                {p.cost > 0 ? t('insights.drawer.cost', { points: p.cost }) : '0'}
+                {p.cost > 0 ? t('insights.drawer.cost', { points: points.format(p.cost) }) : '0'}
               </td>
             </tr>
           ))}

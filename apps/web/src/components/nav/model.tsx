@@ -77,6 +77,21 @@ export function hubOf(tab: string): HubId | undefined {
   return HUBS.find((h) => h.tabs.includes(tab))?.id;
 }
 
+/**
+ * Whether two addresses are pages of one place. A link between them switches
+ * tabs, and switches replace the history entry like the tab row does, so Back
+ * leaves the place instead of stepping through its tabs.
+ */
+export function samePlace(from: string, to: string): boolean {
+  const tabOf = (path: string) => {
+    const clean = path.split(/[?#]/)[0]!.replace(/(.)\/+$/, '$1');
+    return Object.keys(TAB_PATHS).find((id) => TAB_PATHS[id] === clean);
+  };
+  const a = tabOf(from);
+  const b = tabOf(to);
+  return !!a && !!b && !!hubOf(a) && hubOf(a) === hubOf(b);
+}
+
 /** The name of a place; an unknown one is named after its page. */
 export const hubLabelKey = (id: string) =>
   HUBS.some((h) => h.id === id) ? `ui.hubs.${id}` : `ui.tabs.${id}`;

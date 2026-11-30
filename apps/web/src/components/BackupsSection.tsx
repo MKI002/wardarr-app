@@ -1,7 +1,7 @@
 // Settings → Backups: what is stored, the retention slider with the timeline
 // it keeps, and the stored backups with download, restore and upload.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useBlocker, useLocation } from '@tanstack/react-router';
+import { useLocation } from '@tanstack/react-router';
 import {
   planRetention,
   retentionPolicy,
@@ -20,6 +20,7 @@ import { formatBytes, formatRelative } from '../lib/format';
 import { ActionMenu } from './ActionMenu';
 import { toneColor, useCalm, useWidth } from './charts';
 import { ConfirmDialog, Dialog, DialogFooter } from './Dialog';
+import { LeaveGuard } from './settings/LeaveGuard';
 import { SaveBar, showInvalid, useSettle } from './SaveBar';
 import { useToast } from './Toast';
 import {
@@ -35,6 +36,7 @@ import {
   Skeleton,
   TextField,
   spring,
+  useLoadError,
 } from './ui';
 
 // ------------------------------------------------------------------- types
@@ -362,13 +364,6 @@ function RetentionCard({ data }: { data: BackupOverview }) {
 
   // Leaving the tab or the page with an unsaved level asks first, as every form does.
   const here = useLocation({ select: (l) => l.pathname });
-  const blocker = useBlocker({
-    shouldBlockFn: ({ next }) =>
-      dirty &&
-      (next.pathname !== here || (next.search as { section?: string } | undefined)?.section !== 'backups'),
-    enableBeforeUnload: () => dirty,
-    withResolver: true,
-  });
 
   return (
     <>
@@ -455,14 +450,12 @@ function RetentionCard({ data }: { data: BackupOverview }) {
             </details>
           ) : null}
         </div>
-        <ConfirmDialog
-          open={blocker.status === 'blocked'}
-          onOpenChange={(o) => !o && blocker.reset?.()}
-          title={t('ui.instance.leaveTitle')}
+        {/* The shared leave question; Keep editing puts the focus back on the slider. */}
+        <LeaveGuard
+          when={dirty}
+          scope={card}
           body={t('backups.retention.leaveBody')}
-          confirmLabel={t('ui.instance.leaveConfirm')}
-          danger
-          onConfirm={() => blocker.proceed?.()}
+          stays={(next) => next.pathname === here && next.search.section === 'backups'}
         />
       </Card>
       {/* At the page's bottom like every save bar, never inside the card. */}
@@ -548,11 +541,11 @@ function Hero({
         </div>
       </div>
       {data.storage.sameDiskAsData ? (
-        // A compact callout with its own tint, at a reading width.
-        <p className="flex max-w-prose items-start gap-2 rounded-lg bg-warning-bg px-3 py-2 text-sm text-warning">
+        // A neutral note with an amber mark: a hint, not an alarm.
+        <p className="flex items-start gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm">
           <svg
             viewBox="0 0 24 24"
-            className="mt-0.5 size-4 shrink-0"
+            className="mt-0.5 size-4 shrink-0 text-warning"
             fill="none"
             stroke="currentColor"
             strokeWidth="2"
@@ -788,14 +781,11 @@ function RestoreDialog({ backup, onClose }: { backup: BackupInfo | null; onClose
               {tried && errors.accept ? <p className="text-xs text-critical">{errors.accept}</p> : null}
             </div>
           ) : null}
-          {restore.error ? (
-            <InlineError
-              {...loadError(t, 'backups.err.restore', restore.error)}
-              onRetry={() => restore.mutate()}
-            />
-          ) : null}
+          {/* "Restore and restart" is the retry: the failure says why, with no second button. */}
+          {restore.error ? <InlineError {...loadError(t, 'backups.err.restore', restore.error)} /> : null}
           <DialogFooter className="sm:justify-end">
-            <Button variant="ghost" onClick={onClose}>
+            {/* It replaces everything and cannot be undone: it starts on Cancel, unless a passphrase is asked first. */}
+            <Button variant="ghost" onClick={onClose} data-autofocus={backup.encrypted ? undefined : true}>
               {t('ui.common.cancel')}
             </Button>
             <Button type="submit" variant="primary" busy={restore.isPending}>
@@ -862,9 +852,8 @@ function ExportDialog({ backup, onClose }: { backup: BackupInfo | null; onClose:
           // A mismatch shows as soon as the second one is typed out.
           error={tried || (second.length > 0 && second.length >= first.length) ? errors.second : undefined}
         />
-        {run.error ? (
-          <InlineError {...loadError(t, 'backups.err.export', run.error)} onRetry={() => run.mutate()} />
-        ) : null}
+        {/* The primary button is the retry: no second one beside it. */}
+        {run.error ? <InlineError {...loadError(t, 'backups.err.export', run.error)} /> : null}
         <DialogFooter className="sm:justify-end">
           <Button variant="ghost" onClick={onClose}>
             {t('ui.common.cancel')}
@@ -958,11 +947,13 @@ export function BackupsSection() {
     },
   });
 
-  if (backups.isError)
+  const failed = useLoadError(backups);
+  if (failed.error)
     return (
       <InlineError
-        {...loadError(t, 'backups.err.load', backups.error)}
+        {...loadError(t, 'backups.err.load', failed.error)}
         onRetry={() => void backups.refetch()}
+        busy={failed.retrying}
       />
     );
   if (!backups.data) return <Skeleton className="h-64 rounded-[var(--radius-card)]" />;

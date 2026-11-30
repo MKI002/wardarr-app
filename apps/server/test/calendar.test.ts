@@ -292,6 +292,16 @@ describe('calendar and the download queue', () => {
         statusMessages: [],
         titleKey: 'episode:3',
       },
+      {
+        id: 4,
+        downloadId: 'd',
+        title: 'w',
+        mediaKind: 'movie',
+        matched: true,
+        state: 'importBlocked',
+        statusMessages: [],
+        titleKey: 'movie:6',
+      },
     ] as Parameters<typeof markQueued>[1];
     const marked = markQueued(
       [
@@ -299,10 +309,12 @@ describe('calendar and the download queue', () => {
         entry({ id: 'episode:2' }),
         entry({ id: 'episode:3' }),
         entry({ id: 'movie:5:digital', kind: 'movie', release: 'digital' }),
+        // A blocked import is stuck, not on its way.
+        entry({ id: 'movie:6:physical', kind: 'movie', release: 'physical' }),
       ],
       queue,
     );
-    expect(marked.map((e) => e.queue)).toEqual([undefined, 'downloading', undefined, 'queued']);
+    expect(marked.map((e) => e.queue)).toEqual([undefined, 'downloading', undefined, 'queued', undefined]);
     // A file in the other instance wins over the queue mark.
     const merged = mergeEntries([
       { instance: { id: 'i1', name: 'Series', adapter: 'sonarr' }, entries: [marked[1]!] },

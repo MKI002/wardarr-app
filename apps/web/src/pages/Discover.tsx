@@ -15,12 +15,13 @@ import {
   Choice,
   Disclosure,
   EmptyState,
-  Guardian,
   InlineError,
   MenuSelect,
   Skeleton,
+  StableLabel,
   StatusChip,
   spring,
+  useLoadError,
 } from '../components/ui';
 import { api } from '../lib/api';
 import { loadError } from '../lib/errors';
@@ -46,9 +47,12 @@ function useDebounced<T>(value: T, ms: number): T {
   return v;
 }
 
+/** The states that ask for attention get a chip on the poster; the steady ones a word under it. */
+const ON_POSTER: Availability[] = ['requested', 'processing', 'failed'];
+
 function AvailabilityBadge({ status, is4k }: { status: Availability; is4k?: boolean }) {
   const { t } = useTranslation();
-  if (status === 'unknown') return null;
+  if (!ON_POSTER.includes(status)) return null;
   // The same chip and words as Requests; dark on the poster so it reads on any art.
   return (
     <StatusChip tone={AVAILABILITY_TONE[status]} onImage>
@@ -73,8 +77,9 @@ export function DiscoverPage() {
   const [opening, setOpening] = useState(0);
 
   useEffect(() => {
+    // A new search is the person's own: a name another page asked to open goes.
     if ((search.q ?? '') !== q)
-      void navigate({ search: (s) => ({ ...s, q: q || undefined }), replace: true });
+      void navigate({ search: (s) => ({ ...s, q: q || undefined, open: undefined }), replace: true });
   }, [q, search.q, navigate]);
 
   const listKey = q ? `search:${q}` : list;
@@ -100,71 +105,113 @@ export function DiscoverPage() {
         return true;
       });
   }, [pages.data]);
+  // A retry that fails again keeps the box (busy while it runs) instead of flashing the skeleton.
+  const failed = useLoadError(pages);
+
+  // A row on another page links to its title (`?title=movie:123`, or a name with
+  // `?q=…&open=movie`): its dialog opens at once, over the list.
+  const [linkType, linkId] = (search.title ?? '').split(':');
+  const linked = useQuery({
+    queryKey: ['discover-details', linkType, Number(linkId)],
+    queryFn: () => api<DiscoverDetails>(`/api/discover/${linkType}/${linkId}`),
+    enabled: !!search.title,
+  });
+  const named =
+    search.open && q && q === (search.q ?? '')
+      ? items.find((i) => i.mediaType === search.open && i.title.toLowerCase() === q.toLowerCase())
+      : undefined;
+  const target = search.title ? linked.data : named;
+  const targetKey = search.title ?? (named ? `${named.mediaType}:${named.tmdbId}` : null);
+  const [openedLink, setOpenedLink] = useState<string | null>(null);
+  const [fromLink, setFromLink] = useState(false);
+  if (target && targetKey && openedLink !== targetKey) {
+    setOpenedLink(targetKey);
+    setSelected(target);
+    setOpening((n) => n + 1);
+    setDialogOpen(true);
+    setFromLink(true);
+  }
+  if (!targetKey && openedLink) setOpenedLink(null);
+  const closeDialog = () => {
+    setDialogOpen(false);
+    if (!fromLink) return;
+    setFromLink(false);
+    // The link has done its work: the address is the list's again, so a reload does not reopen it.
+    void navigate({ search: (s) => ({ ...s, title: undefined, open: undefined }), replace: true });
+  };
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title={t('ui.discover.title')}
-        intro={t('ui.discover.intro')}
-        actions={
-          <label className="relative w-full sm:w-80">
-            <span className="sr-only">{t('ui.discover.searchPlaceholder')}</span>
-            <svg
-              viewBox="0 0 24 24"
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden
-            >
-              <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4-4" />
-            </svg>
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t('ui.discover.searchPlaceholder')}
-              className="min-h-10 w-full rounded-xl border border-border bg-surface pr-3 pl-9 text-sm transition-shadow outline-none placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-[color-mix(in_oklab,var(--accent)_18%,transparent)]"
-            />
-          </label>
-        }
-      />
+      <PageHeader title={t('ui.discover.title')} intro={t('ui.discover.intro')} />
 
-      {q ? (
-        // The query is said once: an empty result names it itself.
-        items.length || pages.isPending ? (
-          <p className="text-sm text-muted">{t('ui.discover.resultsFor', { query: q })}</p>
-        ) : null
-      ) : (
-        // Which list fills the grid is a filter, not a page: a Choice, unlike the tabs above it.
-        <Choice
-          label={t('ui.discover.lists')}
-          hideLabel
-          value={list}
-          onChange={(v) =>
-            void navigate({
-              search: (s) => ({ ...s, list: v === 'trending' ? undefined : v }),
-              replace: true,
-            })
-          }
-          options={[
-            ['trending', t('ui.discover.trending')],
-            ['movies', t('ui.discover.movies')],
-            ['tv', t('ui.discover.tv')],
-          ]}
+      {/* The lists and the search on one row: both choose what fills the grid. */}
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+        {q ? (
+          // The query is said once: an empty result names it itself.
+          items.length || pages.isPending ? (
+            <p className="text-sm text-muted">{t('ui.discover.resultsFor', { query: q })}</p>
+          ) : (
+            <span />
+          )
+        ) : (
+          // Which list fills the grid is a filter, not a page: a Choice, unlike the tabs above it.
+          <Choice
+            label={t('ui.discover.lists')}
+            hideLabel
+            value={list}
+            onChange={(v) =>
+              void navigate({
+                search: (s) => ({ ...s, list: v === 'trending' ? undefined : v }),
+                replace: true,
+              })
+            }
+            options={[
+              ['trending', t('ui.discover.trending')],
+              ['movies', t('ui.discover.movies')],
+              ['tv', t('ui.discover.tv')],
+            ]}
+          />
+        )}
+        <label className="relative w-full shrink-0 sm:w-80">
+          <span className="sr-only">{t('ui.discover.searchPlaceholder')}</span>
+          <svg
+            viewBox="0 0 24 24"
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden
+          >
+            <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4-4" />
+          </svg>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('ui.discover.searchPlaceholder')}
+            className="min-h-10 w-full rounded-xl border border-border bg-surface pr-3 pl-9 text-sm transition-shadow outline-none placeholder:text-muted focus:border-accent focus:ring-4 focus:ring-[color-mix(in_oklab,var(--accent)_18%,transparent)]"
+          />
+        </label>
+      </div>
+
+      {search.title && linked.isError ? (
+        <InlineError
+          {...loadError(t, 'ui.discover.err.title', linked.error)}
+          onRetry={() => void linked.refetch()}
         />
-      )}
+      ) : null}
 
       {/* The list and its error share a box, so Try again keeps the focus here. */}
       <div className="flex flex-col gap-6">
-        {pages.isError ? (
+        {failed.error ? (
           <InlineError
-            {...loadError(t, 'ui.discover.err.load', pages.error)}
+            {...loadError(t, 'ui.discover.err.load', failed.error)}
+            busy={failed.retrying}
             onRetry={() => void pages.refetch()}
           />
         ) : null}
 
-        {pages.isPending ? (
+        {failed.error && !items.length ? null : pages.isPending ? (
           <ul aria-busy className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             {Array.from({ length: 12 }, (_, i) => (
               <li key={i} className="flex flex-col gap-2">
@@ -198,6 +245,7 @@ export function DiscoverPage() {
                     setSelected(item);
                     setOpening((n) => n + 1);
                     setDialogOpen(true);
+                    setFromLink(false);
                   }}
                   className="group flex w-full flex-col gap-2 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
@@ -210,10 +258,18 @@ export function DiscoverPage() {
                   </div>
                   <div>
                     <p className="line-clamp-2 text-sm font-medium">{item.title}</p>
-                    <p className="text-xs text-muted">
+                    <p className="flex flex-wrap items-center gap-x-1 text-xs text-muted">
                       {[item.year, t(item.mediaType === 'movie' ? 'ui.discover.movie' : 'ui.discover.series')]
                         .filter(Boolean)
                         .join(' · ')}
+                      {/* In the library: a quiet word with a check, not a chip on the art. */}
+                      {item.status === 'available' || item.status === 'partial' ? (
+                        <span className="inline-flex items-center gap-0.5">
+                          {' · '}
+                          <CheckMark />
+                          {t(`ui.discover.status.${item.status}`)}
+                        </span>
+                      ) : null}
                     </p>
                   </div>
                 </button>
@@ -235,9 +291,26 @@ export function DiscoverPage() {
         key={selected ? `${selected.mediaType}:${selected.tmdbId}:${opening}` : 'none'}
         item={selected}
         open={dialogOpen}
-        onClose={() => setDialogOpen(false)}
+        onClose={closeDialog}
+        // Opened from a link: the link made the history step, the dialog adds none of its own.
+        historyKey={fromLink ? undefined : 'discover-title'}
       />
     </div>
+  );
+}
+
+function CheckMark({ className = 'size-3' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden
+    >
+      <path d="m3.5 8.5 3 3 6-7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
@@ -245,10 +318,12 @@ function RequestDialog({
   item,
   open,
   onClose,
+  historyKey,
 }: {
   item: DiscoverItem | null;
   open: boolean;
   onClose: () => void;
+  historyKey?: string;
 }) {
   const { t } = useTranslation();
   const { me } = useSession();
@@ -276,8 +351,11 @@ function RequestDialog({
   const type = item?.mediaType === 'movie' ? 'radarr' : 'sonarr';
   const servers = (options.data?.servers ?? []).filter((s) => s.type === type);
   const has4k = servers.some((s) => s.is4k);
-  // Standard already in the library or requested, 4K still open: the dialog starts on 4K, and says why.
+  // Standard already in the library or requested, 4K still open: the dialog starts on 4K, and says why,
+  // in the words of where standard really stands.
   const startsOn4k = has4k && !!item && !isOpen(item.status) && isOpen(item.status4k);
+  // 4K was declined before: asking again is allowed, and the dialog says so.
+  const declined4k = (details.data ?? item)?.status4k === 'declined';
   const quality = picked ?? (startsOn4k ? '4k' : 'standard');
   const is4k = quality === '4k';
   const forQuality = servers.filter((s) => s.is4k === is4k);
@@ -325,8 +403,36 @@ function RequestDialog({
   });
 
   const title = item ? `${item.title}${item.year ? ` (${item.year})` : ''}` : '';
+  // A series partly there says which seasons are, and which are on their way.
+  const seasonStates =
+    d && item?.mediaType === 'tv' && d.seasons.some((x) => x.status !== d.status)
+      ? d.seasons
+          .filter((x) => x.status !== 'unknown')
+          .map((x) =>
+            t('ui.discover.seasonState', {
+              season: t('ui.discover.season', { number: x.seasonNumber }),
+              state: t(`ui.discover.status.${x.status}`),
+            }),
+          )
+          .join(' · ')
+      : '';
+  const requestLabel = is4k
+    ? declined4k
+      ? t('ui.discover.requestAgain4k')
+      : t('ui.discover.request4k')
+    : t('ui.discover.request');
   return (
-    <Dialog open={open && !!item} onOpenChange={(o) => (o ? null : onClose())} title={title} wide>
+    <Dialog
+      open={open && !!item}
+      onOpenChange={(o) => (o ? null : onClose())}
+      title={title}
+      wide
+      // Back on a phone closes the dialog, like the menu sheet.
+      historyKey={historyKey}
+      // The dialog starts on its title while the choices load, then on the first choice; the
+      // sent screen starts on Done.
+      step={done ? 'done' : options.data ? 'form' : 'loading'}
+    >
       {item ? (
         <>
           {done ? (
@@ -337,14 +443,22 @@ function RequestDialog({
               animate={{ opacity: 1, scale: 1 }}
               transition={spring}
             >
-              <Guardian size={64} />
+              {/* A check for a thing done: the shield belongs to the empty states. */}
+              <span
+                className="grid size-14 place-items-center rounded-full text-accent"
+                style={{ background: 'color-mix(in oklab, var(--accent) 16%, transparent)' }}
+                aria-hidden
+              >
+                <CheckMark className="size-7" />
+              </span>
               <p className="font-medium">{t('ui.discover.requested')}</p>
-              <p className="max-w-sm text-sm text-muted">{t('ui.discover.requestedBody')}</p>
+              <p className="max-w-sm text-sm text-balance text-muted">{t('ui.discover.requestedBody')}</p>
               <div className="flex flex-wrap justify-center gap-2">
-                <Link to="/requests" search={{ view: 'mine' }} className={buttonClass('secondary')}>
+                {/* In place of the dialog's history step: Back from Requests comes back to Discover. */}
+                <Link to="/requests" search={{ view: 'mine' }} replace className={buttonClass('secondary')}>
                   {t('ui.discover.openRequests')}
                 </Link>
-                <Button variant="primary" onClick={onClose} autoFocus>
+                <Button variant="primary" onClick={onClose} data-autofocus>
                   {t('ui.common.done')}
                 </Button>
               </div>
@@ -369,6 +483,8 @@ function RequestDialog({
                     </StatusChip>
                   ) : null}
                 </p>
+                {/* A series partly there says which seasons are, and which are on their way. */}
+                {seasonStates ? <p className="-mt-2 text-xs text-muted">{seasonStates}</p> : null}
                 {details.isPending ? (
                   <div className="flex flex-col gap-2">
                     <Skeleton className="h-4 w-full" />
@@ -414,7 +530,14 @@ function RequestDialog({
                           ]}
                         />
                         {startsOn4k && picked === null ? (
-                          <p className="text-xs text-muted">{t('ui.discover.startsOn4k')}</p>
+                          <p className="text-xs text-muted">
+                            {t(`ui.discover.startsOn4k.${item.status}`, {
+                              defaultValue: t('ui.discover.startsOn4k.available'),
+                            })}
+                            {declined4k ? ` ${t('ui.discover.declined4k')}` : ''}
+                          </p>
+                        ) : is4k && declined4k ? (
+                          <p className="text-xs text-muted">{t('ui.discover.declined4k')}</p>
                         ) : null}
                       </div>
                     ) : null}
@@ -487,11 +610,9 @@ function RequestDialog({
                   <Skeleton className="h-10 w-48" />
                 )}
 
+                {/* No Try again in the box: the Request button right under it is the retry. */}
                 {request.isError ? (
-                  <InlineError
-                    {...loadError(t, 'ui.discover.err.request', request.error)}
-                    onRetry={() => request.mutate()}
-                  />
+                  <InlineError {...loadError(t, 'ui.discover.err.request', request.error)} />
                 ) : null}
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   {blocked ? (
@@ -516,7 +637,10 @@ function RequestDialog({
                       }
                       onClick={() => request.mutate()}
                     >
-                      {is4k ? t('ui.discover.request4k') : t('ui.discover.request')}
+                      <StableLabel
+                        shown={request.isPending ? t('ui.discover.sending') : requestLabel}
+                        labels={[t('ui.discover.sending'), requestLabel]}
+                      />
                     </Button>
                   )}
                 </div>

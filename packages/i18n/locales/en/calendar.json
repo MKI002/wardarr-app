@@ -52,13 +52,18 @@
   },
   "views": {
     "agenda": "List",
-    "month": "Month"
+    "month": "Month",
+    "label": "View"
   },
   "filters": {
     "label": "Show",
-    "hideDownloaded": "Hide downloaded",
-    "missingOnly": "Only missing",
-    "earlier": "Last 7 days"
+    "kinds": "Kind",
+    "state": "State",
+    "all": "All",
+    "undownloaded": "Not downloaded",
+    "from": "From",
+    "fromToday": "Today",
+    "fromWeek": "7 days ago"
   },
   "day": {
     "today": "Today",
@@ -84,13 +89,14 @@
     "next": "Next weeks",
     "today": "Today",
     "more": "+{{count}} more",
-    "nothingOn": "Nothing on {{day}}"
+    "nothingOn": "Nothing on {{day}}",
+    "title": "6 weeks: {{range}}"
   },
   "empty": {
     "title": "Nothing on the calendar",
     "body": "Episodes, movies and albums that Sonarr, Radarr or Lidarr expect show up here.",
     "noSources": "Connect Sonarr, Radarr or Lidarr to see what's coming.",
-    "filtered": "Nothing matches the filter.",
+    "filtered": "Nothing matches the filter",
     "reset": "Show everything",
     "showEarlier": "Show the last 7 days"
   },
@@ -128,7 +134,8 @@
       "load": "Could not read your calendar link.",
       "household": "Could not load the links of other people."
     },
-    "copiedLive": "Link copied to the clipboard."
+    "copiedLive": "Link copied to the clipboard.",
+    "copyByHand": "Copy it by hand: the link is selected."
   },
   "ical": {
     "downloaded": "Downloaded.",
@@ -140,10 +147,5 @@
   },
   "err": {
     "load": "Could not load the calendar."
-  },
-  "releaseShort": {
-    "cinema": "cinema",
-    "digital": "digital",
-    "physical": "disc"
   }
 }

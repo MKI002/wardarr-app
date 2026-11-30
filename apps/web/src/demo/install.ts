@@ -657,6 +657,8 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
 
   const trash = path.match(/^\/api\/trash\/instances\/([^/]+)\/(template|guard|check|resume)$/);
   if (trash) return trashMutation(decodeURIComponent(trash[1]!), trash[2]!, input);
+  const trashSyncPath = path.match(/^\/api\/trash\/instances\/([^/]+)\/sync$/);
+  if (trashSyncPath) return trashSync(decodeURIComponent(trashSyncPath[1]!), input);
   const releaseTest = path.match(/^\/api\/trash\/instances\/([^/]+)\/release-test$/);
   if (releaseTest) return trashReleaseTest(String(input.title ?? ''));
   if (path === '/api/trash/guide/refresh') {
@@ -878,6 +880,95 @@ function trashMutation(id: string, action: string, input: Record<string, Json>):
   return ok();
 }
 
+/**
+ * A sync in memory, like the server's: the preview's changes count as written,
+ * a history entry with a backup is noted, and the connection then matches its
+ * template, so the card and a new preview say so.
+ */
+function trashSync(id: string, input: Record<string, Json>): Answer {
+  const view = obj(body('/api/trash'));
+  const instances = list(view.instances).map(obj);
+  const inst = instances.find((i) => i.id === id);
+  const previewKey = `/api/trash/instances/${encodeURIComponent(id)}/preview`;
+  const preview = obj(body(previewKey));
+  if (!inst || !preview.plan) return notFound();
+  const plan = obj(preview.plan);
+  const counts = obj(plan.counts);
+  const removals = input.removals === true;
+  const objects = list(plan.objects).map(obj);
+  const written = objects.filter(
+    (o) => o.action === 'create' || o.action === 'update' || (removals && o.action === 'remove'),
+  );
+  const now = new Date().toISOString();
+  const entry = {
+    id: `demo-sync-${Date.now()}`,
+    instanceId: id,
+    templateName: inst.templateName ?? null,
+    at: now,
+    actor: 'demo',
+    kind: 'sync',
+    status: 'ok',
+    summary: {
+      counts: {
+        create: Number(counts.create ?? 0),
+        update: Number(counts.update ?? 0),
+        unchanged: Number(counts.unchanged ?? 0),
+        remove: removals ? Number(counts.remove ?? 0) : 0,
+        fields: written.reduce((n, o) => n + list(o.changes).length, 0),
+      },
+      objects: written.map((o) => ({
+        kind: o.kind ?? null,
+        label: o.label ?? null,
+        action: o.action ?? null,
+        fields: list(o.changes).length,
+      })),
+      warnings: [],
+    },
+    error: null,
+    rolledBackAt: null,
+    instanceName: inst.name ?? null,
+    hasBackup: true,
+  };
+  const historyKey = '/api/trash/history?limit=100';
+  const history = obj(body(historyKey));
+  answers.set(historyKey, ok({ ...history, entries: [entry, ...list(history.entries)] }));
+  // What was written now matches: the preview shows every object unchanged.
+  const kept = objects.filter((o) => o.action !== 'remove' || removals);
+  answers.set(
+    previewKey,
+    ok({
+      ...preview,
+      neverSynced: false,
+      plan: {
+        ...plan,
+        warnings: [],
+        objects: kept.map((o) => ({ ...o, action: 'unchanged', changes: [] })),
+        counts: {
+          create: 0,
+          update: 0,
+          remove: removals ? 0 : Number(counts.remove ?? 0),
+          unchanged: kept.length,
+          fields: 0,
+        },
+      },
+    }),
+  );
+  const state = obj(inst.state);
+  const next = {
+    ...inst,
+    neverSynced: false,
+    lastSyncAt: now,
+    state: {
+      ...state,
+      checkedAt: now,
+      counts: { guide: 0, local: 0, initial: 0 },
+      lastSync: { at: now, status: 'ok', historyId: entry.id, error: null },
+    },
+  };
+  answers.set('/api/trash', ok({ ...view, instances: instances.map((i) => (i === inst ? next : i)) }));
+  return ok({ entry });
+}
+
 // The paces of auto search, as the server knows them.
 const HUNT_PACES: Record<string, { missing: Json; cutoff: Json }> = {
   off: { missing: { count: 0, everyMinutes: 60 }, cutoff: { count: 0, everyMinutes: 60 } },
@@ -942,6 +1033,7 @@ function huntingMutation(id: string, action: string, input: Record<string, Json>
       searches: [...picked.map((c) => search(c, false)), ...list(inst.searches)],
       budget: { ...obj(inst.budget), left: Math.max(0, Number(obj(inst.budget).left ?? 0) - picked.length) },
     };
+    next = withSearchCount(next);
     answers.set('/api/hunting', ok({ ...view, instances: instances.map((i) => (i === inst ? next : i)) }));
     return ok({ ok: true, searched: picked.length });
   } else if (action === 'search' || action === 'exclude') {
@@ -970,8 +1062,14 @@ function huntingMutation(id: string, action: string, input: Record<string, Json>
   } else if (action === 'include') {
     next = { ...inst, exclusions: list(inst.exclusions).filter((e) => obj(e).key !== input.key) };
   }
+  next = withSearchCount(next);
   answers.set('/api/hunting', ok({ ...view, instances: instances.map((i) => (i === inst ? next : i)) }));
   return ok();
+}
+
+/** The 30-day count of searches follows the list, as on the server. */
+function withSearchCount(inst: Record<string, Json>): Record<string, Json> {
+  return { ...inst, stats: { ...obj(inst.stats), searches: list(inst.searches).length } };
 }
 
 function banner() {

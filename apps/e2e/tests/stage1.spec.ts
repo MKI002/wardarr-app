@@ -100,7 +100,8 @@ test('more instances via the API, grouped per product on the overview', async ()
 
   // Home counts the connections; the Service map lists every one by name.
   await page.goto('/');
-  await expect(page.getByRole('link', { name: /^Connections/ })).toContainText('6');
+  // The number comes first and its caption under it, so the link reads "6 connections …".
+  await expect(page.getByRole('link', { name: /^6\s*connections/ })).toBeVisible();
   await page.goto('/map?view=list');
   const services = page.getByRole('list', { name: 'Links between the connections' });
   await expect(services.getByRole('button', { name: 'Sonarr 4K', exact: true }).first()).toBeVisible();
