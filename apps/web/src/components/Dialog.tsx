@@ -13,7 +13,11 @@ export function useReturnFocus(open: boolean) {
   const opener = useRef<HTMLElement | SVGElement | null>(null);
   useEffect(() => {
     // A map node is an SVG element; it takes the focus back as well.
-    const a = document.activeElement;
+    let a = document.activeElement;
+    // Opened from a menu item: the item goes with the menu, its trigger stays.
+    const menu = a?.closest('[role=menu]');
+    const trigger = menu?.getAttribute('aria-labelledby');
+    if (trigger) a = document.getElementById(trigger) ?? a;
     if (open && (a instanceof HTMLElement || a instanceof SVGElement) && a !== document.body)
       opener.current = a;
   }, [open]);

@@ -1,23 +1,21 @@
 {
-  "eyebrow": "Automatik · Dateiendungen",
   "title": "Gesperrte Dateien",
-  "intro": "Dateitypen, die in keinem Release etwas zu suchen haben, halten deine Download-Clients und *arr-Apps draußen. Jeder blockierte Download zählt gegen den Indexer, der ihn geliefert hat.",
+  "intro": "Dateitypen, die in keinem Release etwas zu suchen haben. Deine Download-Clients und *arr-Apps halten sie draußen.",
   "range": "Zeitraum",
   "days_one": "1 Tag",
   "days_other": "{{count}} Tage",
   "check": "Jetzt prüfen",
   "hero": {
-    "label": "Gesperrte Dateien",
-    "caught_one": "1 Download mit gesperrter Datei in den letzten {{days}} Tagen.",
-    "caught_other": "{{count}} Downloads mit gesperrten Dateien in den letzten {{days}} Tagen.",
-    "none": "Nichts blockiert in den letzten {{days}} Tagen.",
-    "indexers_one": "Er kam von 1 Indexer.",
-    "indexers_other": "Sie kamen von {{count}} Indexern.",
+    "label": "Downloads mit gesperrten Dateien",
+    "none": "Nichts gesperrt in den letzten {{days}} Tagen.",
     "previous": "{{count}} in den {{days}} Tagen davor",
-    "daily": "Gesperrte Dateien pro Tag",
     "protected": "Aktiv in {{active}} von {{total}} Diensten",
     "unprotected": "Noch in keinem Dienst aktiv",
-    "lastRun": "Zuletzt geprüft {{when}}"
+    "lastRun": "Zuletzt geprüft {{when}}",
+    "fromIndexers_one": "In den letzten {{days}} Tagen, alle von 1 Indexer.",
+    "fromIndexers_other": "In den letzten {{days}} Tagen, von {{count}} Indexern.",
+    "troubled": "{{name}}: {{state}}",
+    "protectedPartly": "Voll aktiv in {{active}} von {{total}} Diensten, teilweise in {{partly}}"
   },
   "setup": {
     "title": "Leg fest, welche Dateien nie durchkommen",
@@ -27,37 +25,18 @@
     "step3": "Einschalten. Ab dann erscheinen gesperrte Dateien hier und senken die Bewertung des Indexers, der sie geliefert hat."
   },
   "map": {
-    "title": "Analyse-Karte",
-    "help": "Woher gesperrte Dateien kamen und was sie waren. Zeig auf einen Indexer oder Dateityp, um ihm zu folgen.",
-    "label": "{{total}} gesperrte Dateien: {{summary}}",
-    "hint": "Zeig auf einen Indexer oder Dateityp, um seinen Anteil zu sehen.",
-    "linkDetail": "{{name}} lieferte {{count}} Downloads mit {{ext}}.",
-    "indexerDetail": "{{name}}: {{count}} blockiert, {{rate}} von {{grabs}} Grabs.",
-    "indexerDetailNoGrabs": "{{name}}: {{count}} blockiert. Keine Grabs dieses Indexers im Verlauf.",
-    "extDetail_one": "{{ext}}: 1 Download.",
-    "extDetail_other": "{{ext}}: {{count}} Downloads.",
-    "ofGrabs": "{{rate}} von {{grabs}} Grabs",
-    "noGrabs": "keine Grabs bekannt",
+    "title": "Woher sie kamen",
+    "ofGrabs": "{{rate}} von {{grabs}} Downloads",
+    "noGrabs": "keine Downloads bekannt",
     "unknownIndexer": "Indexer unbekannt",
     "unknownExt": "Typ unbekannt",
     "other": "Andere",
-    "emptyTitle": "Noch nichts blockiert",
     "emptyBody": "Sobald ein Download-Client oder eine *arr-App eine Datei von deiner Liste aufhält, erscheint sie hier mit dem Indexer, der sie geliefert hat.",
-    "unknownHelp": "SABnzbd nennt die blockierte Datei nur in seiner kurzen Warnungsliste, die beim Neustart geleert wird. Downloads, deren Warnung schon weg war, bevor Wardarr sie lesen konnte, stehen unter „Typ unbekannt“."
-  },
-  "impact": {
-    "title": "Wirkung auf die Indexer",
-    "help": "Die Indexer-Bewertung mit und ohne gesperrte Dateien. Saubere Indexer gewinnen etwas, Indexer, die viele davon liefern, verlieren bis zu 15 Punkte.",
-    "without": "Ohne gesperrte Dateien",
-    "with": "Mit gesperrten Dateien",
-    "row": "{{name}}: Bewertung {{without}} wird {{with}}, {{caught}} von {{grabs}} Grabs blockiert",
-    "rowSame": "{{name}}: Bewertung {{with}}, nichts blockiert",
-    "caught": "{{caught}} von {{grabs}} Grabs blockiert",
-    "clean": "nichts blockiert",
-    "notCounted": "Gesperrte Dateien zählen für die Bewertung, sobald die Dateisperre eingeschaltet ist.",
-    "empty": "In diesem Zeitraum hat noch kein Indexer Grabs.",
-    "more_one": "1 weiterer Indexer ohne gesperrte Dateien",
-    "more_other": "{{count}} weitere Indexer ohne gesperrte Dateien"
+    "unknownHelp": "SABnzbd nennt die gesperrte Datei nur in seiner kurzen Warnungsliste, die beim Neustart geleert wird. Downloads, deren Warnung schon weg war, bevor Wardarr sie lesen konnte, stehen unter „Typ unbekannt“.",
+    "blocked_one": "1 gesperrt",
+    "blocked_other": "{{count}} gesperrt",
+    "scoreNote": "Jeder gesperrte Download senkt die Bewertung des Indexers, der ihn geliefert hat.",
+    "scoreLink": "Zu den Indexer-Bewertungen"
   },
   "list": {
     "title": "Gesperrte Dateitypen",
@@ -66,18 +45,15 @@
     "addLabel": "Dateiendungen hinzufügen",
     "addPlaceholder": "z. B. exe, .scr, lnk",
     "remove": "{{ext}} entfernen",
-    "count_one": "1 Dateityp",
-    "count_other": "{{count}} Dateitypen",
     "empty": "Noch keine Dateitypen. Fang mit einer Vorlage an.",
     "invalid": "Das ist keine Dateiendung. Nutze Buchstaben und Ziffern, etwa exe oder ps1.",
     "presetState": {
-      "all": "Alle drin",
-      "some": "{{count}} von {{total}} drin",
-      "none": "Nicht drin"
+      "some": "{{count}} von {{total}} auf der Liste."
     },
-    "caution": "Kann echte Releases treffen",
-    "presetAdd": "{{name}} hinzufügen",
-    "presetRemove": "{{name}} entfernen"
+    "all_one": "Der 1 Dateityp auf der Liste",
+    "all_other": "Alle {{count}} Dateitypen auf der Liste",
+    "already_one": "{{list}} steht schon auf der Liste.",
+    "already_other": "{{list}} stehen schon auf der Liste."
   },
   "presets": {
     "executables": {
@@ -99,16 +75,13 @@
   },
   "targets": {
     "title": "Wo gesperrt wird",
-    "help": "Download-Clients stoppen eine Datei, bevor sie heruntergeladen ist; *arr-Apps merken es erst beim Import. Empfohlen ist der Download-Client.",
-    "allDownloaders": "Alle Download-Clients",
-    "allArrs": "Alle *arr-Apps",
+    "help": "Schalte ein, wo Wardarr die Liste eintragen soll.",
     "none": "Keiner deiner Dienste kann Dateiendungen sperren. SABnzbd, qBittorrent, Sonarr und Radarr können es.",
-    "notSupported": "Lidarr, NZBGet, Transmission und Deluge können keine Dateiendungen sperren. Sperr sie dort im Download-Client.",
+    "notSupported": "NZBGet, Transmission und Deluge haben keine Einstellung für gesperrte Dateitypen, und Lidarr kann sie auch nicht sperren. Für Lidarr schalte die Sperre in seinem Download-Client ein.",
     "level": {
       "downloader": "Download-Client",
       "arr": "*arr-App"
     },
-    "recommended": "empfohlen",
     "sync": {
       "inSync": "Aktiv",
       "partial": "Teilweise",
@@ -116,44 +89,52 @@
       "off": "Aus",
       "error": "Nicht erreichbar",
       "blocked": "Nicht möglich",
-      "own": "Eigene Liste aktiv"
+      "own": "Eigene Liste aktiv",
+      "notWritten": "Noch nicht eingetragen"
     },
     "detail": {
-      "downloader": "Stoppt den Download, sobald die Datei auftaucht.",
-      "arr": "Markiert den Download beim Import als fehlgeschlagen und sucht ein anderes Release.",
-      "partial_one": "Kann {{list}} nicht sperren. Diese App kennt nur feste Gruppen von Dateitypen.",
-      "partial_other": "Kann {{list}} nicht sperren. Diese App kennt nur feste Gruppen von Dateitypen.",
       "drift": "Es fehlen {{list}}. Speichere, um sie wieder einzutragen.",
       "indexers": "Auf {{covered}} von {{total}} Indexern.",
       "whitelist": "SABnzbd lässt nur gelistete Dateitypen zu (Whitelist-Modus). Wardarr ändert das nicht.",
       "tooOld": "Diese Version kann keine Dateiendungen sperren. Aktualisiere sie, um die Dateisperre hier zu nutzen.",
       "noIndexers": "Diese App hat keine Indexer, für die sich die Prüfung einschalten lässt.",
       "error": "Wardarr konnte die Einstellungen dieses Dienstes nicht lesen.",
-      "applyFailed": "Das Eintragen der Liste ist {{when}} fehlgeschlagen."
+      "applyFailed": "Das Eintragen der Liste ist {{when}} fehlgeschlagen.",
+      "indexersNone": "Noch für keinen der {{total}} Indexer eingeschaltet. Speichere, um es einzuschalten.",
+      "partialGroup_one": "{{names}} kann {{list}} nicht sperren: Diese App kennt nur feste Gruppen von Dateitypen. Alles andere auf der Liste wird gesperrt.",
+      "partialGroup_other": "{{names}} können {{list}} nicht sperren: Diese Apps kennen nur feste Gruppen von Dateitypen. Alles andere auf der Liste wird gesperrt."
     },
-    "more": "+{{count}} weitere"
+    "more": "+{{count}} weitere",
+    "group": {
+      "downloader": "Download-Clients (empfohlen)",
+      "arr": "*arr-Apps"
+    },
+    "groupHelp": {
+      "downloader": "Stoppen den Download, sobald eine Datei von der Liste auftaucht.",
+      "arr": "Bemerken die Datei erst beim Import, markieren den Download als fehlgeschlagen und suchen ein anderes Release."
+    }
   },
   "options": {
     "sabAction": "Was SABnzbd mit so einem Download macht",
-    "sabActionHelp": "Abbrechen entfernt ihn sofort, damit die *arr-App ein anderes Release nehmen kann.",
-    "abort": "Abbrechen (empfohlen)",
+    "abort": "Download abbrechen (empfohlen)",
     "pause": "Pausieren",
     "autoRepair": "Liste aktuell halten",
-    "autoRepairHelp": "Prüft alle 15 Minuten und trägt die Liste wieder ein, wenn ein Dienst sie verloren hat, etwa nach einem Prowlarr-Sync."
+    "autoRepairHelp": "Prüft alle 15 Minuten und trägt die Liste wieder ein, wenn ein Dienst sie verloren hat, etwa nach einem Prowlarr-Sync.",
+    "abortHelp": "Entfernt den Download sofort, damit die *arr-App ein anderes Release nehmen kann.",
+    "pauseHelp": "Lässt ihn in SABnzbd pausiert, damit du ihn ansehen kannst. Die *arr-App wartet, bis du handelst."
   },
-  "save": "Speichern und übertragen",
+  "save": "Speichern",
   "enable": "Dateisperre einschalten",
   "discard": "Verwerfen",
   "apply": "Erneut übertragen",
-  "unsaved": "Änderungen sind noch nicht gespeichert.",
-  "saved": "Gespeichert und in die Dienste übertragen.",
+  "unsaved": "Noch nicht gespeichert",
   "recent": {
-    "title": "Zuletzt blockiert",
-    "empty": "In diesem Zeitraum wurde nichts blockiert.",
+    "title": "Zuletzt gesperrt",
+    "empty": "In diesem Zeitraum wurde nichts gesperrt.",
     "unnamed": "Datei nicht genannt",
-    "unnamedHelp": "SABnzbd nennt die blockierte Datei nur in seiner Warnungsliste, die 20 Einträge hält und beim Neustart geleert wird. Diese Warnung war weg, bevor Wardarr sie lesen konnte.",
+    "unnamedHelp": "SABnzbd nennt die gesperrte Datei nur in seiner Warnungsliste, die 20 Einträge hält und beim Neustart geleert wird. Diese Warnung war weg, bevor Wardarr sie lesen konnte.",
     "moreFiles": "+{{count}} weitere",
-    "files": "Blockierte Dateien: {{names}}",
+    "files": "Gesperrte Dateien: {{names}}",
     "unknownIndexer": "Indexer unbekannt",
     "from": "von {{name}}",
     "seenBy": "Gesehen von {{names}}",
@@ -164,16 +145,27 @@
       "failed": "Als fehlgeschlagen markiert",
       "held": "In der Warteschlange angehalten"
     },
-    "showAll": "Alle {{count}} zeigen"
+    "showAll": "Alle {{count}} zeigen",
+    "showFewer": "Weniger zeigen"
   },
   "redownload": {
-    "title": "Nach einer Sperre neu suchen",
-    "help": "Ein blockierter Download wird nur ersetzt, wenn die *arr-App ihn auf die Blocklist setzt und neu sucht (Settings → Download Clients → Failed Download Handling → Redownload Failed).",
     "off": "Redownload Failed ist aus: {{name}} behält den fehlgeschlagenen Download und sucht kein anderes Release.",
     "noCompleted": "Completed Download Handling ist aus, deshalb merkt {{name}} gesperrte Dateien gar nicht. Schalte es in {{name}} ein.",
-    "enable": "Einschalten",
-    "on": "{{names}} setzen fehlgeschlagene Downloads auf die Blocklist und suchen neu.",
-    "offLabel": "Aus",
-    "onLabel": "An"
-  }
+    "enable": "Redownload Failed einschalten",
+    "enabledToast": "Redownload Failed ist in {{name}} eingeschaltet."
+  },
+  "checkedToast": "Gerade geprüft. Nichts Neues wurde gesperrt.",
+  "checking": "Prüft…",
+  "savedToast": "Gespeichert und in die Dienste geschrieben.",
+  "enabledToast": "Die Dateisperre ist an.",
+  "err": {
+    "load": "Die gesperrten Dateien ließen sich nicht laden.",
+    "check": "Die Prüfung konnte nicht laufen.",
+    "apply": "Die Liste ließ sich nicht in die Dienste schreiben.",
+    "save": "Die Einstellungen ließen sich nicht speichern.",
+    "enable": "„Redownload Failed“ ließ sich nicht einschalten."
+  },
+  "checkedNew_one": "Gerade geprüft. 1 neuer Download hatte gesperrte Dateien.",
+  "checkedNew_other": "Gerade geprüft. {{count}} neue Downloads hatten gesperrte Dateien.",
+  "savedNotAll": "Gespeichert. Noch nicht eingetragen in {{names}}."
 }

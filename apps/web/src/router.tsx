@@ -152,6 +152,9 @@ const mapRoute = createRoute({
 const gatekeeperRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/gatekeeper',
+  validateSearch: (s: Record<string, unknown>): { range?: '7d' | '90d' } => ({
+    range: s.range === '7d' || s.range === '90d' ? s.range : undefined,
+  }),
   component: GatekeeperPage,
 });
 const storageRoute = createRoute({

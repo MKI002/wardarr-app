@@ -17,7 +17,7 @@ export function ActionMenu({ label, actions }: { label: string; actions: MenuAct
       <DropdownMenu.Trigger
         aria-label={label}
         title={label}
-        className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors outline-none hover:bg-surface-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-surface-2 data-[state=open]:text-text"
+        className="grid size-9 shrink-0 place-items-center rounded-lg pointer-coarse:size-11 text-muted transition-colors outline-none hover:bg-surface-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent data-[state=open]:bg-surface-2 data-[state=open]:text-text"
       >
         <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
           <circle cx="5" cy="12" r="1.8" />
@@ -32,7 +32,7 @@ export function ActionMenu({ label, actions }: { label: string; actions: MenuAct
           className="menu-pop z-50 min-w-44 rounded-xl border border-border bg-surface p-1 shadow-lg"
         >
           {actions.map((a) => {
-            const cls = `block cursor-pointer rounded-lg px-3 py-2 text-sm outline-none data-[disabled]:cursor-default data-[disabled]:text-muted data-[highlighted]:bg-surface-2 ${
+            const cls = `flex min-h-9 cursor-pointer items-center rounded-lg px-3 py-2 text-sm outline-none pointer-coarse:min-h-11 data-[disabled]:cursor-default data-[disabled]:text-muted data-[highlighted]:bg-surface-2 ${
               a.danger ? 'text-critical' : ''
             }`;
             return a.href ? (

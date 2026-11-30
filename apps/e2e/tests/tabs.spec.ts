@@ -223,13 +223,11 @@ test('the gatekeeper page offers presets, suggests the download clients and swit
   await expect(page.getByText('Decide which files never get through')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Switch file blocking on' })).toBeVisible();
 
-  const images = page.getByRole('button', { name: 'Add Disc images' });
-  await expect(images).toHaveAttribute('aria-pressed', 'false');
+  const images = page.getByRole('switch', { name: 'Disc images' });
+  await expect(images).toHaveAttribute('aria-checked', 'false');
   await images.click();
-  await expect(page.getByRole('button', { name: 'Remove Disc images' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(images).toHaveAttribute('aria-checked', 'true');
+  await page.getByText(/^All \d+ file types on the list$/).click();
   await expect(page.getByRole('button', { name: 'Remove .iso' })).toBeVisible();
 
   await page.getByLabel('Add file extensions').fill('.XYZ, ?!');
@@ -240,7 +238,7 @@ test('the gatekeeper page offers presets, suggests the download clients and swit
   await page.getByRole('button', { name: 'Switch file blocking on' }).click();
   await expect(page.getByText('Decide which files never get through')).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(page.locator('main span', { hasText: /^Blocked files$/ })).toBeVisible();
+  await expect(page.getByText('Downloads with blocked files', { exact: true })).toBeVisible();
   await settled(page);
 });
 

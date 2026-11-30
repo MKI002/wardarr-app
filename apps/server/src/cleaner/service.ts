@@ -570,7 +570,7 @@ export class CleanerService {
     const existing = stored.downloads.find((s) => s.key === key);
     const nowIso = this.now().toISOString();
     const next: DownloadState = existing
-      ? { ...existing, ignored, strikes: ignored ? 0 : existing.strikes }
+      ? { ...existing, ignored }
       : {
           key,
           title: d.title,

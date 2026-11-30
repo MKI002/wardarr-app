@@ -41,24 +41,23 @@ test.beforeAll(async ({ browser, request }) => {
 });
 test.afterAll(async () => page.close());
 
-test('the Queue Cleaner starts in dry run and changes nothing', async () => {
+test('the Queue Cleaner starts with preview only and changes nothing', async () => {
   await page.goto(`/cleaner?instance=${instanceId}`);
-  await expect(page.getByText('Dry run', { exact: true }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Run now' }).click();
+  await expect(page.getByRole('radio', { name: 'Preview only' })).toBeChecked();
+  await page.getByRole('button', { name: 'Check now' }).click();
   const failed = page.locator('main li', { hasText: 'Example.Film.2021.2160p' });
   await expect(failed).toContainText('Failed');
-  await expect(failed).toContainText('1/4');
+  await expect(failed).toContainText('Strike 1 of 4');
   expect(await changes(page)).toEqual([]);
 });
 
-test('the preview and the history explain each decision', async () => {
-  await page.getByRole('tab', { name: 'Preview' }).click();
-  await expect(page.getByText(/What the run .* would do/)).toBeVisible();
+test('the history explains each decision', async () => {
   await page.getByRole('tab', { name: 'History' }).click();
-  const entry = page.locator('main li', { hasText: 'Example.Film.2021.2160p' }).first();
-  await expect(entry).toContainText('Strike');
-  await expect(entry).toContainText('Dry run');
-  await expect(entry).toContainText('Download failed, strike 1 of 4');
+  const entry = page.locator('main li', { hasText: 'Example Film 2021' }).first();
+  // A strike names its rule and which strike it was.
+  await expect(entry).toContainText('Failed');
+  await expect(entry).toContainText('only noted');
+  await expect(entry).toContainText('Strike 1 of 4');
 });
 
 test('a clean import waits for "Review import" and imports only after confirmation', async () => {
@@ -82,20 +81,20 @@ test('arming is a deliberate step, then the cleaner removes and grabs the next r
   await page.goto(`/cleaner?instance=${instanceId}&tab=settings`);
   await page.getByLabel('Strikes before removal').fill('1');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Saved')).toBeVisible();
-  await page.getByRole('tab', { name: /Downloads/ }).click();
-  await page.getByRole('button', { name: 'Run now' }).click();
+  await expect(page.getByText('Settings for Radarr 4K saved.')).toBeVisible();
+  await page.getByRole('tab', { name: /Queue/ }).click();
+  await page.getByRole('button', { name: 'Check now' }).click();
   await expect(page.locator('main li', { hasText: 'Example.Film.2021.2160p' })).toContainText(
-    'Removed on the next run',
+    'Would be removed at the next check',
   );
   expect((await changes(page)).filter((c) => c.method === 'DELETE')).toEqual([]);
 
-  await page.getByRole('button', { name: 'Arm', exact: true }).click();
+  await page.getByText('Remove stuck ones', { exact: true }).click();
   const confirm = page.getByRole('dialog');
   await expect(confirm).toContainText('Switch off other cleanup tools');
-  await confirm.getByRole('button', { name: 'Arm now' }).click();
-  await expect(page.getByText('Armed', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Run now' }).click();
+  await confirm.getByRole('button', { name: 'Start removing' }).click();
+  await expect(page.getByRole('radio', { name: 'Remove stuck ones' })).toBeChecked();
+  await page.getByRole('button', { name: 'Check now' }).click();
   await expect
     .poll(async () => (await changes(page)).filter((c) => c.method === 'DELETE').map((c) => c.path))
     .toEqual(['/queue/21']);
@@ -107,8 +106,8 @@ test('arming is a deliberate step, then the cleaner removes and grabs the next r
         .map((c) => c.body?.guid),
     )
     .toEqual(['e2e-next']);
-  await page.getByRole('button', { name: 'Back to dry run' }).click();
-  await expect(page.getByText('Dry run', { exact: true }).first()).toBeVisible();
+  await page.getByText('Preview only', { exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'Preview only' })).toBeChecked();
 });
 
 test('Hunting shows what comes next, searches and excludes', async () => {

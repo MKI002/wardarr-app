@@ -323,6 +323,75 @@ function qualitySearch(input: Record<string, Json>): Answer {
   });
 }
 
+/** Download cleanup: modes, settings, ignore and remove change the recorded queue in memory. */
+/** Rows as they were before Ignore, for Undo. */
+const ignoredRows = new Map<string, Json>();
+
+function cleanerMutation(id: string, action: string, input: Record<string, Json>): Answer {
+  const view = obj(body('/api/cleaner'));
+  let found: Record<string, Json> | null = null;
+  const now = new Date();
+  const instances = list(view.instances).map((x) => {
+    const inst = obj(x);
+    if (inst.instanceId !== id) return inst;
+    const config = obj(inst.config);
+    let next: Record<string, Json> = inst;
+    if (action === 'settings') next = { ...inst, config: { ...config, ...input } };
+    if (action === 'arm') next = { ...inst, config: { ...config, dryRun: false } };
+    if (action === 'disarm') next = { ...inst, config: { ...config, dryRun: true } };
+    if (action === 'run') {
+      const every = typeof config.checkIntervalMinutes === 'number' ? config.checkIntervalMinutes : 5;
+      next = {
+        ...inst,
+        lastRunAt: now.toISOString(),
+        nextRunAt: new Date(now.getTime() + every * 60_000).toISOString(),
+      };
+    }
+    if (action === 'downloads/ignore') {
+      next = {
+        ...inst,
+        downloads: list(inst.downloads).map((y) => {
+          const d = obj(y);
+          if (d.key !== input.key) return d;
+          // Undo brings the row back as it was, strikes and all.
+          if (input.ignored) {
+            ignoredRows.set(String(d.key), d);
+            return {
+              ...d,
+              rule: 'ignored',
+              strikes: 0,
+              nextStrikeAt: null,
+              waitUntil: null,
+              action: { type: 'none' },
+              reason: { key: 'cleaner.reason.ignored' },
+            };
+          }
+          const before = ignoredRows.get(String(d.key));
+          ignoredRows.delete(String(d.key));
+          return (
+            before ?? {
+              ...d,
+              rule: 'healthy',
+              action: { type: 'none' },
+              reason: { key: 'cleaner.reason.healthy' },
+            }
+          );
+        }),
+      };
+    }
+    if (action === 'downloads/remove') {
+      next = { ...inst, downloads: list(inst.downloads).filter((y) => obj(y).key !== input.key) };
+    }
+    found = next;
+    return next;
+  });
+  if (!found) return notFound();
+  answers.set('/api/cleaner', ok({ ...view, instances }));
+  return action === 'settings' || action === 'arm' || action === 'disarm'
+    ? ok({ config: obj(obj(found).config) })
+    : ok();
+}
+
 async function mutate(method: string, path: string, init: RequestInit | undefined): Promise<Answer> {
   const recorded = recordedMutations[`${method} ${path}`];
   if (recorded) return recorded;
@@ -350,6 +419,11 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
 
   if (path.startsWith('/api/backups')) return backupMutation(method, path, input);
 
+  const cleaner = path.match(
+    /^\/api\/cleaner\/([^/]+)\/(settings|arm|disarm|run|downloads\/ignore|downloads\/remove)$/,
+  );
+  if (cleaner) return cleanerMutation(decodeURIComponent(cleaner[1]!), cleaner[2]!, input);
+
   // The priority watchdog: settings change in memory, a run shows the recorded preview.
   if (path === '/api/indexer-insights/priorities') {
     const view = obj(body(path));
@@ -357,7 +431,7 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
     answers.set(path, ok(next));
     return ok(next);
   }
-  // The gatekeeper: settings change in memory; writing into the services needs a real server.
+  // The gatekeeper: settings change in memory, and switched-on services count as written.
   if (path === '/api/gatekeeper/settings') {
     let config: Json = null;
     updateAll('/api/gatekeeper?', (b) => {
@@ -366,7 +440,9 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
       const targets = list(view.targets).map((x) => {
         const t = obj(x);
         const enabled = obj(obj(config).targets)[String(t.instanceId)] === true;
-        return { ...t, enabled };
+        // The demo pretends the write worked: a switched-on service has the list, a switched-off one not.
+        const sync = !enabled ? 'off' : t.sync === 'off' ? 'inSync' : (t.sync ?? null);
+        return { ...t, enabled, sync };
       });
       return { ...view, configured: true, config, targets };
     });

@@ -6,7 +6,14 @@
 // entrances (150-600 ms), nothing is hidden while it animates, and the
 // reduced-motion setting (system or Wardarr's own) turns all of it off.
 import { motion, useReducedMotionConfig } from 'motion/react';
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import type { Tone } from './ui';
 
 export type ChartTone = Tone | 'accent';
@@ -383,11 +390,31 @@ function ColumnsChart({
   const calm = useCalm();
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
+  // One tab stop for the whole chart; the arrow keys move between the columns.
+  const [stop, setStop] = useState(0);
+  const cols = useRef<Array<SVGGElement | null>>([]);
   const totals = data.map((d) => d.parts.reduce((s, p) => s + p.value, 0));
   const max = Math.max(1, ...totals);
   const n = data.length;
   const axis = 18;
-  const top = 14;
+  const top = 6;
+  const onKey = (e: ReactKeyboardEvent) => {
+    const to =
+      e.key === 'ArrowRight'
+        ? stop + 1
+        : e.key === 'ArrowLeft'
+          ? stop - 1
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? n - 1
+              : null;
+    if (to === null) return;
+    e.preventDefault();
+    const next = Math.max(0, Math.min(n - 1, to));
+    setStop(next);
+    cols.current[next]?.focus();
+  };
   const plot = height - axis - top;
   const band = n ? width / n : 0;
   const bar = Math.max(2, Math.min(24, band - 3));
@@ -396,11 +423,14 @@ function ColumnsChart({
   return (
     <div ref={ref} className="relative w-full" style={{ height }} onPointerLeave={() => setHover(null)}>
       {width > 0 ? (
-        <svg width={width} height={height} role="img" aria-label={label} className="absolute top-0 left-0">
-          <text x={0} y={10} fontSize={10} fill="var(--muted)">
-            {max}
-          </text>
-          <line x1={0} x2={width} y1={top} y2={top} stroke="var(--surface-2)" strokeWidth={1} />
+        <svg
+          width={width}
+          height={height}
+          role="group"
+          aria-label={label}
+          className="absolute top-0 left-0"
+          onKeyDown={onKey}
+        >
           <line
             x1={0}
             x2={width}
@@ -416,11 +446,17 @@ function ColumnsChart({
             return (
               <g
                 key={d.key}
-                tabIndex={0}
+                ref={(el) => {
+                  cols.current[i] = el;
+                }}
+                tabIndex={i === stop ? 0 : -1}
                 role="img"
-                aria-label={`${d.label}: ${parts.map((p) => `${p.value} ${p.label}`).join(', ') || 0}`}
+                aria-label={`${d.label}: ${parts.map((p) => `${p.label} ${p.value}`).join(', ') || 0}`}
                 onPointerEnter={() => setHover(i)}
-                onFocus={() => setHover(i)}
+                onFocus={() => {
+                  setHover(i);
+                  setStop(i);
+                }}
                 onBlur={() => setHover(null)}
                 className="outline-none"
               >
@@ -486,8 +522,8 @@ function ColumnsChart({
                 {data[hover].parts.map((p) => (
                   <span key={p.label} className="flex items-center gap-1.5">
                     <span className={`size-2 rounded-full ${BG_TONE[p.tone]}`} aria-hidden />
-                    <span className="tabular-nums">{p.value}</span>
                     <span className="text-muted">{p.label}</span>
+                    <span className="ml-auto pl-2 tabular-nums">{p.value}</span>
                   </span>
                 ))}
               </span>
