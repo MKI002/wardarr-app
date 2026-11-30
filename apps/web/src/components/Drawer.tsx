@@ -9,7 +9,7 @@ import { useCalm } from './charts';
 import { useReturnFocus } from './Dialog';
 
 function useWide() {
-  const query = '(min-width: 1024px)';
+  const query = '(min-width: 768px)';
   const [wide, setWide] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(query).matches);
   useEffect(() => {
     const media = matchMedia(query);
@@ -58,7 +58,7 @@ export function Drawer({
             </RadixDialog.Overlay>
             <RadixDialog.Content asChild forceMount onCloseAutoFocus={returnFocus}>
               <motion.div
-                className="fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] flex-col rounded-t-2xl border border-border bg-surface shadow-2xl lg:inset-y-0 lg:right-0 lg:left-auto lg:max-h-none lg:w-[30rem] lg:rounded-none lg:rounded-l-2xl"
+                className="fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] flex-col rounded-t-2xl border border-border bg-surface shadow-2xl md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-[30rem] md:rounded-none md:rounded-l-2xl"
                 initial={calm ? false : away}
                 animate={{ x: 0, y: 0 }}
                 exit={
@@ -70,8 +70,10 @@ export function Drawer({
                   calm ? { duration: 0 } : { type: 'tween', duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }
                 }
               >
-                <div className="flex items-start justify-between gap-4 border-b border-border px-5 pt-4 pb-3">
-                  <div className="min-w-0">
+                {/* On a phone the actions move to their own row under the title,
+                    so the description keeps the width and does not wrap. */}
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-b border-border px-5 pt-4 pb-3">
+                  <div className="min-w-0 flex-1">
                     <RadixDialog.Title className="truncate text-lg font-semibold">{title}</RadixDialog.Title>
                     {description ? (
                       <RadixDialog.Description className="mt-0.5 text-sm text-muted">
@@ -81,10 +83,14 @@ export function Drawer({
                       <RadixDialog.Description className="sr-only">{title}</RadixDialog.Description>
                     )}
                   </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    {actions}
+                  {actions ? (
+                    <div className="order-3 flex w-full items-center gap-1 sm:order-2 sm:w-auto sm:shrink-0">
+                      {actions}
+                    </div>
+                  ) : null}
+                  <div className="order-2 flex shrink-0 items-center sm:order-3">
                     <RadixDialog.Close
-                      className="flex size-9 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                      className="flex size-9 items-center justify-center rounded-lg text-muted pointer-coarse:size-11 hover:bg-surface-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                       aria-label={t('ui.common.close')}
                     >
                       <svg

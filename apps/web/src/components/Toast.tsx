@@ -4,6 +4,7 @@
 // stay on the page instead.
 import { AnimatePresence, motion } from 'motion/react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useCalm } from './charts';
 import { spring } from './ui';
@@ -17,21 +18,34 @@ export interface ToastInput {
 
 interface Shown extends ToastInput {
   id: number;
+  /** The page it was shown on; another page does not show it. */
+  path: string;
 }
 
-const ToastContext = createContext<(t: ToastInput) => void>(() => {});
+const ToastContext = createContext<(t: ToastInput | null) => void>(() => {});
 
-/** `toast({ text, undo? })` from any page inside the app shell. */
+/** `toast({ text, undo? })` from any page inside the app shell; `toast(null)` clears the one shown. */
 export const useToast = () => useContext(ToastContext);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const calm = useCalm();
-  const [shown, setShown] = useState<Shown | null>(null);
+  const [raw, setShown] = useState<Shown | null>(null);
+  // A toast is about the page it came from; another page clears it.
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const here = useRef(path);
+  useEffect(() => {
+    here.current = path;
+  }, [path]);
+  const shown = raw && raw.path === path ? raw : null;
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const next = useRef(0);
   const close = useCallback(() => setShown(null), []);
-  const show = useCallback((input: ToastInput) => setShown({ ...input, id: ++next.current }), []);
+  const show = useCallback(
+    (input: ToastInput | null) =>
+      setShown(input ? { ...input, id: ++next.current, path: here.current } : null),
+    [],
+  );
 
   useEffect(() => {
     if (!shown) return;
@@ -57,7 +71,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           {shown ? (
             <motion.div
               key={shown.id}
-              role="status"
               initial={calm ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 12 }}

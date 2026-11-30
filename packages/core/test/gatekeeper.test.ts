@@ -124,7 +124,7 @@ describe('analysis', () => {
     expect(cleanScore(1, 2)).toBeNull();
     const base = { successRate: 1, averageResponseMs: 300, uptime: 1, importRate: 1 };
     expect(indexerScore(base)).toBe(100);
-    expect(indexerScore({ ...base, cleanScore: 0 })).toBe(87);
+    expect(indexerScore({ ...base, cleanScore: 0 })).toBe(Math.round((0.8 / 0.95) * 100));
     expect(indexerScore({ ...base, cleanScore: null })).toBe(100);
   });
 });

@@ -10,16 +10,25 @@ import { useCalm } from './charts';
  * so remember the element that had focus when `open` turned true.
  */
 export function useReturnFocus(open: boolean) {
-  const opener = useRef<HTMLElement | null>(null);
+  const opener = useRef<HTMLElement | SVGElement | null>(null);
   useEffect(() => {
-    if (open && document.activeElement instanceof HTMLElement && document.activeElement !== document.body)
-      opener.current = document.activeElement;
+    // A map node is an SVG element; it takes the focus back as well.
+    const a = document.activeElement;
+    if (open && (a instanceof HTMLElement || a instanceof SVGElement) && a !== document.body)
+      opener.current = a;
   }, [open]);
   return (e: Event) => {
     const el = opener.current;
-    if (el && el.isConnected) {
-      e.preventDefault();
-      el.focus({ preventScroll: true });
+    e.preventDefault();
+    if (el && el.isConnected) el.focus({ preventScroll: true });
+    else {
+      // Opened from a link, or its opener is gone: the page itself takes the
+      // focus, so the next Tab starts there instead of at the window's top.
+      const main = document.getElementById('main');
+      if (main) {
+        if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
+        main.focus({ preventScroll: true });
+      }
     }
     opener.current = null;
   };

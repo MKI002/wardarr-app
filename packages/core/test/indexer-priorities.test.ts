@@ -185,7 +185,7 @@ describe('priority plan', () => {
     const near = new Map<string, number | null>([
       ['p:p:1', 100],
       ['p:p:2', 0],
-      // Raw target 22.2 rounds to 20, but the current 25 is less than one step away.
+      // Raw target 22.2 rounds to 20, but the current 25 is inside the 0.6-step band.
       ['p:p:4', 59.4],
     ]);
     const items = planPriorities({ analysis, prowlarrs: [prowlarr], scores: near, config: cfg });

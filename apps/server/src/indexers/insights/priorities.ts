@@ -18,6 +18,22 @@ import type { EventBus } from '../../events/bus.js';
 import type { InstanceRuntime } from '../../instances/runtime.js';
 import type { IndexerInsightsService } from './service.js';
 
+/** Fewer measured parts than this and the score is shown, but does not set a priority. */
+const RANK_MIN_PARTS = 4;
+
+function partsOf(m: {
+  successRate: number | null;
+  averageResponseMs: number | null;
+  uptime: number | null;
+  grabRate: number | null;
+  importRate: number | null;
+  cleanScore: number | null;
+}): number {
+  return [m.successRate, m.averageResponseMs, m.uptime, m.grabRate, m.importRate, m.cleanScore].filter(
+    (v) => v !== null && v !== undefined,
+  ).length;
+}
+
 const JOB = 'indexerPriorities';
 /** The job wakes every hour and runs once a day. */
 const TICK_MS = 60 * 60_000;
@@ -191,7 +207,13 @@ export class PriorityWatchdog {
     // The page shows the last read sources; a run reads them again first.
     const sources = (!fresh && this.insights.cachedSources()) || (await this.insights.refreshSources(fresh));
     const report = this.insights.report(SCORE_RANGE, 'UTC');
-    const scores = new Map(report.trackers.map((t) => [t.key, t.metrics.score] as const));
+    // A score that rests on few parts (little data) does not rank an indexer:
+    // two good numbers must not put it ahead of indexers with a full record.
+    const scores = new Map(
+      report.trackers.map(
+        (t) => [t.key, partsOf(t.metrics) >= RANK_MIN_PARTS ? t.metrics.score : null] as const,
+      ),
+    );
     const items = planPriorities({
       analysis: sources.analysis,
       prowlarrs: sources.prowlarrs.filter((p) => !p.error),

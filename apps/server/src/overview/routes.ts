@@ -16,9 +16,11 @@ const TABS: Array<{ id: string; needs: Capability | Capability[] | null; role: '
   { id: 'hunting', needs: 'search', role: 'admin' },
   { id: 'library', needs: 'library', role: 'user' },
   { id: 'quality', needs: 'qualityScore', role: 'admin' },
-  { id: 'indexers', needs: 'indexers', role: 'admin' },
-  // Works with Prowlarr, and with *arr apps alone (their own indexers and grabs).
+  // The indexer pages work with Prowlarr, and with *arr apps alone (their own
+  // indexers and grabs).
+  { id: 'indexers', needs: ['indexers', 'search'], role: 'admin' },
   { id: 'indexerInsights', needs: ['indexers', 'search'], role: 'admin' },
+  { id: 'indexerPriorities', needs: ['indexers', 'search'], role: 'admin' },
   { id: 'trash', needs: 'trashSync', role: 'admin' },
   { id: 'tdarr', needs: 'transcoding', role: 'admin' },
   { id: 'gatekeeper', needs: 'extensionBlock', role: 'admin' },

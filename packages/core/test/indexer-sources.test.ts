@@ -4,6 +4,7 @@ import {
   analyzeSources,
   downtimeIntervals,
   indexerScore,
+  yieldScore,
   median,
   normalizeIndexerName,
   parseIndexerAddress,
@@ -326,9 +327,23 @@ describe('indexer helpers', () => {
     expect(responseScore(300)).toBe(1);
     expect(responseScore(9000)).toBe(0);
     expect(indexerScore({ successRate: 1, averageResponseMs: 200, uptime: 1, importRate: 1 })).toBe(100);
-    expect(indexerScore({ successRate: null, averageResponseMs: null, uptime: null, importRate: 0.5 })).toBe(
-      50,
+    // One measured part alone is not enough for a score.
+    expect(
+      indexerScore({ successRate: null, averageResponseMs: null, uptime: null, importRate: 0.5 }),
+    ).toBeNull();
+    expect(indexerScore({ successRate: 1, averageResponseMs: null, uptime: null, importRate: 0.5 })).toBe(
+      Math.round(((0.25 + 0.1) / 0.45) * 100),
     );
+    // Searched a lot, never grabbed: the yield pulls the score down.
+    expect(
+      indexerScore({ successRate: 1, averageResponseMs: 200, uptime: 1, grabRate: 0, importRate: null }),
+    ).toBe(Math.round((0.6 / 0.8) * 100));
+    // Searched a lot and brought nothing at all: reliability earns nothing either.
+    expect(
+      indexerScore({ successRate: 1, averageResponseMs: 200, uptime: 1, grabRate: 0, importRate: 0 }),
+    ).toBe(0);
+    expect(yieldScore(0.5)).toBe(0.5);
+    expect(yieldScore(3)).toBe(1);
     expect(
       indexerScore({ successRate: null, averageResponseMs: null, uptime: null, importRate: null }),
     ).toBeNull();

@@ -35,7 +35,13 @@ export interface TrackerMetrics {
   importRate: number | null;
   medianImportMinutes: number | null;
   grabbedBytes: number;
+  /** Grabs the gatekeeper blocked because of a file. */
+  caught: number;
+  /** 0..1 part of the score from blocked grabs; null while the gatekeeper does not watch. */
+  cleanScore: number | null;
   score: number | null;
+  /** The score without the gatekeeper part. */
+  scoreWithoutClean: number | null;
 }
 
 export interface TrackerRow {

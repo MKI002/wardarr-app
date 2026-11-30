@@ -70,3 +70,17 @@ export function errorText(t: T, err: unknown): { message: string; next?: string 
   }
   return { message: t('ui.errors.generic'), next: t('ui.errors.genericNext') };
 }
+
+/**
+ * An error that names what failed ("Could not load the indexer numbers.")
+ * and then why, or what to try when the reason is unknown.
+ */
+export function loadError(t: T, what: string, err: unknown): { message: string; next?: string } {
+  const why = errorText(t, err);
+  const generic = why.message === t('ui.errors.generic');
+  return {
+    message: t(what),
+    // The Retry button sits next to it, so the generic hint does not say "try again" a second time.
+    next: generic ? t('ui.errors.genericLog') : [why.message, why.next].filter(Boolean).join(' '),
+  };
+}

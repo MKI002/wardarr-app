@@ -106,59 +106,75 @@ test('switching Discover lists brings every list in the same way', async () => {
 });
 
 // Reads where every app gets its indexers from and the numbers Prowlarr
-// collected. Lives here to share the one sign-in.
-test('the indexer insights tab shows sources, numbers and what needs a look', async () => {
-  // The Indexers page links to the analysis.
+// collected, across the three indexer pages. Lives here to share the one sign-in.
+test('the indexer pages show sources, numbers, what needs a look and priorities', async () => {
   await page.goto('/indexers');
-  await page.getByRole('link', { name: 'Compare', exact: true }).click();
+  // Read everything now instead of waiting for the next collection run.
+  await page.getByRole('button', { name: 'Check all indexers' }).click();
+  await expect(page.getByText(/^Checked just now/)).toBeVisible();
+  const pages = page.getByRole('navigation', { name: 'Pages in Indexers' });
+  await pages.getByRole('link', { name: 'Compare', exact: true }).click();
   await expect(page).toHaveURL(/\/indexer-insights/);
   await expect(page.getByRole('heading', { level: 1, name: 'Indexers' })).toBeVisible();
-
-  // Read everything now instead of waiting for the next collection run.
-  await page.getByRole('button', { name: 'Check now' }).click();
   const main = page.locator('main');
 
-  // Radarr takes its indexer from Prowlarr; Radarr 4K also has one added by hand.
-  const card = (name: string) =>
-    main.locator('article', { has: page.getByRole('heading', { name, exact: true }) });
-  await expect(card('Radarr').getByText('Prowlarr', { exact: true })).toBeVisible();
-  await expect(card('Radarr 4K').getByText('Mixed', { exact: true })).toBeVisible();
-
-  // The matrix names how each site gets into each app.
-  const matrix = page.getByRole('table', { name: 'Which app gets which indexer, and how' });
-  await expect(matrix.getByRole('img', { name: 'ExampleIndexer in Radarr: From Prowlarr' })).toBeVisible();
-  await expect(matrix.getByRole('img', { name: 'Example Extra in Radarr 4K: Added by hand' })).toBeVisible();
-
-  // Numbers from Prowlarr reach the comparison table.
+  // Numbers from Prowlarr reach the comparison table, which sorts both ways.
   const table = page.getByRole('table', { name: 'Indexer comparison' });
   await expect(table.getByText('ExampleIndexer', { exact: true })).toBeVisible();
-
-  // A mixed setup is worth a look.
-  await expect(main.getByText(/mixes sources: 1 from Prowlarr, 1 added by hand/)).toBeVisible();
+  // A narrower window drops columns instead of scrolling; "Answered" is one that stays.
+  const answered = table.getByRole('columnheader', { name: /^Answered/ });
+  await answered.getByRole('button').click();
+  await expect(answered).toHaveAttribute('aria-sort', 'descending');
+  await answered.getByRole('button').click();
+  await expect(answered).toHaveAttribute('aria-sort', 'ascending');
 
   // Switching the range keeps the page and the address in step.
-  await page.getByRole('tab', { name: '30 days' }).click();
-  await expect(page).toHaveURL(/range=30d/);
+  await page.getByRole('radio', { name: '7 days' }).check({ force: true });
+  await expect(page).toHaveURL(/range=7d/);
   await expect(table).toBeVisible();
 
+  // A row opens the indexer's details beside the table.
+  await table.getByRole('button', { name: 'ExampleIndexer', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'ExampleIndexer' });
+  await expect(panel.getByRole('heading', { name: 'Score', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+
   // The priority watchdog starts off and plans priorities from the scores.
-  const daily = page.getByRole('switch', { name: 'Run every day' });
-  await expect(daily).toHaveAttribute('aria-checked', 'false');
+  await pages.getByRole('link', { name: 'Priorities', exact: true }).click();
+
+  // Where the indexers come from: a mixed setup is explained per app, and the
+  // matrix shows Radarr taking its indexer from Prowlarr while Radarr 4K also has
+  // one added in the app.
+  await expect(main.getByText(/Gets 1 from Prowlarr and has 1 added in the app/)).toBeVisible();
+  await main.getByText('Every indexer per app').click();
+  const matrix = page.getByRole('table', { name: 'Which app gets which indexer, and how' });
+  await expect(matrix.getByRole('columnheader', { name: /^Radarr 4K/ })).toContainText(
+    'Prowlarr and the app',
+  );
+  await expect(matrix.getByRole('img', { name: 'ExampleIndexer in Radarr: From Prowlarr' })).toBeVisible();
   await expect(
-    main.getByRole('listitem', { name: /^ExampleIndexer, score \d+: priority 25 becomes 10$/ }),
+    matrix.getByRole('img', { name: 'Example Extra in Radarr 4K: Added in the app' }),
+  ).toBeVisible();
+
+  const off = page.getByRole('radio', { name: 'Off', exact: true });
+  await expect(off).toBeChecked();
+  await expect(
+    main.getByRole('row', { name: /^ExampleIndexer, score \d+: priority 25 becomes 10( \(.*\))?$/ }).first(),
   ).toBeVisible();
   // Prowlarr syncs Radarr fully, so Radarr is left to Prowlarr.
   await expect(
-    main.getByText('Prowlarr passes every priority change on. Nothing to do in the app.').first(),
+    main.getByText('Gets every indexer from Prowlarr, priorities included.').first(),
   ).toBeVisible();
-  await daily.click();
-  await expect(daily).toHaveAttribute('aria-checked', 'true');
+  const preview = page.getByRole('radio', { name: 'Preview only' });
+  await preview.check({ force: true });
+  await expect(preview).toBeChecked();
   // A preview writes nothing and logs what it would change.
   await page.getByRole('button', { name: 'Preview now' }).click();
   await expect(main.getByText('Last preview', { exact: false })).toBeVisible();
   await expect(main.getByText('Nothing yet.', { exact: false })).toHaveCount(0);
-  await daily.click();
-  await expect(daily).toHaveAttribute('aria-checked', 'false');
+  await off.check({ force: true });
+  await expect(off).toBeChecked();
 
   // Nothing may stay half faded after the charts came in.
   await settled(page);

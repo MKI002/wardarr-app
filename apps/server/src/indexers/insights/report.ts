@@ -528,7 +528,10 @@ export function buildReport(db: Db, ctx: BuildContext): InsightsReport {
   for (const row of rows.values()) {
     const m = row.metrics;
     m.successRate = m.queries >= 10 ? 1 - m.failedQueries / m.queries : null;
-    m.grabRate = m.queries - m.rssQueries >= 20 ? (m.grabs / (m.queries - m.rssQueries)) * 100 : null;
+    // Grabs per 100 searches, from the same two numbers the pages show: the
+    // grabs the apps report (Prowlarr's when no app does) and every search.
+    const grabbed = m.arrGrabs || m.grabs;
+    m.grabRate = m.queries >= 20 ? (grabbed / m.queries) * 100 : null;
     m.averageResponseMs = weightedAverage(responses.get(row.key) ?? []);
     m.averageGrabResponseMs = weightedAverage(grabResponses.get(row.key) ?? []);
     m.importRate = rate(m.imported, m.imported + m.failedDownloads, 3);
@@ -540,11 +543,17 @@ export function buildReport(db: Db, ctx: BuildContext): InsightsReport {
       successRate: m.successRate,
       averageResponseMs: m.averageResponseMs,
       uptime: m.uptime,
-      importRate: m.importRate,
+      grabRate: m.grabRate,
+      // Searched a lot and never delivered: nothing imported counts as none, not as unknown.
+      importRate:
+        m.importRate ?? (m.queries - m.rssQueries >= 200 && m.grabs === 0 && m.arrGrabs === 0 ? 0 : null),
     };
+    // Availability and speed alone say nothing about an indexer nobody used.
     const scored = m.successRate !== null || m.importRate !== null;
     m.score = scored ? indexerScore({ ...scoreInput, cleanScore: m.cleanScore }) : null;
-    m.scoreWithoutClean = scored ? indexerScore(scoreInput) : null;
+    // The comparison without blocked files keeps indexers that only lack the
+    // clean part, so the gatekeeper can show what blocking changed.
+    m.scoreWithoutClean = scored && m.score !== null ? indexerScore(scoreInput, 1) : null;
     const steps = stepResponses.get(row.key);
     if (steps) row.series.responseMs = steps.map((s) => roundOrNull(weightedAverage(s)));
     if (m.averageResponseMs !== null) m.averageResponseMs = Math.round(m.averageResponseMs);
@@ -715,7 +724,7 @@ export function buildInsights(report: InsightsReport, ctx: Pick<BuildContext, 'p
       out.push({
         kind: 'highFailRate',
         tone: 'warning',
-        params: { name: t.name, percent: Math.round((1 - m.successRate) * 100), queries: m.queries },
+        params: { name: t.name, percent: Math.round((1 - m.successRate) * 1000) / 10, queries: m.queries },
         url: purl,
         trackerKey: t.key,
       });
@@ -729,17 +738,21 @@ export function buildInsights(report: InsightsReport, ctx: Pick<BuildContext, 'p
         trackerKey: t.key,
       });
     }
+    // Searched a lot and never used: the clearest sign an indexer is not worth it.
     if (m.queries - m.rssQueries >= 200 && m.grabs === 0 && m.arrGrabs === 0) {
       out.push({
         kind: 'noGrabs',
-        tone: 'info',
-        params: { name: t.name, queries: m.queries - m.rssQueries },
+        tone: 'warning',
+        params: { name: t.name, queries: m.queries },
         url: purl,
         trackerKey: t.key,
       });
     }
-    if (m.caught >= 2) {
-      const percent = m.arrGrabs > 0 ? Math.round((m.caught / m.arrGrabs) * 100) : 0;
+    // A few blocked files among many grabs already lower the score; only a
+    // real share (5 % or more) is a finding of its own.
+    const blockedPercent = m.arrGrabs > 0 ? Math.round((m.caught / m.arrGrabs) * 1000) / 10 : 100;
+    if (m.caught >= 2 && blockedPercent >= 5) {
+      const percent = m.arrGrabs > 0 ? blockedPercent : 0;
       out.push({
         kind: 'blocked',
         tone: percent >= 10 ? 'critical' : 'warning',
@@ -791,16 +804,14 @@ export function buildInsights(report: InsightsReport, ctx: Pick<BuildContext, 'p
         });
       }
     }
-    if (a.missing.length > 0) {
+    // One finding per missing indexer, so it belongs to that indexer's row.
+    for (const missing of a.missing) {
       out.push({
         kind: 'missing',
         tone: 'warning',
-        params: {
-          app: a.instanceName,
-          list: a.missing.map((m) => m.name).join(', '),
-          count: a.missing.length,
-        },
+        params: { app: a.instanceName, name: missing.name, list: missing.name, count: 1 },
         url: a.prowlarrApp ? ctx.prowlarrWebUrl(a.prowlarrApp.prowlarrInstanceId) : null,
+        trackerKey: missing.key,
         instanceId: a.instanceId,
       });
     }
