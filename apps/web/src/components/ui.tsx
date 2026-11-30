@@ -111,18 +111,29 @@ const VARIANTS: Record<ButtonVariant, string> = {
 export const Button = forwardRef<
   HTMLButtonElement,
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; busy?: boolean }
->(function Button({ variant = 'secondary', busy, className = '', children, disabled, ...rest }, ref) {
+>(function Button(
+  { variant = 'secondary', busy, className = '', children, disabled, onClick, ...rest },
+  ref,
+) {
+  // While busy the button stays focusable (aria-disabled, clicks ignored), so
+  // the keyboard focus is still on it when the work is done.
   return (
     <button
       ref={ref}
       type="button"
-      disabled={disabled || busy}
+      disabled={disabled}
+      aria-disabled={busy || undefined}
       aria-busy={busy || undefined}
-      className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-medium transition-colors pointer-coarse:min-h-11 disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
+      onClick={busy ? (e) => e.preventDefault() : onClick}
+      className={`relative inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-medium transition-colors pointer-coarse:min-h-11 disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-wait aria-disabled:opacity-60 ${VARIANTS[variant]} ${className}`}
       {...rest}
     >
+      {/* The busy mark sits in the padding, so the button keeps its width. */}
       {busy ? (
-        <span className="size-3.5 animate-pulse rounded-full bg-current opacity-60" aria-hidden />
+        <span
+          className="absolute top-1/2 left-1 size-1.5 -translate-y-1/2 animate-pulse rounded-full bg-current"
+          aria-hidden
+        />
       ) : null}
       {children}
     </button>
@@ -339,6 +350,9 @@ export function EmptyState({ title, body, action }: { title: string; body?: stri
   );
 }
 
+const FOCUSABLE =
+  'button:not([disabled]), a[href], input:not([disabled]), select, [tabindex]:not([tabindex="-1"])';
+
 /** An error shown where it happened, with the next step. */
 export function InlineError({
   message,
@@ -350,9 +364,29 @@ export function InlineError({
   onRetry?: () => void;
 }) {
   const { t } = useTranslation();
+  const box = useRef<HTMLDivElement>(null);
+  const focused = useRef(false);
+  // "Try again" worked and the error went away with the focus in it: the
+  // focus moves to the first control where the error stood, never to the
+  // top of the page.
+  useLayoutEffect(() => {
+    const parent = box.current?.parentElement;
+    const had = focused;
+    return () => {
+      if (!had.current || !parent) return;
+      requestAnimationFrame(() => {
+        const a = document.activeElement;
+        if (a && a !== document.body) return;
+        parent.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+      });
+    };
+  }, []);
   return (
     <div
+      ref={box}
       role="alert"
+      onFocusCapture={() => (focused.current = true)}
+      onBlurCapture={() => (focused.current = false)}
       className="flex flex-wrap items-center gap-3 rounded-lg bg-critical-bg px-3 py-2 text-sm text-critical"
     >
       <span>
@@ -360,7 +394,7 @@ export function InlineError({
         {next ? <span className="text-text"> {next}</span> : null}
       </span>
       {onRetry ? (
-        <Button variant="ghost" onClick={onRetry} className="ml-auto">
+        <Button onClick={onRetry} className="ml-auto">
           {t('ui.common.retry')}
         </Button>
       ) : null}
@@ -404,12 +438,19 @@ export function Choice<T extends string>({
   options,
   onChange,
   hideLabel,
+  manual,
 }: {
   label: string;
   value: T;
   options: Array<[T, string]>;
-  onChange: (v: T) => void;
+  /** Return false when the pick waits for a confirmation: the control then stays put. */
+  onChange: (v: T) => void | boolean;
   hideLabel?: boolean;
+  /**
+   * Arrow keys only move the focus; Space or Enter picks. For choices that
+   * save or change something on each pick, so passing an option does nothing.
+   */
+  manual?: boolean;
 }) {
   const group = useId();
   // Show a pick at once, even while the page saves it. Picks wait in a queue
@@ -432,13 +473,31 @@ export function Choice<T extends string>({
         style={fade}
         // Home and End jump to the first and last option, like the tab rows.
         onKeyDown={(e) => {
-          if (e.key !== 'Home' && e.key !== 'End') return;
-          const inputs = e.currentTarget.querySelectorAll<HTMLInputElement>('input[type="radio"]');
-          const target = e.key === 'Home' ? inputs[0] : inputs[inputs.length - 1];
+          const inputs = [...e.currentTarget.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+          const at = inputs.indexOf(document.activeElement as HTMLInputElement);
+          if (manual && e.key === 'Enter' && at !== -1) {
+            e.preventDefault();
+            inputs[at]!.click();
+            return;
+          }
+          const step =
+            e.key === 'ArrowRight' || e.key === 'ArrowDown'
+              ? 1
+              : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+                ? -1
+                : 0;
+          const target =
+            e.key === 'Home'
+              ? inputs[0]
+              : e.key === 'End'
+                ? inputs[inputs.length - 1]
+                : manual && step && at !== -1
+                  ? inputs[(at + step + inputs.length) % inputs.length]
+                  : undefined;
           if (!target) return;
           e.preventDefault();
           target.focus();
-          target.click();
+          if (!manual) target.click();
         }}
         className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
@@ -447,7 +506,7 @@ export function Choice<T extends string>({
           return (
             <label
               key={id}
-              className={`relative flex h-7 cursor-pointer items-center rounded-lg px-3 text-sm font-medium whitespace-nowrap pointer-coarse:h-11 transition-colors has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-accent has-[input:focus-visible]:ring-offset-2 has-[input:focus-visible]:ring-offset-surface-2 ${active ? 'text-text' : 'text-muted hover:text-text'}`}
+              className={`relative flex h-7 cursor-pointer items-center rounded-lg px-2.5 text-sm sm:px-3 font-medium whitespace-nowrap pointer-coarse:h-11 transition-colors has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-accent has-[input:focus-visible]:ring-offset-2 has-[input:focus-visible]:ring-offset-surface-2 ${active ? 'text-text' : 'text-muted hover:text-text'}`}
             >
               {active ? (
                 <motion.span
@@ -465,8 +524,7 @@ export function Choice<T extends string>({
                 className="sr-only"
                 checked={active}
                 onChange={() => {
-                  setPicks([...picks, id]);
-                  onChange(id);
+                  if (onChange(id) !== false) setPicks([...picks, id]);
                 }}
               />
               <span className="relative">{text}</span>
@@ -484,18 +542,22 @@ export function Toggle({
   checked,
   onChange,
   disabled,
+  wide = false,
 }: {
   label: string;
   help?: string;
   checked: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
+  /** In a list whose actions end at the right edge, the switch ends there too. */
+  wide?: boolean;
 }) {
   const id = useId();
   return (
-    <div className="flex items-start justify-between gap-4">
+    // The switch stays close to its words, even in a wide card.
+    <div className={`flex items-start justify-between gap-4 ${wide ? '' : 'max-w-xl'}`}>
       <div className="flex flex-col gap-0.5">
-        <label htmlFor={id} className="text-sm font-medium">
+        <label htmlFor={id} className="cursor-pointer text-sm font-medium">
           {label}
         </label>
         {help ? <p className="text-xs text-muted">{help}</p> : null}
@@ -507,7 +569,7 @@ export function Toggle({
         aria-checked={checked}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${checked ? 'bg-accent' : 'bg-border'}`}
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors before:absolute before:-inset-2.5 before:content-[''] disabled:opacity-50 ${checked ? 'bg-accent' : 'bg-border'}`}
       >
         <motion.span
           className="inline-block size-5 rounded-full bg-surface shadow"
@@ -529,6 +591,7 @@ export function NumberField({
   min,
   max,
   unit,
+  invalid = false,
 }: {
   label: string;
   help?: string;
@@ -537,11 +600,13 @@ export function NumberField({
   min?: number;
   max?: number;
   unit?: string;
+  /** Marks the field that breaks a rule, for the eye and for screen readers. */
+  invalid?: boolean;
 }) {
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-sm font-medium whitespace-nowrap">
         {label}
       </label>
       <div className="flex items-center gap-2">
@@ -554,7 +619,9 @@ export function NumberField({
           value={Number.isFinite(value) ? value : ''}
           onChange={(e) => onChange(e.target.value === '' ? NaN : Number(e.target.value))}
           aria-describedby={help ? `${id}-hint` : undefined}
-          className="min-h-10 w-28 rounded-lg border border-border bg-bg px-3 text-sm tabular-nums outline-none focus:border-accent"
+          aria-invalid={invalid || undefined}
+          // A field that breaks a rule keeps its red edge while focused.
+          className={`min-h-10 w-28 rounded-lg border bg-bg px-3 text-sm tabular-nums outline-none pointer-coarse:min-h-11 ${invalid ? 'border-critical focus:ring-1 focus:ring-critical' : 'border-border focus:border-accent'}`}
         />
         {unit ? <span className="text-sm text-muted">{unit}</span> : null}
       </div>
@@ -717,5 +784,26 @@ export function Select({
         ))}
       </select>
     </label>
+  );
+}
+
+/**
+ * A button label that swaps while something runs ("Check all" → "Checking…")
+ * without the button changing width: every label takes the same cell and only
+ * the current one shows.
+ */
+export function StableLabel({ shown, labels }: { shown: string; labels: string[] }) {
+  return (
+    <span className="grid justify-items-center text-center">
+      {[...new Set([shown, ...labels])].map((l) => (
+        <span
+          key={l}
+          aria-hidden={l !== shown}
+          className={`col-start-1 row-start-1 ${l === shown ? '' : 'invisible'}`}
+        >
+          {l}
+        </span>
+      ))}
+    </span>
   );
 }

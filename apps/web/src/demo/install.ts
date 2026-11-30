@@ -301,9 +301,45 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
     });
     return check ? ok({ check }) : notFound();
   }
+  // A run works on the plan shown: a preview logs it, setting writes it.
   if (path === '/api/indexer-insights/priorities/run') {
     const view = obj(body('/api/indexer-insights/priorities'));
-    return ok({ run: view.lastRun ?? null, view });
+    const config = obj(view.config);
+    const apply = config.enabled === true && config.mode === 'apply';
+    const writes = (x: Json) =>
+      obj(x).reason === 'change' && (obj(x).target === 'prowlarr' || config.includeApps === true);
+    const changes = list(view.items).filter(writes);
+    const at = new Date().toISOString();
+    const run = {
+      at,
+      trigger: 'manual',
+      mode: apply ? 'apply' : 'preview',
+      changed: changes.length,
+      failed: 0,
+    };
+    const log = changes.map((x) => {
+      const i = obj(x);
+      return {
+        at,
+        target: i.target,
+        instanceId: i.instanceId,
+        instanceName: i.instanceName,
+        indexerId: i.indexerId,
+        indexerName: i.indexerName,
+        from: i.current ?? null,
+        to: i.planned ?? null,
+        score: i.score ?? null,
+        preview: !apply,
+        error: null,
+      };
+    });
+    const items: Json[] = list(view.items).map((x) => {
+      const i = obj(x);
+      return apply && writes(x) ? { ...i, current: i.planned ?? null, reason: 'same' } : i;
+    });
+    const next: Json = { ...view, items, lastRun: run, log: [...(log as Json[]), ...list(view.log)] };
+    answers.set('/api/indexer-insights/priorities', ok(next));
+    return ok({ run, view: next });
   }
 
   const issue = path.match(/^\/api\/issues\/([^/]+)\/(mute|unmute|recheck)$/);

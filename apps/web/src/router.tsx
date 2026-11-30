@@ -10,6 +10,7 @@ import { SettingsPage } from './pages/Settings';
 import { DiscoverPage } from './pages/Discover';
 import { IndexersPage } from './pages/Indexers';
 import { IndexerInsightsPage } from './pages/IndexerInsights';
+import { IndexerPrioritiesPage } from './pages/IndexerPriorities';
 import { LibraryPage } from './pages/Library';
 import { RequestsPage } from './pages/Requests';
 import { QualityPage } from './pages/Quality';
@@ -98,16 +99,30 @@ const calendarRoute = createRoute({
 const indexersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/indexers',
+  validateSearch: indexerSearch,
   component: IndexersPage,
 });
+/** The indexer whose details are open, so Back closes them and a link can open them. */
+function indexerSearch(s: Record<string, unknown>): { indexer?: string } {
+  return typeof s.indexer === 'string' && s.indexer ? { indexer: s.indexer } : {};
+}
 const INSIGHT_RANGES = new Set(['24h', '7d', '30d', '90d']);
 const indexerInsightsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/indexer-insights',
-  validateSearch: (s: Record<string, unknown>): { range?: '24h' | '7d' | '30d' | '90d' } => ({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { range?: '24h' | '7d' | '30d' | '90d'; indexer?: string } => ({
     range: INSIGHT_RANGES.has(String(s.range)) ? (s.range as '24h' | '7d' | '30d' | '90d') : undefined,
+    ...indexerSearch(s),
   }),
   component: IndexerInsightsPage,
+});
+const indexerPrioritiesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/indexer-priorities',
+  validateSearch: indexerSearch,
+  component: IndexerPrioritiesPage,
 });
 const TRASH_TABS = new Set(['instances', 'templates', 'history', 'test', 'settings']);
 const trashRoute = createRoute({
@@ -146,14 +161,6 @@ const qualityRoute = createRoute({
   path: '/quality',
   validateSearch: (s: Record<string, unknown>): { instance?: string } => ({ instance: str(s.instance) }),
   component: QualityPage,
-});
-/** Priorities are set on the Compare page. */
-const indexerPrioritiesRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/indexer-priorities',
-  beforeLoad: () => {
-    throw redirect({ to: '/indexer-insights' });
-  },
 });
 /** The read-only queue of stage 1 became the Queue Cleaner. */
 const queueRoute = createRoute({

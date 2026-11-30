@@ -62,6 +62,11 @@ export interface ScoreInput {
   averageResponseMs: number | null;
   /** 0..1 */
   uptime: number | null;
+  /**
+   * Grabs per 100 searches (RSS left out). An indexer that is searched a lot
+   * and never grabbed costs API calls and brings nothing.
+   */
+  grabRate?: number | null;
   /** Imported grabs / finished grabs, 0..1. */
   importRate: number | null;
   /**
@@ -72,28 +77,54 @@ export interface ScoreInput {
 }
 
 export const SCORE_WEIGHTS = {
-  successRate: 0.35,
-  response: 0.2,
-  uptime: 0.25,
+  successRate: 0.25,
+  response: 0.15,
+  uptime: 0.2,
+  yield: 0.2,
   importRate: 0.2,
   clean: 0.15,
 } as const;
 
+/** Grabs per 100 searches that count as a full yield. */
+export const FULL_YIELD = 1;
+
+/** 0..1 from grabs per 100 searches: 1 or more is full marks. */
+export function yieldScore(grabRate: number): number {
+  return Math.max(0, Math.min(1, grabRate / FULL_YIELD));
+}
+
+/** How many measured parts a score needs; one part alone says too little. */
+export const MIN_SCORE_PARTS = 2;
+
 /**
- * A 0-100 score that combines reliability, speed, availability and whether
- * grabs end up in the library. Missing parts are left out and the others
- * weighted up, so a direct indexer without Prowlarr numbers still gets one.
+ * A 0-100 score from reliability (successful searches), speed, availability,
+ * yield (grabs per search), whether grabs end up in the library and, while
+ * the gatekeeper watches, clean grabs. Missing parts are left out and the
+ * others weighted up, but a score needs at least two measured parts; the UI
+ * says when it rests on few of them.
  */
-export function indexerScore(input: ScoreInput): number | null {
+/**
+ * An indexer that was searched and brought nothing: no grabs at all and
+ * nothing imported. Answering fast and staying up earn it nothing then.
+ */
+export function broughtNothing(input: Pick<ScoreInput, 'grabRate' | 'importRate'>): boolean {
+  return input.grabRate === 0 && input.importRate === 0;
+}
+
+export function indexerScore(input: ScoreInput, minParts: number = MIN_SCORE_PARTS): number | null {
   const parts: Array<[number, number]> = [];
-  if (input.successRate !== null) parts.push([input.successRate, SCORE_WEIGHTS.successRate]);
+  // Reliability only counts once an indexer brings something.
+  const gate = broughtNothing(input) ? 0 : 1;
+  if (input.successRate !== null) parts.push([input.successRate * gate, SCORE_WEIGHTS.successRate]);
   if (input.averageResponseMs !== null)
-    parts.push([responseScore(input.averageResponseMs), SCORE_WEIGHTS.response]);
-  if (input.uptime !== null) parts.push([input.uptime, SCORE_WEIGHTS.uptime]);
+    parts.push([responseScore(input.averageResponseMs) * gate, SCORE_WEIGHTS.response]);
+  if (input.uptime !== null) parts.push([input.uptime * gate, SCORE_WEIGHTS.uptime]);
+  if (input.grabRate !== null && input.grabRate !== undefined)
+    parts.push([yieldScore(input.grabRate), SCORE_WEIGHTS.yield]);
   if (input.importRate !== null) parts.push([input.importRate, SCORE_WEIGHTS.importRate]);
-  if (parts.length === 0) return null;
   if (input.cleanScore !== null && input.cleanScore !== undefined)
     parts.push([input.cleanScore, SCORE_WEIGHTS.clean]);
+  if (parts.length < minParts) return null;
   const weight = parts.reduce((s, [, w]) => s + w, 0);
   const value = parts.reduce((s, [v, w]) => s + Math.max(0, Math.min(1, v)) * w, 0) / weight;
   return Math.round(value * 100);

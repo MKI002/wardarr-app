@@ -23,11 +23,15 @@ export function formatDuration(seconds: number | null | undefined): string {
   return `${Math.max(1, Math.round(seconds))} s`;
 }
 
+const JUST_NOW: Record<string, string> = { en: 'just now', de: 'gerade eben' };
+
 export function formatRelative(iso: string | null, locale: string): string {
   if (!iso) return '–';
   const diff = (new Date(iso).getTime() - Date.now()) / 1000;
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
   const abs = Math.abs(diff);
+  // "now" reads oddly after "Last run"; a moment ago says it plainly.
+  if (abs < 45 && diff <= 0) return JUST_NOW[locale.slice(0, 2)] ?? rtf.format(0, 'second');
   if (abs < 60) return rtf.format(Math.round(diff), 'second');
   if (abs < 3600) return rtf.format(Math.round(diff / 60), 'minute');
   if (abs < 86400) return rtf.format(Math.round(diff / 3600), 'hour');

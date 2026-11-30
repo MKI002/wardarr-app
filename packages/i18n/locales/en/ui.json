@@ -107,7 +107,8 @@
     "notFound": "This is no longer there.",
     "notFoundNext": "It may have finished in the meantime. The list refreshes by itself.",
     "notLinked": "Your account is not linked to a user in the request manager yet.",
-    "notLinkedNext": "Ask an admin to link it under Requests → Users."
+    "notLinkedNext": "Ask an admin to link it under Requests → Users.",
+    "genericLog": "If it keeps happening, check Wardarr's log."
   },
   "login": {
     "title": "Sign in",
@@ -748,7 +749,7 @@
     "state": {
       "ok": "Working",
       "critical": "Failing",
-      "neutral": "Disabled"
+      "neutral": "Off"
     },
     "protocol": {
       "usenet": "Usenet",
@@ -756,7 +757,7 @@
       "unknown": "Unknown protocol"
     },
     "usedBy": "Used by {{list}}",
-    "unused": "Not synced to any app",
+    "unused": "In no app",
     "queries": "Queries",
     "grabs": "Grabs",
     "failRate": "Failed queries",
@@ -788,7 +789,11 @@
     "statsFrom": "statistics {{when}}",
     "statsStale": "These are the statistics from {{when}}. Prowlarr did not answer this time: {{reason}}",
     "statsPending": "Reading statistics from Prowlarr. The list is already up to date.",
-    "indexerRefreshing": "Updating the numbers for {{name}}"
+    "indexerRefreshing": "Updating the numbers for {{name}}",
+    "offIn": "Off in {{list}}",
+    "offInProwlarr": "Off in Prowlarr",
+    "testing": "Testing…",
+    "testFailedNoReason": "Test failed. Prowlarr gave no reason; its log for this indexer says more."
   },
   "notifications": {
     "intro": "Wardarr tells you about new problems, when they are fixed and when a request waits for approval. A problem that fixes itself within a minute stays quiet.",

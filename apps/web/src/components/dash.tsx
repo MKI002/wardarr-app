@@ -227,12 +227,18 @@ export function InsightRow({
   children,
   action,
   index = 0,
+  compact = false,
 }: {
   icon: ReactNode;
   children: ReactNode;
-  action?: ReactNode;
+  /** The row's one action; a function gets the id of the sentence, to describe the action by it. */
+  action?: ReactNode | ((textId: string) => ReactNode);
   index?: number;
+  /** A small icon action that stays beside the sentence on a phone too. */
+  compact?: boolean;
 }) {
+  const textId = useId();
+  const shownAction = typeof action === 'function' ? action(textId) : action;
   return (
     <motion.li
       layout
@@ -240,11 +246,25 @@ export function InsightRow({
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, height: 0 }}
       transition={{ ...spring, delay: 0.1 + index * 0.05 }}
-      className="flex items-center gap-3 py-2.5"
+      className="relative flex items-start gap-3 py-2.5 sm:items-center"
     >
       {icon}
-      <div className="min-w-0 flex-1 text-sm leading-snug">{children}</div>
-      {action}
+      {compact ? (
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div id={textId} className="min-w-0 flex-1 text-sm leading-snug max-sm:pt-2">
+            {children}
+          </div>
+          {shownAction ? <div className="shrink-0">{shownAction}</div> : null}
+        </div>
+      ) : (
+        // On a phone the action sits under the sentence, so the text keeps the width.
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3">
+          <div id={textId} className="min-w-0 flex-1 text-sm leading-snug max-sm:self-stretch max-sm:pt-2">
+            {children}
+          </div>
+          {shownAction ? <div className="-ml-2.5 shrink-0 sm:ml-0">{shownAction}</div> : null}
+        </div>
+      )}
     </motion.li>
   );
 }

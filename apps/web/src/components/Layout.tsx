@@ -55,7 +55,7 @@ export function Layout() {
           <div
             className={`overflow-x-clip transition-[padding] duration-150 ease-out ${rail ? 'lg:pl-[4.5rem]' : 'lg:pl-60'}`}
           >
-            <main id="main" className="mx-auto max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
+            <main id="main" className="mx-auto max-w-6xl px-4 py-6 outline-none lg:px-8 lg:py-8">
               <PlaceHeader />
               <ViewTransition view={pathname.split('/')[1] ?? ''}>
                 <Outlet />

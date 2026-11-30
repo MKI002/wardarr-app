@@ -107,7 +107,8 @@
     "notFound": "Das gibt es nicht mehr.",
     "notFoundNext": "Vielleicht ist es inzwischen erledigt. Die Liste aktualisiert sich von selbst.",
     "notLinked": "Dein Konto ist noch mit keinem Benutzer im Anfrage-Manager verknüpft.",
-    "notLinkedNext": "Bitte einen Admin, es unter Anfragen → Benutzer zu verknüpfen."
+    "notLinkedNext": "Bitte einen Admin, es unter Anfragen → Benutzer zu verknüpfen.",
+    "genericLog": "Wenn es wieder passiert, sieh ins Log von Wardarr."
   },
   "login": {
     "title": "Anmelden",
@@ -748,7 +749,7 @@
     "state": {
       "ok": "Funktioniert",
       "critical": "Fällt aus",
-      "neutral": "Deaktiviert"
+      "neutral": "Aus"
     },
     "protocol": {
       "usenet": "Usenet",
@@ -756,7 +757,7 @@
       "unknown": "Unbekanntes Protokoll"
     },
     "usedBy": "Genutzt von {{list}}",
-    "unused": "Mit keiner App synchronisiert",
+    "unused": "In keiner App",
     "queries": "Anfragen",
     "grabs": "Grabs",
     "failRate": "Fehlgeschlagene Anfragen",
@@ -788,7 +789,11 @@
     "statsFrom": "Statistik {{when}}",
     "statsStale": "Das ist die Statistik von {{when}}. Prowlarr hat diesmal nicht geantwortet: {{reason}}",
     "statsPending": "Die Statistik wird aus Prowlarr gelesen. Die Liste ist schon aktuell.",
-    "indexerRefreshing": "Die Zahlen für {{name}} werden aktualisiert"
+    "indexerRefreshing": "Die Zahlen für {{name}} werden aktualisiert",
+    "offIn": "Aus in {{list}}",
+    "offInProwlarr": "In Prowlarr aus",
+    "testing": "Testet …",
+    "testFailedNoReason": "Test fehlgeschlagen. Prowlarr nennt keinen Grund; sein Log zu diesem Indexer sagt mehr."
   },
   "notifications": {
     "intro": "Wardarr meldet neue Probleme, wenn sie behoben sind und wenn eine Anfrage auf Freigabe wartet. Ein Problem, das sich innerhalb einer Minute selbst löst, bleibt still.",

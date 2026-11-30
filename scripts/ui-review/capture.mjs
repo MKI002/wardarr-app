@@ -46,6 +46,7 @@ const ROUTES = routeArgs.length
       '/tdarr',
       '/indexers',
       '/indexer-insights',
+      '/indexer-priorities',
       '/storage',
       '/settings',
     ];

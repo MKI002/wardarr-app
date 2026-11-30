@@ -1,502 +1,519 @@
-// Indexers: Prowlarr status, statistics, tests, and which apps lose search
-// coverage when an indexer fails.
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+// Indexers › Status: are my indexers working, which ones fill my library,
+// and what needs a look. Every indexer opens its details in a side panel.
+import { Link } from '@tanstack/react-router';
 import { motion } from 'motion/react';
+import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActionMenu } from '../components/ActionMenu';
-import { LiveDot, ProgressRing, Ring, toneColor, useCalm } from '../components/charts';
-import { Odometer, PageHeader, SectionRule } from '../components/dash';
-import { ServiceLogo } from '../components/ServiceLogo';
+import { LiveDot, useCalm } from '../components/charts';
+import { PageHeader, SectionRule } from '../components/dash';
 import {
-  Badge,
+  STATE_TONE,
+  byScore,
+  findingsByIndexer,
+  grabsOf,
+  isFew,
+  isOff,
+  joinNames,
+  liveOf,
+  noScoreReason,
+  scoreClass,
+  SCORE_RANGE,
+  stateOf,
+  useInsights,
+  useLive,
+  useRefresh,
+  type LiveProwlarr,
+  useOpenIndexer,
+} from '../components/indexers/data';
+import { IndexerDrawer } from '../components/indexers/IndexerDrawer';
+import { NeedsALook } from '../components/indexers/NeedsALook';
+import {
   Button,
   Card,
   EmptyState,
   InlineError,
   Skeleton,
+  StableLabel,
   StatusDot,
   spring,
-  type Tone,
 } from '../components/ui';
-import { api } from '../lib/api';
-import { errorText } from '../lib/errors';
+import { loadError } from '../lib/errors';
 import { formatRelative } from '../lib/format';
+import { number, percent, type Insight, type InsightsReport, type TrackerRow } from '../lib/insights';
 
-interface IndexerRow {
-  id: number;
-  name: string;
-  enabled: boolean;
-  protocol: 'usenet' | 'torrent' | 'unknown';
-  failing: boolean;
-  disabledUntil?: string;
-  mostRecentFailure?: string;
-  stats: {
-    queries: number;
-    grabs: number;
-    failedQueries: number;
-    failedGrabs: number;
-    averageResponseMs: number | null;
-  } | null;
-  apps: string[];
-  stranded: string[];
-  webUrl: string | null;
-}
-
-interface ProwlarrView {
-  instanceId: string;
-  instanceName: string;
-  adapterName: string;
-  status: string;
-  checkedAt: string | null;
-  error: string | null;
-  /** When the statistics shown were read; older servers leave it out. */
-  statsAt?: string | null;
-  /** Fresh statistics are being read in the background. */
-  refreshing?: boolean;
-  indexers: IndexerRow[];
-  apps: Array<{
-    id: number;
-    name: string;
-    implementation: string;
-    enabled: boolean;
-    indexerIds: number[];
-    failing: string[];
-  }>;
-}
+/** The same range the priorities use, so a score is the same number on every page. */
+const RANGE = SCORE_RANGE;
 
 export function IndexersPage() {
   const { t } = useTranslation();
-  const client = useQueryClient();
-  // The server answers at once with the last known numbers and reads new ones
-  // in the background; an event (or this faster poll as a fallback) brings them in.
-  const data = useQuery({
-    queryKey: ['indexers'],
-    queryFn: () => api<{ instances: ProwlarrView[] }>('/api/indexers'),
-    refetchInterval: (query) => (query.state.data?.instances.some((i) => i.refreshing) ? 3_000 : 60_000),
-  });
-  const reload = useMutation({
-    mutationFn: () => api<{ instances: ProwlarrView[] }>('/api/indexers?refresh=1'),
-    onSuccess: (fresh) => client.setQueryData(['indexers'], fresh),
-  });
-  const refreshing = reload.isPending || !!data.data?.instances.some((i) => i.refreshing);
+  const report = useInsights(RANGE);
+  const live = useLive();
+  const refresh = useRefresh(RANGE);
+  const [open, setOpen] = useOpenIndexer();
+  const data = report.data;
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title={t('ui.indexers.title')}
-        intro={t('ui.indexers.intro')}
+        title={t('ui.tabs.indexers')}
+        intro={t('insights.overview.intro')}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button busy={refreshing} onClick={() => reload.mutate()}>
-              {t('ui.indexers.reload')}
-            </Button>
-          </div>
+          <Button
+            busy={refresh.isPending}
+            disabled={report.isError && !data}
+            onClick={() => refresh.mutate()}
+          >
+            <StableLabel
+              shown={refresh.isPending ? t('insights.checking') : t('insights.refresh')}
+              labels={[t('insights.checking'), t('insights.refresh')]}
+            />
+          </Button>
         }
       />
-      {data.isError ? (
-        <InlineError {...errorText(t, data.error)} onRetry={() => void data.refetch()} />
+      {refresh.isPending ? (
+        <span role="status" className="sr-only">
+          {t('insights.checking')}
+        </span>
       ) : null}
-      {reload.isError ? <InlineError {...errorText(t, reload.error)} /> : null}
-      {data.isPending ? (
-        <Skeleton className="h-64 rounded-[var(--radius-card)]" />
-      ) : data.data?.instances.length === 0 ? (
+      {report.isError ? (
+        <InlineError
+          {...loadError(t, 'insights.errors.load', report.error)}
+          onRetry={() => void report.refetch()}
+        />
+      ) : null}
+      {refresh.isError ? (
+        <InlineError
+          {...loadError(t, 'insights.checkFailed', refresh.error)}
+          onRetry={() => refresh.mutate()}
+        />
+      ) : null}
+      {!data ? (
+        report.isPending ? (
+          <StatusSkeleton />
+        ) : null
+      ) : data.trackers.length === 0 && !data.collection.sourcesPending ? (
         <Card>
-          <EmptyState title={t('ui.indexers.none')} body={t('ui.indexers.noneBody')} />
+          <EmptyState
+            title={t('insights.empty.title')}
+            body={t('insights.empty.body')}
+            action={
+              <Link to="/settings" search={{ section: 'instances' }}>
+                <Button variant="primary">{t('ui.overview.emptyAction')}</Button>
+              </Link>
+            }
+          />
         </Card>
       ) : (
-        data.data?.instances.map((inst) => (
-          <ProwlarrSection
-            key={inst.instanceId}
-            inst={inst}
-            showName={(data.data?.instances.length ?? 0) > 1}
-            onRetry={() => reload.mutate()}
+        <>
+          <Answer report={data} live={live.data?.instances} onOpen={setOpen} />
+          <section className="flex flex-col gap-3">
+            <SectionRule>{t('insights.overview.needsALook')}</SectionRule>
+            <NeedsALook report={data} onOpen={setOpen} />
+          </section>
+          <section className="flex flex-col gap-3">
+            <SectionRule
+              action={
+                <span className="text-xs text-muted">
+                  {t('insights.overview.listNote', { range: t(`insights.range.long.${RANGE}`) })}
+                </span>
+              }
+            >
+              {t('insights.overview.list')}
+            </SectionRule>
+            <IndexerList report={data} live={live.data?.instances} onOpen={setOpen} />
+          </section>
+          <IndexerDrawer
+            row={data.trackers.find((r) => r.key === open) ?? null}
+            requested={open}
+            report={data}
+            live={live.data?.instances}
+            liveError={live.isError}
+            onClose={() => setOpen(null)}
           />
-        ))
+        </>
       )}
     </div>
   );
 }
 
-function appTone(app: ProwlarrView['apps'][number]): Tone {
-  const working = app.indexerIds.length - app.failing.length;
-  if (!app.enabled) return 'neutral';
-  if (working <= 0 && app.indexerIds.length) return 'critical';
-  return app.failing.length ? 'warning' : 'ok';
+// ------------------------------------------------------------- the answer
+
+/** How many indexers the "where it comes from" list names before "Others". */
+const TOP = 5;
+
+/** The page's shape while the first numbers load, so nothing jumps when they arrive. */
+function StatusSkeleton() {
+  return (
+    <div className="flex flex-col gap-6" aria-busy>
+      <Card className="flex flex-col gap-6">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-7 w-2/3 rounded-md" />
+          <Skeleton className="ml-5 h-4 w-1/3 rounded-md" />
+        </div>
+        <div className="flex flex-col gap-3">
+          <Skeleton className="h-4 w-32 rounded-md" />
+          <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-14 rounded-lg" />
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-col gap-2 border-t border-border pt-5">
+          <Skeleton className="h-4 w-56 rounded-md" />
+          <div className="grid gap-x-10 gap-y-3 lg:grid-cols-2">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <Skeleton key={i} className="h-8 rounded-md" />
+            ))}
+          </div>
+        </div>
+      </Card>
+      <Skeleton className="h-36 rounded-[var(--radius-card)]" />
+      <Card className="flex flex-col gap-4">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <Skeleton key={i} className="h-10 rounded-md" />
+        ))}
+      </Card>
+    </div>
+  );
 }
 
-function ProwlarrSection({
-  inst,
-  showName,
-  onRetry,
+function Answer({
+  report,
+  live,
+  onOpen,
 }: {
-  inst: ProwlarrView;
-  showName: boolean;
-  onRetry: () => void;
+  report: InsightsReport;
+  live: LiveProwlarr[] | undefined;
+  onOpen: (key: string) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const refreshing = !!inst.refreshing;
-  const statsAt = inst.statsAt ?? null;
-  const sorted = [...inst.indexers].sort(
-    (a, b) =>
-      Number(b.failing) - Number(a.failing) ||
-      Number(b.enabled) - Number(a.enabled) ||
-      a.name.localeCompare(b.name),
-  );
+  const lang = i18n.language;
+  const present = report.trackers.filter((r) => r.present);
+  const active = present.filter((r) => !isOff(r));
+  const off = present.length - active.length;
+  const down = active.filter((r) => r.failing);
+  const stranded = [...new Set(down.flatMap((r) => liveOf(r, live)?.indexer.stranded ?? []))];
+  const { totals } = report;
+  const imported = report.trackers.reduce((s, r) => s + r.metrics.imported, 0);
+  const grabs = report.trackers.reduce((s, r) => s + grabsOf(r.metrics), 0);
+  // Who fills the library: imported grabs per indexer, or grabs while nothing was imported yet.
+  const byImports = imported > 0;
+  const valueOf = (r: TrackerRow) => (byImports ? r.metrics.imported : grabsOf(r.metrics));
+  const ranked = report.trackers
+    .map((r) => ({ key: r.key, name: r.name, value: valueOf(r) }))
+    .filter((x) => x.value > 0)
+    .sort((a, b) => b.value - a.value);
+  // "Others" only when it holds more than one indexer; one is named instead.
+  const top = ranked.length === TOP + 1 ? TOP + 1 : TOP;
+  const rest = ranked.slice(top).reduce((s, x) => s + x.value, 0);
+  const sources = [
+    ...ranked.slice(0, top),
+    ...(rest > 0 ? [{ key: 'rest', name: t('insights.overview.others'), value: rest }] : []),
+  ];
+  const sum = ranked.reduce((s, x) => s + x.value, 0);
+  // Active indexers that were searched and brought nothing: the "worth it" answer too.
+  const nothing = active.filter((r) => r.metrics.queries > 0 && valueOf(r) === 0).map((r) => r.name);
+  // Prowlarr counts searches only for its own indexers.
+  const partial = active.some((r) => !r.prowlarr);
+  const checked =
+    live
+      ?.map((p) => p.checkedAt)
+      .filter((d): d is string => !!d)
+      .sort()
+      .at(-1) ?? null;
+  const facts: Array<[string, string, string | null]> = [
+    [
+      t('insights.metric.searches'),
+      number(totals.queries, lang),
+      partial ? t('insights.overview.searchesPartial') : null,
+    ],
+    [t('insights.metric.answered'), percent(totals.successRate, lang, 1), null],
+    [t('insights.metric.grabs'), number(grabs, lang), null],
+    [t('insights.metric.imported'), number(imported, lang), null],
+  ];
+  const offNote = off > 0 ? ` ${t('insights.overview.alsoOff', { count: off })}` : '';
   return (
-    <section className="flex flex-col gap-4">
-      {showName ? <SectionRule>{inst.instanceName}</SectionRule> : null}
-      {inst.error && !refreshing ? (
-        statsAt ? (
-          <StaleNote
-            message={t('ui.indexers.statsStale', {
-              when: formatRelative(statsAt, i18n.language),
-              reason: t(`ui.instance.testFailed.${inst.error}`),
-            })}
-            onRetry={onRetry}
-          />
-        ) : (
-          <InlineError
-            message={t('ui.indexers.statsFailed', { reason: t(`ui.instance.testFailed.${inst.error}`) })}
-            onRetry={onRetry}
-          />
-        )
-      ) : null}
-      {refreshing && !statsAt ? (
-        <p className="flex items-center gap-2 text-sm text-muted" role="status">
-          <LiveDot tone="accent" label={t('ui.indexers.refreshing')} />
-          {t('ui.indexers.statsPending')}
-        </p>
-      ) : null}
-      <IndexerHero inst={inst} />
-      <SectionRule
-        action={
-          <span className="flex items-center gap-2 text-xs text-muted" aria-live="polite">
-            {refreshing ? (
-              <>
-                <LiveDot tone="accent" label={t('ui.indexers.refreshing')} />
-                {t('ui.indexers.refreshing')}
-              </>
-            ) : (
-              [
-                t('ui.indexers.checked', { when: formatRelative(inst.checkedAt, i18n.language) }),
-                statsAt ? t('ui.indexers.statsFrom', { when: formatRelative(statsAt, i18n.language) }) : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')
+    <Card className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1.5">
+        {/* The dot sits on the first line, however the sentence wraps. */}
+        <p className="flex items-start gap-2.5 text-xl font-semibold text-balance">
+          <span className="mt-[9px] flex">
+            <StatusDot
+              tone={down.length ? 'critical' : 'ok'}
+              label={down.length ? t('insights.table.failing') : t('ui.indexers.state.ok')}
+            />
+          </span>
+          <span>
+            {report.collection.since === null
+              ? t('insights.overview.waiting')
+              : down.length
+                ? t('insights.overview.down', { count: down.length, total: active.length })
+                : t('insights.overview.allUp', { count: active.length })}
+            {report.collection.since === null ? null : (
+              <span className="text-base font-normal text-muted">{offNote}</span>
             )}
           </span>
-        }
-      >
-        {t('ui.indexers.list')}
-      </SectionRule>
-      <Card className="!p-0">
-        {sorted.length === 0 ? (
-          <EmptyState title={t('ui.indexers.noIndexers')} />
-        ) : (
-          <ul className="divide-y divide-border" aria-busy={refreshing}>
-            {sorted.map((ix, i) => (
-              <IndexerItem
-                key={ix.id}
-                ix={ix}
-                instanceId={inst.instanceId}
-                index={i}
-                refreshing={refreshing}
-              />
-            ))}
-          </ul>
-        )}
-      </Card>
-    </section>
-  );
-}
-
-function IndexerHero({ inst }: { inst: ProwlarrView }) {
-  const { t, i18n } = useTranslation();
-  const n = new Intl.NumberFormat(i18n.language);
-  const enabled = inst.indexers.filter((i) => i.enabled);
-  const failing = enabled.filter((i) => i.failing).length;
-  const working = enabled.length - failing;
-  const disabled = inst.indexers.length - enabled.length;
-  const stranded = inst.apps.filter((a) => appTone(a) === 'critical').length;
-  const totals = enabled.reduce(
-    (acc, i) => ({
-      queries: acc.queries + (i.stats?.queries ?? 0),
-      grabs: acc.grabs + (i.stats?.grabs ?? 0),
-      failed: acc.failed + (i.stats?.failedQueries ?? 0),
-    }),
-    { queries: 0, grabs: 0, failed: 0 },
-  );
-  const success = totals.queries
-    ? Math.round(((totals.queries - totals.failed) / totals.queries) * 100)
-    : null;
-  // No numbers yet: show where they will appear instead of zeros.
-  const waiting = !!inst.refreshing && !inst.statsAt;
-
-  return (
-    <Card className="grid gap-8 lg:grid-cols-[auto_1fr_1.25fr] lg:items-center">
-      <div className="flex justify-center">
-        <Ring
-          size={168}
-          thickness={14}
-          label={t('ui.indexers.ring')}
-          segments={[
-            { key: 'ok', value: working, tone: 'ok', label: `${working} ${t('ui.indexers.state.ok')}` },
-            {
-              key: 'failing',
-              value: failing,
-              tone: 'critical',
-              label: `${failing} ${t('ui.indexers.state.critical')}`,
-            },
-            {
-              key: 'off',
-              value: disabled,
-              tone: 'neutral',
-              label: `${disabled} ${t('ui.indexers.state.neutral')}`,
-            },
-          ]}
-        >
-          <span className="flex flex-col items-center leading-tight">
-            <Odometer text={String(working)} className="text-5xl font-bold tracking-tight" />
-            <span className="text-xs text-muted">{t('ui.indexers.ofTotal', { count: enabled.length })}</span>
-            <span className="text-xs text-muted">{t('ui.indexers.working')}</span>
-          </span>
-        </Ring>
+        </p>
+        <p className={`pl-5 text-sm ${stranded.length ? 'text-critical' : 'text-muted'}`}>
+          {stranded.length
+            ? t('insights.overview.stranded', { apps: joinNames(stranded, lang), count: stranded.length })
+            : down.length
+              ? t('insights.overview.covered')
+              : checked
+                ? t('ui.indexers.checked', { when: formatRelative(checked, lang) })
+                : null}
+          {report.collection.running || report.collection.sourcesPending ? (
+            <span className="ml-2 inline-flex items-center gap-1.5 text-muted">
+              <LiveDot tone="accent" label={t('insights.collecting')} />
+              {t('insights.collecting')}
+            </span>
+          ) : null}
+        </p>
       </div>
-
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <p className="text-xl font-semibold text-balance">
-            {failing ? t('ui.indexers.heroFailing', { count: failing }) : t('ui.indexers.heroAllGood')}
-          </p>
-          <p className={`text-sm ${stranded ? 'text-critical' : 'text-muted'}`}>
-            {stranded ? t('ui.indexers.heroStranded', { count: stranded }) : t('ui.indexers.heroCovered')}
-          </p>
-        </div>
-        <dl className="grid grid-cols-3 gap-3">
-          {[
-            [t('ui.indexers.queries'), n.format(totals.queries)],
-            [t('ui.indexers.grabs'), n.format(totals.grabs)],
-            [t('ui.indexers.failRate'), success === null ? '–' : `${100 - success}%`],
-          ].map(([label, value]) => (
-            <div key={label} className="flex flex-col gap-0.5 rounded-xl bg-surface-2 px-3 py-2.5">
-              <dt className="truncate text-xs text-muted">{label}</dt>
-              <dd className="text-xl font-semibold tabular-nums">
-                {waiting ? <Skeleton className="mt-1 h-6 w-16" /> : value}
-              </dd>
+      {/* The period and its numbers in one row, then who brought them. */}
+      <div className="flex flex-col gap-3">
+        <p className="text-sm font-medium">{t(`insights.range.in.${RANGE}`)}</p>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+          {facts.map(([name, value, note]) => (
+            <div key={name} className="flex flex-col gap-0.5">
+              <dt className="text-xs text-muted">{name}</dt>
+              <dd className="text-2xl font-semibold tracking-tight tabular-nums">{value}</dd>
+              {note ? <dd className="text-xs text-muted">{note}</dd> : null}
             </div>
           ))}
         </dl>
       </div>
-
-      <Coverage inst={inst} />
+      {sources.length > 0 ? (
+        <div className="flex flex-col gap-2 border-t border-border pt-5">
+          <p className="text-sm font-medium">
+            {byImports
+              ? t('insights.overview.sourcesImports', { count: sum, n: number(sum, lang) })
+              : t('insights.overview.sourcesGrabs', { count: sum, n: number(sum, lang) })}
+          </p>
+          {/* One row per source: the name and its share over a full-width bar;
+              a named source opens its details. */}
+          <ol className="grid gap-x-10 lg:grid-cols-2">
+            {sources.map((x) => {
+              const body = (
+                <>
+                  <span className="flex items-baseline gap-3">
+                    <span className={`min-w-0 flex-1 truncate ${x.key === 'rest' ? 'text-muted' : ''}`}>
+                      {x.name}
+                    </span>
+                    <span className="font-medium tabular-nums">{percent(x.value / sum, lang)}</span>
+                    <span className="sr-only">({number(x.value, lang)})</span>
+                  </span>
+                  <span className="h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+                    <span
+                      className={`block h-full rounded-full ${x.key === 'rest' ? 'bg-muted' : 'bg-accent'}`}
+                      style={{ width: `${Math.max(1, (x.value / sum) * 100)}%` }}
+                    />
+                  </span>
+                </>
+              );
+              return (
+                <li key={x.key} className="text-sm">
+                  {x.key === 'rest' ? (
+                    <span className="flex flex-col gap-1 py-1.5">{body}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onOpen(x.key)}
+                      className="-mx-2 flex w-[calc(100%+1rem)] flex-col gap-1 rounded-lg px-2 py-1.5 text-left hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
+                    >
+                      {body}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+          {nothing.length ? (
+            <p className="text-xs text-muted">
+              {byImports
+                ? t('insights.overview.nothingFrom', { list: nothing.join(', ') })
+                : t('insights.overview.noGrabsFrom', { list: nothing.join(', ') })}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </Card>
   );
 }
 
-/** One row per app: a cell for each indexer it uses, green when it answers, red when it fails. */
-function Coverage({ inst }: { inst: ProwlarrView }) {
+// ---------------------------------------------------------------- the list
+
+function IndexerList({
+  report,
+  live,
+  onOpen,
+}: {
+  report: InsightsReport;
+  live: LiveProwlarr[] | undefined;
+  onOpen: (key: string) => void;
+}) {
   const { t } = useTranslation();
-  const calm = useCalm();
-  const byId = new Map(inst.indexers.map((i) => [i.id, i]));
-  if (inst.apps.length === 0) return null;
+  const rows = [...report.trackers]
+    .filter((r) => r.present)
+    // The one ranking rule, the same as Compare; switched-off ones last. A
+    // down indexer keeps its place and says so on its row and above.
+    .sort((a, b) => Number(isOff(a)) - Number(isOff(b)) || byScore(a, b));
+  const names = new Map(report.apps.map((a) => [a.instanceId, a.instanceName]));
+  // The same findings mark the row, fill the drawer and make up "Needs a look".
+  const findings = findingsByIndexer(report);
+  const anyFew = rows.some(isFew);
+  // Scores on little data and rows without one follow under a line that says so.
+  const firstFew = rows.findIndex((r) => isFew(r) || r.metrics.score === null);
   return (
-    <div className="flex flex-col gap-3">
-      <span className="text-sm font-medium text-muted">{t('ui.indexers.coverage')}</span>
-      <ul className="flex flex-col gap-2.5">
-        {inst.apps.map((app, row) => {
-          const tone = appTone(app);
-          const cells = app.indexerIds.map((id) => byId.get(id)).filter((i) => i !== undefined);
-          const working = cells.filter((c) => !c.failing).length;
-          return (
-            <li key={app.id} className="flex items-center gap-3 text-sm">
-              <ServiceLogo adapter={app.implementation.toLowerCase()} name={app.implementation} size={18} />
-              <span className="w-24 truncate">{app.name}</span>
-              <span className="flex flex-1 gap-1" role="img" aria-label={t(`ui.indexers.appTone.${tone}`)}>
-                {cells.map((c, i) => (
-                  <motion.span
-                    key={c.id}
-                    title={t('ui.indexers.cell', {
-                      name: c.name,
-                      state: t(`ui.indexers.state.${c.failing ? 'critical' : 'ok'}`),
-                    })}
-                    className="h-5 max-w-10 flex-1 rounded-[5px]"
-                    style={{ background: toneColor(c.failing ? 'critical' : 'ok') }}
-                    initial={calm ? false : { scale: 0.4 }}
-                    animate={{ scale: 1 }}
-                    transition={{ ...spring, delay: 0.15 + (row + i) * 0.04 }}
-                  />
-                ))}
-              </span>
-              <span
-                className={`w-10 text-right text-xs tabular-nums ${tone === 'critical' ? 'text-critical' : 'text-muted'}`}
-              >
-                {app.enabled ? `${working}/${cells.length}` : t('ui.indexers.state.neutral')}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+    <>
+      <Card className="!p-0">
+        <ul className="divide-y divide-border">
+          {rows.map((r, i) => (
+            <Fragment key={r.key}>
+              {i > 0 && i === firstFew ? (
+                <li className="bg-surface-2/60 px-5 py-1.5 text-xs text-muted">
+                  {t('insights.compare.fewRanked')}
+                </li>
+              ) : null}
+              <Row
+                row={r}
+                index={i}
+                apps={names}
+                live={live}
+                findings={findings.get(r.key)}
+                onOpen={() => onOpen(r.key)}
+              />
+            </Fragment>
+          ))}
+        </ul>
+      </Card>
+      {anyFew ? <p className="-mt-1 text-xs text-muted">* {t('insights.compare.fewNote')}</p> : null}
+    </>
   );
 }
 
-function IndexerItem({
-  ix,
-  instanceId,
+function Row({
+  row,
   index,
-  refreshing,
+  apps,
+  live,
+  findings,
+  onOpen,
 }: {
-  ix: IndexerRow;
-  instanceId: string;
+  row: TrackerRow;
   index: number;
-  refreshing: boolean;
+  apps: Map<string, string>;
+  live: LiveProwlarr[] | undefined;
+  findings: Insight[] | undefined;
+  onOpen: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const client = useQueryClient();
-  const test = useMutation({
-    mutationFn: () =>
-      api<{ ok: boolean; message: string | null }>(
-        `/api/indexers/${encodeURIComponent(instanceId)}/${ix.id}/test`,
-        { method: 'POST' },
-      ),
-    onSettled: () => void client.invalidateQueries({ queryKey: ['indexers'] }),
-  });
-  const n = new Intl.NumberFormat(i18n.language);
-  const s = ix.stats;
-  const success = s && s.queries ? Math.round(((s.queries - s.failedQueries) / s.queries) * 100) : null;
-  const tone: Tone = !ix.enabled ? 'neutral' : ix.failing ? 'critical' : 'ok';
-  const ringTone = ix.failing ? 'critical' : success !== null && success < 80 ? 'warning' : 'ok';
+  const calm = useCalm();
+  const lang = i18n.language;
+  const m = row.metrics;
+  const state = stateOf(row, findings);
+  const offIn = row.apps
+    .filter((a) => a.state === 'off')
+    .map((a) => apps.get(a.instanceId))
+    .filter((n): n is string => !!n);
+  const usedBy = row.apps
+    .filter((a) => a.state !== 'off' && a.state !== 'missing')
+    .map((a) => apps.get(a.instanceId))
+    .filter((n): n is string => !!n);
+  const stranded = row.failing ? (liveOf(row, live)?.indexer.stranded ?? []) : [];
+  const few = isFew(row);
+  const word = {
+    down: t('insights.table.failing'),
+    off: t('ui.indexers.state.neutral'),
+    look: t('insights.overview.needsALook'),
+    ok: t('ui.indexers.state.ok'),
+  }[state];
   return (
     <motion.li
-      initial={{ opacity: 0, y: 6 }}
+      initial={calm ? false : { opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ ...spring, delay: 0.05 + index * 0.04 }}
-      className="flex flex-col gap-2 px-5 py-4"
+      transition={{ ...spring, delay: Math.min(0.24, index * 0.03) }}
     >
-      <div className="flex items-center gap-4">
-        <span className="relative grid size-11 shrink-0 place-items-center">
-          {success !== null && ix.enabled ? (
-            <ProgressRing
-              value={success / 100}
-              size={44}
-              tone={ringTone}
-              label={t('ui.indexers.successRate', { percent: success })}
-            >
-              {success}%
-            </ProgressRing>
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={t('insights.overview.open', { name: row.name })}
+        className="group flex w-full items-start gap-4 px-5 py-3.5 text-left hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset"
+      >
+        {/* On the first line, next to the name. */}
+        <span className="mt-[7px] flex">
+          {/* A dot only when something is wrong, the same as Compare and the matrix. */}
+          {state === 'ok' || state === 'off' ? (
+            <span className="size-2.5" aria-hidden />
           ) : (
-            <StatusDot tone={tone} label={t(`ui.indexers.state.${tone}`)} />
+            <StatusDot tone={STATE_TONE[state]} label={word} />
           )}
-          {refreshing && ix.enabled ? <ScanArc index={index} track={success === null} /> : null}
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-2">
-            <span className="truncate font-medium">{ix.name}</span>
-            <span className="rounded-md bg-surface-2 px-1.5 text-xs text-muted">
-              {t(`ui.indexers.protocol.${ix.protocol}`)}
-            </span>
-            {ix.failing ? <Badge tone="critical">{t('ui.indexers.state.critical')}</Badge> : null}
-            {!ix.enabled ? <Badge tone="neutral">{t('ui.indexers.state.neutral')}</Badge> : null}
-          </p>
-          {refreshing && ix.enabled && !s ? <Skeleton className="mt-1.5 h-3 w-48 max-w-full" /> : null}
-          <p className="mt-0.5 text-xs text-muted">
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-baseline gap-x-2">
+            <span className={`font-medium ${state === 'off' ? 'text-muted' : ''}`}>{row.name}</span>
+            {/* Only "down" is spelled out; "needs a look" is the amber dot,
+                the same as in the section above. */}
+            {state === 'down' ? (
+              <span aria-hidden className="text-xs font-medium whitespace-nowrap text-critical">
+                {word}
+              </span>
+            ) : null}
+          </span>
+          <span className="mt-0.5 block text-xs text-muted sm:truncate">
             {[
-              s && ix.enabled
-                ? t('ui.indexers.perIndexer', {
-                    queries: n.format(s.queries),
-                    grabs: n.format(s.grabs),
-                    ms: n.format(s.averageResponseMs ?? 0),
-                  })
+              t(`insights.table.protocol.${row.protocol}`),
+              usedBy.length
+                ? t('ui.indexers.usedBy', { list: usedBy.join(', ') })
+                : !row.enabled && row.prowlarr
+                  ? t('ui.indexers.offInProwlarr')
+                  : offIn.length
+                    ? t('ui.indexers.offIn', { list: offIn.join(', ') })
+                    : t('ui.indexers.unused'),
+              m.queries > 0
+                ? t('insights.overview.searches', { count: m.queries, n: number(m.queries, lang) })
                 : null,
-              ix.apps.length
-                ? t('ui.indexers.usedBy', { list: ix.apps.join(', ') })
-                : t('ui.indexers.unused'),
             ]
               .filter(Boolean)
               .join(' · ')}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <Button busy={test.isPending} onClick={() => test.mutate()}>
-            {t('ui.indexers.test')}
-          </Button>
-          {ix.webUrl ? (
-            <ActionMenu
-              label={t('ui.common.moreActions')}
-              actions={[{ label: t('ui.indexers.open'), href: ix.webUrl }]}
-            />
+          </span>
+          {stranded.length ? (
+            <span className="mt-0.5 block text-xs text-critical">
+              {t('ui.indexers.stranded', { list: joinNames(stranded, lang), count: stranded.length })}
+            </span>
           ) : null}
-        </div>
-      </div>
-      {ix.stranded.length ? (
-        <p className="text-sm text-critical">
-          {t('ui.indexers.stranded', { list: ix.stranded.join(', '), count: ix.stranded.length })}
-        </p>
-      ) : null}
-      {test.data ? (
-        <motion.p
-          initial={{ opacity: 0, y: -4 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={spring}
-          role="status"
-          className={`text-sm ${test.data.ok ? 'text-ok' : 'text-critical'}`}
+        </span>
+        {/* The score, and only when there is none, why. */}
+        <span className="flex shrink-0 flex-col items-end">
+          <span className="flex items-baseline">
+            <span
+              className={`text-base font-semibold tabular-nums ${state === 'off' ? 'text-muted' : scoreClass(m.score)}`}
+            >
+              {m.score ?? '–'}
+            </span>
+            <span aria-hidden className="w-2.5 text-left text-xs text-muted">
+              {few ? '*' : ''}
+            </span>
+            {few ? <span className="sr-only"> ({t('insights.score.few')})</span> : null}
+          </span>
+          {/* Off says so in the line under the name; the dash needs no second word. */}
+          {m.score === null && state !== 'off' ? (
+            <span className="mr-2.5 text-[11px] whitespace-nowrap text-muted">
+              {t(`insights.score.none.${noScoreReason(row, findings)}`)}
+            </span>
+          ) : null}
+        </span>
+        <svg
+          viewBox="0 0 24 24"
+          className="mt-0.5 size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          aria-hidden
         >
-          {test.data.ok ? t('ui.indexers.testOk') : t('ui.indexers.testFailed')}
-        </motion.p>
-      ) : null}
-      {test.isError ? <InlineError {...errorText(t, test.error)} /> : null}
+          <path d="m9 6 6 6-6 6" />
+        </svg>
+      </button>
     </motion.li>
-  );
-}
-
-/** The calm note for numbers that are older than they should be, with a retry. */
-function StaleNote({ message, onRetry }: { message: string; onRetry: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <div
-      role="status"
-      className="flex flex-wrap items-center gap-3 rounded-lg bg-warning-bg px-3 py-2 text-sm text-warning sm:flex-nowrap"
-    >
-      <span className="min-w-0 flex-1">{message}</span>
-      <Button variant="ghost" onClick={onRetry} className="ml-auto">
-        {t('ui.common.retry')}
-      </Button>
-    </div>
-  );
-}
-
-/**
- * An accent arc circling an indexer's ring while its numbers are read again.
- * Each row starts a little later, so the list ripples instead of spinning in
- * step. Calm mode keeps the arc still.
- */
-function ScanArc({ index, track }: { index: number; track: boolean }) {
-  const size = track ? 44 : 52;
-  const r = size / 2 - 2;
-  const c = 2 * Math.PI * r;
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox={`0 0 ${size} ${size}`}
-      className={`scan-spin pointer-events-none absolute ${track ? 'inset-0' : '-inset-1'}`}
-      style={{ animationDelay: `${-index * 0.12}s` }}
-      aria-hidden
-    >
-      {/* Without a success ring, a quiet track gives the arc something to run on. */}
-      {track ? (
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-2)" strokeWidth={3} />
-      ) : null}
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={r}
-        fill="none"
-        stroke="var(--accent)"
-        strokeWidth={track ? 3 : 2}
-        strokeLinecap="round"
-        strokeDasharray={`${c * 0.22} ${c}`}
-      />
-    </svg>
   );
 }

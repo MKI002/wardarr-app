@@ -1,9 +1,6 @@
 {
-  "title": "Compare indexers",
-  "intro": "Where each app gets its indexers from, and how every indexer performs over time.",
-  "since": "Data since {{date}}",
   "collecting": "Collecting",
-  "refresh": "Check now",
+  "refresh": "Check all indexers",
   "range": {
     "label": "Time range",
     "24h": "24 h",
@@ -15,147 +12,75 @@
       "7d": "last 7 days",
       "30d": "last 30 days",
       "90d": "last 90 days"
+    },
+    "in": {
+      "24h": "In the last 24 hours",
+      "7d": "In the last 7 days",
+      "30d": "In the last 30 days",
+      "90d": "In the last 90 days"
+    },
+    "title": {
+      "24h": "Last 24 hours",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "90d": "Last 90 days"
     }
   },
   "empty": {
     "title": "No indexers to analyse yet",
     "body": "Connect Prowlarr or a Sonarr, Radarr or Lidarr instance in Settings. Wardarr then reads their indexers and starts collecting numbers."
   },
-  "hero": {
-    "label": "Successful searches",
-    "importLabel": "Grabs imported",
-    "none": "–",
-    "failing_one": "{{count}} indexer is down right now.",
-    "failing_other": "{{count}} indexers are down right now.",
-    "reliable": "Your indexers answer reliably.",
-    "someFail": "{{percent}} of all searches fail.",
-    "noStats": "Without Prowlarr there are no search numbers; this is what your apps' history shows.",
-    "waiting": "Wardarr is reading the last 30 days. The first numbers appear in a few minutes.",
-    "versus": "{{delta}} vs. the {{range}} before",
-    "searches": "Searches",
-    "grabs": "Grabs",
-    "response": "Avg. answer"
-  },
-  "sourcesRing": "Indexer entries in your apps by source",
-  "entries_one": "entry",
-  "entries_other": "entries",
   "source": {
     "synced": "From Prowlarr",
-    "direct": "Added by hand",
+    "direct": "Added in the app",
     "both": "Twice (duplicate)",
     "missing": "Missing",
-    "off": "Switched off",
-    "orphan": "Leftover"
+    "off": "Off in this app",
+    "orphan": "Gone from Prowlarr"
   },
-  "sentence": {
-    "prowlarr": "{{apps}} take every indexer from Prowlarr.",
-    "direct": "{{apps}} use only indexers added by hand.",
-    "mixed": "{{apps}} mix Prowlarr and own indexers.",
-    "none": "{{apps}} have no indexers.",
-    "unknown": "{{apps}} could not be read."
-  },
-  "worthALook": "Worth a look",
-  "allGood": "Nothing stands out",
-  "allGoodBody": "Sources are tidy and every indexer behaves.",
   "insight": {
     "failing": "<b>{{name}}</b> is down right now.",
     "failingApps": "{{apps}} search without it.",
-    "duplicate": "<b>{{app}}</b> has {{name}} twice, next to {{other}}. Every search hits the site twice.",
-    "missing_one": "Prowlarr should sync {{list}} to <b>{{app}}</b>, but it is missing there.",
-    "missing_other": "Prowlarr should sync {{count}} indexers to <b>{{app}}</b> that are missing there: {{list}}.",
-    "orphan": "<b>{{name}}</b> in {{app}} points to an indexer Prowlarr no longer has.",
-    "mixed": "<b>{{app}}</b> mixes sources: {{synced}} from Prowlarr, {{direct}} added by hand.",
-    "directOnly_one": "<b>{{app}}</b> has one indexer of its own and is not set up in Prowlarr.",
-    "directOnly_other": "<b>{{app}}</b> has {{count}} indexers of its own and is not set up in Prowlarr.",
-    "unmatchedApp": "Prowlarr syncs to <b>{{name}}</b> ({{implementation}}), which Wardarr does not know.",
+    "duplicate": "<b>{{name}}</b> is in {{app}} twice: once from Prowlarr and once added in the app. Every search hits the site twice.",
+    "missing_one": "<b>{{name}}</b> should come to {{app}} from Prowlarr, but it is missing there.",
+    "missing_other": "<b>{{list}}</b> should come to {{app}} from Prowlarr, but they are missing there.",
+    "orphan": "<b>{{name}}</b> in {{app}} points to an indexer Prowlarr no longer has. Remove it in {{app}}.",
+    "mixed": "<b>{{app}}</b> uses {{synced}} indexers from Prowlarr and {{direct}} added in the app.",
+    "directOnly_one": "<b>{{app}}</b> only has an indexer added in the app and is not set up in Prowlarr.",
+    "directOnly_other": "<b>{{app}}</b> only has {{count}} indexers added in the app and is not set up in Prowlarr.",
+    "unmatchedApp": "Prowlarr syncs to <b>{{name}}</b>, an app Wardarr is not connected to.",
     "unknownProwlarr": "<b>{{name}}</b> in {{app}} comes from a Prowlarr that is not connected to Wardarr.",
     "highFailRate": "<b>{{name}}</b> failed {{percent}} of {{queries}} searches.",
     "slow": "<b>{{name}}</b> takes {{seconds}} s per answer on average.",
-    "noGrabs": "<b>{{name}}</b> answered {{queries}} searches without a single grab.",
+    "noGrabs": "<b>{{name}}</b> was searched {{queries}} times without a single grab. Consider switching it off in Prowlarr.",
     "lowImport": "Only {{percent}} of grabs from <b>{{name}}</b> made it into the library.",
     "blocked": "<b>{{name}}</b> sent {{count}} downloads with blocked files ({{percent}} of its grabs).",
     "best": "<b>{{name}}</b> is your strongest indexer with a score of {{score}}."
   },
-  "open": "Open",
-  "kpi": {
-    "searches": "Searches",
-    "searchesSub": "{{rss}} of them RSS",
-    "grabs": "Grabs",
-    "grabsSub": "{{rate}} grabs per 100 searches",
-    "response": "Answer time",
-    "responseSub": "Grabs answer in {{ms}}",
-    "imports": "Imported",
-    "importsSub": "{{imported}} of {{finished}} finished grabs",
-    "noImports": "No finished grabs yet",
-    "trend": "{{label}} over the {{range}}"
-  },
   "sections": {
-    "sources": "Where the indexers come from",
-    "compare": "Compare indexers",
-    "time": "Over time",
-    "outages": "Outages",
-    "who": "Who searches",
-    "priorities": "Priorities"
+    "sources": "Where the indexers come from"
   },
   "app": {
     "mode": {
-      "prowlarr": "Prowlarr",
-      "direct": "Own indexers",
-      "mixed": "Mixed",
+      "prowlarr": "From Prowlarr",
+      "direct": "Added in the app",
+      "mixed": "Prowlarr and the app",
       "none": "No indexers",
       "unknown": "Not readable"
-    },
-    "via": "Synced by {{prowlarr}} as “{{app}}”",
-    "syncLevel": {
-      "fullSync": "full sync",
-      "addOnly": "add and update only",
-      "disabled": "sync off"
-    },
-    "notInProwlarr": "Not set up in Prowlarr",
-    "noProwlarr": "No Prowlarr connected",
-    "counts": "{{synced}} from Prowlarr · {{direct}} by hand",
-    "grabs": "{{total}} grabs, {{imported}} imported",
-    "error": "Could not read the indexers: {{reason}}",
-    "evidence": {
-      "url": "Its address points at Prowlarr",
-      "name": "Recognised by its name",
-      "none": "Added in the app itself"
-    },
-    "searchOff": "RSS and searches off",
-    "history": "Entries per day"
+    }
   },
   "matrix": {
-    "title": "Indexers × apps",
     "label": "Which app gets which indexer, and how",
     "indexer": "Indexer",
     "cell": "{{indexer}} in {{app}}: {{state}}",
-    "none": "Not used",
-    "gone": "Only in history"
-  },
-  "scatter": {
-    "title": "Speed and reliability",
-    "intro": "Each bubble is an indexer; bigger means more grabs. Top left is best.",
-    "label": "Indexers by answer time and share of successful searches",
-    "x": "Avg. answer time",
-    "y": "Successful searches",
-    "best": "fast and reliable",
-    "worst": "slow and unreliable",
-    "empty": "Needs search numbers from Prowlarr."
+    "none": "Not in this app",
+    "gone": "Only in history",
+    "open": "Every indexer per app"
   },
   "table": {
     "label": "Indexer comparison",
-    "sortBy": "Sort by {{column}}",
     "indexer": "Indexer",
     "score": "Score",
-    "searches": "Searches",
-    "grabs": "Grabs",
-    "success": "Success",
-    "response": "Answer",
-    "uptime": "Uptime",
-    "imports": "Imported",
-    "noData": "–",
-    "scoreHelp": "Score 0–100 from successful searches (35 %), answer time (20 %), uptime (25 %) and imported grabs (20 %). Once file blocking is on, blocked files count too (15 %). Missing parts are left out.",
-    "details": "Details for {{name}}",
     "protocol": {
       "usenet": "Usenet",
       "torrent": "Torrent",
@@ -167,49 +92,26 @@
       "private": "private"
     },
     "failing": "Down",
-    "disabled": "Disabled in Prowlarr",
-    "trendSearches": "Searches",
-    "trendResponse": "Answer time",
+    "disabled": "Off in Prowlarr. Your apps do not search it.",
     "importTime": "Median {{time}} from grab to import",
     "outages_one": "{{count}} outage, {{time}} in total",
     "outages_other": "{{count}} outages, {{time}} in total",
     "noOutages": "No outage in this range",
-    "versus": "{{delta}} searches vs. the range before",
-    "inApps": "In apps",
-    "size": "{{size}} grabbed"
-  },
-  "time": {
-    "searches": "Searches per step",
-    "ok": "successful",
-    "failed": "failed",
-    "heat": "When your apps search",
-    "heatLabel": "Searches by weekday and hour, last {{days}} days",
-    "heatCell": "{{day}} {{hour}}:00 – {{count}} searches",
-    "less": "less",
-    "more": "more"
+    "inApps": "In apps"
   },
   "outages": {
-    "label": "Outages of each indexer over the range",
-    "none": "No indexer was down in this range.",
-    "noData": "Outages are recorded while Wardarr watches Prowlarr.",
     "span": "{{from}} – {{to}}",
-    "unwatched": "Grey: before Wardarr watched the indexer.",
     "now": "now"
   },
-  "who": {
-    "callers": "Searches per app (Prowlarr)",
-    "grabs": "Grabs per app (history)",
-    "callerValue": "{{queries}} searches · {{grabs}} grabs",
-    "grabValue": "{{total}} grabs · {{imported}} imported",
-    "none": "No calls recorded yet."
-  },
   "errors": {
-    "collect": "Some data could not be read: {{list}}"
+    "collect": "Some data could not be read: {{list}}",
+    "load": "Could not load the indexer numbers.",
+    "range": "Could not load the {{range}}. The dimmed numbers still show the {{from}}.",
+    "priorities": "Could not load the priorities.",
+    "scores": "Could not load the indexer details. The plan below still holds, but the names do not open and the overview of where indexers come from is missing."
   },
-  "fromIndexers": "Compare",
   "sourcesPending": "Reading which app gets which indexer…",
   "priorities": {
-    "title": "Priority watchdog",
     "state": {
       "off_one": "Off. With the current scores it would change 1 priority.",
       "off_other": "Off. With the current scores it would change {{count}} priorities.",
@@ -217,11 +119,12 @@
       "preview_one": "Preview: 1 priority would change at the next run, {{when}}. Nothing is written.",
       "preview_other": "Preview: {{count}} priorities would change at the next run, {{when}}. Nothing is written.",
       "apply_one": "1 priority changes at the next run, {{when}}.",
-      "apply_other": "{{count}} priorities change at the next run, {{when}}."
+      "apply_other": "{{count}} priorities change at the next run, {{when}}.",
+      "offSettled": "Off. The priorities already match the scores."
     },
     "lastRun": {
-      "preview_one": "Last preview {{when}}: 1 change planned.",
-      "preview_other": "Last preview {{when}}: {{count}} changes planned.",
+      "preview_one": "Last preview {{when}}.",
+      "preview_other": "Last preview {{when}}.",
       "apply_one": "Last run {{when}}: 1 priority set.",
       "apply_other": "Last run {{when}}: {{count}} priorities set.",
       "failed_one": "1 could not be set.",
@@ -229,62 +132,45 @@
     },
     "runPreview": "Preview now",
     "runApply": "Run now",
-    "enabled": "Run every day",
-    "enabledHelp": "Scores the indexers over the last 30 days and sets matching priorities. A priority that is already right is left alone.",
     "mode": {
-      "label": "What it does",
+      "label": "What Wardarr does",
+      "off": "Off",
       "preview": "Preview only",
       "apply": "Set priorities"
     },
     "noScores": "No indexer has a score yet. Scores appear once Wardarr has seen searches or grabs.",
-    "indexer": "Indexer and score (30 days)",
-    "priority": "Priority",
     "rowChange": "{{name}}, score {{score}}: priority {{from}} becomes {{to}}",
     "rowKeep": "{{name}}, score {{score}}: priority stays {{value}}",
     "reason": {
-      "close": "The score moved less than one step, so the priority stays."
+      "close": "The score barely moved, so the priority stays.",
+      "closeShort": "barely moved"
     },
-    "unscored": "Not scored yet: {{list}}.",
-    "disabled": "Off in Prowlarr: {{list}}.",
     "tuning": {
       "title": "Range and steps",
-      "body": "The best scored indexer gets the first value. The others move towards the second value by how far they are behind it; 30 score points or more span the whole range. Lower numbers are tried first.",
+      "body": "The best indexer gets priority {{best}}, the weakest {{worst}}, and the others fall in between in steps of {{step}}, so small score changes move nothing. Lower numbers are searched first.",
       "best": "Best indexer",
       "worst": "Weakest indexer",
       "step": "Step",
-      "stepHelp": "Priorities move in these steps, so small score changes change nothing.",
-      "invalid": "Use whole numbers from 1 to 50, the best below the weakest, and a step from 1 to 10.",
-      "save": "Save"
+      "save": "Save",
+      "errors": {
+        "range": "{{field}}: use a whole number from {{min}} to {{max}}.",
+        "order": "The best indexer needs a lower number than the weakest."
+      }
     },
     "apps": {
-      "title": "Where priorities have to be set",
-      "intro": "Prowlarr passes priorities on only to apps it syncs fully. Everything else is set in the app.",
+      "title": "Where priorities are set",
       "none": "No Sonarr, Radarr or other app is connected.",
-      "followProwlarr_one": "1 entry follows Prowlarr",
-      "followProwlarr_other": "{{count}} entries follow Prowlarr",
-      "setHere_one": "1 entry is set here",
-      "setHere_other": "{{count}} entries are set here",
-      "untouched_one": "1 entry is left alone",
-      "untouched_other": "{{count}} entries are left alone"
+      "setInApp": "set in the app",
+      "setInProwlarr": "set by Prowlarr",
+      "openIndexers": "{{app}} indexers",
+      "unmatchedApp": "Prowlarr also syncs to {{name}}, an app Wardarr is not connected to.",
+      "unknownProwlarr": "{{name}} in {{app}} comes from a Prowlarr that is not connected to Wardarr."
     },
-    "sync": {
-      "fullSync": "Full sync",
-      "fullSyncBody": "{{prowlarr}} passes every priority change on. Nothing to do in the app.",
-      "addOnly": "Add and remove only",
-      "addOnlyBody": "{{prowlarr}} only adds and removes indexers here. Priorities have to be set in the app.",
-      "disabled": "Sync off",
-      "disabledBody": "{{prowlarr}} does not sync with this app. Priorities have to be set in the app.",
-      "none": "Own indexers",
-      "noneBody": "This app does not get its indexers from Prowlarr. Priorities have to be set in the app."
-    },
-    "includeApps": "Also set them in apps",
-    "includeAppsHelp": "For apps Prowlarr does not keep in sync and for indexers added by hand in an app.",
+    "includeApps": "Also set priorities in the apps",
     "log": {
-      "title": "What changed",
+      "title": "History",
       "empty": "Nothing yet. Each run lists every priority it set or would set.",
-      "preview": "Preview",
       "inApp": "in {{app}}",
-      "done": "Set",
       "failed": "Failed: {{reason}}",
       "error": {
         "unreachable": "not reachable",
@@ -294,8 +180,243 @@
         "badResponse": "unexpected answer",
         "blocked": "blocked",
         "unsupported": "not supported"
-      }
+      },
+      "previewLine_one": "Preview: 1 priority would change",
+      "previewLine_other": "Preview: {{count}} priorities would change",
+      "runLine_one": "Set 1 priority",
+      "runLine_other": "Set {{count}} priorities"
     },
-    "scaleNote": "Lower numbers are asked first. The shaded band from {{best}} to {{worst}} is where the watchdog places indexers; a ring marks today's value."
-  }
+    "intro": "Wardarr can set each indexer's priority from its score once a day, so your apps ask the best indexers first. Lower numbers are asked first.",
+    "unavailable": "Priorities need Prowlarr, or an app with indexers of its own. Connect one in Settings.",
+    "plan": "Next run",
+    "planIntro": "From the scores of the last 30 days. Close scores share a priority, so small changes move nothing.",
+    "stays": "stays",
+    "saved": "Saved.",
+    "ran": {
+      "preview_one": "Preview done: 1 priority would change.",
+      "preview_other": "Preview done: {{count}} priorities would change.",
+      "apply_one": "Done: 1 priority set.",
+      "apply_other": "Done: {{count}} priorities set."
+    },
+    "armTitle": "Let Wardarr set priorities?",
+    "armBody_one": "Once a day Wardarr writes the new priorities. With the current scores the next run writes 1 ({{where}}).",
+    "armBody_other": "Once a day Wardarr writes the new priorities. With the current scores the next run writes {{count}} ({{where}}).",
+    "armConfirm": "Set priorities",
+    "runTitle": "Set priorities now?",
+    "runBody_one": "Wardarr writes 1 new priority right away ({{where}}).",
+    "runBody_other": "Wardarr writes {{count}} new priorities right away ({{where}}).",
+    "planOff": "What a run would change",
+    "saveFailed": "Could not save; the setting stays as it was.",
+    "priority": "Priority",
+    "includeAppsOn": "On: Wardarr writes them in {{list}} too.",
+    "includeAppsOff": "Off: Wardarr leaves {{list}} alone; their priorities stay as they are.",
+    "runFailed": "The run failed.",
+    "whereIn_one": "{{count}} in {{name}}",
+    "whereIn_other": "{{count}} in {{name}}",
+    "writesTo": "Writes {{where}}.",
+    "wouldWrite": "Would write {{where}}.",
+    "showStaying_one": "Show the 1 that stays",
+    "showStaying_other": "Show the {{count}} that stay",
+    "hideStaying": "Show only changes",
+    "unranked": "Not ranked: {{list}}.",
+    "unrankedWhy": {
+      "few": "score on little data",
+      "off": "off",
+      "orphan": "gone from Prowlarr",
+      "new": "no score yet"
+    },
+    "why": {
+      "own": "indexers added in the app",
+      "addOnly": "Prowlarr only adds and removes indexers here",
+      "disabled": "Prowlarr's sync is off here",
+      "none": "not set up in Prowlarr"
+    },
+    "app": {
+      "synced": "Gets every indexer from Prowlarr, priorities included.",
+      "mixed_one": "Gets {{synced}} from Prowlarr, priorities included; Wardarr sets the one added in the app in {{app}} itself.",
+      "mixed_other": "Gets {{synced}} from Prowlarr, priorities included; Wardarr sets the {{own}} added in the app in {{app}} itself.",
+      "addOnly": "Prowlarr only adds and removes indexers here, not their priorities, so Wardarr sets them in {{app}}.",
+      "disabled": "Prowlarr's sync to it is off, so Wardarr sets the priorities in {{app}}.",
+      "none_one": "Not set up in Prowlarr: its indexer was added in the app, so Wardarr sets the priority there.",
+      "none_other": "Not set up in Prowlarr: its {{count}} indexers were added in the app, so Wardarr sets them there.",
+      "unknown": "Gets {{synced}} from Prowlarr. Wardarr cannot read how Prowlarr syncs it, so it sets the priorities in {{app}}.",
+      "unknownMixed": "Gets {{synced}} from Prowlarr and has {{own}} added in the app. Wardarr cannot read how Prowlarr syncs it, so it sets the priorities in {{app}}."
+    },
+    "running": "Running…",
+    "previewing": "Working out the plan…",
+    "includeTitle": "Also set priorities in the apps?",
+    "includeBody": "Wardarr sets priorities now, so from the next run on it also writes them directly into {{list}}.",
+    "includeConfirm": "Set them in the apps",
+    "whereOnly": "in {{name}}"
+  },
+  "overview": {
+    "intro": "Whether your indexers answer, which ones fill your library, and what needs a look.",
+    "down_one": "{{count}} of {{total}} active indexers is down.",
+    "down_other": "{{count}} of {{total}} active indexers are down.",
+    "allUp_one": "Your indexer answers.",
+    "allUp_other": "All {{count}} active indexers answer.",
+    "stranded_one": "{{apps}} has no working indexer left and finds nothing new.",
+    "stranded_other": "{{apps}} have no working indexer left and find nothing new.",
+    "covered": "Every app still has another indexer to search.",
+    "sourcesImports": "Where your imported downloads come from",
+    "sourcesGrabs": "Where your downloads come from",
+    "others": "Others",
+    "needsALook": "Needs a look",
+    "nothing": "Nothing needs a look. Every indexer answers and the apps get them as they should.",
+    "details": "Details",
+    "all_one": "Show all {{count}}",
+    "all_other": "Show all {{count}}",
+    "fewer": "Show fewer",
+    "list": "All indexers",
+    "listNote": "Score over the {{range}}",
+    "open": "Details for {{name}}",
+    "searches_one": "{{n}} search",
+    "searches_other": "{{n}} searches",
+    "waiting": "Wardarr is reading the last 30 days. The first numbers appear in a few minutes.",
+    "alsoOff_one": "1 more is off.",
+    "alsoOff_other": "{{count}} more are off.",
+    "searchesPartial": "Prowlarr's indexers only",
+    "sourcesImports_one": "Where your {{n}} import came from",
+    "sourcesImports_other": "Where your {{n}} imports came from",
+    "sourcesGrabs_one": "Where your {{n}} grab came from",
+    "sourcesGrabs_other": "Where your {{n}} grabs came from",
+    "nothingFrom": "Nothing imported from {{list}}.",
+    "noGrabsFrom": "Nothing grabbed from {{list}}.",
+    "openIn": "Open in {{app}}"
+  },
+  "compare": {
+    "intro": "Every indexer side by side. A row opens the details.",
+    "phoneColumn": "Show",
+    "sortHint": "sort",
+    "sortedBest": "sorted, best first",
+    "sortedWorst": "sorted, weakest first",
+    "legend": "What the columns mean",
+    "dash": "No value: Prowlarr counts searches only for its own indexers, and blocked files only count once an indexer delivered something.",
+    "fewNote": "Little data: the score rests on fewer than 4 of its 6 parts, so it says less than a full score.",
+    "otherRange": "Scores here follow the range you pick; Status and Priorities always use the last 30 days.",
+    "partsGroup": "Score parts",
+    "activityGroup": "Activity",
+    "weights": "The score weighs {{list}}; 1 grab per 100 searches earns full points.",
+    "fewRanked": "Little data or no score, ranked last",
+    "hidden_one": "Not shown at this width: {{list}}. Each indexer's details show every measure.",
+    "hidden_other": "Not shown at this width: {{list}}. Each indexer's details show every measure."
+  },
+  "metric": {
+    "searches": "Searches",
+    "answered": "Answered",
+    "grabs": "Grabs",
+    "imported": "Imports"
+  },
+  "column": {
+    "score": "Score",
+    "searches": "Searches",
+    "grabs": "Grabs",
+    "success": "Answered",
+    "response": "Answer time",
+    "uptime": "Uptime",
+    "imports": "Import rate",
+    "yield": "Grabs per 100 searches",
+    "clean": "Blocked",
+    "imported": "Imports"
+  },
+  "part": {
+    "success": "Answered",
+    "speed": "Answer time",
+    "uptime": "Uptime",
+    "imports": "Import rate",
+    "clean": "Blocked",
+    "yield": "Grabs per 100 searches"
+  },
+  "drawer": {
+    "via": "from {{prowlarr}}",
+    "byHand": "added in the app",
+    "down": "Down right now. Your apps search without it.",
+    "downStranded_one": "Down right now. {{apps}} has no other working indexer and finds nothing new.",
+    "downStranded_other": "Down right now. {{apps}} have no other working indexer and find nothing new.",
+    "score": "Score",
+    "ofHundred": "of 100",
+    "parts": "What makes up the score",
+    "blocked_one": "{{count}} blocked",
+    "blocked_other": "{{count}} blocked",
+    "noScore": {
+      "off": "Off, so it is not scored. It gets a score again once it is on and searched.",
+      "orphan": "No score: Prowlarr no longer has this indexer, so nothing is measured. Remove it in the app.",
+      "new": "No score yet: a score needs data on at least two of its parts. It appears once the indexer has answered searches or a grab has finished."
+    },
+    "brought": "What it brought",
+    "noActivity": "No searches or grabs in this range.",
+    "uptime": "Uptime",
+    "cost": "−{{points}}",
+    "costHead": "Points lost",
+    "partHead": "Part",
+    "valueHead": "Value",
+    "lostMost": "Most points lost: {{part}} (−{{points}}).",
+    "lostNothing": "It loses no points on any part.",
+    "fewParts": "Its score rests on {{count}} of {{total}} parts, so it can still move a lot.",
+    "perHundredShort": "{{rate}} per 100",
+    "testOkDown": "Test passed. Wardarr shows it as up again after its next check.",
+    "weightHead": "Weight",
+    "up": "Working. Your apps search it.",
+    "offInApps": "Off in every app that has it.",
+    "openInProwlarr": "Open in Prowlarr",
+    "look_one": "Needs a look: 1 thing below.",
+    "look_other": "Needs a look: {{count}} things below.",
+    "liveFailed": "Prowlarr's live status could not be read, so the test is not available right now.",
+    "downNow": "down now",
+    "missingParts_one": "{{list}} has no data yet, so the other parts count for more.",
+    "missingParts_other": "{{list}} have no data yet, so the other parts count for more.",
+    "nothingGrabbed": "Nothing was grabbed, so the import rate counts as 0% as well.",
+    "noSearchCount": "Prowlarr does not count searches for indexers added in the app.",
+    "noApps": "No app has it.",
+    "blockedOf_one": "{{share}} · {{count}} of {{total}}",
+    "blockedOf_other": "{{share}} · {{count}} of {{total}}",
+    "gone": "gone from Prowlarr",
+    "notMeasured_one": "Prowlarr does not measure indexers added in the app, so {{list}} stays empty and the score rests on the other parts.",
+    "notMeasured_other": "Prowlarr does not measure indexers added in the app, so {{list}} stay empty and the score rests on the other parts.",
+    "importsOf_one": "{{share}} · {{count}} of {{total}}",
+    "importsOf_other": "{{share}} · {{count}} of {{total}}",
+    "lastOutages": "Latest: {{list}}",
+    "unknown": "That indexer is not in the list any more.",
+    "fewPartsFixed": "Its score rests on {{count}} of {{total}} parts.",
+    "emptyHanded": "It was searched and brought nothing, so answering, speed and uptime earn it no points."
+  },
+  "score": {
+    "none": {
+      "off": "off",
+      "orphan": "gone from Prowlarr",
+      "new": "no score yet"
+    },
+    "few": "little data",
+    "short": {
+      "off": "off",
+      "orphan": "gone from Prowlarr",
+      "new": "no score yet"
+    }
+  },
+  "columnHint": {
+    "score": "0 to 100 from the six score parts; a part without data is left out and the others count for more",
+    "searches": "Searches your apps sent to it",
+    "grabs": "Releases your apps took from it",
+    "yield": "How often a search ends in a grab: grabs for every 100 searches, RSS checks left out",
+    "success": "Share of searches answered without an error",
+    "response": "Average answer time",
+    "uptime": "Share of checks it was reachable",
+    "imports": "Share of its finished downloads that were imported; downloads still running do not count. An indexer searched a lot that never delivered counts as 0%",
+    "clean": "Share of its downloads with blocked files; only for indexers that delivered something",
+    "imported": "Releases from it that your apps imported"
+  },
+  "loadingRange": "Loading this range",
+  "checkFailed": "Could not check the indexers.",
+  "checkedOk": "Checked just now. Every indexer answers.",
+  "checkedDown_one": "Checked just now. 1 indexer is still down.",
+  "checkedDown_other": "Checked just now. {{count}} indexers are still down.",
+  "target": {
+    "success": "Full points at 100%, none at 0%",
+    "speed": "Full points up to 400 ms, none from 6 s",
+    "uptime": "Full points at 100%, none at 0%",
+    "yield": "Full points from 1 per 100, none at 0",
+    "imports": "Full points at 100%, none at 0%",
+    "clean": "Full points at 0% blocked, none from 20%"
+  },
+  "checking": "Checking all indexers…"
 }

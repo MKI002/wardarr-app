@@ -50,9 +50,8 @@ const SYNONYMS: Record<string, string> = {
     'gatekeeper malware virus fake exe blocklist extensions file types torwache dateiendungen sperren schutz',
   trash: 'trash guides profiles custom formats profile',
   indexers: 'prowlarr jackett indexer',
-  indexerInsights:
-    'indexer analysis analyse insights compare score history verlauf vergleich prowlarr priority priorities prioritäten watchdog',
-  indexerPriorities: 'priority watchdog order prioritäten reihenfolge prowlarr',
+  indexerInsights: 'indexer analysis analyse insights compare score history verlauf vergleich prowlarr',
+  indexerPriorities: 'priority priorities watchdog order prioritäten reihenfolge prowlarr',
   storage: 'storage disk space free full speicher platz festplatte platte voll',
   backups: 'backup restore retention sicherung wiederherstellen',
   settings: 'preferences options einstellungen',

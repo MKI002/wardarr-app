@@ -447,13 +447,6 @@ try {
   // Read 30 days of invented indexer statistics and grab history.
   await must('POST', '/api/indexer-insights/collect');
   seedIndexerStatus(ids.prowlarr);
-  // The priority watchdog in preview, with one run in its log.
-  await must('PUT', '/api/indexer-insights/priorities', {
-    enabled: true,
-    mode: 'preview',
-    includeApps: true,
-  });
-  await must('POST', '/api/indexer-insights/priorities/run');
 
   // The gatekeeper on in both download clients and the full-HD *arr apps,
   // then one read of what they blocked.
@@ -462,6 +455,14 @@ try {
   });
   await must('POST', '/api/gatekeeper/collect');
   await must('POST', '/api/indexer-insights/collect');
+  // The priority watchdog in preview, with one run in its log; after the
+  // blocked downloads are read, so the run and the plan agree.
+  await must('PUT', '/api/indexer-insights/priorities', {
+    enabled: true,
+    mode: 'preview',
+    includeApps: true,
+  });
+  await must('POST', '/api/indexer-insights/priorities/run');
 
   // Quality scores: hand-made custom formats next to the TRaSH ones, then
   // read every file once and wait until all reads are done.

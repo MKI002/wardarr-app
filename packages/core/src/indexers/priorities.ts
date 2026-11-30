@@ -111,6 +111,7 @@ export function targetPriorities(
  * Whether to write `target` over `current`. A value that is already a step
  * value inside the range stays while the raw target is less than a step away,
  * so an indexer near a boundary does not flip back and forth every day.
+ * The band is 0.6 steps: past the rounding point, but never a whole step.
  */
 function decide(
   current: number | null,
@@ -123,7 +124,9 @@ function decide(
     current >= config.best &&
     current <= config.worst &&
     (current - config.best) % config.step === 0;
-  if (onGrid && Math.abs(target.raw - current!) < config.step) return 'close';
+  // A band of 0.6 steps around the current value: wide enough to stop daily
+  // flips, narrow enough that a full step of difference always moves.
+  if (onGrid && Math.abs(target.raw - current!) < config.step * 0.6) return 'close';
   return 'change';
 }
 
