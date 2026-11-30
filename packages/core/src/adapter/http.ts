@@ -19,6 +19,8 @@ export interface HttpResponse {
   status: number;
   headers: Record<string, string>;
   text: string;
+  /** The raw body, for images. */
+  bytes?: Uint8Array;
   json<T = unknown>(): T;
 }
 

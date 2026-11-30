@@ -1,7 +1,7 @@
 // Plex Media Server. Uses an X-Plex-Token instead of an API key.
 import { AdapterError, defineAdapter, type LibraryStats, type StreamSession } from '@wardarr/core';
 import { z } from 'zod';
-import { jsonOf } from '../shared/http.js';
+import { ARTWORK_HEIGHT, imageOf, jsonOf } from '../shared/http.js';
 import { folder } from '../shared/topology.js';
 import { MAX_LIBRARY_PAGES, accumulate, emptyLibrary, normalizeCodec } from './library.js';
 
@@ -10,6 +10,9 @@ interface PlexSession {
   type?: string;
   title?: string;
   grandparentTitle?: string;
+  thumb?: string;
+  parentThumb?: string;
+  grandparentThumb?: string;
   parentIndex?: number;
   index?: number;
   duration?: number;
@@ -32,6 +35,20 @@ function resolution(r: string | undefined): string | undefined {
   return v === 'sd' ? 'SD' : r.toUpperCase();
 }
 
+/** Plex's own artwork paths only; posters from elsewhere are not fetched. */
+const PLEX_ART = /^\/library\/metadata\/\d{1,12}\/(?:thumb|art)(?:\/\d{1,14})?$/;
+
+/** The show's poster for an episode, the album for a track, else the item's own. */
+function plexArtwork(s: PlexSession): string | undefined {
+  const candidates =
+    s.type === 'episode'
+      ? [s.grandparentThumb, s.parentThumb, s.thumb]
+      : s.type === 'track'
+        ? [s.parentThumb, s.thumb]
+        : [s.thumb];
+  return candidates.find((c): c is string => typeof c === 'string' && PLEX_ART.test(c));
+}
+
 export function mapPlexSession(s: PlexSession): StreamSession {
   const isEpisode = s.type === 'episode';
   const pad = (n: number | undefined) => String(n ?? 0).padStart(2, '0');
@@ -51,6 +68,7 @@ export function mapPlexSession(s: PlexSession): StreamSession {
     device: s.Player?.title,
     client: s.Player?.product,
     resolution: resolution(s.Media?.[0]?.videoResolution),
+    artwork: plexArtwork(s),
   };
 }
 
@@ -115,6 +133,22 @@ export const plex = defineAdapter({
       async sessions() {
         const res = await get<{ MediaContainer?: { Metadata?: PlexSession[] } }>('/status/sessions');
         return (res.MediaContainer?.Metadata ?? []).map(mapPlexSession);
+      },
+      async artwork(ref) {
+        if (!PLEX_ART.test(ref)) throw new AdapterError('notFound', 'unknown artwork');
+        // Plex scales the image itself, so a full-size poster never travels.
+        const res = await ctx.http.request({
+          path: '/photo/:/transcode',
+          query: {
+            url: ref,
+            width: Math.round((ARTWORK_HEIGHT * 2) / 3),
+            height: ARTWORK_HEIGHT,
+            minSize: 1,
+            upscale: 0,
+          },
+          headers: { ...headers, accept: 'image/jpeg,image/png,image/webp' },
+        });
+        return imageOf(res);
       },
       async topology() {
         const sections = (await get<Container>('/library/sections')).MediaContainer?.Directory ?? [];

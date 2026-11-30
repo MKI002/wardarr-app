@@ -124,6 +124,7 @@ const media = {
   sessions: [] as StreamSession[],
   libraries: [] as LibraryStats[],
   libraryFails: false,
+  artwork: [] as string[],
 };
 
 const fakeMedia = defineAdapter({
@@ -136,6 +137,10 @@ const fakeMedia = defineAdapter({
     return {
       testConnection: async () => ({ version: '10.0.0' }),
       sessions: async () => media.sessions,
+      artwork: async (ref: string) => {
+        media.artwork.push(ref);
+        return { type: 'image/jpeg' as const, body: new Uint8Array([0xff, 0xd8, 0xff]) };
+      },
       libraries: async () => {
         if (media.libraryFails) throw new AdapterError('timeout', 'slow');
         return media.libraries;
@@ -492,5 +497,59 @@ describe('indexers', () => {
       message: null,
     });
     expect((await call(viewer, 'POST', `/api/indexers/${ids.prowlarr}/8/test`)).statusCode).toBe(403);
+  });
+});
+
+// Runs last: these plays would change the counts of the history tests above.
+describe('streams on the home page', () => {
+  const session: StreamSession = {
+    id: 's9',
+    user: 'Example Viewer',
+    title: 'Example Film',
+    mediaType: 'movie',
+    state: 'playing',
+    progress: 0.25,
+    durationMs: 6_000_000,
+    positionMs: 1_500_000,
+    transcoding: false,
+  };
+
+  it('shows a new stream at the next quick session read, without a full poll', async () => {
+    media.sessions = [];
+    await t.runtime.poll(ids.media!);
+    media.sessions = [{ ...session, id: 'quick' }];
+    await t.runtime.pollSessions(ids.media!);
+    const streams = (await call(admin, 'GET', '/api/overview')).json().streams;
+    expect(streams.map((s: { id: string }) => s.id)).toEqual(['quick']);
+    media.sessions = [];
+    await t.runtime.pollSessions(ids.media!);
+    expect((await call(admin, 'GET', '/api/overview')).json().streams).toEqual([]);
+  });
+
+  it('serves the cover of a current stream through Wardarr, and nothing else', async () => {
+    media.artwork.length = 0;
+    media.sessions = [{ ...session, artwork: 'item-1/tag-1' }];
+    await t.runtime.poll(ids.media!);
+    const [stream] = (await call(admin, 'GET', '/api/overview')).json().streams;
+    expect(stream.artwork).toBe(`/api/images/streams/${ids.media}?ref=item-1%2Ftag-1`);
+
+    const a = await call(admin, 'GET', stream.artwork);
+    expect(a.statusCode).toBe(200);
+    expect(a.headers['content-type']).toBe('image/jpeg');
+    await call(admin, 'GET', stream.artwork);
+    expect(media.artwork).toEqual(['item-1/tag-1']);
+
+    // Only covers of what plays now, only for admins (who see the streams).
+    expect((await call(admin, 'GET', `/api/images/streams/${ids.media}?ref=item-2%2Ftag`)).statusCode).toBe(
+      404,
+    );
+    expect((await call(admin, 'GET', `/api/images/streams/${ids.seerr}?ref=item-1%2Ftag-1`)).statusCode).toBe(
+      404,
+    );
+    expect((await call(admin, 'GET', `/api/images/streams/${ids.media}`)).statusCode).toBe(404);
+    expect((await call(viewer, 'GET', stream.artwork)).statusCode).toBe(403);
+    expect(media.artwork).toEqual(['item-1/tag-1']);
+    media.sessions = [];
+    await t.runtime.poll(ids.media!);
   });
 });

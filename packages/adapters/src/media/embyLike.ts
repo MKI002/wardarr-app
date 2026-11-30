@@ -7,7 +7,7 @@ import {
   type StreamSession,
 } from '@wardarr/core';
 import { folder } from '../shared/topology.js';
-import { jsonOf } from '../shared/http.js';
+import { ARTWORK_HEIGHT, imageOf, jsonOf } from '../shared/http.js';
 import { MAX_LIBRARY_PAGES, accumulate, emptyLibrary, normalizeCodec } from './library.js';
 
 const TICKS_PER_MS = 10_000;
@@ -18,7 +18,13 @@ interface SessionInfo {
   Client?: string;
   DeviceName?: string;
   NowPlayingItem?: {
+    Id?: string;
     Name?: string;
+    ImageTags?: Record<string, string>;
+    SeriesId?: string;
+    SeriesPrimaryImageTag?: string;
+    AlbumId?: string;
+    AlbumPrimaryImageTag?: string;
     SeriesName?: string;
     Type?: string;
     RunTimeTicks?: number;
@@ -38,6 +44,21 @@ export function resolutionLabel(height: number | undefined): string | undefined 
   if (height >= 1000) return '1080p';
   if (height >= 700) return '720p';
   return 'SD';
+}
+
+const ART_PART = /^[A-Za-z0-9-]{1,64}$/;
+
+/** `<item id>/<image tag>`; the tag changes with the image, so caches follow. */
+function artworkRef(id: string | undefined, tag: string | undefined): string | undefined {
+  return id && tag && ART_PART.test(id) && ART_PART.test(tag) ? `${id}/${tag}` : undefined;
+}
+
+/** The series poster for an episode, the album cover for a track, else the item's own. */
+function embyArtwork(item: NonNullable<SessionInfo['NowPlayingItem']>): string | undefined {
+  const own = artworkRef(item.Id, item.ImageTags?.Primary);
+  if (item.Type === 'Episode') return artworkRef(item.SeriesId, item.SeriesPrimaryImageTag) ?? own;
+  if (item.Type === 'Audio') return artworkRef(item.AlbumId, item.AlbumPrimaryImageTag) ?? own;
+  return own;
 }
 
 export function mapSession(s: SessionInfo): StreamSession | null {
@@ -66,6 +87,7 @@ export function mapSession(s: SessionInfo): StreamSession | null {
     device: s.DeviceName,
     client: s.Client,
     resolution: resolutionLabel(item.Height),
+    artwork: embyArtwork(item),
   };
 }
 
@@ -127,6 +149,17 @@ export function createEmbyLike(
     async sessions() {
       const list = await get<SessionInfo[]>('/Sessions', { ActiveWithinSeconds: 960 });
       return list.map(mapSession).filter((s): s is StreamSession => s !== null);
+    },
+    async artwork(ref) {
+      const [id, tag, ...rest] = ref.split('/');
+      if (!id || !tag || rest.length || !ART_PART.test(id) || !ART_PART.test(tag))
+        throw new AdapterError('notFound', 'unknown artwork');
+      const res = await ctx.http.request({
+        path: `${opts.prefix}/Items/${id}/Images/Primary`,
+        query: { tag, maxHeight: ARTWORK_HEIGHT, quality: 90 },
+        headers: { ...opts.headers, accept: 'image/jpeg,image/png,image/webp' },
+      });
+      return imageOf(res);
     },
     async libraries() {
       const folders = await get<VirtualFolder[]>('/Library/VirtualFolders');

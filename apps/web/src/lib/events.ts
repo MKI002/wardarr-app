@@ -4,6 +4,8 @@ import type { QueryClient } from '@tanstack/react-query';
 const INVALIDATES: Record<string, string[][]> = {
   'issues.updated': [['issues'], ['overview']],
   'overview.updated': [['overview'], ['queue'], ['indexers'], ['topology']],
+  // Every few seconds while something plays: only the streams.
+  'streams.updated': [['overview']],
   'cleaner.updated': [['cleaner'], ['cleaner-history'], ['cleaner-preview']],
   'hunting.updated': [['hunting']],
   'library.updated': [['library'], ['stats']],

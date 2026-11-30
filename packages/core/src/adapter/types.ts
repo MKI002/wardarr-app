@@ -351,6 +351,17 @@ export interface StreamSession {
   device?: string;
   client?: string;
   resolution?: string;
+  /**
+   * The cover of what plays (the show's poster for an episode, the album for a
+   * track), as a reference only the same adapter's `artwork()` understands.
+   */
+  artwork?: string;
+}
+
+/** An image read from a service. */
+export interface ArtworkImage {
+  type: 'image/jpeg' | 'image/png' | 'image/webp';
+  body: Uint8Array;
 }
 
 export interface IndexerInfo {
@@ -692,6 +703,8 @@ export interface AdapterInstance {
   queue?(): Promise<QueueItem[]>;
   downloads?(): Promise<DownloadJob[]>;
   sessions?(): Promise<StreamSession[]>;
+  /** Reads the cover a session's `artwork` names, small enough for a list. */
+  artwork?(ref: string): Promise<ArtworkImage>;
   indexers?(): Promise<IndexerInfo[]>;
   testIndexer?(indexerId: number): Promise<{ ok: boolean; message?: string }>;
   // Queue actions (capability `queueActions`).

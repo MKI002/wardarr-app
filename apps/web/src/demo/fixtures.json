@@ -286,6 +286,7 @@
       "device": "Living room TV",
       "client": "Jellyfin Web",
       "resolution": "1080p",
+      "artwork": "/api/images/streams/00000000-0000-4000-8000-000000000010?ref=demo-nosferatu%2Fdemo",
       "instanceId": "00000000-0000-4000-8000-000000000010",
       "instanceName": "Jellyfin"
      },
@@ -303,6 +304,7 @@
       "device": "Phone",
       "client": "Jellyfin Android",
       "resolution": "720p",
+      "artwork": "/api/images/streams/00000000-0000-4000-8000-000000000010?ref=demo-lanternfall%2Fdemo",
       "instanceId": "00000000-0000-4000-8000-000000000010",
       "instanceName": "Jellyfin"
      },
@@ -319,6 +321,7 @@
       "device": "Desk",
       "client": "Jellyfin Media Player",
       "resolution": "4K",
+      "artwork": "/api/images/streams/00000000-0000-4000-8000-000000000010?ref=demo-trip-to-the-moon%2Fdemo",
       "instanceId": "00000000-0000-4000-8000-000000000010",
       "instanceName": "Jellyfin"
      }

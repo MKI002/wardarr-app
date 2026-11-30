@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { LiveDot, useCalm } from '../components/charts';
 import { BIG_NUMBER, Odometer, PageHeader } from '../components/dash';
 import { IssueIcon } from '../components/IssueIcon';
+import { StreamCover } from '../components/Poster';
 import { useTabs } from '../components/Layout';
 import {
   Button,
@@ -586,36 +587,40 @@ function StreamsCard({ streams }: { streams: Data['streams'] }) {
             return (
               <motion.li
                 key={`${s.instanceId}:${s.id}`}
-                className="flex flex-col gap-1.5"
+                className="flex items-center gap-3"
                 initial={calm ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ ...spring, delay: i * 0.05 }}
+                transition={{ ...spring, delay: Math.min(i, 7) * 0.03 }}
               >
-                <div className="flex items-baseline gap-2">
-                  {/* Two lines on a phone before anything is cut. */}
-                  <span className="line-clamp-2 min-w-0 font-medium [overflow-wrap:anywhere] sm:truncate">
-                    {s.title}
-                    {/* A phone keeps the title and who watches; the episode is the first to go. */}
-                    {s.subtitle ? (
-                      <span className="font-normal text-muted max-sm:hidden"> · {s.subtitle}</span>
-                    ) : null}
-                  </span>
-                  <span className="ml-auto shrink-0 text-xs text-muted tabular-nums">
-                    {pctText(pct, i18n.language)}
+                {/* The cover says at a glance what plays; the words say the rest. */}
+                <StreamCover url={s.artwork} mediaType={s.mediaType} className="w-11" />
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <div className="flex items-baseline gap-2">
+                    {/* Two lines on a phone before anything is cut. */}
+                    <span className="line-clamp-2 min-w-0 font-medium [overflow-wrap:anywhere] sm:truncate">
+                      {s.title}
+                      {/* A phone keeps the title and who watches; the episode is the first to go. */}
+                      {s.subtitle ? (
+                        <span className="font-normal text-muted max-sm:hidden"> · {s.subtitle}</span>
+                      ) : null}
+                    </span>
+                    <span className="ml-auto shrink-0 text-xs text-muted tabular-nums">
+                      {pctText(pct, i18n.language)}
+                    </span>
+                  </div>
+                  <ProgressBar value={s.progress} tone={paused ? 'neutral' : 'accent'} label={s.title} />
+                  {/* Who, where and how it plays: paused and converting are words, not icons. */}
+                  <span className="truncate text-xs text-muted">
+                    {[
+                      paused ? t('ui.overview.paused') : null,
+                      s.transcoding ? t('ui.overview.transcoding') : t('ui.overview.directPlay'),
+                      s.user,
+                      s.device,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </span>
                 </div>
-                <ProgressBar value={s.progress} tone={paused ? 'neutral' : 'accent'} label={s.title} />
-                {/* Who, where and how it plays: paused and converting are words, not icons. */}
-                <span className="truncate text-xs text-muted">
-                  {[
-                    paused ? t('ui.overview.paused') : null,
-                    s.transcoding ? t('ui.overview.transcoding') : t('ui.overview.directPlay'),
-                    s.user,
-                    s.device,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
               </motion.li>
             );
           })}

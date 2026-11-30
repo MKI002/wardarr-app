@@ -104,6 +104,19 @@ export function posterUrl(path: string | null, size: 'w185' | 'w342' | 'w500' = 
     : null;
 }
 
+/**
+ * A stream's cover, served by Wardarr from the media server. The demo has no
+ * server behind it and shows its own posters, named by the item.
+ */
+export function streamArtUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (demoPosters) {
+    const ref = new URL(url, 'http://demo.invalid').searchParams.get('ref') ?? '';
+    return demoPosters[ref.split('/')[0] ?? ''] ?? null;
+  }
+  return url.startsWith('/api/images/streams/') ? url : null;
+}
+
 export const AVAILABILITY_TONE: Record<Availability, Tone> = {
   unknown: 'neutral',
   // Requested waits for someone, like "Waiting for approval" on Requests.

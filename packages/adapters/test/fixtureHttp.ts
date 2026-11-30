@@ -54,6 +54,7 @@ export function createFixtureHttp(routes: FixtureRoute[]): HttpClient & { calls:
           Object.entries(route?.responseHeaders ?? {}).map(([k, v]) => [k.toLowerCase(), v]),
         ),
         text,
+        bytes: Buffer.from(text, 'latin1'),
         json<T>() {
           return JSON.parse(text) as T;
         },

@@ -18,6 +18,7 @@ import { FeatureStore } from './features/store.js';
 import { HuntingService } from './hunting/service.js';
 import { registerHuntingRoutes } from './hunting/routes.js';
 import { registerImageRoutes, type ImageFetch } from './images/tmdb.js';
+import { registerStreamArtworkRoutes } from './images/streams.js';
 import { registerIndexerRoutes } from './indexers/routes.js';
 import { IndexerService } from './indexers/service.js';
 import { registerIndexerInsightRoutes } from './indexers/insightsRoutes.js';
@@ -303,6 +304,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   registerQualityRoutes(app, { quality });
   registerTranscodingRoutes(app, { transcoding });
   registerImageRoutes(app, { fetch: opts.imageFetch });
+  registerStreamArtworkRoutes(app, { runtime });
 
   // The web UI bundle contains no data, so it is served without login.
   // Unknown API paths answer 401 to anonymous callers, 404 otherwise.

@@ -46,9 +46,12 @@ interface Entry {
   /** Last poll fully succeeded, so its signals are current. */
   current: boolean;
   inflight: Promise<void> | null;
+  sessionsInflight: Promise<void> | null;
 }
 
 const DEFAULT_POLL_SECONDS = 60;
+/** Who plays what changes by the second; media servers are asked more often. */
+const SESSION_POLL_SECONDS = 10;
 
 function emptySnapshot(id: string, status: InstanceHealth): InstanceSnapshot {
   return {
@@ -132,6 +135,7 @@ export class InstanceRuntime {
         snapshot: emptySnapshot(row.id, row.enabled ? 'unknown' : 'disabled'),
         current: false,
         inflight: null,
+        sessionsInflight: null,
       };
       this.entries.set(row.id, entry);
       this.scheduleEntry(entry);
@@ -140,6 +144,7 @@ export class InstanceRuntime {
       if (!seen.has(id)) {
         this.entries.delete(id);
         this.scheduler?.cancel(`poll:${id}`);
+        this.scheduler?.cancel(`sessions:${id}`);
       }
     }
     for (const listener of this.reloadListeners) listener();
@@ -181,12 +186,25 @@ export class InstanceRuntime {
 
   private scheduleEntry(entry: Entry): void {
     if (!this.scheduler) return;
+    const id = entry.row.id;
     if (!entry.row.enabled) {
-      this.scheduler.cancel(`poll:${entry.row.id}`);
+      this.scheduler.cancel(`poll:${id}`);
+      this.scheduler.cancel(`sessions:${id}`);
       return;
     }
     const seconds = (entry.row.options as InstanceOptions).pollIntervalSeconds ?? DEFAULT_POLL_SECONDS;
-    this.scheduler.schedule(`poll:${entry.row.id}`, seconds * 1000, () => this.poll(entry.row.id), 500);
+    this.scheduler.schedule(`poll:${id}`, seconds * 1000, () => this.poll(id), 500);
+    // A new stream shows within seconds, not at the next full poll.
+    if (entry.adapter.sessions && seconds > SESSION_POLL_SECONDS) {
+      this.scheduler.schedule(
+        `sessions:${id}`,
+        SESSION_POLL_SECONDS * 1000,
+        () => this.pollSessions(id),
+        SESSION_POLL_SECONDS * 1000,
+      );
+    } else {
+      this.scheduler.cancel(`sessions:${id}`);
+    }
   }
 
   snapshots(): Array<{
@@ -233,6 +251,47 @@ export class InstanceRuntime {
       entry.inflight = null;
     });
     return entry.inflight;
+  }
+
+  /**
+   * Reads only the streams of a media server, between full polls. Problems
+   * stay with the full poll: a failed read here changes nothing.
+   */
+  async pollSessions(id: string): Promise<void> {
+    const entry = this.entries.get(id);
+    if (!entry || !entry.row.enabled || !entry.adapter.sessions) return;
+    // Wait for the full poll to know the server is there.
+    if (entry.inflight || entry.sessionsInflight) return;
+    if (entry.snapshot.status !== 'ok' && entry.snapshot.status !== 'degraded') return;
+    if (entry.gate.isOpen) return;
+    entry.sessionsInflight = this.doPollSessions(entry).finally(() => {
+      entry.sessionsInflight = null;
+    });
+    return entry.sessionsInflight;
+  }
+
+  private async doPollSessions(entry: Entry): Promise<void> {
+    const { adapter, gate } = entry;
+    let sessions: StreamSession[];
+    try {
+      sessions = await gate.run(() => adapter.sessions!());
+    } catch (err) {
+      this.log.debug({ instance: entry.row.id, kind: errorKind(err) }, 'session poll failed');
+      return;
+    }
+    // A full poll that started meanwhile has the newer word.
+    if (entry.inflight) return;
+    const changed = JSON.stringify(sessions) !== JSON.stringify(entry.snapshot.sessions);
+    entry.snapshot = { ...entry.snapshot, sessions };
+    const fresh = new Set(['sessions']);
+    for (const listener of this.pollListeners) {
+      try {
+        listener(entry.row, entry.snapshot, fresh);
+      } catch (err) {
+        this.log.warn({ instance: entry.row.id, err: errorKind(err) }, 'poll listener failed');
+      }
+    }
+    if (changed) this.bus.publish({ type: 'streams.updated', audience: 'all' });
   }
 
   private async doPoll(entry: Entry): Promise<void> {
