@@ -976,11 +976,12 @@ export interface StripDot {
  * Single measurements on one axis, one dot each: where they bunch up is the
  * answer (new streams showing after 1 s or after 20 s). A square-root scale
  * keeps small values apart without hiding large ones; the caller says so in
- * `note`. One tab stop, the arrow keys move between the dots, and a line under
- * the axis reads out the dot that is pointed at, focused or tapped.
+ * `note`. One tab stop, the arrow keys move between the dots from left to
+ * right, and a line under the axis reads out the dot that is pointed at,
+ * focused or tapped. On touch screens each dot is a 44 px target.
  */
 export function DotStrip({
-  dots,
+  dots: given,
   max,
   ticks,
   label,
@@ -994,10 +995,14 @@ export function DotStrip({
 }) {
   const calm = useCalm();
   const [active, setActive] = useState<number | null>(null);
-  const [stop, setStop] = useState(0);
+  const [stopAt, setStop] = useState(0);
   const marks = useRef<Array<HTMLSpanElement | null>>([]);
   const at = (v: number) => `${Math.sqrt(Math.max(0, Math.min(v, max)) / max) * 100}%`;
+  // In axis order, so the arrow keys move the way the dots lie.
+  const dots = [...given].sort((a, b) => a.value - b.value);
   const n = dots.length;
+  // Fewer dots than before: the tab stop stays on one that exists.
+  const stop = Math.max(0, Math.min(stopAt, n - 1));
   const onKey = (e: ReactKeyboardEvent) => {
     const to =
       e.key === 'ArrowRight'
@@ -1022,7 +1027,10 @@ export function DotStrip({
         aria-label={label}
         className="relative mx-2 h-7"
         onKeyDown={onKey}
-        onPointerLeave={() => setActive(null)}
+        // A tap's readout stays until the next tap: touch "leaves" right after it.
+        onPointerLeave={(e) => {
+          if (e.pointerType !== 'touch') setActive(null);
+        }}
       >
         <span className="absolute inset-x-0 top-1/2 h-px bg-border" aria-hidden />
         {dots.map((d, i) => (
@@ -1041,15 +1049,23 @@ export function DotStrip({
               setStop(i);
             }}
             onBlur={() => setActive(null)}
-            // The surface ring keeps overlapping dots apart; hollow ones are a ring of their tone.
-            className={`absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-              d.hollow ? 'border-2 bg-surface' : BG_TONE[d.tone]
-            } ${active === i ? 'z-10 scale-125' : ''}`}
-            style={{ left: at(d.value), ...(d.hollow ? { borderColor: toneColor(d.tone) } : {}) }}
+            // The target is transparent and larger on touch screens; the dot inside is what shows.
+            className={`group absolute top-1/2 grid size-3.5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full outline-none pointer-coarse:size-11 ${
+              active === i ? 'z-10' : ''
+            }`}
+            style={{ left: at(d.value) }}
             initial={calm ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.25, delay: Math.min(i, 19) * 0.03 }}
-          />
+          >
+            {/* The surface ring keeps overlapping dots apart; hollow ones are a ring of their tone. */}
+            <span
+              className={`size-3.5 rounded-full ring-2 ring-surface group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-accent ${
+                d.hollow ? 'border-2 bg-surface' : BG_TONE[d.tone]
+              } ${active === i ? 'scale-125' : ''}`}
+              style={d.hollow ? { borderColor: toneColor(d.tone) } : undefined}
+            />
+          </motion.span>
         ))}
       </div>
       <div className="relative mx-2 h-4 text-xs text-muted tabular-nums" aria-hidden>

@@ -1,7 +1,7 @@
 // Instant updates: a media server calls Wardarr's webhook and Wardarr reads
 // that server's sessions right away. The call itself is never trusted: only
 // the token in its path counts, and what it says is dropped unread.
-import { AdapterError, defineAdapter, type StreamSession } from '@wardarr/core';
+import { AdapterError, CADENCE, defineAdapter, type StreamSession } from '@wardarr/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { loggerOptions } from '../src/app.js';
@@ -275,7 +275,7 @@ describe('reading after a call', () => {
     await makeHook(media1);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     t.runtime.hook(media1);
-    await vi.advanceTimersByTimeAsync(HOOK_DEBOUNCE_MS);
+    await vi.advanceTimersByTimeAsync(CADENCE.liveMs * 2);
     // Two reads that found new streams no call announced; three at once count as one.
     media.sessions = [stream('a'), stream('a2'), stream('a3')];
     await t.runtime.pollSessions(media1);
@@ -286,9 +286,80 @@ describe('reading after a call', () => {
     expect(quiet.instant).toBe('quiet');
     // Polled while quiet: not the slow pace that trusts the webhook.
     expect(quiet.everySeconds).toBe(5);
-    // A call comes in again: instant once more.
+    // A call alone does not clear it; a call that leads to a new stream does.
     t.runtime.hook(media1);
+    expect((await detection(media1)).instant).toBe('quiet');
+    media.sessions = [stream('a'), stream('b'), stream('c')];
+    await vi.advanceTimersByTimeAsync(HOOK_MIN_GAP_MS);
     expect((await detection(media1)).instant).toBe('instant');
+  });
+
+  it('never trusts a webhook that only reports stops', async () => {
+    await makeHook(media1);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const settle = () => vi.advanceTimersByTimeAsync(CADENCE.liveMs * 2);
+    t.runtime.hook(media1);
+    await settle();
+    for (const id of ['a', 'b']) {
+      // A stream starts and no call comes: a read finds it.
+      media.sessions = [stream(id)];
+      await t.runtime.pollSessions(media1);
+      // It stops, and the stop is announced: that read finds nothing new.
+      media.sessions = [];
+      t.runtime.hook(media1);
+      await settle();
+    }
+    const d = await detection(media1);
+    expect(d.instant).toBe('quiet');
+    expect(d.recent.every((x: { viaHook: boolean }) => !x.viaHook)).toBe(true);
+    expect(t.runtime.cadence(media1).delayMs).toBeLessThan(60_000);
+  });
+
+  it('does not credit a pause call with a stream an ordinary read found', async () => {
+    await makeHook(media1);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    t.runtime.hook(media1);
+    await vi.advanceTimersByTimeAsync(CADENCE.liveMs * 2);
+    // A call for something else, and before its read runs, a regular read finds a new stream.
+    t.runtime.hook(media1);
+    media.sessions = [stream('unrelated')];
+    await t.runtime.pollSessions(media1);
+    await vi.advanceTimersByTimeAsync(CADENCE.liveMs * 2);
+    expect((await detection(media1)).recent).toEqual([{ ms: expect.any(Number), viaHook: false }]);
+  });
+
+  it('looks again soon when the call came before the stream was listed', async () => {
+    await makeHook(media1);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    t.runtime.hook(media1);
+    await vi.advanceTimersByTimeAsync(CADENCE.liveMs * 2);
+    const before = media.reads;
+    t.runtime.hook(media1);
+    await vi.advanceTimersByTimeAsync(HOOK_MIN_GAP_MS);
+    expect(media.reads).toBe(before + 1);
+    // The server lists the stream only now, still starting when it called.
+    media.sessions = [stream('slow')];
+    await vi.advanceTimersByTimeAsync(CADENCE.liveMs);
+    expect(media.reads).toBe(before + 2);
+    const d = await detection(media1);
+    expect(d.instant).toBe('instant');
+    expect(d.recent).toEqual([{ ms: expect.any(Number), viaHook: true }]);
+  });
+
+  it('starts over when a connection points at another server', async () => {
+    media.sessions = [stream('a')];
+    await t.runtime.pollSessions(media1);
+    media.sessions = [stream('a'), stream('b')];
+    await t.runtime.pollSessions(media1);
+    expect((await detection(media1)).recent).toHaveLength(2);
+    const res = await t.app.inject({
+      method: 'PATCH',
+      url: `/api/instances/${media1}`,
+      headers,
+      payload: { baseUrl: 'http://elsewhere.example.test' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect((await detection(media1)).recent).toEqual([]);
   });
 
   it('says polled for a server without webhook, at the idle pace', async () => {

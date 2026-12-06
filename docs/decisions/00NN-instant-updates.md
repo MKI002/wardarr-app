@@ -23,10 +23,16 @@ them. The function is pure and gets its spans from a monotonic clock, so a wall 
 the wait grow without end. The scheduler asks the job for its next wait after every run.
 
 The 60 s pace trusts the webhook only while it proves itself: after six hours without any call
-it falls back to 30 s, so a webhook that died quietly cannot leave new streams waiting a minute.
+it falls back to the pace above (15 s if the last stream ended less than 30 min ago, else 30 s),
+so a webhook that died quietly cannot leave new streams waiting a minute.
+
+This is a trade. Without a webhook, the first stream after a quiet half hour can take up to 30 s
+to show, where the old fixed pace found it within 10 s. In return, after a quiet half hour the
+server is asked a third as often, and twice as often while someone watches. A webhook removes the wait.
 
 Per connection Wardarr keeps a fixed handful of numbers and the delays of the last 20 new
-streams. Nothing grows with the number of plays.
+streams. Nothing grows with the number of plays. Editing a connection keeps them, unless its
+address changes: then it is another server and Wardarr starts over.
 
 ## The webhook is a doorbell, not a messenger
 
@@ -41,20 +47,24 @@ nothing at all. A server version that changes its payload breaks nothing.
 - The token is 32 random bytes. Only its SHA-256 is stored, it is compared in constant time, and
   the address is shown once. A new address ends the old one at once.
 - A wrong token, a missing token and an unknown connection all answer 404, so none can be told
-  apart. The token is checked before the body is read; bodies over 512 KiB are refused.
+  apart. The token is checked before the body is read, so an oversized body answers 404 with a
+  wrong token and 413 only with a valid one (limit 512 KiB).
 - 120 calls a minute per sender and connection at most, counted before the token is checked,
   so wrong tokens are throttled too. Token hashes are kept in memory (one per connection), so a
   flood of wrong tokens costs no database query.
 - Calls less than a second apart become one read, and reads caused by calls are at least 3 s
-  apart. After the read the regular pace takes over again.
+  apart. A server may call before the stream is in its session list, so when that read finds
+  nothing new Wardarr looks once more 5 s later; that second look still counts for the call.
+  When a read finds the first stream, the regular job switches to the live pace at once instead
+  of finishing a long idle wait.
 - The token is masked in Wardarr's log. It still sits in the media server's settings and in a
   reverse proxy's access log, which is why it can be replaced at any time.
 - The route is `public` with a `webhook` flag: it uses neither the session cookie nor the CSRF
   token, because the media server has neither.
 
-Plex (with a Plex Pass) and Emby (with Emby Premiere) have webhooks built in. Jellyfin has no
-built-in notification: instant updates there need its optional Webhook plugin. Without it,
-Jellyfin gets the adaptive pace, 5 seconds while someone watches. The UI says this before anyone
+Plex and Emby have webhooks built in; as far as we know they need a Plex Pass and Emby Premiere,
+and the UI says "check your plan". Jellyfin has no built-in notification: instant updates there
+need its optional Webhook plugin. Without it, Jellyfin gets the adaptive pace above. The UI says this before anyone
 presses a button, and for Jellyfin the setup is the secondary action, not the main one.
 
 ## Wardarr checks its own webhook
@@ -62,8 +72,11 @@ presses a button, and for Jellyfin the setup is the secondary action, not the ma
 Polling never stops, even while instant updates work. It is the safety net, and it is how
 Wardarr notices a webhook that broke: when the last two reads that found new streams had no call
 before them, the connection shows "Instant updates no longer arrive" and Home links to it. It
-counts reads, not streams, so three streams found at once are one missed call. A call that
-arrives sets it back. This can be normal when a server does not announce some users' plays; the
+counts reads, not streams, so three streams found at once are one missed call. Only a read a
+call caused (or its second look) counts as announced: a stop or pause call says nothing about a
+stream an ordinary read finds. A call alone does not clear the warning either, only a call whose
+read finds a new stream, so a webhook set to report stops only cannot look healthy. This can be
+normal when a server does not announce some users' plays; the
 page says so.
 
 For every new stream Wardarr notes how long it took to show up. With a call before it, that is

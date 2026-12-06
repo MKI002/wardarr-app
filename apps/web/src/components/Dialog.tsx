@@ -361,6 +361,7 @@ export function ConfirmDialog({
   irreversible,
   error,
   returnFocusTo,
+  focusOnClose,
   cancelLabel,
   startOnCancel,
 }: {
@@ -384,6 +385,8 @@ export function ConfirmDialog({
   error?: { message: string; next?: string } | null;
   /** Takes the focus when what opened the dialog is gone, e.g. the row that was deleted. */
   returnFocusTo?: () => HTMLElement | null | undefined;
+  /** Takes the focus over the opener when it names an element, e.g. what the confirm just showed. */
+  focusOnClose?: () => HTMLElement | null | undefined;
   /**
    * Starts on Cancel like a destructive confirm, without the red button: for
    * a confirm that writes to an app or switches on automatic writes.
@@ -398,6 +401,7 @@ export function ConfirmDialog({
       title={title}
       description={body}
       returnFocusTo={returnFocusTo}
+      focusOnClose={focusOnClose}
     >
       {/* The confirm button retries; it stays focusable while busy, so a failure keeps the focus on it. */}
       {error ? (

@@ -11,8 +11,19 @@ import { loadError } from '../lib/errors';
 import { formatRelative } from '../lib/format';
 import { DotStrip, useCalm } from './charts';
 import { ConfirmDialog } from './Dialog';
+import { LeaveGuard } from './settings/LeaveGuard';
 import { useToast } from './Toast';
-import { Badge, Button, Card, Disclosure, InlineError, Skeleton, StableLabel, spring } from './ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Disclosure,
+  InlineError,
+  SectionTitle,
+  Skeleton,
+  StableLabel,
+  spring,
+} from './ui';
 
 /** "under 1 s", "4 s", "2 min"; number and unit never break apart. */
 export function delayText(t: TFunction, ms: number): string {
@@ -45,7 +56,7 @@ export function DetectionBadge({ detection }: { detection: Detection }) {
 
 /** Numbered steps per server; Jellyfin's start at its plugin, because nothing is built in. */
 const STEPS: Record<string, number> = { plex: 3, emby: 2, jellyfin: 3 };
-const NEEDS = new Set(['plex', 'emby', 'jellyfin']);
+const KNOWN = new Set(['plex', 'emby', 'jellyfin']);
 
 export function InstantUpdatesCard({
   instance,
@@ -68,6 +79,8 @@ export function InstantUpdatesCard({
   const [asking, setAsking] = useState<'rotate' | 'remove' | null>(null);
   const copyButton = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  // Where the focus goes when the confirm closes: the new address, or the main button after Turn off.
+  const after = useRef<(() => HTMLElement | null) | null>(null);
   const isSet = !!instance.webhook?.isSet;
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ['instances'] });
@@ -84,6 +97,7 @@ export function InstantUpdatesCard({
         method: 'POST',
       }),
     onSuccess: (data) => {
+      after.current = () => field.current;
       setAsking(null);
       setLink(data.url ?? `${window.location.origin}${data.path}`);
       setCopied(false);
@@ -94,10 +108,10 @@ export function InstantUpdatesCard({
   const remove = useMutation({
     mutationFn: () => api(`/api/instances/${encodeURIComponent(instance.id)}/webhook`, { method: 'DELETE' }),
     onSuccess: () => {
+      after.current = () => document.getElementById('instant-main');
       setAsking(null);
       setLink(null);
       toast({ text: t('ui.instant.removed', { name }) });
-      requestAnimationFrame(() => document.getElementById('instant-main')?.focus());
       refresh();
     },
   });
@@ -135,7 +149,7 @@ export function InstantUpdatesCard({
     : remove.isError
       ? loadError(t, 'ui.instant.err.remove', remove.error)
       : null;
-  const kind = STEPS[instance.adapter] ? instance.adapter : 'other';
+  const kind = KNOWN.has(instance.adapter) ? instance.adapter : 'other';
   const stepList = (
     <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm">
       {Array.from({ length: STEPS[kind] ?? 1 }, (_, i) => (
@@ -148,16 +162,15 @@ export function InstantUpdatesCard({
 
   return (
     <Card className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold">{t('ui.instant.title')}</h2>
-          <p className="text-sm text-muted">{t('ui.instant.intro', { name })}</p>
-        </div>
-        {detection ? <DetectionBadge detection={detection} /> : null}
+      <div>
+        <SectionTitle action={detection ? <DetectionBadge detection={detection} /> : null}>
+          {t('ui.instant.title')}
+        </SectionTitle>
+        <p className="text-sm text-muted">{t('ui.instant.intro', { name })}</p>
       </div>
 
       {detection ? (
-        <Answer detection={detection} name={name} adapter={instance.adapter} />
+        <Answer detection={detection} name={name} kind={kind} />
       ) : loading ? (
         <div className="flex flex-col gap-2" aria-busy>
           <span className="sr-only">{t('ui.instant.checking')}</span>
@@ -165,7 +178,7 @@ export function InstantUpdatesCard({
           <Skeleton className="h-7 w-full" />
         </div>
       ) : (
-        <p className="text-sm text-muted">{t('ui.instant.checking')}</p>
+        <p className="text-sm text-muted">{t('ui.instant.unknown', { name })}</p>
       )}
 
       {link ? (
@@ -176,7 +189,7 @@ export function InstantUpdatesCard({
           transition={spring}
           className="flex flex-col gap-3 rounded-lg bg-surface-2 p-3"
         >
-          <p className="text-sm font-semibold">{t('ui.instant.linkTitle')}</p>
+          <p className="text-sm">{t('ui.instant.linkTitle')}</p>
           <label className="text-xs font-medium text-muted" htmlFor="instant-link">
             {t('ui.instant.linkLabel', { name })}
           </label>
@@ -203,7 +216,7 @@ export function InstantUpdatesCard({
           <p className="text-xs font-medium">{t('ui.instant.linkWarning')}</p>
           <p className="text-xs text-muted">{t('ui.instant.reach', { name })}</p>
           <div className="flex flex-col gap-2">
-            <p className="text-sm font-semibold">{t('ui.instant.stepsTitle', { name })}</p>
+            <p className="text-sm text-muted">{t('ui.instant.stepsNext', { name })}</p>
             {stepList}
           </div>
         </motion.div>
@@ -226,9 +239,16 @@ export function InstantUpdatesCard({
         </p>
       ) : null}
 
+      {/* What it takes, before anyone presses the button, and read with it. */}
+      {!isSet && KNOWN.has(instance.adapter) ? (
+        <p id="instant-needs" className="-mb-2 text-xs text-muted">
+          {t(`ui.instant.needs.${instance.adapter}`)}
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Button
           id="instant-main"
+          aria-describedby={!isSet && KNOWN.has(instance.adapter) ? 'instant-needs' : undefined}
           variant={isSet || optional ? 'secondary' : 'primary'}
           busy={create.isPending && !asking}
           onClick={() => (isSet ? setAsking('rotate') : create.mutate())}
@@ -239,13 +259,10 @@ export function InstantUpdatesCard({
           <Button variant="ghost" onClick={() => setAsking('remove')}>
             {t('ui.instant.remove')}
           </Button>
-        ) : NEEDS.has(instance.adapter) ? (
-          // What it takes, before anyone presses the button.
-          <p className="min-w-0 flex-1 basis-60 text-xs text-muted">
-            {t(`ui.instant.needs.${instance.adapter}`)}
-          </p>
         ) : null}
       </div>
+      {/* The address is shown once: leaving loses it, so leaving asks first. */}
+      <LeaveGuard when={!!link} body={t('ui.instant.leaveBody')} />
       {error && !asking ? <InlineError {...error} /> : null}
       <ConfirmDialog
         open={asking !== null}
@@ -264,6 +281,11 @@ export function InstantUpdatesCard({
         irreversible={asking === 'rotate'}
         busy={create.isPending || remove.isPending}
         error={asking ? error : null}
+        focusOnClose={() => {
+          const target = after.current?.() ?? null;
+          after.current = null;
+          return target;
+        }}
         onConfirm={() => (asking === 'remove' ? remove.mutate() : create.mutate())}
       />
     </Card>
@@ -271,7 +293,7 @@ export function InstantUpdatesCard({
 }
 
 /** The state in a sentence, then how fast the last new streams really showed. */
-function Answer({ detection: d, name, adapter }: { detection: Detection; name: string; adapter: string }) {
+function Answer({ detection: d, name, kind }: { detection: Detection; name: string; kind: string }) {
   const { t } = useTranslation();
   const seconds = d.everySeconds;
   const quiet = d.instant === 'quiet';
@@ -284,7 +306,7 @@ function Answer({ detection: d, name, adapter }: { detection: Detection; name: s
             // The state turns quiet after two such reads (QUIET_AFTER on the server).
             count: 2,
           })
-        : d.instant === 'instant' && adapter === 'jellyfin'
+        : d.instant === 'instant' && kind === 'jellyfin'
           ? t('ui.instant.answer.instantPlugin', { name, seconds })
           : t(`ui.instant.answer.${d.instant}`, { name, seconds });
   const hooks = d.recent.filter((x) => x.viaHook).map((x) => x.ms);
@@ -296,7 +318,10 @@ function Answer({ detection: d, name, adapter }: { detection: Detection; name: s
   return (
     <div className="flex flex-col gap-3">
       <p className={quiet || d.pace === 'backoff' ? 'font-medium' : ''}>{sentence}</p>
-      {quiet ? <p className="text-sm">{t('ui.instant.answer.quietCheck', { name })}</p> : null}
+      {quiet ? <p className="text-sm">{t(`ui.instant.answer.quietCheck.${kind}`, { name })}</p> : null}
+      {d.instant === 'waiting' ? (
+        <p className="text-sm">{t('ui.instant.answer.waitingNext', { name })}</p>
+      ) : null}
       {d.recent.length === 0 ? (
         <p className="text-sm text-muted">{t('ui.instant.delayNone')}</p>
       ) : (
