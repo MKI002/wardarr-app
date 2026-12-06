@@ -130,9 +130,10 @@ export function BottomBar({
   const { primary, rest } = phoneHubs(hubs, tabs.includes('settings'));
   // Menu is marked only when one of its places is open (not on an unknown address).
   const behindMenu = rest
-    ? [...hubs.filter((h) => !primary.includes(h)), { id: 'settings', tabs: ['settings'] }].find((h) =>
-        isHubActive(h, pathname),
-      )
+    ? [
+        ...hubs.filter((h) => !primary.includes(h)),
+        { id: 'settings', place: 'settings', tabs: ['settings'] },
+      ].find((h) => isHubActive(h, pathname))
     : undefined;
   const elsewhere = !!behindMenu;
   const elsewhereName = behindMenu ? t(hubLabelKey(behindMenu.id)) : '';
@@ -203,7 +204,7 @@ export function BottomBar({
         onOpenChange={setMenu}
         hubs={[
           ...hubs.filter((h) => !primary.includes(h)),
-          ...(tabs.includes('settings') ? [{ id: 'settings', tabs: ['settings'] }] : []),
+          ...(tabs.includes('settings') ? [{ id: 'settings', place: 'settings', tabs: ['settings'] }] : []),
         ]}
         pathname={pathname}
         badges={badges}

@@ -270,9 +270,13 @@ test('the sidebar lists the places, and a place with several pages shows them as
     'aria-current',
     'page',
   );
-  // A place with one page shows no tabs.
-  await sidebar().getByRole('link', { name: 'Calendar', exact: true }).click();
-  await expect(page.getByRole('navigation', { name: /^Pages in/ })).toHaveCount(0);
+  // Calendar is a page of Discover now, reached through its tab row.
+  await sidebar().getByRole('link', { name: 'Discover', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Pages in Discover' })
+    .getByRole('link', { name: 'Calendar' })
+    .click();
+  await expect(page).toHaveURL(/\/calendar$/);
 });
 
 test('the sidebar folds to an icon rail and back, remembered across reloads', async () => {

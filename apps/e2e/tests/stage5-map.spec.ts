@@ -97,13 +97,13 @@ test('the Tdarr view shows space saved, nodes, workers and failed files', async 
   await page
     .getByRole('navigation', { name: 'Main navigation' })
     .first()
-    .getByRole('link', { name: 'Library', exact: true })
+    .getByRole('link', { name: 'Quality', exact: true })
     .click();
   await page
-    .getByRole('navigation', { name: 'Pages in Library' })
+    .getByRole('navigation', { name: 'Pages in Quality' })
     .getByRole('link', { name: 'Transcoding', exact: true })
     .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Quality' })).toBeVisible();
   // The big number's caption sits under it now (one shape for every big number).
   await expect(page.getByText(/^saved by transcoding/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Server node' })).toBeVisible();

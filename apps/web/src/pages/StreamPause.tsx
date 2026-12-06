@@ -2,6 +2,7 @@
 // download clients and transcode nodes (or limits a client's speed), and lets
 // them go once playback has ended. The first view answers "is anything held
 // back right now, and why?"; the Settings view says when and what.
+import type { TFunction } from 'i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { motion } from 'motion/react';
@@ -134,7 +135,7 @@ const listOf = (lang: string, names: string[]) =>
   new Intl.ListFormat(lang, { type: 'conjunction' }).format(names);
 
 /** "1 h 20 min", "12 min". */
-function minutesText(t: (k: string, o?: Record<string, unknown>) => string, minutes: number) {
+function minutesText(t: TFunction, minutes: number) {
   const h = Math.floor(minutes / 60);
   const m = Math.round(minutes % 60);
   return h ? t('streamPause.hoursMinutes', { h, m }) : t('streamPause.minutes', { count: m });
@@ -240,7 +241,7 @@ function SetupCard({ servers }: { servers: number }) {
 // ------------------------------------------------------------------ answer
 
 /** What one connection is held at, in a few words: "Paused", "Limited to 5 MB/s", "2 of 3 nodes paused". */
-function heldText(t: (k: string, o?: Record<string, unknown>) => string, x: Target, lang: string): string {
+function heldText(t: TFunction, x: Target, lang: string): string {
   const h = x.held;
   if (!h) return '';
   if (h.kind === 'limit') return t('streamPause.held.limit', { speed: formatSpeed(h.set, lang) });

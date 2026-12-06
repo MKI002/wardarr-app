@@ -1,5 +1,6 @@
 // Drill-in for one node of the stack map: status, live figures, every
 // connection with how Wardarr found it, and links to the matching tabs.
+import type { TFunction } from 'i18next';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { formatBytes, formatRelative, formatSpeed } from '../../lib/format';
@@ -53,7 +54,7 @@ function StatusLine({ tone }: { tone: MapTone }) {
 }
 
 /** A page of Wardarr named with its place when its own name is not enough ("Indexers › Status"). */
-function tabName(t: (k: string) => string, tab: string) {
+function tabName(t: TFunction, tab: string) {
   const hub = hubOf(tab);
   const page = t(`ui.tabs.${tab}`);
   const place = hub ? t(hubLabelKey(hub)) : null;

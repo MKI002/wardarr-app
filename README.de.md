@@ -50,7 +50,7 @@ Rest auf Nachfrage erklären und nie hinter deinem Rücken handeln.**
 
 ## Ein Rundgang
 
-Wardarr hat sieben Orte in der Seitenleiste, einen für jede Frage, mit der du es öffnest.
+Wardarr hat sechs Orte in der Seitenleiste, einen für jede Frage, mit der du es öffnest.
 
 ### Start: Ist alles in Ordnung?
 
@@ -67,16 +67,18 @@ Wardarr hat sieben Orte in der Seitenleiste, einen für jede Frage, mit der du e
 
 Die **Übersicht** beantwortet die Frage auf einem Bildschirm: was dich braucht, was gerade gestreamt und was gerade geladen wird.
 
-### Entdecken: Was kann ich mir wünschen?
+### Entdecken: Was kann ich mir wünschen, und wann kommt es?
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/discover.png" alt="Stöbern: angesagte Filme und Serien, markiert, wenn sie schon da, unterwegs oder angefragt sind" /></td>
-    <td width="50%"><img src="docs/screenshots/requests.png" alt="Anfragen, die auf Freigabe warten, freigegeben, unterwegs oder verfügbar sind" /></td>
+    <td width="33%"><img src="docs/screenshots/discover.png" alt="Stöbern: angesagte Filme und Serien, markiert, wenn sie schon da, unterwegs oder angefragt sind" /></td>
+    <td width="33%"><img src="docs/screenshots/requests.png" alt="Anfragen, die auf Freigabe warten, freigegeben, unterwegs oder verfügbar sind" /></td>
+    <td width="33%"><img src="docs/screenshots/calendar.png" alt="Kalender: Termine der nächsten Tage aus allen Sonarr, Radarr, Lidarr und Readarr" /></td>
   </tr>
   <tr>
     <td valign="top"><b>Stöbern und anfragen.</b> Trends, Beliebtes und Suche. Anfragen laufen über Seerr als der richtige Seerr-Benutzer, damit Rechte, Kontingente und Freigaben dort bleiben. Standard oder 4K.</td>
     <td valign="top"><b>Anfragen</b> freigeben, ablehnen, anpassen oder neu senden, mit jedem Schritt von „wartet“ bis „verfügbar“.</td>
+    <td valign="top"><b>Kalender: Was kommt.</b> Ein Kalender für alle Sonarr, Radarr, Lidarr und Readarr; derselbe Termin aus zwei Instanzen erscheint einmal. Dazu ein privater iCal-Link für deine Kalender-App.</td>
   </tr>
 </table>
 
@@ -90,14 +92,6 @@ Die **Übersicht** beantwortet die Frage auf einem Bildschirm: was dich braucht,
   <tr>
     <td valign="top"><b>Statistik.</b> Größe und Anzahl je Medienserver, Wiedergaben pro Tag, wann geschaut wird und die meistgesehenen Titel.</td>
     <td valign="top"><b>Speicher mit Prognose.</b> Jede Platte deiner Apps, einmal gezählt, auch wenn mehrere Apps sie teilen, mit dem Tag, an dem sie im jetzigen Tempo voll ist. Läuft eine Platte bald voll, wird sie zum Problem, bevor Downloads stehen bleiben.</td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/tdarr.png" alt="Transkodierung: gesparter Platz, Nodes mit ihren Jobs und fehlgeschlagene Dateien" /></td>
-    <td width="50%"><img src="docs/screenshots/calendar.png" alt="Kalender: Termine der nächsten Tage aus allen Sonarr, Radarr, Lidarr und Readarr" /></td>
-  </tr>
-  <tr>
-    <td valign="top"><b>Transkodierung.</b> Was Tdarr gespart hat, seine Nodes und ihre Worker und die fehlgeschlagenen Dateien. Ein Node, der offline geht, oder ein Job, der sich nicht mehr bewegt, wird zum Problem.</td>
-    <td valign="top"><b>Kalender: Was kommt.</b> Ein Kalender für alle Sonarr, Radarr, Lidarr und Readarr; derselbe Termin aus zwei Instanzen erscheint einmal. Dazu ein privater iCal-Link für deine Kalender-App.</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/stream-pause.png" alt="Pause beim Streamen: was zurückgehalten wird, während jemand schaut, welche Streams zählen und die letzten Pausen" /></td>
@@ -118,12 +112,15 @@ Die **Übersicht** beantwortet die Frage auf einem Bildschirm: was dich braucht,
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/trash.png" alt="Profilabgleich: Instanzen im Einklang mit den TRaSH Guides, Vorlagen und der Wächter" /></td>
-    <td width="50%" valign="top"><br /><b>Jeder automatische Schritt beginnt vorsichtig.</b> Erst kommt die Vorschau, Budgets begrenzen die Last auf deinen Indexern, und der Wechsel von Vorschau zu Ausführen ist immer dein Klick.</td>
+    <td width="50%"><img src="docs/screenshots/tdarr.png" alt="Transkodierung: gesparter Platz, Nodes mit ihren Jobs und fehlgeschlagene Dateien" /></td>
   </tr>
   <tr>
     <td valign="top"><b>Profilabgleich mit den TRaSH Guides.</b> Qualitätsprofile, Custom Formats, Größen und Benennung für beliebig viele Sonarr und Radarr. Jeder Abgleich zeigt vorher jede Änderung Feld für Feld und legt ein Backup zum Zurückrollen an; ein Wächter meldet Abweichungen oder behebt sie.</td>
+    <td valign="top"><b>Transkodierung.</b> Was Tdarr gespart hat, seine Nodes und ihre Worker und die fehlgeschlagenen Dateien. Ein Node, der offline geht, oder ein Job, der sich nicht mehr bewegt, wird zum Problem.</td>
   </tr>
 </table>
+
+**Jeder automatische Schritt beginnt vorsichtig.** Erst kommt die Vorschau, Budgets begrenzen die Last auf deinen Indexern, und der Wechsel von Vorschau zu Ausführen ist immer dein Klick.
 
 ### Downloads: Was hängt, und was wurde abgewehrt?
 
