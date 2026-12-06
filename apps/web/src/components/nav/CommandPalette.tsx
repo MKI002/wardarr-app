@@ -61,7 +61,7 @@ const SYNONYMS: Record<string, string> = {
   hunting: 'hunting search missing upgrades find suche fehlend',
   // Formerly Library › Transcoding.
   tdarr:
-    'tdarr conversions transcode transcoding encode hevc x265 nodes workers umwandeln umwandlungen transkodierung library bibliothek',
+    'tdarr transcode transcoding encode convert hevc x265 nodes workers umwandeln konvertieren transkodierung library bibliothek',
   gatekeeper:
     'gatekeeper malware virus fake exe blocklist extensions file types torwache dateiendungen sperren schutz',
   trash: 'trash guides profiles custom formats profile',

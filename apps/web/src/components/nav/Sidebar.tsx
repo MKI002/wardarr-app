@@ -218,7 +218,13 @@ function NavItem({
 }
 
 function SettingsItem({ pathname, rail }: { pathname: string; rail: boolean }) {
-  return <NavItem hub={{ id: 'settings', tabs: ['settings'] }} pathname={pathname} rail={rail} />;
+  return (
+    <NavItem
+      hub={{ id: 'settings', place: 'settings', tabs: ['settings'] }}
+      pathname={pathname}
+      rail={rail}
+    />
+  );
 }
 
 export function AccountMenu({ rail = false, side = 'top' }: { rail?: boolean; side?: 'top' | 'bottom' }) {

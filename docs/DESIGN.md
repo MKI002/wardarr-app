@@ -48,7 +48,8 @@ screens long, and words nobody outside the project understands.
 Wardarr has six places, one per question a person opens it with. A place
 can hold several pages. Settings sits apart at the bottom of the sidebar. Where
 the places are heading, and why, is in
-[decision 0013](decisions/0013-places-for-people-and-playback.md).
+[decision 0013](decisions/0013-calendar-and-tdarr-move.md) and
+[0014](decisions/0014-watching-and-people.md).
 
 | Place     | Question                                         | Pages                                               |
 | --------- | ------------------------------------------------ | --------------------------------------------------- |
@@ -58,6 +59,11 @@ the places are heading, and why, is in
 | Quality   | How good are my files, and what does Wardarr do? | File scores, Auto search, Profile sync, Transcoding |
 | Downloads | What is stuck, and what was kept out?            | Stuck downloads, Blocked files                      |
 | Indexers  | Which indexers are worth it?                     | Status, Compare, Priorities                         |
+
+A place that shows only one page to the viewer (Discover without Seerr, Downloads
+with a single download client page) is named after that page and takes its icon, so
+nobody has to guess what "Discover" hides. A place whose only page has the place's
+own name keeps it. Phones rank the bottom bar by the place, not by that name.
 
 **One name per page.** A page is called by its `ui.tabs.<id>` name in the
 tab row, the palette, the browser title and in running text, in both

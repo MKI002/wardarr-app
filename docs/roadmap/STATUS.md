@@ -5,7 +5,7 @@ point. The shape of the places is in [decision 0013](../decisions/0013-places-fo
 
 | #   | Work                                         | State       | Pull request | Scores (D / U / V) |
 | --- | -------------------------------------------- | ----------- | ------------ | ------------------ |
-| 0   | Places: Calendar → Discover, Tdarr → Quality | merged      | –            | –                  |
+| 0   | Places: Calendar → Discover, Tdarr → Quality | in review   | –            | –                  |
 | 1   | Deep session capture                         | in progress | –            | –                  |
 | 2   | Faster, cheaper detection                    | open        | –            | –                  |
 | 3   | Offline geolocation                          | open        | –            | –                  |
@@ -24,9 +24,10 @@ point. The shape of the places is in [decision 0013](../decisions/0013-places-fo
 | 16  | History import                               | open        | –            | –                  |
 | 17  | Read API                                     | open        | –            | –                  |
 
-Scores come from three independent reviewers per change: D design, U ease of use, V value. A
-change merges only with every score at 7 or above.
+Scores: D design, U ease of use, V value, each from a reviewer who did not write the change. A
+change merges once all three are 7 or above.
 
 ## Decisions along the way
 
-- Places: see decision 0013.
+- Places: decisions 0013 (the move) and 0014 (where Watching and People go).
+- The Tdarr page keeps its name, Transcoding; media-server conversions are "Converted streams".

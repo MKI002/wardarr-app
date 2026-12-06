@@ -101,7 +101,7 @@ test('the Tdarr view shows space saved, nodes, workers and failed files', async 
     .click();
   await page
     .getByRole('navigation', { name: 'Pages in Quality' })
-    .getByRole('link', { name: 'Conversions', exact: true })
+    .getByRole('link', { name: 'Transcoding', exact: true })
     .click();
   await expect(page.getByRole('heading', { level: 1, name: 'Quality' })).toBeVisible();
   // The big number's caption sits under it now (one shape for every big number).
