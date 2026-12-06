@@ -208,12 +208,131 @@ export const streamHistory = sqliteTable(
     transcoding: integer('transcoding', { mode: 'boolean' }).notNull().default(false),
     resolution: text('resolution'),
     client: text('client'),
+    /** `live` for plays Wardarr watched, `import` for rows brought in from older history. */
+    source: text('source').notNull().default('live'),
+    /** What played, and on which device: shared rows, so a play stays small. */
+    itemRef: integer('item_ref'),
+    deviceRef: integer('device_ref'),
+    /** The player's address as the privacy setting keeps it (full, shortened or a keyed hash). */
+    address: text('address'),
+    /** directPlay, directStream, videoTranscode or audioTranscode: the heaviest one seen. */
+    playMethod: text('play_method'),
+    /** Bitrate of the file and the highest sent to the player, in kbit/s. */
+    sourceKbps: integer('source_kbps'),
+    peakKbps: integer('peak_kbps'),
+    container: text('container'),
+    videoCodec: text('video_codec'),
+    audioCodec: text('audio_codec'),
+    audioChannels: integer('audio_channels'),
+    /** What the server converted to, when it converted. */
+    videoCodecOut: text('video_codec_out'),
+    audioCodecOut: text('audio_codec_out'),
+    subtitles: text('subtitles'),
+    hdr: text('hdr'),
+    tonemapped: integer('tonemapped', { mode: 'boolean' }),
+    library: text('library'),
   },
   (t) => [
     index('stream_history_started').on(t.startedAt),
     index('stream_history_open').on(t.instanceId, t.endedAt),
+    index('stream_history_user').on(t.user, t.startedAt),
+    index('stream_history_device').on(t.deviceRef, t.startedAt),
+    index('stream_history_item').on(t.itemRef),
   ],
 );
+
+/** What was played, once per item and server: titles, episode numbers and ids that match across servers. */
+export const streamItems = sqliteTable(
+  'stream_items',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    instanceId: text('instance_id').notNull(),
+    itemKey: text('item_key').notNull(),
+    mediaType: text('media_type').notNull(),
+    title: text('title').notNull(),
+    grandparentTitle: text('grandparent_title'),
+    parentTitle: text('parent_title'),
+    season: integer('season'),
+    episode: integer('episode'),
+    year: integer('year'),
+    imdb: text('imdb'),
+    tmdb: text('tmdb'),
+    tvdb: text('tvdb'),
+    mbid: text('mbid'),
+  },
+  (t) => [
+    uniqueIndex('stream_items_instance_key').on(t.instanceId, t.itemKey),
+    index('stream_items_tmdb').on(t.tmdb),
+    index('stream_items_imdb').on(t.imdb),
+  ],
+);
+
+/** Players seen on a server, once per device. A rename or an app update changes the row, not the history. */
+export const streamDevices = sqliteTable(
+  'stream_devices',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    instanceId: text('instance_id').notNull(),
+    /** The server's device id; without one, the device and app name together. */
+    deviceKey: text('device_key').notNull(),
+    name: text('name').notNull(),
+    client: text('client'),
+    platform: text('platform'),
+    appVersion: text('app_version'),
+    firstSeenAt: text('first_seen_at').notNull(),
+    lastSeenAt: text('last_seen_at').notNull(),
+  },
+  (t) => [uniqueIndex('stream_devices_instance_key').on(t.instanceId, t.deviceKey)],
+);
+
+/**
+ * One measurement per minute of a play: what was sent, and whether it played,
+ * paused or buffered. Rolled up by the hour, then deleted after a few days.
+ */
+export const streamSamples = sqliteTable(
+  'stream_samples',
+  {
+    playId: integer('play_id').notNull(),
+    /** Whole minutes since 1970 (UTC). */
+    minute: integer('minute').notNull(),
+    kbps: integer('kbps'),
+    /** 0 playing, 1 paused, 2 buffering. */
+    state: integer('state').notNull(),
+    /** 0 direct play, 1 direct stream, 2 audio transcode, 3 video transcode; null when the server did not say. */
+    method: integer('method'),
+    positionS: integer('position_s'),
+  },
+  (t) => [primaryKey({ columns: [t.playId, t.minute] }), index('stream_samples_minute').on(t.minute)],
+);
+
+/** Samples folded into one row per server and hour; these stay when the samples are gone. */
+export const streamHourly = sqliteTable(
+  'stream_hourly',
+  {
+    instanceId: text('instance_id').notNull(),
+    /** Whole hours since 1970 (UTC). */
+    hour: integer('hour').notNull(),
+    /** Stream-minutes in the hour, by how they were delivered. */
+    directPlayMin: integer('direct_play_min').notNull().default(0),
+    directStreamMin: integer('direct_stream_min').notNull().default(0),
+    transcodeMin: integer('transcode_min').notNull().default(0),
+    bufferingMin: integer('buffering_min').notNull().default(0),
+    /** Sum of the measured kbit/s over `kbpsN` minutes: divide for the average. */
+    kbpsSum: integer('kbps_sum').notNull().default(0),
+    kbpsN: integer('kbps_n').notNull().default(0),
+    peakKbps: integer('peak_kbps').notNull().default(0),
+    /** The most streams at once in any minute of the hour. */
+    peakStreams: integer('peak_streams').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.instanceId, t.hour] })],
+);
+
+/** How long Wardarr keeps plays and measurements. A single row with id 1. */
+export const streamSettings = sqliteTable('stream_settings', {
+  id: integer('id').primaryKey(),
+  config: text('config', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+  updatedAt: text('updated_at').notNull().default(now),
+});
 
 /** Which Seerr user a Wardarr user requests as. */
 export const requestLinks = sqliteTable(

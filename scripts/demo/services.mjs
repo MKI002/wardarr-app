@@ -933,9 +933,16 @@ const SESSIONS = [
     Client: 'Jellyfin Web',
     DeviceName: 'Living room TV',
     RemoteEndPoint: '192.168.1.40', // privacy-allow
+    DeviceId: 'demo-device-1',
+    ApplicationVersion: '10.10',
     PlayMethod: 'DirectPlay',
     PlayState: { PositionTicks: 41 * 60_000 * TICKS, IsPaused: false },
     NowPlayingItem: {
+      Container: 'mkv',
+      MediaStreams: [
+        { Type: 'Video', Codec: 'h264', BitRate: 7_400_000 },
+        { Type: 'Audio', Codec: 'aac', Channels: 2, BitRate: 192_000 },
+      ],
       Id: film('nosferatu').poster,
       ImageTags: { Primary: 'demo' },
       Name: film('nosferatu').title,
@@ -951,7 +958,9 @@ const SESSIONS = [
     DeviceName: 'Phone',
     RemoteEndPoint: '203.0.113.25',
     PlayMethod: 'Transcode',
-    TranscodingInfo: { IsVideoDirect: false, IsAudioDirect: true },
+    DeviceId: 'demo-device-2',
+    ApplicationVersion: '2.6',
+    TranscodingInfo: { IsVideoDirect: false, IsAudioDirect: true, Bitrate: 2_800_000, VideoCodec: 'h264' },
     PlayState: { PositionTicks: 12 * 60_000 * TICKS, IsPaused: true },
     NowPlayingItem: {
       Id: 'lanternfall-s01e03',

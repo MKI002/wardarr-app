@@ -1,4 +1,4 @@
-# 00NN: Instant updates and adaptive reads
+# 0016: Instant updates and adaptive reads
 
 Status: accepted
 

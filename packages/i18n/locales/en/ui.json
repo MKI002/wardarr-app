@@ -1142,7 +1142,20 @@
     "busiest": "Busiest: {{day}}, {{from}} to {{to}} ({{plays}}).",
     "live": "playing now",
     "playsPerWeek": "Plays per week",
-    "weekOf": "Week of {{date}}"
+    "weekOf": "Week of {{date}}",
+    "method": {
+      "directPlay": "direct play",
+      "directStream": "direct stream",
+      "videoTranscode": "video converted",
+      "audioTranscode": "audio converted"
+    },
+    "peak": "up to {{rate}}",
+    "methodHint": {
+      "directPlay": "The file reaches the player unchanged.",
+      "directStream": "The player gets the same video and audio, repackaged into another container. Cheap for the server.",
+      "videoTranscode": "The server re-encodes the video for this player, which uses processor or graphics card.",
+      "audioTranscode": "The server re-encodes the sound only. The video is not touched."
+    }
   },
   "indexers": {
     "title": "Indexers",

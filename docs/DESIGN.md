@@ -286,30 +286,33 @@ More than six parts fold into "Other".
 - Name features by what they do. The same thing has the same name in every
   place, in both languages:
 
-| Say (en)                                      | Sagen (de)                                      | Not                                                    |
-| --------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------ |
-| Stuck downloads                               | Hängende Downloads                              | Queue Cleaner, Queue                                   |
-| download cleanup (what it does)               | Download-Bereinigung                            | Queue Cleaner                                          |
-| Auto search                                   | Auto-Suche                                      | Hunting, Find upgrades                                 |
-| Blocked files                                 | Gesperrte Dateien                               | Gatekeeper, Torwache                                   |
-| file blocking (what it does)                  | Dateisperre                                     | the gatekeeper                                         |
-| Profile sync                                  | Profilabgleich                                  | TRaSH Guides, Profiles (clashes with quality profiles) |
-| Transcoding                                   | Transkodierung                                  | Tdarr (as a title)                                     |
-| Pause while streaming                         | Pause beim Streamen                             | Throttling, Playback-aware throttling                  |
-| converted for playback (Jellyfin, Plex, Emby) | für die Wiedergabe umgewandelt                  | transcoded (that word is Tdarr's)                      |
-| Service map                                   | Dienstekarte                                    | Stack map, Map                                         |
-| connection (a configured app)                 | Verbindung                                      | service, instance                                      |
-| link (a line on the service map)              | Verknüpfung                                     | connection                                             |
-| See its issues                                | Probleme ansehen                                | Show issues, Open issues                               |
-| Downloaded / Missing / Not out yet (calendar) | Heruntergeladen / Fehlt / Noch nicht erschienen | no file yet, Geladen                                   |
-| Downloading / In queue                        | Wird geladen / In der Warteschlange             | Missing (for something in the queue)                   |
-| Slots, jobs (Tdarr)                           | Plätze, Aufträge                                | Slots, Jobs, Worker, Workern                           |
-| Needs a look                                  | Zu prüfen                                       | einen Blick brauchen                                   |
-| Issues                                        | Probleme                                        | Issue Center                                           |
-| failed attempt                                | Fehlversuch                                     | strike                                                 |
-| Watch only                                    | Nur beobachten                                  | Dry run                                                |
-| Act                                           | Eingreifen                                      | Arm                                                    |
-| Downloads without a job                       | Downloads ohne Auftrag                          | Orphaned                                               |
+| Say (en)                                           | Sagen (de)                                      | Not                                                    |
+| -------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------ |
+| Stuck downloads                                    | Hängende Downloads                              | Queue Cleaner, Queue                                   |
+| download cleanup (what it does)                    | Download-Bereinigung                            | Queue Cleaner                                          |
+| Auto search                                        | Auto-Suche                                      | Hunting, Find upgrades                                 |
+| Blocked files                                      | Gesperrte Dateien                               | Gatekeeper, Torwache                                   |
+| file blocking (what it does)                       | Dateisperre                                     | the gatekeeper                                         |
+| Profile sync                                       | Profilabgleich                                  | TRaSH Guides, Profiles (clashes with quality profiles) |
+| Transcoding                                        | Transkodierung                                  | Tdarr (as a title)                                     |
+| Pause while streaming                              | Pause beim Streamen                             | Throttling, Playback-aware throttling                  |
+| converted for playback (Jellyfin, Plex, Emby)      | für die Wiedergabe umgewandelt                  | transcoded (that word is Tdarr's)                      |
+| direct play, direct stream (what reaches a player) | direkt abgespielt, direkt gestreamt             | passthrough, remux                                     |
+| video converted, audio converted                   | Video umgewandelt, Ton umgewandelt              | video transcoded                                       |
+| up to 2.8 Mbit/s (highest bit rate of a play)      | bis 2,8 Mbit/s                                  | peak, max                                              |
+| Service map                                        | Dienstekarte                                    | Stack map, Map                                         |
+| connection (a configured app)                      | Verbindung                                      | service, instance                                      |
+| link (a line on the service map)                   | Verknüpfung                                     | connection                                             |
+| See its issues                                     | Probleme ansehen                                | Show issues, Open issues                               |
+| Downloaded / Missing / Not out yet (calendar)      | Heruntergeladen / Fehlt / Noch nicht erschienen | no file yet, Geladen                                   |
+| Downloading / In queue                             | Wird geladen / In der Warteschlange             | Missing (for something in the queue)                   |
+| Slots, jobs (Tdarr)                                | Plätze, Aufträge                                | Slots, Jobs, Worker, Workern                           |
+| Needs a look                                       | Zu prüfen                                       | einen Blick brauchen                                   |
+| Issues                                             | Probleme                                        | Issue Center                                           |
+| failed attempt                                     | Fehlversuch                                     | strike                                                 |
+| Watch only                                         | Nur beobachten                                  | Dry run                                                |
+| Act                                                | Eingreifen                                      | Arm                                                    |
+| Downloads without a job                            | Downloads ohne Auftrag                          | Orphaned                                               |
 | Instant updates (a server calls Wardarr)      | Sofort-Meldungen                                | Push, live updates, notifications                      |
 | webhook (the address a server calls)          | Webhook                                         | hook, callback URL                                     |
 | call (one webhook call) / Checked every N s   | Meldung / Nachfragen alle N s                   | Polled, Abgefragt, Abfrage, Benachrichtigung           |

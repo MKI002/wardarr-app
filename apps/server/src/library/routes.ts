@@ -1,5 +1,6 @@
 // Library and stream statistics. Admins see everything; users see the
 // shared statistics without other people's names.
+import { DEFAULT_STREAM_SETTINGS } from '@wardarr/core';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { parse } from '../http/validate.js';
@@ -37,6 +38,25 @@ export function registerLibraryRoutes(
       req.query,
     );
     return { plays: history.recent(q.limit, q.before) };
+  });
+
+  // How long plays and the per-minute measurements are kept, and what is stored now.
+  app.get('/api/streams/settings', async () => ({
+    settings: history.settings(),
+    defaults: DEFAULT_STREAM_SETTINGS,
+    stored: history.counts(),
+  }));
+
+  app.put('/api/streams/settings', async (req) => {
+    const body = parse(
+      z.object({
+        // 0 keeps every play; anything else is at least a month.
+        historyKeepDays: z.number().int().min(0).max(3650),
+        sampleKeepDays: z.number().int().min(1).max(90),
+      }),
+      req.body,
+    );
+    return { settings: history.saveSettings(body) };
   });
 
   app.get('/api/stats', { config: { access: 'user' } }, async (req) => {

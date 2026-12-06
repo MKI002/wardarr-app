@@ -222,6 +222,32 @@ function seedStreamHistory(instanceId) {
   rows.sort((a, b) => a[6].localeCompare(b[6]));
   db.prepare('UPDATE stream_history SET id = id + 100000').run();
   rows.forEach((row, i) => insert.run(i + 1, ...row));
+  // How each play was delivered, as the media server would have told it (invented).
+  const detail = db.prepare(
+    `UPDATE stream_history SET play_method = ?, source_kbps = ?, peak_kbps = ?, container = ?, video_codec = ?,
+       audio_codec = ?, audio_channels = ?, subtitles = ?, hdr = ?, library = ?, address = ? WHERE id = ?`,
+  );
+  rows.forEach((row, i) => {
+    const [, , user, , subtitle, , , , , , , , converted, resolution] = row;
+    const film = subtitle === null;
+    const kbps = { '4K': 24000, '1080p': 8000, '720p': 4000, SD: 1500 }[resolution] ?? 4000;
+    const method = converted ? 'videoTranscode' : i % 4 === 0 ? 'directStream' : 'directPlay';
+    detail.run(
+      method,
+      kbps,
+      converted ? Math.round(kbps / 3) : kbps,
+      film ? 'mkv' : 'mp4',
+      resolution === '4K' ? 'hevc' : 'h264',
+      resolution === '4K' ? 'eac3' : 'aac',
+      resolution === '4K' ? 6 : 2,
+      i % 5 === 0 ? 'external' : 'none',
+      resolution === '4K' ? 'hdr10' : null,
+      film ? 'Films' : 'Shows',
+      // Documentation ranges only: one home address per viewer, one visitor.
+      user === 'Jonas' ? `198.51.100.${10 + (i % 3)}` : '192.0.2.20',
+      i + 1,
+    );
+  });
   db.close();
 }
 

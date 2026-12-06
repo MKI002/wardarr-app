@@ -297,6 +297,8 @@ Found a vulnerability? Please read [SECURITY.md](SECURITY.md).
   when, and how it gives back only what it paused itself.
 - [Instant updates](docs/guide/instant-updates.md): how fast Wardarr sees new streams, and the
   webhook that lets Plex, Emby and Jellyfin (with its plugin) tell it at once.
+- [What Wardarr remembers about a play](docs/guide/session-capture.md): how a play was delivered,
+  what is read from each media server and how long it is kept.
 - [Download client checks](docs/guide/download-clients.md): what Wardarr checks in each
   download client and why some checks wait.
 - [Notifications](docs/guide/notifications.md): channels, events and the webhook format.

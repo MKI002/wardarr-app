@@ -363,6 +363,59 @@ export interface StreamSession {
    * track), as a reference only the same adapter's `artwork()` understands.
    */
   artwork?: string;
+  /** The player's address as the server sees it (IPv4 or IPv6, no port). */
+  address?: string;
+  /** The server's stable id for the player device; survives renames. */
+  deviceId?: string;
+  /** Operating system or platform of the player ("Android", "tvOS"). */
+  platform?: string;
+  /** Version of the player app. */
+  appVersion?: string;
+  /** How the file reaches the player; `transcoding` stays true for both transcodes. */
+  playMethod?: PlayMethod;
+  /** Bitrate of the file, in kbit/s. */
+  sourceKbps?: number;
+  /** Bitrate sent to the player right now, in kbit/s. */
+  targetKbps?: number;
+  /** Container of the file ("mkv"), lowercase. */
+  container?: string;
+  /** Codecs of the file, lowercase ("hevc", "eac3"). */
+  videoCodec?: string;
+  audioCodec?: string;
+  audioChannels?: number;
+  /** Codecs the server converts to; only while it converts that stream. */
+  videoCodecOut?: string;
+  audioCodecOut?: string;
+  subtitles?: SubtitleMode;
+  /** The file's dynamic range when it is not SDR. */
+  hdr?: 'hdr10' | 'hdr10+' | 'dv' | 'hlg';
+  /** HDR converted to SDR for the player (an HDR file in a video transcode). */
+  tonemapped?: boolean;
+  /** Name of the library on the server. */
+  library?: string;
+  /** What plays, as the server knows it, to tell plays of the same title apart and match it across servers. */
+  item?: SessionItem;
+}
+
+export type PlayMethod = 'directPlay' | 'directStream' | 'videoTranscode' | 'audioTranscode';
+export type SubtitleMode = 'none' | 'embedded' | 'external' | 'burned';
+
+export interface SessionItem {
+  /** The server's id of the item (Plex rating key, Jellyfin/Emby item id). */
+  key: string;
+  /** Series for an episode, artist for a track. */
+  grandparentTitle?: string;
+  /** Season name for an episode, album for a track. */
+  parentTitle?: string;
+  season?: number;
+  episode?: number;
+  year?: number;
+  /** External ids, for the same title on another server. */
+  imdb?: string;
+  tmdb?: string;
+  tvdb?: string;
+  /** MusicBrainz id of the track (or recording). */
+  mbid?: string;
 }
 
 /**

@@ -514,6 +514,68 @@ describe('streams on the home page', () => {
     transcoding: false,
   };
 
+  it('keeps how a play was delivered and lets only admins change how long plays are kept', async () => {
+    media.sessions = [
+      {
+        ...session,
+        id: 's2',
+        title: 'Detailed Film',
+        playMethod: 'videoTranscode',
+        targetKbps: 4200,
+        container: 'mkv',
+      },
+    ];
+    await t.runtime.poll(ids.media!);
+    media.sessions = [];
+    await t.runtime.poll(ids.media!);
+    const plays = (await call(admin, 'GET', '/api/streams/history')).json().plays;
+    expect(plays[0]).toMatchObject({
+      title: 'Detailed Film',
+      playMethod: 'videoTranscode',
+      peakKbps: 4200,
+      container: 'mkv',
+    });
+    expect(plays.find((p: { title: string }) => p.title === 'Example Film')).toMatchObject({
+      playMethod: null,
+      peakKbps: null,
+    });
+    const s = (await call(admin, 'GET', '/api/streams/settings')).json();
+    expect(s.settings).toEqual({ historyKeepDays: 365, sampleKeepDays: 14 });
+    expect(s.stored.plays).toBeGreaterThanOrEqual(2);
+    // Less than a month is lifted to a month; 0 keeps everything.
+    expect(
+      (await call(admin, 'PUT', '/api/streams/settings', { historyKeepDays: 5, sampleKeepDays: 7 })).json()
+        .settings,
+    ).toEqual({
+      historyKeepDays: 30,
+      sampleKeepDays: 7,
+    });
+    expect(
+      (await call(admin, 'PUT', '/api/streams/settings', { historyKeepDays: 0, sampleKeepDays: 7 })).json()
+        .settings.historyKeepDays,
+    ).toBe(0);
+    expect(
+      (await call(admin, 'PUT', '/api/streams/settings', { historyKeepDays: 'x', sampleKeepDays: 7 }))
+        .statusCode,
+    ).toBe(400);
+    await call(admin, 'PUT', '/api/streams/settings', { historyKeepDays: 365, sampleKeepDays: 14 });
+    expect((await call(viewer, 'GET', '/api/streams/settings')).statusCode).toBe(403);
+    expect(
+      (await call(viewer, 'PUT', '/api/streams/settings', { historyKeepDays: 365, sampleKeepDays: 14 }))
+        .statusCode,
+    ).toBe(403);
+  });
+
+  it('keeps the player address and id out of the page that shows what is playing', async () => {
+    media.sessions = [{ ...session, id: 's7', address: '203.0.113.9', deviceId: 'dev-7' }];
+    await t.runtime.poll(ids.media!);
+    const streams = (await call(admin, 'GET', '/api/overview')).json().streams;
+    expect(streams.length).toBeGreaterThan(0);
+    expect(JSON.stringify(streams)).not.toMatch(/203\.0\.113\.9|dev-7/);
+    media.sessions = [];
+    await t.runtime.poll(ids.media!);
+  });
+
   it('shows a new stream at the next quick session read, without a full poll', async () => {
     media.sessions = [];
     await t.runtime.poll(ids.media!);

@@ -297,6 +297,7 @@ Die Anleitungen sind auf Englisch:
 - [Tdarr](docs/guide/tdarr.md)
 - [Pause beim Streamen](docs/guide/stream-pause.md)
 - [Sofort-Meldungen](docs/guide/instant-updates.md)
+- [Was Wardarr über eine Wiedergabe merkt](docs/guide/session-capture.md)
 - [Download-Clients prüfen](docs/guide/download-clients.md)
 - [Benachrichtigungen](docs/guide/notifications.md)
 - [Einen Adapter schreiben](docs/guide/adapters.md)

@@ -96,8 +96,15 @@
     {
       "idx": 13,
       "version": "6",
-      "when": 1796597570556,
-      "tag": "0013_instant_updates",
+      "when": 1796598301491,
+      "tag": "0013_session_capture",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796600524810,
+      "tag": "0014_instant_updates",
       "breakpoints": true
     }
   ]
