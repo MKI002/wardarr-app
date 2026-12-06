@@ -2,22 +2,49 @@
 import {
   AdapterError,
   isLocalAddress,
+  normalizeAddress,
   type AdapterContext,
+  type PlayMethod,
+  type SessionItem,
+  type SubtitleMode,
   type AdapterInstance,
   type LibraryStats,
   type StreamSession,
 } from '@wardarr/core';
 import { folder } from '../shared/topology.js';
 import { ARTWORK_HEIGHT, imageOf, jsonOf } from '../shared/http.js';
-import { MAX_LIBRARY_PAGES, accumulate, emptyLibrary, normalizeCodec } from './library.js';
+import {
+  ItemCache,
+  MAX_LIBRARY_PAGES,
+  accumulate,
+  count,
+  emptyLibrary,
+  externalId,
+  hdrOf,
+  lower,
+  normalizeCodec,
+} from './library.js';
 
 const TICKS_PER_MS = 10_000;
+
+interface MediaStream {
+  Type?: string;
+  Index?: number;
+  Codec?: string;
+  Channels?: number;
+  BitRate?: number;
+  IsExternal?: boolean;
+  VideoRange?: string;
+  VideoRangeType?: string;
+}
 
 interface SessionInfo {
   Id: string;
   UserName?: string;
   Client?: string;
   DeviceName?: string;
+  DeviceId?: string;
+  ApplicationVersion?: string;
   /** The player's address as the server sees it. */
   RemoteEndPoint?: string;
   NowPlayingItem?: {
@@ -35,10 +62,33 @@ interface SessionInfo {
     ParentIndexNumber?: number;
     Width?: number;
     Height?: number;
+    ProductionYear?: number;
+    SeasonName?: string;
+    Album?: string;
+    AlbumArtist?: string;
+    Container?: string;
+    ProviderIds?: Record<string, string>;
+    MediaStreams?: MediaStream[];
   };
-  PlayState?: { PositionTicks?: number; IsPaused?: boolean };
-  TranscodingInfo?: { IsVideoDirect?: boolean; IsAudioDirect?: boolean } | null;
+  PlayState?: {
+    PositionTicks?: number;
+    IsPaused?: boolean;
+    PlayMethod?: string;
+    SubtitleStreamIndex?: number;
+  };
+  TranscodingInfo?: {
+    IsVideoDirect?: boolean;
+    IsAudioDirect?: boolean;
+    /** Bits per second sent to the player. */
+    Bitrate?: number;
+    VideoCodec?: string;
+    AudioCodec?: string;
+    TranscodeReasons?: string[] | string;
+  } | null;
+  /** Older Emby versions report the play method here instead of in PlayState. */
   PlayMethod?: string;
+  /** Platform of the player, where the server knows it (Emby). */
+  AppPlatform?: string;
 }
 
 export function resolutionLabel(height: number | undefined): string | undefined {
@@ -70,7 +120,7 @@ function remoteOf(address: string | undefined): { remote?: boolean } {
   return local === undefined ? {} : { remote: !local };
 }
 
-export function mapSession(s: SessionInfo): StreamSession | null {
+export function mapSession(s: SessionInfo, library?: string): StreamSession | null {
   const item = s.NowPlayingItem;
   if (!item) return null;
   const durationMs = item.RunTimeTicks ? item.RunTimeTicks / TICKS_PER_MS : null;
@@ -98,6 +148,85 @@ export function mapSession(s: SessionInfo): StreamSession | null {
     client: s.Client,
     resolution: resolutionLabel(item.Height),
     artwork: embyArtwork(item),
+    ...embyDetails(s, item, library),
+  };
+}
+
+/** DirectPlay, DirectStream or Transcode; a transcode says which streams it converts. */
+function embyPlayMethod(s: SessionInfo): PlayMethod | undefined {
+  const method = s.PlayState?.PlayMethod ?? s.PlayMethod;
+  const t = s.TranscodingInfo;
+  if (method === 'DirectPlay') return 'directPlay';
+  if (method === 'DirectStream') return 'directStream';
+  if (method !== 'Transcode' && !t) return undefined;
+  if (t?.IsVideoDirect === false) return 'videoTranscode';
+  if (t?.IsAudioDirect === false) return 'audioTranscode';
+  return t?.IsVideoDirect === true && t.IsAudioDirect === true ? 'directStream' : 'videoTranscode';
+}
+
+function embySubtitles(s: SessionInfo, streams: MediaStream[], method: PlayMethod | undefined): SubtitleMode {
+  const index = s.PlayState?.SubtitleStreamIndex;
+  if (index === undefined || index === null || index < 0) return 'none';
+  const sub = streams.find((m) => m.Type === 'Subtitle' && m.Index === index);
+  const reasons = s.TranscodingInfo?.TranscodeReasons;
+  const forSubs = (Array.isArray(reasons) ? reasons.join(',') : (reasons ?? '')).includes('Subtitle');
+  if (method === 'videoTranscode' && forSubs) return 'burned';
+  return sub?.IsExternal ? 'external' : 'embedded';
+}
+
+function embyDetails(
+  s: SessionInfo,
+  item: NonNullable<SessionInfo['NowPlayingItem']>,
+  library: string | undefined,
+): Partial<StreamSession> {
+  const streams = item.MediaStreams ?? [];
+  const video = streams.find((m) => m.Type === 'Video');
+  const audio = streams.find((m) => m.Type === 'Audio');
+  const t = s.TranscodingInfo ?? undefined;
+  const playMethod = embyPlayMethod(s);
+  const kbps = (bps: number | undefined) => count(bps === undefined ? undefined : bps / 1000);
+  const sourceKbps = kbps(
+    streams.reduce((sum, m) => sum + (m.Type === 'Video' || m.Type === 'Audio' ? (m.BitRate ?? 0) : 0), 0),
+  );
+  const hdr = hdrOf({ rangeType: video?.VideoRangeType ?? video?.VideoRange });
+  const ids = Object.fromEntries(
+    Object.entries(item.ProviderIds ?? {}).map(([k, v]) => [k.toLowerCase(), v]),
+  );
+  const isEpisode = item.Type === 'Episode';
+  const isTrack = item.Type === 'Audio';
+  const sessionItem: SessionItem | undefined = item.Id
+    ? {
+        key: item.Id,
+        grandparentTitle: isEpisode ? item.SeriesName : isTrack ? item.AlbumArtist : undefined,
+        parentTitle: isEpisode ? item.SeasonName : isTrack ? item.Album : undefined,
+        season: isEpisode ? item.ParentIndexNumber : undefined,
+        episode: isEpisode ? item.IndexNumber : undefined,
+        year: count(item.ProductionYear),
+        imdb: externalId(ids.imdb),
+        tmdb: externalId(ids.tmdb),
+        tvdb: externalId(ids.tvdb),
+        mbid: externalId(ids.musicbrainztrack ?? ids.musicbrainzrecording),
+      }
+    : undefined;
+  return {
+    address: normalizeAddress(s.RemoteEndPoint),
+    deviceId: s.DeviceId || undefined,
+    platform: s.AppPlatform || undefined,
+    appVersion: s.ApplicationVersion || undefined,
+    playMethod,
+    sourceKbps,
+    targetKbps: (t ? kbps(t.Bitrate) : undefined) ?? sourceKbps,
+    container: lower(item.Container?.split(',')[0]),
+    videoCodec: normalizeCodec(lower(video?.Codec)),
+    audioCodec: lower(audio?.Codec),
+    audioChannels: count(audio?.Channels),
+    videoCodecOut: playMethod === 'videoTranscode' ? normalizeCodec(lower(t?.VideoCodec)) : undefined,
+    audioCodecOut: t && t.IsAudioDirect === false ? lower(t.AudioCodec) : undefined,
+    subtitles: embySubtitles(s, streams, playMethod),
+    hdr,
+    tonemapped: hdr ? playMethod === 'videoTranscode' : undefined,
+    library,
+    item: sessionItem,
   };
 }
 
@@ -135,6 +264,18 @@ export function createEmbyLike(
   const get = async <T>(path: string, query?: Record<string, string | number>) =>
     jsonOf<T>(await ctx.http.request({ path: `${opts.prefix}${path}`, query, headers: opts.headers }));
 
+  // The library an item sits in, read once per item: sessions do not name it.
+  const libraries = new ItemCache<string>();
+  const libraryOf = async (id: string | undefined) => {
+    if (!id || !ART_PART.test(id) || libraries.get(id) !== undefined) return;
+    try {
+      const ancestors = await get<Array<{ Type?: string; Name?: string }>>(`/Items/${id}/Ancestors`);
+      libraries.set(id, ancestors.find((a) => a.Type === 'CollectionFolder')?.Name ?? '');
+    } catch {
+      // Without it the play simply has no library; try again next time.
+    }
+  };
+
   return {
     async testConnection() {
       const info = await get<Record<string, unknown>>('/System/Info');
@@ -158,7 +299,10 @@ export function createEmbyLike(
     },
     async sessions() {
       const list = await get<SessionInfo[]>('/Sessions', { ActiveWithinSeconds: 960 });
-      return list.map(mapSession).filter((s): s is StreamSession => s !== null);
+      await Promise.all(list.map((s) => libraryOf(s.NowPlayingItem?.Id)));
+      return list
+        .map((s) => mapSession(s, s.NowPlayingItem?.Id ? libraries.get(s.NowPlayingItem.Id) || undefined : undefined))
+        .filter((s): s is StreamSession => s !== null);
     },
     async artwork(ref) {
       const [id, tag, ...rest] = ref.split('/');

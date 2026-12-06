@@ -124,7 +124,12 @@ export function normalizePlaybackConfig(input: unknown): PlaybackPauseConfig {
  * (the 100.64/10 block, also used by VPN meshes) counts as outside. Undefined when
  * the text is not an address.
  */
-export function isLocalAddress(raw: string | undefined | null): boolean | undefined {
+/**
+ * A player address without port, brackets or IPv6 zone, lowercase; IPv4
+ * mapped into IPv6 becomes plain IPv4. Undefined for anything that is not an
+ * IP address.
+ */
+export function normalizeAddress(raw: string | undefined | null): string | undefined {
   // Addresses are short; anything longer is not one.
   if (!raw || raw.length > 64) return undefined;
   let ip = raw.trim().toLowerCase();
@@ -137,9 +142,15 @@ export function isLocalAddress(raw: string | undefined | null): boolean | undefi
   if (zone >= 0) ip = ip.slice(0, zone);
   if (ip.startsWith('::ffff:') && ip.includes('.')) ip = ip.slice(7);
   const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
-  if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
-    if ([a, b, Number(v4[3]), Number(v4[4])].some((n) => n > 255)) return undefined;
+  if (v4) return v4.slice(1).some((n) => Number(n) > 255) ? undefined : ip;
+  return ip.includes(':') && /^[0-9a-f:]+$/.test(ip) ? ip : undefined;
+}
+
+export function isLocalAddress(raw: string | undefined | null): boolean | undefined {
+  const ip = normalizeAddress(raw);
+  if (!ip) return undefined;
+  if (!ip.includes(':')) {
+    const [a, b] = ip.split('.').map(Number) as [number, number];
     return (
       a === 10 ||
       a === 127 ||
@@ -148,13 +159,10 @@ export function isLocalAddress(raw: string | undefined | null): boolean | undefi
       (a === 169 && b === 254)
     );
   }
-  if (ip.includes(':') && /^[0-9a-f:]+$/.test(ip)) {
-    if (ip === '::1') return true;
-    const first = parseInt(ip.split(':')[0] || '0', 16);
-    // fe80::/10 link-local, fc00::/7 unique local.
-    return (first & 0xffc0) === 0xfe80 || (first & 0xfe00) === 0xfc00;
-  }
-  return undefined;
+  if (ip === '::1') return true;
+  const first = parseInt(ip.split(':')[0] || '0', 16);
+  // fe80::/10 link-local, fc00::/7 unique local.
+  return (first & 0xffc0) === 0xfe80 || (first & 0xfe00) === 0xfc00;
 }
 
 export interface Trigger {
