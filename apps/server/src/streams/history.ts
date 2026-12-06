@@ -127,8 +127,11 @@ export class StreamHistoryService {
           seen.add(row.id);
           const gap = now.getTime() - Date.parse(row.lastSeenAt);
           const written = this.lastWrite.get(row.id);
-          const method0 = s.playMethod ?? '';
+          // Compared by the heaviest way so far: a session that flaps between two ways is not a change each time.
+          const method0 = heavierMethod((written?.method || null) as PlayMethod | null, s.playMethod) ?? '';
           const converted = row.transcoding || s.transcoding;
+          // A paused play sends nothing: its rate is no peak.
+          const rate = s.state === 'paused' ? 0 : (s.targetKbps ?? 0);
           // A clock that stepped back makes the time since the last write negative: that is not "quiet".
           const since = written ? now.getTime() - written.at : -1;
           const quiet =
@@ -141,14 +144,14 @@ export class StreamHistoryService {
             (row.address !== null || !this.addressOf(s));
           if (quiet) {
             written.seen = { at, progress };
-            written.peak = Math.max(written.peak ?? 0, s.targetKbps ?? 0);
+            written.peak = Math.max(written.peak ?? 0, rate);
             this.sample(tx, playId, minute, s);
             continue;
           }
           this.lastWrite.set(row.id, {
             at: now.getTime(),
             state: s.state,
-            method: method0,
+            method: heavierMethod(row.playMethod as PlayMethod | null, s.playMethod) ?? '',
             transcoding: converted,
           });
           // The time since the last write counts as played when the play was playing then (the state it had before this change).
@@ -172,14 +175,15 @@ export class StreamHistoryService {
               library: row.library ?? s.library ?? null,
               itemRef: row.itemRef ?? this.itemRef(tx, instanceId, s),
               deviceRef: row.deviceRef ?? this.deviceRef(tx, instanceId, s, at),
-              peakKbps: Math.max(row.peakKbps ?? 0, written?.peak ?? 0, s.targetKbps ?? 0) || null,
+              peakKbps: Math.max(row.peakKbps ?? 0, written?.peak ?? 0, rate) || null,
               sourceKbps: row.sourceKbps ?? s.sourceKbps ?? null,
               address: row.address ?? this.addressOf(s),
               videoCodecOut: row.videoCodecOut ?? s.videoCodecOut ?? null,
               audioCodecOut: row.audioCodecOut ?? s.audioCodecOut ?? null,
               subtitles:
                 !row.subtitles || row.subtitles === 'none' ? (s.subtitles ?? row.subtitles) : row.subtitles,
-              tonemapped: row.tonemapped || s.tonemapped || null,
+              // A known false stays false; only a later true changes it.
+              tonemapped: row.tonemapped || s.tonemapped ? true : (row.tonemapped ?? s.tonemapped ?? null),
             })
             .where(eq(streamHistory.id, row.id))
             .run();
@@ -555,7 +559,9 @@ export class StreamHistoryService {
     if (historyKeepDays > 0) {
       const cutoff = new Date(now - historyKeepDays * 86_400_000).toISOString();
       this.db.delete(streamHistory).where(lt(streamHistory.startedAt, cutoff)).run();
-      this.db.run(sql`delete from stream_samples where play_id not in (select id from stream_history)`);
+      // Samples of deleted plays go too, unless the roll-up failed: they are not folded yet.
+      if (failure === undefined)
+        this.db.run(sql`delete from stream_samples where play_id not in (select id from stream_history)`);
       this.db.run(
         sql`delete from stream_items where id not in (select item_ref from stream_history where item_ref is not null)`,
       );

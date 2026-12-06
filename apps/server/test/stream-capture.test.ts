@@ -186,6 +186,24 @@ describe('writes to the play row', () => {
     expect(all('select peak_kbps from stream_history')[0]!.peak_kbps).toBe(9000);
   });
 
+  it('keeps a known \"not tone-mapped\" through later writes, and does not write on every flap of delivery', () => {
+    const { sqlite, history, all } = setup();
+    let writes = 0;
+    sqlite.function('count_write', () => ++writes);
+    sqlite.exec('create temp trigger tw after update on stream_history begin select count_write(); end');
+    history.record('i1', [session({ hdr: 'hdr10', tonemapped: false, playMethod: 'directStream' })]);
+    for (let i = 0; i < 6; i++) {
+      clock += 10_000;
+      history.record('i1', [
+        session({ hdr: 'hdr10', tonemapped: false, playMethod: i % 2 ? 'directStream' : 'directPlay' }),
+      ]);
+    }
+    expect(writes).toBe(1);
+    clock += 61_000;
+    history.record('i1', [session({ hdr: 'hdr10', tonemapped: false, playMethod: 'directStream' })]);
+    expect(all('select tonemapped as t from stream_history')[0]!.t).toBe(0);
+  });
+
   it('counts the time before a pause as played, and the time in a pause as not', () => {
     const { history, all } = setup();
     history.record('i1', [session()]);

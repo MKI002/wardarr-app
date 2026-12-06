@@ -125,7 +125,7 @@ export function normalizePlaybackConfig(input: unknown): PlaybackPauseConfig {
  */
 export function normalizeAddress(raw: string | undefined | null): string | undefined {
   // Addresses are short; anything longer is not one.
-  if (!raw || raw.length > 64) return undefined;
+  if (typeof raw !== 'string' || !raw || raw.length > 64) return undefined;
   let ip = raw.trim().toLowerCase();
   // "[::1]:8096" or an IPv4 address with a port.
   const bracket = /^\[([^\]]+)\](?::\d+)?$/.exec(ip);
