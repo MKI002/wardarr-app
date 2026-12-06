@@ -155,7 +155,7 @@ function Dashboard({ data }: { data: Data }) {
           the full width under them. */}
       <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
         <WorthALook data={data} />
-        <StreamsCard streams={streams} />
+        <StreamsCard streams={streams} held={data.streamPause?.holding ?? []} />
       </div>
       <DownloadsCard downloads={downloads} stats={data.stats} />
     </div>
@@ -543,7 +543,13 @@ function DownloadLine({ d }: { d: Data['downloads'][number] }) {
   );
 }
 
-function StreamsCard({ streams }: { streams: Data['streams'] }) {
+function StreamsCard({
+  streams,
+  held,
+}: {
+  streams: Data['streams'];
+  held: Array<{ name: string; adapter: string }>;
+}) {
   const { t, i18n } = useTranslation();
   const calm = useCalm();
   const converting = streams.filter((s) => s.transcoding).length;
@@ -626,6 +632,22 @@ function StreamsCard({ streams }: { streams: Data['streams'] }) {
           })}
         </ul>
       )}
+      {/* What waits for these streams, once, with the way to its page. */}
+      {held.length ? (
+        <p className="mt-auto flex flex-wrap items-center gap-x-2 border-t border-border pt-3 text-xs text-muted">
+          <span>
+            {t('streamPause.homeLine', {
+              names: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(
+                held.map((h) => h.name),
+              ),
+            })}
+          </span>
+          <Link to="/stream-pause" className={CARD_LINK}>
+            {t('ui.tabs.streamPause')}
+            <Chevron />
+          </Link>
+        </p>
+      ) : null}
     </Card>
   );
 }

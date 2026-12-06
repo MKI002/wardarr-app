@@ -25,7 +25,14 @@ interface QueueSlot {
 }
 
 interface QueueResponse {
-  queue?: { slots?: QueueSlot[]; kbpersec?: string; paused?: boolean; pause_int?: string };
+  queue?: {
+    slots?: QueueSlot[];
+    kbpersec?: string;
+    paused?: boolean;
+    pause_int?: string;
+    /** Bytes per second, "" or "0" without a limit. */
+    speedlimit_abs?: string | number;
+  };
   error?: string;
 }
 
@@ -118,6 +125,24 @@ export function sabBlockStatus(misc: MiscConfig, version: string | null): Extens
   };
 }
 
+/**
+ * Minutes left of a timed pause. SABnzbd sends "0" without a timer and the
+ * time left otherwise, as "M:SS" or "H:MM:SS".
+ */
+export function sabPauseMinutes(pauseInt: string | number | undefined): number | null {
+  const raw = String(pauseInt ?? '0').trim();
+  if (raw === '' || raw === '0') return null;
+  const parts = raw.split(':').map(Number);
+  if (parts.some((n) => !Number.isFinite(n))) return null;
+  const minutes =
+    parts.length === 3
+      ? parts[0]! * 60 + parts[1]! + parts[2]! / 60
+      : parts.length === 2
+        ? parts[0]! + parts[1]! / 60
+        : parts[0]!;
+  return minutes > 0 ? minutes : null;
+}
+
 function parseTimeLeft(s: string | undefined): number | null {
   if (!s) return null;
   const parts = s.split(':').map(Number);
@@ -163,7 +188,7 @@ export const sabnzbd = defineAdapter({
     },
   ],
   credentials: z.object({ apiKey: z.string().trim().min(1).max(256) }),
-  capabilities: ['health', 'downloads', 'extensionBlock'],
+  capabilities: ['health', 'downloads', 'extensionBlock', 'playbackPause'],
   create(ctx) {
     const call = async <T>(mode: string, extra: Record<string, string> = {}) => {
       const res = jsonOf<T & { error?: string; status?: boolean }>(
@@ -233,6 +258,30 @@ export const sabnzbd = defineAdapter({
             addedAt: null,
           };
         });
+      },
+      async downloadThrottle() {
+        const q = (await call<QueueResponse>('queue', { limit: '1' })).queue ?? {};
+        const limit = Number(q.speedlimit_abs ?? 0);
+        return {
+          paused: q.paused === true,
+          pauseMinutesLeft: q.paused === true ? sabPauseMinutes(q.pause_int) : null,
+          speedLimit: Number.isFinite(limit) && limit > 0 ? Math.round(limit) : null,
+        };
+      },
+      async pauseDownloads(minutes) {
+        // A timed pause ends by itself, so it never outlives Wardarr by long.
+        if (minutes && minutes > 0)
+          await call('config', { name: 'set_pause', value: String(Math.ceil(minutes)) });
+        else await call('pause');
+      },
+      async resumeDownloads() {
+        await call('resume');
+      },
+      async setSpeedLimit(bytesPerSecond) {
+        // A bare number is a share of the line speed; "K" makes it KB/s. "0" lifts the limit.
+        const value =
+          bytesPerSecond && bytesPerSecond > 0 ? `${Math.max(1, Math.round(bytesPerSecond / 1024))}K` : '0';
+        await call('config', { name: 'speedlimit', value });
       },
       async removeDownload(jobId, opts) {
         await call('queue', { name: 'delete', value: jobId, del_files: opts.deleteFiles ? '1' : '0' });

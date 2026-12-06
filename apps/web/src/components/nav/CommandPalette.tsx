@@ -63,6 +63,8 @@ const SYNONYMS: Record<string, string> = {
   gatekeeper:
     'gatekeeper malware virus fake exe blocklist extensions file types torwache dateiendungen sperren schutz',
   trash: 'trash guides profiles custom formats profile',
+  streamPause:
+    'pause streaming throttle bandwidth speed limit playback watching jellyfin plex emby sabnzbd tdarr drosseln wiedergabe schauen geschwindigkeit',
   indexers: 'prowlarr jackett indexer',
   indexerInsights: 'indexer analysis analyse insights compare score history verlauf vergleich prowlarr',
   indexerPriorities: 'priority priorities watchdog order prioritäten reihenfolge prowlarr',

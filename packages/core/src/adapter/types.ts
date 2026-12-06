@@ -31,6 +31,7 @@ export const CAPABILITIES = [
   'transcoding',
   'qualityScore',
   'extensionBlock',
+  'playbackPause',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -348,6 +349,12 @@ export interface StreamSession {
   durationMs: number | null;
   positionMs: number | null;
   transcoding: boolean;
+  /**
+   * Played from outside the server's own network, as far as the server says:
+   * Plex reports it, Jellyfin and Emby give the player's address. Undefined
+   * when the server does not tell.
+   */
+  remote?: boolean;
   device?: string;
   client?: string;
   resolution?: string;
@@ -356,6 +363,19 @@ export interface StreamSession {
    * track), as a reference only the same adapter's `artwork()` understands.
    */
   artwork?: string;
+}
+
+/**
+ * Whether a download client downloads right now, and how fast it may
+ * (capability `playbackPause`).
+ */
+export interface DownloadThrottle {
+  /** Every download is paused. */
+  paused: boolean;
+  /** Minutes until a timed pause ends by itself; null for a pause without a timer, or none. */
+  pauseMinutesLeft: number | null;
+  /** The speed limit in bytes per second; null without one. */
+  speedLimit: number | null;
 }
 
 /** An image read from a service. */
@@ -763,7 +783,21 @@ export interface AdapterInstance {
   transcoding?(): Promise<TranscodeStatus>;
   transcodeLibraries?(): Promise<TranscodeLibrary[]>;
   transcodeFailures?(limit: number): Promise<TranscodeFailure[]>;
+  /** The nodes of a transcode server alone, cheaper than `transcoding`. */
+  transcodeNodes?(): Promise<TranscodeNode[]>;
+  /** Pauses or resumes one node of a transcode server (capability `playbackPause`). */
+  setNodePaused?(nodeId: string, paused: boolean): Promise<void>;
   // Download clients.
+  /** Pause state and speed limit (capability `playbackPause`). */
+  downloadThrottle?(): Promise<DownloadThrottle>;
+  /**
+   * Pauses every download. With `minutes` the client resumes by itself after
+   * that time, so a pause never outlives Wardarr by long.
+   */
+  pauseDownloads?(minutes?: number): Promise<void>;
+  resumeDownloads?(): Promise<void>;
+  /** Sets the speed limit in bytes per second; null takes it away. */
+  setSpeedLimit?(bytesPerSecond: number | null): Promise<void>;
   removeDownload?(jobId: string, opts: { deleteFiles: boolean }): Promise<void>;
   /** Read-only settings. Secrets must already be masked. */
   settings?(): Promise<SettingsSection[]>;

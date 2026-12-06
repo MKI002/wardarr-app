@@ -44,6 +44,7 @@ const ROUTES = routeArgs.length
       '/gatekeeper',
       '/trash',
       '/tdarr',
+      '/stream-pause',
       '/indexers',
       '/indexer-insights',
       '/indexer-priorities',

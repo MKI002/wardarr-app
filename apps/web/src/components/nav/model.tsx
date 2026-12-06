@@ -12,7 +12,7 @@ export type HubId = 'home' | 'discover' | 'library' | 'calendar' | 'quality' | '
 export const HUBS: Array<{ id: HubId; tabs: string[] }> = [
   { id: 'home', tabs: ['overview', 'issues', 'map'] },
   { id: 'discover', tabs: ['discover', 'requests'] },
-  { id: 'library', tabs: ['library', 'storage', 'tdarr'] },
+  { id: 'library', tabs: ['library', 'storage', 'tdarr', 'streamPause'] },
   { id: 'calendar', tabs: ['calendar'] },
   { id: 'quality', tabs: ['quality', 'hunting', 'trash'] },
   { id: 'downloads', tabs: ['cleaner', 'gatekeeper'] },
@@ -33,6 +33,7 @@ export const TAB_PATHS: Record<string, string> = {
   trash: '/trash',
   tdarr: '/tdarr',
   gatekeeper: '/gatekeeper',
+  streamPause: '/stream-pause',
   indexers: '/indexers',
   indexerInsights: '/indexer-insights',
   indexerPriorities: '/indexer-priorities',
@@ -139,6 +140,8 @@ const ICONS: Record<string, string> = {
   hunting: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4-4M11 8v6M8 11h6',
   tdarr: 'M4 9a8 8 0 0 1 14.5-3.5M20 4v4h-4M20 15a8 8 0 0 1-14.5 3.5M4 20v-4h4M10 9.5v5l4-2.5z',
   gatekeeper: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12l4 4M14 12l-4 4',
+  // A play triangle beside two pause bars: downloads wait while something plays.
+  streamPause: 'M4 6v12l7-6zM15 6v12M20 6v12',
   trash: 'M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6zM8.5 12l2.5 2.5 4.5-5',
   indexers:
     'M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8',

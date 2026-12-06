@@ -91,7 +91,8 @@
     "calendar": "Calendar",
     "storage": "Storage",
     "tdarr": "Transcoding",
-    "gatekeeper": "Blocked files"
+    "gatekeeper": "Blocked files",
+    "streamPause": "Pause while streaming"
   },
   "hubs": {
     "home": "Home",

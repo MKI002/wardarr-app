@@ -170,6 +170,8 @@ export interface Overview {
     worst: 'ok' | 'warning' | 'critical';
     soonest: { key: string; label: string; daysLeft: number | null } | null;
   } | null;
+  /** What Wardarr holds paused while people stream; null when that was never set up. */
+  streamPause?: { holding: Array<{ name: string; adapter: string }> } | null;
   issues: {
     counts: { critical: number; warning: number; info: number };
     needsAttention: Array<{

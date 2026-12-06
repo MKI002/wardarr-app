@@ -1,6 +1,7 @@
 // Tdarr: a transcode server with nodes that run transcode and health check
 // workers. Wardarr reads what the nodes do, the server's totals, the
-// libraries and recent failures. It never starts, stops or requeues jobs.
+// libraries and recent failures. It never starts, stops or requeues jobs; it
+// only pauses and resumes nodes while people stream, when that is switched on.
 import {
   AdapterError,
   defineAdapter,
@@ -243,7 +244,7 @@ export const tdarr = defineAdapter({
     },
   ],
   credentials,
-  capabilities: ['health', 'transcoding'],
+  capabilities: ['health', 'transcoding', 'playbackPause'],
   create(ctx: AdapterContext<Credentials>) {
     const headers: Record<string, string> = ctx.credentials.apiKey
       ? { 'x-api-key': ctx.credentials.apiKey }
@@ -335,6 +336,20 @@ export const tdarr = defineAdapter({
         // A Tdarr update is noticed here and detected again on the next call.
         await detection.noteVersion(s.version);
         return { nodes: list, totals: stats ? normalizeTotals(stats) : null };
+      },
+      transcodeNodes: nodes,
+      async setNodePaused(nodeId, paused) {
+        // The same call the pause switch of a node makes in Tdarr's own UI.
+        const res = await ctx.http.request({
+          method: 'POST',
+          path: '/api/v2/update-node',
+          headers,
+          json: { data: { nodeID: nodeId, nodeUpdates: { nodePaused: paused } } },
+        });
+        if (res.status === 401 || res.status === 403)
+          throw new AdapterError('unauthorized', `HTTP ${res.status}`, res.status);
+        if (res.status === 404) throw new AdapterError('notFound', 'node not found', 404);
+        if (res.status >= 400) throw new AdapterError('badResponse', `HTTP ${res.status}`, res.status);
       },
       async transcodeLibraries() {
         const d = await detection.get();

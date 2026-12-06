@@ -16,6 +16,7 @@ import { RequestsPage } from './pages/Requests';
 import { QualityPage } from './pages/Quality';
 import { StoragePage } from './pages/Storage';
 import { GatekeeperPage } from './pages/Gatekeeper';
+import { StreamPausePage } from './pages/StreamPause';
 import { TrashPage, type TrashTab } from './pages/Trash';
 import { StackMapPage } from './pages/StackMap';
 import { TdarrPage } from './pages/Tdarr';
@@ -217,6 +218,15 @@ const gatekeeperRoute = createRoute({
   }),
   component: GatekeeperPage,
 });
+const streamPauseRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/stream-pause',
+  // `tab`: the page's settings view; what is held back now is the default view.
+  validateSearch: (s: Record<string, unknown>): { tab?: 'settings' } => ({
+    tab: s.tab === 'settings' ? 'settings' : undefined,
+  }),
+  component: StreamPausePage,
+});
 const storageRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/storage',
@@ -303,6 +313,7 @@ const routeTree = rootRoute.addChildren([
   mapRoute,
   storageRoute,
   gatekeeperRoute,
+  streamPauseRoute,
   qualityRoute,
   settingsRoute,
   settingsInstanceRoute,

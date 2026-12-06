@@ -99,6 +99,10 @@ Die **Übersicht** beantwortet die Frage auf einem Bildschirm: was dich braucht,
     <td valign="top"><b>Transkodierung.</b> Was Tdarr gespart hat, seine Nodes und ihre Worker und die fehlgeschlagenen Dateien. Ein Node, der offline geht, oder ein Job, der sich nicht mehr bewegt, wird zum Problem.</td>
     <td valign="top"><b>Kalender: Was kommt.</b> Ein Kalender für alle Sonarr, Radarr, Lidarr und Readarr; derselbe Termin aus zwei Instanzen erscheint einmal. Dazu ein privater iCal-Link für deine Kalender-App.</td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/stream-pause.png" alt="Pause beim Streamen: was zurückgehalten wird, während jemand schaut, welche Streams zählen und die letzten Pausen" /></td>
+    <td width="50%" valign="top"><b>Pause beim Streamen.</b> Während jemand schaut, pausiert SABnzbd oder wird gedrosselt und Tdarr-Knoten warten, jeweils mit eigener Regel (jeder Stream oder nur umgewandelte, zu Hause oder unterwegs, wie viele). Wardarr gibt nur zurück, was es selbst pausiert hat.</td>
+  </tr>
 </table>
 
 ### Qualität: Wie gut sind meine Dateien, und was tut Wardarr?
@@ -294,6 +298,7 @@ Die Anleitungen sind auf Englisch:
 - [Backups](docs/guide/backups.md)
 - [Kalender](docs/guide/calendar.md)
 - [Tdarr](docs/guide/tdarr.md)
+- [Pause beim Streamen](docs/guide/stream-pause.md)
 - [Download-Clients prüfen](docs/guide/download-clients.md)
 - [Benachrichtigungen](docs/guide/notifications.md)
 - [Einen Adapter schreiben](docs/guide/adapters.md)

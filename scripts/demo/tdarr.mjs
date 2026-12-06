@@ -246,6 +246,13 @@ export function createTdarr({ now = Date.now(), version = '3.06.00', apiKey = ''
         return send(res, 200, libraries);
       return send(res, 400, {});
     }
+    // Pause while streaming pauses and resumes nodes.
+    if (path === '/api/v2/update-node') {
+      const node = nodes[data.nodeID];
+      if (!node) return send(res, 404, {});
+      Object.assign(node, data.nodeUpdates ?? {});
+      return send(res, 200, {});
+    }
     if (path === '/api/v2/stats/get-pies') {
       const pie = pies[data.libraryId];
       return pie ? send(res, 200, { pieStats: pie }) : send(res, 404, {});

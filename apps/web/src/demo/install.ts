@@ -612,6 +612,16 @@ function userMutation(method: string, path: string, input: Record<string, Json>)
   return ok(next);
 }
 
+/** The home page's line under Now playing follows what pause while streaming holds. */
+function holdingOnHome(targets: Json[]) {
+  const holding = targets
+    .map(obj)
+    .filter((t) => t.status === 'holding' || t.status === 'waiting')
+    .map((t): Json => ({ name: t.name ?? '', adapter: t.adapter ?? '' }));
+  const overview = obj(body('/api/overview'));
+  answers.set('/api/overview', ok({ ...overview, streamPause: { holding } }));
+}
+
 async function mutate(method: string, path: string, init: RequestInit | undefined): Promise<Answer> {
   const input = obj(typeof init?.body === 'string' ? (JSON.parse(init.body) as Json) : null);
   // A test of a saved connection answers with that connection's own version.
@@ -721,6 +731,36 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
       return { ...view, redownload };
     });
     return check ? ok({ check }) : notFound();
+  }
+  // Pause while streaming: settings change in memory; a connection switched
+  // off lets go, "Resume now" gives everything back for this playback.
+  if (path === '/api/stream-pause/settings') {
+    const view = obj(body('/api/stream-pause'));
+    const config = obj(input as Json);
+    const rules = obj(config.targets);
+    const on = config.enabled === true;
+    const targets = list(view.targets).map((x): Json => {
+      const t = obj(x);
+      const rule = obj(rules[String(t.instanceId)]);
+      const active = on && rule.enabled === true;
+      if (active) return { ...t, rule, status: t.status === 'off' ? 'idle' : (t.status ?? 'idle') };
+      return { ...t, rule, status: 'off', held: null, since: null, resumesAt: null, yieldReason: null };
+    });
+    answers.set('/api/stream-pause', ok({ ...view, configured: true, config, targets }));
+    holdingOnHome(targets);
+    return ok({ config });
+  }
+  if (path === '/api/stream-pause/resume') {
+    const view = obj(body('/api/stream-pause'));
+    const targets = list(view.targets).map((x): Json => {
+      const t = obj(x);
+      return t.status === 'holding' || t.status === 'waiting'
+        ? { ...t, status: 'yielded', held: null, since: null, resumesAt: null, yieldReason: 'resumedByHand' }
+        : t;
+    });
+    answers.set('/api/stream-pause', ok({ ...view, targets }));
+    holdingOnHome(targets);
+    return ok({ ok: true });
   }
   // A run works on the plan shown: a preview logs it, setting writes it.
   if (path === '/api/indexer-insights/priorities/run') {

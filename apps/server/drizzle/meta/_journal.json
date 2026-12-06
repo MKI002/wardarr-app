@@ -85,6 +85,13 @@
       "when": 1794511247486,
       "tag": "0011_gatekeeper_files",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796580106960,
+      "tag": "0012_playback_pause",
+      "breakpoints": true
     }
   ]
 }

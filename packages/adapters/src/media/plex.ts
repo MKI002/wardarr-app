@@ -18,8 +18,8 @@ interface PlexSession {
   duration?: number;
   viewOffset?: number;
   User?: { title?: string };
-  Player?: { title?: string; product?: string; state?: string };
-  Session?: { id?: string };
+  Player?: { title?: string; product?: string; state?: string; local?: boolean | string | number };
+  Session?: { id?: string; location?: string };
   TranscodeSession?: { videoDecision?: string };
   Media?: Array<{ videoResolution?: string }>;
 }
@@ -49,6 +49,16 @@ function plexArtwork(s: PlexSession): string | undefined {
   return candidates.find((c): c is string => typeof c === 'string' && PLEX_ART.test(c));
 }
 
+/** Plex says "lan" or "wan" per session, and whether the player is local. */
+function plexRemote(s: PlexSession): { remote?: boolean } {
+  const where = s.Session?.location?.toLowerCase();
+  if (where === 'wan') return { remote: true };
+  if (where === 'lan') return { remote: false };
+  const local = s.Player?.local;
+  if (local === undefined || local === null || local === '') return {};
+  return { remote: !(local === true || local === 1 || local === '1' || local === 'true') };
+}
+
 export function mapPlexSession(s: PlexSession): StreamSession {
   const isEpisode = s.type === 'episode';
   const pad = (n: number | undefined) => String(n ?? 0).padStart(2, '0');
@@ -65,6 +75,7 @@ export function mapPlexSession(s: PlexSession): StreamSession {
     durationMs: s.duration ?? null,
     positionMs: s.viewOffset ?? null,
     transcoding: s.TranscodeSession?.videoDecision === 'transcode',
+    ...plexRemote(s),
     device: s.Player?.title,
     client: s.Player?.product,
     resolution: resolution(s.Media?.[0]?.videoResolution),

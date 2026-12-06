@@ -1,0 +1,131 @@
+{
+  "title": "Pause beim Streamen",
+  "intro": "Während jemand schaut, pausiert Wardarr Downloads und Transkodierung und setzt sie fort, wenn die Wiedergabe endet.",
+  "views": "Ansichten von Pause beim Streamen",
+  "view": {
+    "overview": "Jetzt",
+    "settings": "Einstellungen"
+  },
+  "setup": {
+    "title": "Streams laufen flüssig, während jemand schaut",
+    "body": "Wähle unten, was Wardarr pausiert, und schalte es ein. Startet ein Stream auf deinem Medienserver, pausiert Wardarr diese Downloads oder Knoten oder begrenzt die Download-Geschwindigkeit, und gibt alles nach der Wiedergabe zurück. Es setzt nur fort, was es selbst pausiert hat.",
+    "noServer": "Verbinde zuerst Jellyfin, Plex oder Emby: Von dort erfährt Wardarr, wer gerade schaut."
+  },
+  "answer": {
+    "off": "Pause beim Streamen ist aus.",
+    "nothingChosen": "Nichts ist zum Pausieren gewählt. Wähle in den Einstellungen einen Download-Client oder Tdarr.",
+    "holding_one": "Wardarr hält {{names}} zurück, solange 1 Stream läuft.",
+    "holding_other": "Wardarr hält {{names}} zurück, solange {{count}} Streams laufen.",
+    "waiting": "Die Wiedergabe ist vorbei. Wardarr gibt {{names}} {{when}} wieder frei, wenn kein neuer Stream startet.",
+    "yielded_one": "{{names}} wurde von Hand fortgesetzt. Wardarr lässt es bis zum Ende dieser Wiedergabe in Ruhe.",
+    "yielded_other": "{{names}} wurden von Hand fortgesetzt. Wardarr lässt sie bis zum Ende dieser Wiedergabe in Ruhe.",
+    "notCounting_one": "1 Stream läuft, zählt aber nach deinen Regeln nicht. Nichts ist pausiert.",
+    "notCounting_other": "{{count}} Streams laufen, aber keiner zählt nach deinen Regeln. Nichts ist pausiert.",
+    "idle": "Niemand streamt. Wardarr hält {{names}} zurück, sobald jemand schaut."
+  },
+  "week_one": "In den letzten 7 Tagen: einmal pausiert, insgesamt {{time}} lang.",
+  "week_other": "In den letzten 7 Tagen: {{count}}-mal pausiert, insgesamt {{time}} lang.",
+  "weekNone": "In den letzten 7 Tagen wurde nichts pausiert.",
+  "minutes_one": "1 Min.",
+  "minutes_other": "{{count}} Min.",
+  "hoursMinutes": "{{h}} Std. {{m}} Min.",
+  "resumeNow": "Jetzt fortsetzen",
+  "resumedToast": "Fortgesetzt. Wardarr pausiert erst nach dieser Wiedergabe wieder.",
+  "openSettings": "Einstellungen öffnen",
+  "onlyOwn": "Wardarr setzt nur fort, was es selbst pausiert hat. Was du von Hand pausierst oder fortsetzt, bleibt so.",
+  "held": {
+    "pause": "Pausiert",
+    "limit": "Begrenzt auf {{speed}}",
+    "allNodes_one": "1 Knoten pausiert",
+    "allNodes_other": "{{count}} Knoten pausiert",
+    "someNodes": "{{count}} von {{total}} Knoten pausiert"
+  },
+  "state": {
+    "since": "seit {{time}}",
+    "resumes": "läuft {{when}} weiter",
+    "idle": "Läuft; wird zurückgehalten, sobald ein Stream zählt",
+    "needs": "Läuft; {{count}} von {{min}} Streams zählen",
+    "pauseFailed": "Ließ sich nicht pausieren. Wardarr versucht es alle paar Sekunden wieder.",
+    "resumeFailed": "Ließ sich nicht fortsetzen. Wardarr versucht es alle paar Sekunden wieder.",
+    "yielded": {
+      "resumedByHand": "Von Hand fortgesetzt; bis zum Ende der Wiedergabe in Ruhe gelassen",
+      "changedOutside": "Von Hand geändert; bis zum Ende der Wiedergabe in Ruhe gelassen",
+      "alreadyPaused": "War schon pausiert; bleibt, wie es ist",
+      "alreadyLimited": "Hatte schon ein niedrigeres Limit; bleibt, wie es ist"
+    }
+  },
+  "streams": {
+    "title": "Läuft gerade",
+    "help": "Für welche Verbindung jeder Stream nach deinen Regeln zählt.",
+    "paused": "Pausiert",
+    "converted": "Für die Wiedergabe umgewandelt",
+    "direct": "Direkte Wiedergabe",
+    "outside": "Von unterwegs",
+    "home": "Zu Hause",
+    "countsFor": "Zählt für {{names}}",
+    "countsForNone": "Zählt nicht"
+  },
+  "history": {
+    "title": "Letzte Pausen",
+    "empty": "Noch nichts pausiert. Hier erscheint, wann Wardarr etwas pausiert hat.",
+    "span": "{{day}}, {{from}} – {{to}} Uhr",
+    "since": "{{day}}, seit {{from}} Uhr",
+    "peak_one": "1 Stream",
+    "peak_other": "bis zu {{count}} Streams",
+    "byHand": "von Hand fortgesetzt",
+    "showAll": "Alle {{count}} zeigen",
+    "showFewer": "Weniger zeigen"
+  },
+  "settings": {
+    "when": "Wann pausieren",
+    "enabled": "Pause beim Streamen",
+    "enabledHelp": "Aus: Wardarr setzt fort, was es pausiert hat, und pausiert nichts mehr.",
+    "servers": "Beobachtete Medienserver",
+    "serversHelp": "Streams auf diesen Servern zählen.",
+    "serverDown": "Gerade nicht erreichbar: Seine Streams zählen wieder, sobald er antwortet.",
+    "countPaused": "Pausierte Wiedergabe mitzählen",
+    "countPausedHelp": "Aus: Ein Stream, den jemand pausiert hat, zählt nicht. So hält ein über Nacht pausierter Film keine Downloads auf.",
+    "delay": "Fortsetzen nach",
+    "delayHelp": "So lange wartet Wardarr nach dem letzten Stream. Startet in dieser Zeit ein neuer, bleibt alles pausiert.",
+    "minutesUnit": "Minuten",
+    "what": "Was pausiert wird",
+    "whatHelp": "Jede Verbindung hat ihre eigene Regel. So kann Tdarr auf umgewandelte Streams warten, die Downloads aber auf jeden Stream.",
+    "kindHelp": {
+      "downloader": "Pausiert alle Downloads oder begrenzt ihre Geschwindigkeit.",
+      "transcoder": "Pausiert seine Knoten, wie der Pause-Schalter eines Knotens in Tdarr."
+    },
+    "action": "Was Wardarr tut",
+    "pause": "Downloads pausieren",
+    "pauseHelp": "Pausiert mit einem {{minutes}}-Minuten-Timer, den Wardarr verlängert. Stoppt Wardarr, laufen die Downloads von selbst weiter.",
+    "limit": "Geschwindigkeit begrenzen",
+    "limitHelp": "Downloads laufen mit der gewählten Geschwindigkeit weiter. Danach gilt wieder das Limit von vorher.",
+    "limitTo": "Begrenzen auf",
+    "nodes": "Zu pausierende Knoten",
+    "nodesHelp": "Sind alle Knoten angehakt, werden auch später hinzukommende pausiert.",
+    "noNodes": "Tdarr meldet gerade keine Knoten. Wardarr pausiert jeden Knoten, der läuft.",
+    "streams": "Welche Streams zählen",
+    "streamsAny": "Jeder Stream",
+    "streamsConverted": "Für die Wiedergabe umgewandelt",
+    "place": "Wo",
+    "placeAnywhere": "Überall",
+    "placeOutside": "Von unterwegs",
+    "placeHome": "Zu Hause",
+    "placeHelp": "Plex meldet, wo ein Player ist; bei Jellyfin und Emby schließt Wardarr es aus der Adresse des Players. Ein Stream mit unbekanntem Ort zählt nur bei Überall.",
+    "minStreams": "Mindestens",
+    "streamsUnit_one": "Stream gleichzeitig",
+    "streamsUnit_other": "Streams gleichzeitig",
+    "notSupported": "Wardarr kann SABnzbd und Tdarr pausieren. Weitere Download-Clients folgen."
+  },
+  "unsaved": "Ungespeicherte Änderungen",
+  "invalid": "Ein Feld liegt außerhalb des Bereichs.",
+  "save": "Speichern",
+  "enable": "Einschalten",
+  "savedToast": "Gespeichert.",
+  "enabledToast": "Eingeschaltet. Wardarr pausiert, sobald der nächste Stream startet.",
+  "homeLine": "Zurückgehalten, solange das läuft: {{names}}.",
+  "err": {
+    "load": "Pause beim Streamen ließ sich nicht laden.",
+    "resume": "Es ließ sich nicht alles fortsetzen.",
+    "save": "Die Einstellungen ließen sich nicht speichern."
+  }
+}

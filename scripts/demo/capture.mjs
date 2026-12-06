@@ -350,6 +350,46 @@ function seedTranscodeHistory(instanceId) {
   db.close();
 }
 
+/**
+ * Pause while streaming: the evenings of the last two weeks on which Wardarr
+ * held SABnzbd and Tdarr back, after the pause that runs now. Written straight
+ * into the database, like the plays: Wardarr only records them while it runs.
+ */
+function seedStreamPauseHistory(targets) {
+  const require = createRequire(path.join(root, 'apps/server/package.json'));
+  const Database = require('better-sqlite3');
+  const db = new Database(path.join(dataDir, 'wardarr.db'));
+  const row = db.prepare('SELECT state FROM playback_pause WHERE id = 1').get();
+  if (!row) throw new Error('pause while streaming is not set up');
+  const state = JSON.parse(row.state);
+  const D = 86_400_000;
+  const M = 60_000;
+  const now = Date.now();
+  const past = [
+    [1, 20 * 60 + 5, 112, 2, [targets.sab, targets.tdarr], 'playback'],
+    [2, 21 * 60 + 40, 48, 1, [targets.sab], 'playback'],
+    [3, 19 * 60 + 15, 141, 3, [targets.sab, targets.tdarr], 'playback'],
+    [5, 20 * 60 + 30, 26, 1, [targets.sab], 'hand'],
+    [6, 14 * 60 + 10, 95, 2, [targets.sab, targets.tdarr], 'playback'],
+    [9, 21 * 60, 52, 1, [targets.sab], 'playback'],
+    [12, 20 * 60 + 45, 128, 2, [targets.sab, targets.tdarr], 'playback'],
+  ].map(([daysAgo, minuteOfDay, minutes, peak, list, endedBy]) => {
+    const day = new Date(now - daysAgo * D);
+    day.setUTCHours(0, 0, 0, 0);
+    const start = day.getTime() + minuteOfDay * M;
+    return {
+      start: new Date(start).toISOString(),
+      end: new Date(start + minutes * M).toISOString(),
+      targets: list,
+      peak,
+      endedBy,
+    };
+  });
+  state.episodes = [...(state.episodes ?? []).filter((e) => e.end === null), ...past];
+  db.prepare('UPDATE playback_pause SET state = ? WHERE id = 1').run(JSON.stringify(state));
+  db.close();
+}
+
 const dataDir = mkdtempSync(path.join(tmpdir(), 'wardarr-demo-'));
 try {
   start([path.join(here, 'services.mjs')], { DEMO_MOCK_PORT: String(MOCK_PORT) });
@@ -455,6 +495,32 @@ try {
   });
   await must('POST', '/api/gatekeeper/collect');
   await must('POST', '/api/indexer-insights/collect');
+  // Pause while streaming: SABnzbd slowed down while anyone watches, Tdarr
+  // paused only for streams Jellyfin converts (the one that does is paused).
+  const rule = (over) => ({
+    enabled: true,
+    streams: 'any',
+    place: 'anywhere',
+    minStreams: 1,
+    action: 'pause',
+    limitBytes: 5 * 1024 * 1024,
+    nodes: [],
+    ...over,
+  });
+  await must('PUT', '/api/stream-pause/settings', {
+    enabled: true,
+    ignoredServers: [],
+    countPaused: false,
+    resumeDelayMinutes: 5,
+    targets: {
+      [ids.sabnzbd]: rule({ action: 'limit', limitBytes: 8 * 1024 * 1024 }),
+      [ids.tdarr]: rule({ streams: 'converted' }),
+    },
+  });
+  seedStreamPauseHistory({
+    sab: { id: ids.sabnzbd, name: 'SABnzbd', adapter: 'sabnzbd' },
+    tdarr: { id: ids.tdarr, name: 'Tdarr', adapter: 'tdarr' },
+  });
   // The priority watchdog in preview, with one run in its log; after the
   // blocked downloads are read, so the run and the plan agree.
   await must('PUT', '/api/indexer-insights/priorities', {
@@ -507,6 +573,7 @@ try {
     '/api/quality',
     '/api/topology',
     '/api/tdarr',
+    '/api/stream-pause',
     '/api/streams/history?limit=25',
     '/api/discover/instances',
     '/api/discover/options',

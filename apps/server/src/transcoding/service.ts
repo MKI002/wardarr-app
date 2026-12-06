@@ -154,7 +154,8 @@ export class TranscodingService {
       for (const w of node.workers) {
         const key = `${node.id}\u0000${w.id}\u0000${w.file ?? ''}`;
         const before = previous.get(key);
-        const moved = !before || Math.abs(before.progress - w.progress) > 0.0005;
+        // A paused node is not stuck: it was paused, by a person or while people stream.
+        const moved = !before || node.paused || Math.abs(before.progress - w.progress) > 0.0005;
         next.set(key, {
           progress: w.progress,
           since: moved ? now : before.since,
