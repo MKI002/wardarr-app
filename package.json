@@ -41,7 +41,9 @@
     ],
     "overrides": {
       "@esbuild-kit/core-utils>esbuild": "^0.25.12",
-      "minimatch@10": "^11.0.5"
+      "minimatch@10": "^11.0.10",
+      "cross-spawn@7": "^7.1.2",
+      "minimatch@11": "^11.0.10"
     }
   }
 }
