@@ -19,6 +19,8 @@ export interface RegisteredRoute {
   method: string;
   url: string;
   access: Access;
+  /** Token in the path instead of a session; see `config.webhook`. */
+  webhook?: boolean;
 }
 
 function safeEqual(a: string, b: string): boolean {
@@ -54,12 +56,14 @@ export const authGuard = fp<{ sessions: SessionStore; routes: RegisteredRoute[] 
       const access: Access = route.config?.access ?? 'admin';
       for (const method of methods) {
         if (method === 'HEAD') continue;
-        opts.routes.push({ method, url: route.url, access });
+        opts.routes.push({ method, url: route.url, access, webhook: route.config?.webhook });
       }
     });
 
     app.addHook('onRequest', async (req, reply) => {
       const access: Access = req.routeOptions.config?.access ?? 'admin';
+      // Called by another server with a secret token in its path: no session, so no CSRF.
+      if (access === 'public' && req.routeOptions.config?.webhook) return;
       const auth = opts.sessions.validate(req.cookies[SESSION_COOKIE]);
       if (auth) {
         req.user = auth.user;

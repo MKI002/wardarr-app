@@ -155,7 +155,11 @@ function Dashboard({ data }: { data: Data }) {
           the full width under them. */}
       <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
         <WorthALook data={data} />
-        <StreamsCard streams={streams} held={data.streamPause?.holding ?? []} />
+        <StreamsCard
+          streams={streams}
+          held={data.streamPause?.holding ?? []}
+          servers={data.instances.filter((i) => i.detection)}
+        />
       </div>
       <DownloadsCard downloads={downloads} stats={data.stats} />
     </div>
@@ -546,9 +550,11 @@ function DownloadLine({ d }: { d: Data['downloads'][number] }) {
 function StreamsCard({
   streams,
   held,
+  servers,
 }: {
   streams: Data['streams'];
   held: Array<{ name: string; adapter: string }>;
+  servers: Data['instances'];
 }) {
   const { t, i18n } = useTranslation();
   const calm = useCalm();
@@ -646,6 +652,37 @@ function StreamsCard({
             {t('ui.tabs.streamPause')}
             <Chevron />
           </Link>
+        </p>
+      ) : null}
+      {/* How each media server's streams are found, in one quiet line; a webhook that went quiet links to its fix. */}
+      {servers.length ? (
+        <p
+          className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted ${held.length ? '' : 'mt-auto border-t border-border pt-3'}`}
+        >
+          <span className="sr-only">{t('ui.instant.home.label')}</span>
+          {servers.map((s) => {
+            const d = s.detection!;
+            if (d.instant === 'quiet')
+              return (
+                <Link
+                  key={s.id}
+                  to="/settings/instances/$id"
+                  params={{ id: s.id }}
+                  className="inline-flex items-center gap-1.5 font-medium text-warning hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
+                >
+                  <span className="size-2 rounded-full bg-warning-mark" aria-hidden />
+                  {t('ui.instant.home.quiet', { name: s.name })}
+                </Link>
+              );
+            // A healthy state is plain text: colour only where something needs a look.
+            return (
+              <span key={s.id}>
+                {d.instant === 'instant'
+                  ? t('ui.instant.home.instant', { name: s.name })
+                  : t('ui.instant.home.polled', { name: s.name, seconds: d.everySeconds })}
+              </span>
+            );
+          })}
         </p>
       ) : null}
     </Card>

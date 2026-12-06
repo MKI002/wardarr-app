@@ -20,6 +20,8 @@ export interface AuthSession {
 declare module 'fastify' {
   interface FastifyContextConfig {
     access?: Access;
+    /** A public route authenticated by a token in its path; cookies and CSRF do not apply. */
+    webhook?: boolean;
   }
   interface FastifyRequest {
     user: AuthUser | null;

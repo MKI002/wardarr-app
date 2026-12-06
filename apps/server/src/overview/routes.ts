@@ -76,6 +76,8 @@ export function registerOverviewRoutes(
       // Its worst open problem in Wardarr's issue list, if any.
       problem: problems.get(row.id)?.tone ?? null,
       problemTitle: problems.get(row.id)?.title ?? null,
+      // Media servers: how fast new streams are found, and whether instant updates arrive.
+      detection: row.enabled ? deps.runtime.detection(row.id) : null,
     }));
     const streams = snapshots.flatMap(({ row, snapshot }) =>
       (snapshot.sessions ?? []).map(({ address: _address, deviceId: _deviceId, ...s }) => ({

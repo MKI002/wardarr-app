@@ -248,7 +248,7 @@ Everything else is set in the web interface. These environment variables are opt
 | `WARDARR_DATA_DIR`        | `/data`   | Database and generated key.                                                                                                      |
 | `WARDARR_BACKUP_DIR`      | `backups` | Folder for Wardarr's own backups; `backups` inside the data folder when not set. Put it on another disk if you can.              |
 | `WARDARR_SECRET_KEY`      | generated | 32-byte key (base64 or hex) that encrypts stored credentials. Generated on first start and kept in the data folder when not set. |
-| `WARDARR_PUBLIC_URL`      | none      | Address you open Wardarr at, for links in notifications.                                                                         |
+| `WARDARR_PUBLIC_URL`      | none      | Address you open Wardarr at, for notification and webhook links.                                                                 |
 | `WARDARR_TRUST_PROXY`     | `false`   | Trust `X-Forwarded-*` headers. Turn on behind a reverse proxy.                                                                   |
 | `WARDARR_COOKIE_SECURE`   | `auto`    | Secure flag on the session cookie; `auto` sets it for HTTPS requests.                                                            |
 | `WARDARR_HTTP_TIMEOUT_MS` | `10000`   | Timeout for calls to your services.                                                                                              |
@@ -295,6 +295,8 @@ Found a vulnerability? Please read [SECURITY.md](SECURITY.md).
 - [Tdarr](docs/guide/tdarr.md): what Wardarr reads from Tdarr and when it raises an issue.
 - [Pause while streaming](docs/guide/stream-pause.md): what Wardarr pauses while people watch,
   when, and how it gives back only what it paused itself.
+- [Instant updates](docs/guide/instant-updates.md): how fast Wardarr sees new streams, and the
+  webhook that lets Plex, Emby and Jellyfin (with its plugin) tell it at once.
 - [What Wardarr remembers about a play](docs/guide/session-capture.md): how a play was delivered,
   what is read from each media server and how long it is kept.
 - [Download client checks](docs/guide/download-clients.md): what Wardarr checks in each

@@ -264,6 +264,108 @@
     "stuckDownloads_other": "{{count}} hängende Downloads",
     "stuckDownloads_one": "1 hängender Download"
   },
+  "instant": {
+    "title": "Wie Wardarr neue Streams bemerkt",
+    "intro": "Wardarr fragt {{name}}, wer gerade schaut. Ein Webhook ist eine Adresse, die dein Server aufruft, sobald jemand auf Play drückt: Damit schaut Wardarr sofort nach, statt bis zum nächsten Nachfragen zu warten.",
+    "mode": {
+      "instant": "Sofort-Meldungen",
+      "quiet": "Sofort-Meldungen kommen nicht mehr an",
+      "polled": "Nachfragen alle {{seconds}} s"
+    },
+    "checking": "Wird geprüft …",
+    "answer": {
+      "instant": "{{name}} meldet sich bei Wardarr, wenn sich die Wiedergabe ändert, und Wardarr schaut sofort nach. Zur Sicherheit fragt Wardarr trotzdem alle {{seconds}} s nach.",
+      "instantPlugin": "Das Webhook-Plugin in {{name}} meldet sich bei Wardarr, wenn eine Wiedergabe startet oder endet, und Wardarr schaut sofort nach. Zur Sicherheit fragt Wardarr trotzdem alle {{seconds}} s nach.",
+      "waiting": "Der Webhook ist eingerichtet, aber seit dem Start von Wardarr kam noch keine Meldung von {{name}}.",
+      "quiet": "Die letzten {{count}} Male, als neue Streams starteten, kam vorher keine Meldung von {{name}}: Wardarr hat sie nur durch Nachfragen gefunden.",
+      "quietNever": "Von {{name}} kam noch keine Meldung, obwohl {{count}}-mal neue Streams gestartet sind.",
+      "quietCheck": {
+        "plex": "Prüf in Plex, ob die Adresse richtig und vollständig ist, ob Plex Wardarr erreicht, ob der Webhook noch eingeschaltet ist und ob der Plex Pass noch läuft. Das kann normal sein, wenn Plex die Wiedergaben mancher Nutzer nicht meldet.",
+        "emby": "Prüf in Emby, ob die Adresse richtig und vollständig ist, ob Emby Wardarr erreicht, ob der Webhook noch eingeschaltet ist und ob Emby Premiere noch läuft. Das kann normal sein, wenn Emby die Wiedergaben mancher Nutzer nicht meldet.",
+        "jellyfin": "Prüf in Jellyfin, ob das Webhook-Plugin noch installiert ist, ob die Adresse richtig und vollständig ist, ob Jellyfin Wardarr erreicht und ob „Playback Start“ noch angehakt ist.",
+        "other": "Prüf in {{name}}, ob die Adresse richtig und vollständig ist, ob {{name}} Wardarr erreicht und ob der Webhook noch eingeschaltet ist."
+      },
+      "off": "Es gibt keinen Webhook, deshalb fragt Wardarr {{name}} von sich aus: alle 5 s, solange jemand schaut, und höchstens alle 30 s, wenn niemand schaut.",
+      "backoff": "{{name}} antwortet gerade nicht, deshalb wartet Wardarr länger zwischen zwei Versuchen.",
+      "waitingNext": "Starte etwas in {{name}}, um es zu testen."
+    },
+    "reaction_one": "Nach einer Meldung hat Wardarr den neuen Stream innerhalb von {{time}} gesehen.",
+    "reaction_other": "Nach einer Meldung hat Wardarr neue Streams meist innerhalb von {{time}} gesehen.",
+    "reactionNote": "Das ist die Reaktionszeit von Wardarr; wie lange {{name}} selbst bis zur Meldung braucht, ist nicht enthalten.",
+    "polled_one": "Durch Nachfragen gefunden: bis zu {{time}} verzögert.",
+    "polled_other": "Durch Nachfragen gefunden: bis zu {{time}} verzögert, meist weniger.",
+    "delayNone": "Seit dem Start von Wardarr kam kein neuer Stream dazu. Jeder neue erscheint hier als Punkt: wie lange Wardarr gebraucht hat, ihn zu sehen.",
+    "scaleNote": "Zeig auf einen Punkt oder tipp ihn an. Die Skala dehnt die ersten Sekunden.",
+    "stripLabel_one": "{{count}} neuer Stream: {{hook}} nach einer Meldung gesehen, {{poll}} durch Nachfragen gefunden.",
+    "stripLabel_other": "{{count}} neue Streams: {{hook}} nach einer Meldung gesehen, {{poll}} durch Nachfragen gefunden.",
+    "dotHook": "{{time}} nach der Meldung (Reaktionszeit von Wardarr)",
+    "dotPoll": "Durch Nachfragen gefunden, höchstens {{time}} zu spät",
+    "legendHook": "nach einer Meldung",
+    "legendPoll": "durch Nachfragen gefunden (höchstens)",
+    "listTitle": "Als Liste zeigen",
+    "underSecond": "unter 1 s",
+    "seconds_one": "{{count}} s",
+    "seconds_other": "{{count}} s",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "setUp": "Eingerichtet {{when}}.",
+    "lastCall": "Letzte Meldung {{when}}.",
+    "noCall": "Keine Meldung seit dem Start von Wardarr.",
+    "create": "Sofort-Meldungen einrichten",
+    "rotate": "Neue Adresse",
+    "remove": "Ausschalten",
+    "needs": {
+      "plex": "Soweit wir wissen, braucht das einen Plex Pass für das Konto, dem der Server gehört; prüf dein Abo.",
+      "emby": "Soweit wir wissen, braucht das Emby Premiere; prüf dein Abo.",
+      "jellyfin": "Jellyfin hat keine eingebaute Benachrichtigung. Wardarr fragt schon alle 5 s nach, solange jemand schaut. Für Sofort-Meldungen braucht es das optionale Webhook-Plugin von Jellyfin."
+    },
+    "linkTitle": "Deine Webhook-Adresse. Kopier sie jetzt.",
+    "linkLabel": "Webhook-Adresse für {{name}}",
+    "linkWarning": "Sie wirkt wie ein Passwort und wird nur jetzt gezeigt: Verlässt du die Seite, ist sie weg. Dann erstell einfach eine neue.",
+    "reach": "{{name}} muss Wardarr unter dieser Adresse erreichen. Kennt der Server Wardarr unter einer anderen Adresse, ersetz alles vor /api/hooks/ und behalte den Rest. Ist WARDARR_PUBLIC_URL gesetzt, zeigt Wardarr gleich die richtige Adresse.",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "copiedLive": "Adresse in die Zwischenablage kopiert.",
+    "copyByHand": "Bitte von Hand kopieren: Die Adresse ist markiert.",
+    "rotateTitle": "Neue Webhook-Adresse erstellen?",
+    "rotateBody": "Die bisherige Adresse funktioniert sofort nicht mehr. Trag die neue in {{name}} ein.",
+    "removeTitle": "Sofort-Meldungen ausschalten?",
+    "removeBody": "Meldungen von {{name}} werden ab jetzt abgewiesen, und Wardarr fragt weiter von sich aus nach. Entfern den Webhook-Eintrag auch in {{name}}.",
+    "removed": "Sofort-Meldungen für {{name}} sind aus.",
+    "stepsTitle": "So richtest du es in {{name}} ein",
+    "steps": {
+      "plex": {
+        "s1": "Öffne in Plex Web deine Kontoeinstellungen und wähle „Webhooks“.",
+        "s2": "Füge einen Webhook hinzu, trag die Adresse ein und speichere.",
+        "s3": "Kommt keine Meldung an, prüf, ob Webhooks in den Netzwerk-Einstellungen des Servers eingeschaltet sind (wo genau, hängt von deiner Plex-Version ab)."
+      },
+      "emby": {
+        "s1": "Füge in den Emby-Servereinstellungen einen Webhook hinzu. Neuere Versionen haben das unter „Benachrichtigungen“, ältere unter „Webhooks“; prüf deine Version.",
+        "s2": "Trag die Adresse als URL ein, wähle die Wiedergabe-Ereignisse und alle Nutzer und speichere. Kommt nichts an, stell die Ereignisse auf alle Bibliotheken."
+      },
+      "jellyfin": {
+        "s1": "Installier im Jellyfin-Dashboard das Webhook-Plugin, starte Jellyfin neu, wenn es danach fragt, und öffne das Plugin unter „Meine Plugins“.",
+        "s2": "Füge ein „Generic“-Ziel hinzu und trag die Adresse als Webhook-URL ein.",
+        "s3": "Setz einen Haken bei „Playback Start“ und „Playback Stop“ und speichere. Wardarr liest die Nachricht nicht, daher funktioniert jede Vorlage. Kommt nichts an, lass die Filter für Nutzer und Medien leer oder stell sie auf alle."
+      },
+      "other": {
+        "s1": "Richte den Webhook des Servers auf diese Adresse. Wardarr liest nicht, was er sendet, sondern fragt den Server sofort selbst."
+      }
+    },
+    "err": {
+      "create": "Die Webhook-Adresse konnte nicht erstellt werden.",
+      "remove": "Die Sofort-Meldungen konnten nicht ausgeschaltet werden."
+    },
+    "home": {
+      "label": "So werden neue Streams bemerkt",
+      "instant": "{{name}}: Sofort-Meldungen",
+      "polled": "{{name}}: Nachfragen alle {{seconds}} s",
+      "quiet": "{{name}}: Sofort-Meldungen kommen nicht mehr an"
+    },
+    "unknown": "Wardarr kann gerade nicht sagen, wie es neue Streams auf {{name}} bemerkt. Lade die Seite neu, um es noch einmal zu versuchen.",
+    "stepsNext": "Danach in {{name}}:",
+    "leaveBody": "Die Webhook-Adresse wird nur jetzt gezeigt. Verlässt du die Seite, musst du eine neue erstellen."
+  },
   "status": {
     "ok": "Online",
     "degraded": "Online mit Problemen",

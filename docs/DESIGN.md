@@ -313,6 +313,9 @@ More than six parts fold into "Other".
 | Watch only                                         | Nur beobachten                                  | Dry run                                                |
 | Act                                                | Eingreifen                                      | Arm                                                    |
 | Downloads without a job                            | Downloads ohne Auftrag                          | Orphaned                                               |
+| Instant updates (a server calls Wardarr)           | Sofort-Meldungen                                | Push, live updates, notifications                      |
+| webhook (the address a server calls)               | Webhook                                         | hook, callback URL                                     |
+| call (one webhook call) / Checked every N s        | Meldung / Nachfragen alle N s                   | Polled, Abgefragt, Abfrage, Benachrichtigung           |
 
 Product names (Sonarr, Prowlarr, TRaSH Guides, Tdarr) stay where they name
 the product itself.

@@ -646,6 +646,21 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
     answers.set('/api/calendar/feed', ok({ feed }));
     return ok({ feed, path: `/api/calendar/ical/${'demo'.repeat(10)}abc.ics`, url: null }, 201);
   }
+  // A made-up webhook address too: no media server could call the demo.
+  const hook = /^\/api\/instances\/([^/]+)\/webhook$/.exec(path);
+  if (hook) {
+    const id = decodeURIComponent(hook[1]!);
+    const webhook =
+      method === 'DELETE'
+        ? { isSet: false, createdAt: null }
+        : { isSet: true, createdAt: new Date().toISOString() };
+    answers.set(
+      '/api/instances',
+      ok(list(body('/api/instances')).map((i) => (obj(i).id === id ? { ...obj(i), webhook } : i))),
+    );
+    if (method === 'DELETE') return ok(null, 204);
+    return ok({ webhook, path: `/api/hooks/media/${id}/${'demo'.repeat(10)}abc`, url: null }, 201);
+  }
   if (path === '/api/auth/me/preferences') {
     const me = obj(body('/api/auth/me'));
     const user = obj(me.user);

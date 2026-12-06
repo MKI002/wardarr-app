@@ -17,6 +17,7 @@ import {
   useInstances,
   type Draft,
 } from '../components/InstanceForm';
+import { InstantUpdatesCard } from '../components/InstantUpdates';
 import { PasswordDialog } from '../components/PasswordDialog';
 import { showInvalid } from '../components/SaveBar';
 import { useToast } from '../components/Toast';
@@ -613,6 +614,10 @@ function InstanceDetail({ id }: { id: string }) {
           toast({ text: t('ui.instance.saved', { name: i.name }) });
         }}
       />
+      {/* Media servers: how fast new streams are seen, and the webhook that makes it instant. */}
+      {adapter.category === 'mediaServer' && instance.enabled ? (
+        <InstantUpdatesCard instance={instance} detection={health?.detection} loading={overview.isPending} />
+      ) : null}
       <ConfirmDialog
         open={deleting}
         onOpenChange={(open) => {

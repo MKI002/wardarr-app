@@ -70,6 +70,9 @@ export const instances = sqliteTable('instances', {
     .notNull()
     .default({}),
   sortOrder: integer('sort_order').notNull().default(0),
+  /** SHA-256 of the media server's webhook token; the token itself is shown once and never kept. */
+  webhookTokenHash: text('webhook_token_hash'),
+  webhookCreatedAt: text('webhook_created_at'),
   createdAt: text('created_at').notNull().default(now),
   updatedAt: text('updated_at').notNull().default(now),
 });
