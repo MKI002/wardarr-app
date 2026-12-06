@@ -125,13 +125,16 @@ export function normalizePlaybackConfig(input: unknown): PlaybackPauseConfig {
  * the text is not an address.
  */
 export function isLocalAddress(raw: string | undefined | null): boolean | undefined {
-  if (!raw) return undefined;
+  // Addresses are short; anything longer is not one.
+  if (!raw || raw.length > 64) return undefined;
   let ip = raw.trim().toLowerCase();
   // "[::1]:8096" or an IPv4 address with a port.
   const bracket = /^\[([^\]]+)\](?::\d+)?$/.exec(ip);
   if (bracket) ip = bracket[1]!;
   else if (/^\d+\.\d+\.\d+\.\d+:\d+$/.test(ip)) ip = ip.slice(0, ip.lastIndexOf(':'));
-  ip = ip.replace(/%.*$/, '');
+  // Drop an IPv6 zone such as "%eth0".
+  const zone = ip.indexOf('%');
+  if (zone >= 0) ip = ip.slice(0, zone);
   if (ip.startsWith('::ffff:') && ip.includes('.')) ip = ip.slice(7);
   const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
   if (v4) {
