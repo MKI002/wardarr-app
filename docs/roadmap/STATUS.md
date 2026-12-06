@@ -5,7 +5,7 @@ point. The shape of the places is in [decision 0013](../decisions/0013-places-fo
 
 | #   | Work                                         | State       | Pull request | Scores (D / U / V) |
 | --- | -------------------------------------------- | ----------- | ------------ | ------------------ |
-| 0   | Places: Calendar → Discover, Tdarr → Quality | in review   | –            | –                  |
+| 0   | Places: Calendar → Discover, Tdarr → Quality | merged      | –            | –                  |
 | 1   | Deep session capture                         | in progress | –            | –                  |
 | 2   | Faster, cheaper detection                    | open        | –            | –                  |
 | 3   | Offline geolocation                          | open        | –            | –                  |

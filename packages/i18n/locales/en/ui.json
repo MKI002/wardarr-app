@@ -90,7 +90,7 @@
     "map": "Service map",
     "calendar": "Calendar",
     "storage": "Storage",
-    "tdarr": "Transcoding",
+    "tdarr": "Conversions",
     "gatekeeper": "Blocked files",
     "streamPause": "Pause while streaming"
   },

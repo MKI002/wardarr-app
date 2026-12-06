@@ -69,7 +69,11 @@ export function hubsFor(allowed: string[]): NavHub[] {
   const known = new Set(HUBS.flatMap((h) => h.tabs));
   const extra = allowed.filter((id) => id !== 'settings' && !known.has(id));
   return [
-    ...HUBS.map((h) => ({ id: h.id as string, tabs: h.tabs.filter((id) => allowed.includes(id)) })),
+    ...HUBS.map((h) => {
+      const tabs = h.tabs.filter((id) => allowed.includes(id));
+      // A place with one visible page is that page: Discover without Seerr is the Calendar.
+      return { id: tabs.length === 1 ? tabs[0]! : (h.id as string), tabs };
+    }),
     ...extra.map((id) => ({ id, tabs: [id] })),
   ].filter((h) => h.tabs.length > 0);
 }
@@ -108,8 +112,9 @@ export const hubPath = (hub: NavHub) => pathOf(hub.tabs[0]!);
 export const isHubActive = (hub: NavHub, pathname: string) => hub.tabs.some((id) => isActive(id, pathname));
 
 /**
- * The places a phone shows in its bottom bar, first chosen first: the
- * sidebar's first four, so both sizes start with the same places.
+ * The places a phone shows in its bottom bar, first chosen first: the four
+ * most used, in the sidebar's order. Downloads before Quality: a stuck
+ * download is checked on the go, scores and profiles at a desk.
  */
 const PHONE_PRIORITY: string[] = ['home', 'library', 'discover', 'downloads', 'quality'];
 

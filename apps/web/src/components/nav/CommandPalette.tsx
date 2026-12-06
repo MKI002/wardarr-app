@@ -56,10 +56,12 @@ const SYNONYMS: Record<string, string> = {
     'plex jellyfin emby streams watching watched plays history statistics stats overview bibliothek wiedergabe gesehen statistik verlauf',
   quality:
     'quality score custom formats perfect file codec audio hdr language subtitles qualität punkte sprache untertitel',
-  calendar: 'ical upcoming releases kalender termine',
+  calendar: 'ical upcoming releases kalender termine discover entdecken',
   cleaner: 'queue cleaner stuck stalled warteschlange hängend',
   hunting: 'hunting search missing upgrades find suche fehlend',
-  tdarr: 'tdarr transcode transcoding encode hevc x265 nodes workers umwandeln',
+  // Formerly Library › Transcoding.
+  tdarr:
+    'tdarr conversions transcode transcoding encode hevc x265 nodes workers umwandeln umwandlungen transkodierung library bibliothek',
   gatekeeper:
     'gatekeeper malware virus fake exe blocklist extensions file types torwache dateiendungen sperren schutz',
   trash: 'trash guides profiles custom formats profile',
