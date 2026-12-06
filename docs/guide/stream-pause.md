@@ -31,7 +31,8 @@ For all rules together you choose which media servers to watch, whether paused p
 delay**: how long Wardarr waits after the last stream before it gives things back. A stream that
 starts in that time, the next episode for example, keeps everything paused without a gap.
 
-Wardarr checks every 10 seconds, as often as it asks the media servers who is playing.
+Wardarr checks as often as it asks the media servers who is playing: every 5 seconds while someone
+watches, and right away when a server sends [instant updates](instant-updates.md).
 
 ## Only what Wardarr paused itself
 

@@ -1,5 +1,6 @@
 // Instances and their credentials. Secret fields are encrypted at rest and
 // never leave this module in clear text except towards the adapter.
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { asc, eq } from 'drizzle-orm';
 import type { AdapterDefinition } from '@wardarr/core';
 import type { Db } from '../db/index.js';
@@ -27,6 +28,8 @@ export interface PublicInstance {
   allowInsecureTls: boolean;
   fields: Record<string, string | number | boolean | { isSet: boolean } | null>;
   options: InstanceOptions;
+  /** The media server's webhook: only whether one is set, never the token. */
+  webhook: { isSet: boolean; createdAt: string | null };
 }
 
 export interface InstanceInput {
@@ -47,6 +50,8 @@ export function normalizeBaseUrl(raw: string): string {
   url.search = '';
   return url.toString().replace(/\/+$/, '');
 }
+
+const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
 function secretKeys(def: AdapterDefinition<Record<string, unknown>>): Set<string> {
   return new Set(def.fields.filter((f) => f.kind === 'secret').map((f) => f.key));
@@ -91,6 +96,7 @@ export class InstanceStore {
       allowInsecureTls: row.allowInsecureTls,
       fields,
       options: row.options as InstanceOptions,
+      webhook: { isSet: !!row.webhookTokenHash, createdAt: row.webhookCreatedAt },
     };
   }
 
@@ -180,6 +186,37 @@ export class InstanceStore {
       patch.options = { ...(row.options as InstanceOptions), ...input.options };
     this.db.update(instances).set(patch).where(eq(instances.id, id)).run();
     return this.get(id)!;
+  }
+
+  /**
+   * Makes a new webhook token and keeps only its hash; an older token stops
+   * working. The row's `updatedAt` stays, so the running adapter is kept.
+   */
+  createWebhook(id: string): string {
+    const token = randomBytes(32).toString('base64url');
+    this.db
+      .update(instances)
+      .set({ webhookTokenHash: digest(token), webhookCreatedAt: new Date().toISOString() })
+      .where(eq(instances.id, id))
+      .run();
+    return token;
+  }
+
+  removeWebhook(id: string): void {
+    this.db
+      .update(instances)
+      .set({ webhookTokenHash: null, webhookCreatedAt: null })
+      .where(eq(instances.id, id))
+      .run();
+  }
+
+  /** Whether a token is this connection's current webhook token, compared in constant time. */
+  verifyWebhook(id: string, token: string): boolean {
+    const stored = this.get(id)?.webhookTokenHash;
+    if (!stored) return false;
+    const a = Buffer.from(digest(token), 'hex');
+    const b = Buffer.from(stored, 'hex');
+    return a.length === b.length && timingSafeEqual(a, b);
   }
 
   delete(id: string): void {

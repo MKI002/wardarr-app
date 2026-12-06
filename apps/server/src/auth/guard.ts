@@ -60,6 +60,8 @@ export const authGuard = fp<{ sessions: SessionStore; routes: RegisteredRoute[] 
 
     app.addHook('onRequest', async (req, reply) => {
       const access: Access = req.routeOptions.config?.access ?? 'admin';
+      // Called by another server with a secret token in its path: no session, so no CSRF.
+      if (access === 'public' && req.routeOptions.config?.webhook) return;
       const auth = opts.sessions.validate(req.cookies[SESSION_COOKIE]);
       if (auth) {
         req.user = auth.user;

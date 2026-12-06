@@ -43,6 +43,7 @@ import { AdapterRegistry } from './instances/registry.js';
 import { InstanceRuntime } from './instances/runtime.js';
 import { registerInstanceRoutes } from './instances/routes.js';
 import { InstanceStore } from './instances/store.js';
+import { registerWebhookRoutes } from './instances/webhook.js';
 import { registerIssueRoutes } from './issues/routes.js';
 import { IssueService } from './issues/service.js';
 import { registerOverviewRoutes } from './overview/routes.js';
@@ -231,7 +232,10 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   requests.onCreated(
     (req, user) => void notifications.requestPending(req, user.displayName ?? user.username),
   );
-  app.addHook('onClose', async () => notifications.stop());
+  app.addHook('onClose', async () => {
+    notifications.stop();
+    runtime.stop();
+  });
   const cookie: CookieOptions = { secure: opts.cookieSecure ?? 'auto' };
 
   await app.register(fastifyCookie);
@@ -285,6 +289,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   registerAuthRoutes(app, { users, sessions, lockout, cookie });
   registerUserRoutes(app, { users, sessions });
   registerInstanceRoutes(app, { registry, store, runtime });
+  registerWebhookRoutes(app, { store, runtime, publicUrl: opts.publicUrl });
   registerIssueRoutes(app, { issues, runtime });
   registerOverviewRoutes(app, { runtime, issues, storage, playback });
   registerTrendRoutes(app, { trend });

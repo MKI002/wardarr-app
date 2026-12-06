@@ -295,6 +295,8 @@ Found a vulnerability? Please read [SECURITY.md](SECURITY.md).
 - [Tdarr](docs/guide/tdarr.md): what Wardarr reads from Tdarr and when it raises an issue.
 - [Pause while streaming](docs/guide/stream-pause.md): what Wardarr pauses while people watch,
   when, and how it gives back only what it paused itself.
+- [Instant updates](docs/guide/instant-updates.md): how fast Wardarr sees new streams, and the
+  webhook that makes Plex and Emby tell it at once.
 - [Download client checks](docs/guide/download-clients.md): what Wardarr checks in each
   download client and why some checks wait.
 - [Notifications](docs/guide/notifications.md): channels, events and the webhook format.

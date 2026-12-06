@@ -960,3 +960,62 @@ export function Funnel({ stages, label }: { stages: FunnelStage[]; label: string
     </ol>
   );
 }
+
+// --------------------------------------------------------------- dot strip
+
+export interface StripDot {
+  value: number;
+  tone: ChartTone;
+  /** What the dot is, for its tooltip. */
+  label: string;
+}
+
+/**
+ * Single measurements on one axis, one dot each: where they bunch up is the
+ * answer (new streams showing after 1 s or after 20 s). A square-root scale
+ * keeps small values apart without hiding large ones. The caller says the
+ * finding in words; `label` sums the dots up for screen readers.
+ */
+export function DotStrip({
+  dots,
+  max,
+  ticks,
+  label,
+}: {
+  dots: StripDot[];
+  max: number;
+  ticks: Array<{ value: number; label: string }>;
+  label: string;
+}) {
+  const calm = useCalm();
+  const at = (v: number) => `${Math.sqrt(Math.max(0, Math.min(v, max)) / max) * 100}%`;
+  return (
+    <div role="img" aria-label={label} className="flex flex-col gap-1">
+      <div className="relative mx-1.5 h-6">
+        <span className="absolute inset-x-0 top-1/2 h-px bg-border" aria-hidden />
+        {dots.map((d, i) => (
+          <motion.span
+            key={i}
+            title={d.label}
+            className={`absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface ${BG_TONE[d.tone]}`}
+            style={{ left: at(d.value) }}
+            initial={calm ? false : { opacity: 0, scale: 0.4 }}
+            animate={{ opacity: 0.85, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 22, delay: Math.min(i, 19) * 0.03 }}
+          />
+        ))}
+      </div>
+      <div className="relative mx-1.5 h-4 text-[11px] text-muted tabular-nums" aria-hidden>
+        {ticks.map((tk, i) => (
+          <span
+            key={tk.value}
+            className={`absolute whitespace-nowrap ${i === 0 ? '' : i === ticks.length - 1 ? '-translate-x-full' : '-translate-x-1/2'}`}
+            style={{ left: at(tk.value) }}
+          >
+            {tk.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}

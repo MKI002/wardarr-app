@@ -1,11 +1,16 @@
 // Polls instances in isolation and keeps their latest state in memory.
 import {
   AdapterError,
+  instantState,
+  median,
+  sessionCadence,
   sourceKey,
   type AdapterDefinition,
   type AdapterInstance,
   type ConnectionInfo,
+  type CadenceMode,
   type DownloadJob,
+  type InstantState,
   type IndexerInfo,
   type QueueItem,
   type Signal,
@@ -37,6 +42,59 @@ export interface InstanceSnapshot {
   transcoding: TranscodeStatus | null;
 }
 
+/**
+ * How a media server's new streams are found. A fixed handful of numbers per
+ * connection; times are from the monotonic clock.
+ */
+interface Detect {
+  /** A webhook token is set for this connection. */
+  configured: boolean;
+  /** Start of the last successful session read. */
+  lastReadAt: number | null;
+  /** Start of the last read that found a session. */
+  lastLiveAt: number | null;
+  live: boolean;
+  failures: number;
+  /** The last authenticated webhook call, monotonic and as a date for people. */
+  hookAt: number | null;
+  hookAtIso: string | null;
+  hookTimer: NodeJS.Timeout | null;
+  /** New streams in a row that a read found without a webhook call before it. */
+  missed: number;
+  /** How long the last new streams took to show up, newest last. */
+  delays: Array<{ ms: number; viaHook: boolean }>;
+}
+
+/** What the API says about how one media server's streams are found. */
+export interface DetectionView {
+  instant: InstantState;
+  /** Seconds until the next read at the current pace. */
+  everySeconds: number;
+  pace: CadenceMode;
+  lastCallAt: string | null;
+  /** Typical time until a new stream showed, over the last ones; null before the first. */
+  typicalDelayMs: number | null;
+  /** The last new streams, oldest first: how long each took to show, and whether a call announced it. */
+  recent: Array<{ ms: number; viaHook: boolean }>;
+}
+
+/** Webhook calls this close together become one read. */
+export const HOOK_DEBOUNCE_MS = 1_000;
+const MAX_DELAYS = 20;
+
+const freshDetect = (configured: boolean): Detect => ({
+  configured,
+  lastReadAt: null,
+  lastLiveAt: null,
+  live: false,
+  failures: 0,
+  hookAt: null,
+  hookAtIso: null,
+  hookTimer: null,
+  missed: 0,
+  delays: [],
+});
+
 interface Entry {
   row: InstanceRow;
   def: AdapterDefinition<Record<string, unknown>>;
@@ -47,11 +105,10 @@ interface Entry {
   current: boolean;
   inflight: Promise<void> | null;
   sessionsInflight: Promise<void> | null;
+  detect: Detect;
 }
 
 const DEFAULT_POLL_SECONDS = 60;
-/** Who plays what changes by the second; media servers are asked more often. */
-const SESSION_POLL_SECONDS = 10;
 
 function emptySnapshot(id: string, status: InstanceHealth): InstanceSnapshot {
   return {
@@ -90,6 +147,8 @@ export class InstanceRuntime {
     private readonly log: FastifyBaseLogger,
     private readonly defaultTimeoutMs: number,
     private readonly now: () => Date = () => new Date(),
+    /** Monotonic milliseconds, for spans a wall-clock jump must not bend. */
+    private readonly mono: () => number = () => performance.now(),
   ) {}
 
   /** Creates an adapter for a row, wired to an isolated HTTP client. */
@@ -136,12 +195,16 @@ export class InstanceRuntime {
         current: false,
         inflight: null,
         sessionsInflight: null,
+        // What was learned about finding streams survives an edit of the connection.
+        detect: existing?.detect ?? freshDetect(!!row.webhookTokenHash),
       };
       this.entries.set(row.id, entry);
       this.scheduleEntry(entry);
     }
     for (const id of [...this.entries.keys()]) {
       if (!seen.has(id)) {
+        const gone = this.entries.get(id);
+        if (gone?.detect.hookTimer) clearTimeout(gone.detect.hookTimer);
         this.entries.delete(id);
         this.scheduler?.cancel(`poll:${id}`);
         this.scheduler?.cancel(`sessions:${id}`);
@@ -194,17 +257,19 @@ export class InstanceRuntime {
     }
     const seconds = (entry.row.options as InstanceOptions).pollIntervalSeconds ?? DEFAULT_POLL_SECONDS;
     this.scheduler.schedule(`poll:${id}`, seconds * 1000, () => this.poll(id), 500);
-    // A new stream shows within seconds, not at the next full poll.
-    if (entry.adapter.sessions && seconds > SESSION_POLL_SECONDS) {
-      this.scheduler.schedule(
-        `sessions:${id}`,
-        SESSION_POLL_SECONDS * 1000,
-        () => this.pollSessions(id),
-        SESSION_POLL_SECONDS * 1000,
-      );
-    } else {
-      this.scheduler.cancel(`sessions:${id}`);
-    }
+    // Streams are read at their own pace between full polls: fast while people
+    // watch, slow when nobody does, backing off while the server fails.
+    if (entry.adapter.sessions) this.scheduleSessions(id, 5_000);
+    else this.scheduler.cancel(`sessions:${id}`);
+  }
+
+  private scheduleSessions(id: string, firstDelayMs: number): void {
+    this.scheduler?.schedule(
+      `sessions:${id}`,
+      () => this.cadence(id).delayMs,
+      () => this.pollSessions(id),
+      firstDelayMs,
+    );
   }
 
   snapshots(): Array<{
@@ -272,16 +337,19 @@ export class InstanceRuntime {
 
   private async doPollSessions(entry: Entry): Promise<void> {
     const { adapter, gate } = entry;
+    const startedAt = this.mono();
     let sessions: StreamSession[];
     try {
       sessions = await gate.run(() => adapter.sessions!());
     } catch (err) {
+      entry.detect.failures++;
       this.log.debug({ instance: entry.row.id, kind: errorKind(err) }, 'session poll failed');
       return;
     }
     // A full poll that started meanwhile has the newer word.
     if (entry.inflight) return;
     const changed = JSON.stringify(sessions) !== JSON.stringify(entry.snapshot.sessions);
+    this.sessionsRead(entry, sessions, startedAt);
     entry.snapshot = { ...entry.snapshot, sessions };
     const fresh = new Set(['sessions']);
     for (const listener of this.pollListeners) {
@@ -329,6 +397,7 @@ export class InstanceRuntime {
     }
 
     const fresh = new Set<string>();
+    const startedAt = this.mono();
     const step = async <T>(name: string, fn: (() => Promise<T>) | undefined): Promise<T | null> => {
       if (!fn) return null;
       try {
@@ -379,6 +448,8 @@ export class InstanceRuntime {
       }
     }
 
+    if (sessions) this.sessionsRead(entry, sessions, startedAt);
+    else if (adapter.sessions) entry.detect.failures++;
     snap.queue = queue ?? entry.snapshot.queue;
     snap.sessions = sessions ?? entry.snapshot.sessions;
     snap.downloads = downloads ?? entry.snapshot.downloads;
@@ -398,6 +469,116 @@ export class InstanceRuntime {
     }
     this.publishIssues();
     this.bus.publish({ type: 'overview.updated', audience: 'all' });
+  }
+
+  /**
+   * Notes what a session read found: whether something plays, and for every
+   * new stream how long it took to show and whether the webhook announced it.
+   */
+  private sessionsRead(entry: Entry, sessions: StreamSession[], startedAt: number): void {
+    const d = entry.detect;
+    const before = entry.snapshot.sessions;
+    // Streams already playing when Wardarr started are not new; their start is unknown.
+    if (before && d.lastReadAt !== null) {
+      const known = new Set(before.map((s) => s.id));
+      const at = this.mono();
+      for (const s of sessions) {
+        if (known.has(s.id)) continue;
+        // Announced: the webhook called after the read before this one started.
+        const viaHook = d.hookAt !== null && d.hookAt > d.lastReadAt;
+        // Not announced, the stream started some time between two reads: the gap is the upper bound.
+        d.delays.push({ viaHook, ms: Math.max(0, at - (viaHook ? d.hookAt! : d.lastReadAt)) });
+        if (d.delays.length > MAX_DELAYS) d.delays.shift();
+        d.missed = viaHook || !d.configured ? 0 : d.missed + 1;
+      }
+    }
+    d.lastReadAt = startedAt;
+    d.failures = 0;
+    d.live = sessions.length > 0;
+    if (d.live) d.lastLiveAt = startedAt;
+  }
+
+  private instantOf(d: Detect): InstantState {
+    return instantState({ configured: d.configured, heard: d.hookAt !== null, missed: d.missed });
+  }
+
+  /** The pace of session reads for one connection right now. */
+  cadence(id: string): { delayMs: number; mode: CadenceMode } {
+    const d = this.entries.get(id)?.detect;
+    if (!d) return sessionCadence({ live: false, sinceLiveMs: null, failures: 0, instant: false });
+    return sessionCadence({
+      live: d.live,
+      sinceLiveMs: d.lastLiveAt === null ? null : this.mono() - d.lastLiveAt,
+      failures: d.failures,
+      instant: this.instantOf(d) === 'instant',
+    });
+  }
+
+  /** How a media server's streams are found; null for other services. */
+  detection(id: string): DetectionView | null {
+    const entry = this.entries.get(id);
+    if (!entry?.adapter.sessions) return null;
+    const d = entry.detect;
+    const { delayMs, mode } = this.cadence(id);
+    const typical = median(d.delays.map((x) => x.ms));
+    return {
+      instant: this.instantOf(d),
+      everySeconds: Math.round(delayMs / 1000),
+      pace: mode,
+      lastCallAt: d.hookAtIso,
+      typicalDelayMs: typical === null ? null : Math.round(typical),
+      recent: d.delays.map((x) => ({ ms: Math.round(x.ms), viaHook: x.viaHook })),
+    };
+  }
+
+  /** A webhook token was made or removed: start over with what is known about it. */
+  webhookChanged(id: string, configured: boolean): void {
+    const d = this.entries.get(id)?.detect;
+    if (!d) return;
+    d.configured = configured;
+    d.hookAt = null;
+    d.hookAtIso = null;
+    d.missed = 0;
+    this.bus.publish({ type: 'overview.updated', audience: 'all' });
+  }
+
+  /**
+   * An authenticated webhook call: read this server's streams soon. What the
+   * call says is never used, only that it came; calls within a second become
+   * one read. False when the connection cannot take calls.
+   */
+  hook(id: string): boolean {
+    const entry = this.entries.get(id);
+    if (!entry || !entry.row.enabled || !entry.adapter.sessions) return false;
+    const d = entry.detect;
+    d.hookAt = this.mono();
+    d.hookAtIso = this.now().toISOString();
+    d.missed = 0;
+    if (d.hookTimer) return true;
+    d.hookTimer = setTimeout(() => {
+      d.hookTimer = null;
+      void this.readAfterHook(id);
+    }, HOOK_DEBOUNCE_MS);
+    d.hookTimer.unref();
+    return true;
+  }
+
+  private async readAfterHook(id: string): Promise<void> {
+    const entry = this.entries.get(id);
+    if (!entry) return;
+    // A read that started before the call may have missed the new stream: wait for it, then read.
+    await Promise.allSettled([entry.inflight, entry.sessionsInflight]);
+    await this.pollSessions(id);
+    // A stream that just started is followed at the live pace from now, not after a long rest.
+    if (this.entries.get(id) === entry) this.scheduleSessions(id, this.cadence(id).delayMs);
+  }
+
+  /** Stops pending webhook reads, on shutdown. */
+  stop(): void {
+    for (const e of this.entries.values()) {
+      if (e.detect.hookTimer) clearTimeout(e.detect.hookTimer);
+      e.detect.hookTimer = null;
+    }
   }
 
   /** Feeds all current signals into the issue service. */

@@ -92,6 +92,13 @@
       "when": 1796580106960,
       "tag": "0012_playback_pause",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796597570556,
+      "tag": "0013_instant_updates",
+      "breakpoints": true
     }
   ]
 }

@@ -264,6 +264,88 @@
     "stuckDownloads_other": "{{count}} hängende Downloads",
     "stuckDownloads_one": "1 hängender Download"
   },
+  "instant": {
+    "title": "Wie Wardarr neue Streams bemerkt",
+    "intro": "Wardarr fragt {{name}}, wer gerade schaut. Mit Sofort-Meldungen sagt {{name}} selbst Bescheid, sobald eine Wiedergabe startet, pausiert oder endet.",
+    "mode": {
+      "instant": "Sofort",
+      "quiet": "Sofort-Meldungen bleiben aus",
+      "polled": "Abgefragt · gerade alle {{seconds}} s"
+    },
+    "answer": {
+      "instant": "{{name}} meldet Wardarr, wenn eine Wiedergabe startet oder endet. Zur Sicherheit fragt Wardarr trotzdem alle {{seconds}} s nach.",
+      "waiting": "Sofort-Meldungen sind eingerichtet, aber seit dem Start von Wardarr kam noch kein Aufruf von {{name}}. Bis dahin fragt Wardarr alle {{seconds}} s nach.",
+      "quiet": "Die letzten {{count}} neuen Streams hat Wardarr nur durch Nachfragen gefunden, ohne Aufruf von {{name}}. Prüf den Webhook in {{name}}.",
+      "quietNever": "Von {{name}} kam noch kein Aufruf, obwohl {{count}} neue Streams gestartet sind. Prüf die Webhook-Adresse in {{name}}.",
+      "off": "Wardarr fragt {{name}} gerade alle {{seconds}} s: alle 5 s, solange jemand schaut, und höchstens alle 30 s, wenn niemand schaut.",
+      "backoff": "{{name}} antwortet gerade nicht, deshalb wartet Wardarr {{seconds}} s zwischen zwei Versuchen."
+    },
+    "delay_one": "Der letzte neue Stream war nach {{time}} zu sehen.",
+    "delay_other": "Die letzten {{count}} neuen Streams waren meist nach {{time}} zu sehen.",
+    "delayNone": "Seit dem Start von Wardarr kam kein neuer Stream dazu, daher gibt es noch keine Verzögerung zu zeigen.",
+    "stripLabel_one": "{{count}} neuer Stream, {{hook}} davon vom Server gemeldet, meist nach {{time}}.",
+    "stripLabel_other": "{{count}} neue Streams, {{hook}} davon vom Server gemeldet, meist nach {{time}}.",
+    "dotHook": "Gemeldet, nach {{time}} zu sehen",
+    "dotPoll": "Durch Nachfragen gefunden, nach höchstens {{time}}",
+    "legendHook_one": "{{count}} von {{name}} gemeldet",
+    "legendHook_other": "{{count}} von {{name}} gemeldet",
+    "legendPoll_one": "{{count}} durch Nachfragen gefunden (höchstens so spät)",
+    "legendPoll_other": "{{count}} durch Nachfragen gefunden (höchstens so spät)",
+    "underSecond": "unter 1 s",
+    "seconds_one": "{{count}} s",
+    "seconds_other": "{{count}} s",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
+    "setUp": "Eingerichtet {{when}}.",
+    "lastCall": "Letzter Aufruf {{when}}.",
+    "noCall": "Kein Aufruf seit dem Start von Wardarr.",
+    "create": "Sofort-Meldungen einrichten",
+    "rotate": "Neue Adresse",
+    "remove": "Ausschalten",
+    "linkLabel": "Webhook-Adresse für {{name}}",
+    "linkWarning": "Diese Adresse wirkt wie ein Passwort. Wardarr zeigt sie nur jetzt; geht sie verloren, erstell einfach eine neue.",
+    "reach": "{{name}} muss Wardarr unter dieser Adresse erreichen. Kennt der Server Wardarr unter einem anderen Namen oder einer anderen Adresse, pass den Anfang an.",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "copiedLive": "Adresse in die Zwischenablage kopiert.",
+    "copyByHand": "Bitte von Hand kopieren: Die Adresse ist markiert.",
+    "rotateTitle": "Neue Webhook-Adresse erstellen?",
+    "rotateBody": "Die bisherige Adresse funktioniert sofort nicht mehr. Trag die neue in {{name}} ein.",
+    "removeTitle": "Sofort-Meldungen ausschalten?",
+    "removeBody": "Aufrufe von {{name}} werden ab jetzt abgewiesen. Wardarr fragt weiter von sich aus nach.",
+    "removed": "Sofort-Meldungen für {{name}} sind aus.",
+    "stepsTitle": "So richtest du es in {{name}} ein",
+    "steps": {
+      "plex": {
+        "s1": "Öffne in Plex die Einstellungen und wähle unter deinem Konto „Webhooks“. Webhooks brauchen einen Plex Pass.",
+        "s2": "Wähle „Webhook hinzufügen“, füge die Adresse ein und speichere.",
+        "s3": "Plex meldet Wardarr jetzt, wenn eine Wiedergabe startet, pausiert, weiterläuft oder endet."
+      },
+      "emby": {
+        "s1": "Öffne im Emby-Dashboard „Benachrichtigungen“ und füge eine Webhooks-Benachrichtigung hinzu. Webhooks brauchen Emby Premiere.",
+        "s2": "Trag die Adresse als URL ein und wähle die Wiedergabe-Ereignisse: Start, Pause, Fortsetzen und Stopp.",
+        "s3": "Speichern. Emby meldet Wardarr jetzt jede Änderung der Wiedergabe."
+      },
+      "jellyfin": {
+        "s1": "Jellyfin selbst kann keine anderen Server aufrufen, und mehr braucht es auch nicht: Wardarr fragt alle 5 s nach, solange jemand schaut.",
+        "s2": "Nutzt du schon das Webhook-Plugin aus dem Jellyfin-eigenen Katalog, öffne es unter Dashboard → Plugins, füge ein „Generic“-Ziel hinzu und trag die Adresse als Webhook-URL ein.",
+        "s3": "Hak „Playback Start“ und „Playback Stop“ an und speichere. Wardarr liest nicht, was gesendet wird; die Vorlage darf leer bleiben."
+      },
+      "other": {
+        "s1": "Richte den Webhook des Servers auf diese Adresse. Wardarr liest nicht, was er sendet, sondern fragt den Server sofort selbst."
+      }
+    },
+    "err": {
+      "create": "Die Webhook-Adresse konnte nicht erstellt werden.",
+      "remove": "Die Sofort-Meldungen konnten nicht ausgeschaltet werden."
+    },
+    "home": {
+      "label": "So werden neue Streams bemerkt",
+      "instant": "{{name}} sofort",
+      "polled": "{{name}} alle {{seconds}} s",
+      "quiet": "{{name}}: Sofort-Meldungen bleiben aus"
+    }
+  },
   "status": {
     "ok": "Online",
     "degraded": "Online mit Problemen",

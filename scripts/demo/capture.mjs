@@ -547,6 +547,13 @@ try {
     await call('POST', `/api/cleaner/${ids[id]}/run`);
     await call('POST', `/api/hunting/${ids[id]}/run`);
   }
+  // Instant updates for Jellyfin, with one call from it, so it shows as instant.
+  const hook = await must('POST', `/api/instances/${ids.jellyfin}/webhook`);
+  await fetch(`${BASE}${hook.path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{"Event":"PlaybackStart"}',
+  });
   await sleep(3000);
 
   // ----------------------------------------------------------- capture
@@ -653,6 +660,14 @@ try {
   // The live trend and the issue timeline only have today's data on a fresh
   // server. The demo shows an invented hour and fortnight around those values.
   const overview = fixtures['/api/overview'].body;
+  // How fast new streams showed up, likewise: an invented evening, two found
+  // by asking before the webhook was set up, the rest announced by Jellyfin.
+  const jellyfin = overview.instances.find((i) => i.id === ids.jellyfin);
+  if (jellyfin?.detection) {
+    const delays = [8400, 13100, 900, 1200, 700, 1100, 800, 1500, 1000];
+    jellyfin.detection.recent = delays.map((ms, i) => ({ ms, viaHook: i > 1 }));
+    jellyfin.detection.typicalDelayMs = 1100;
+  }
   const trend = await get('/api/overview/trend');
   const wave = (i, base, spread) =>
     Math.max(0, Math.round(base + spread * Math.sin(i / 5) + spread * 0.4 * Math.sin(i / 1.7)));

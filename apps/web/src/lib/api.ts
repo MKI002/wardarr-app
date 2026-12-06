@@ -115,6 +115,18 @@ export interface Instance {
   allowInsecureTls: boolean;
   fields: Record<string, string | number | boolean | { isSet: boolean } | null>;
   options: { pollIntervalSeconds?: number; timeoutMs?: number };
+  /** Media servers: whether a webhook for instant updates is set; the token never comes back. */
+  webhook?: { isSet: boolean; createdAt: string | null };
+}
+
+/** How a media server's new streams are found (see the server's runtime). */
+export interface Detection {
+  instant: 'off' | 'waiting' | 'quiet' | 'instant';
+  everySeconds: number;
+  pace: 'live' | 'recent' | 'idle' | 'resting' | 'backoff';
+  lastCallAt: string | null;
+  typicalDelayMs: number | null;
+  recent: Array<{ ms: number; viaHook: boolean }>;
 }
 
 export type InstanceStatus = 'ok' | 'degraded' | 'down' | 'unknown' | 'disabled';
@@ -135,6 +147,8 @@ export interface Overview {
     problem?: 'critical' | 'warning' | null;
     /** Why: the title of that issue. */
     problemTitle?: Msg | null;
+    /** Media servers only. */
+    detection?: Detection | null;
   }>;
   streams: Array<{
     id: string;

@@ -9,6 +9,8 @@ const EXPECTED_PUBLIC = [
   'GET /api/setup/status',
   'GET /healthz',
   'POST /api/auth/login',
+  // Media servers call it with a secret token in the path (instant updates).
+  'POST /api/hooks/media/:id/:token',
   'POST /api/setup/admin',
 ];
 
