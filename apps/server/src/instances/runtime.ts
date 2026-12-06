@@ -1,8 +1,8 @@
 // Polls instances in isolation and keeps their latest state in memory.
 import {
   AdapterError,
+  CADENCE,
   instantState,
-  median,
   sessionCadence,
   sourceKey,
   type AdapterDefinition,
@@ -59,7 +59,9 @@ interface Detect {
   hookAt: number | null;
   hookAtIso: string | null;
   hookTimer: NodeJS.Timeout | null;
-  /** New streams in a row that a read found without a webhook call before it. */
+  /** Start of the last read a webhook call caused. */
+  hookReadAt: number | null;
+  /** Reads in a row that found new streams without a webhook call before them. */
   missed: number;
   /** How long the last new streams took to show up, newest last. */
   delays: Array<{ ms: number; viaHook: boolean }>;
@@ -72,14 +74,19 @@ export interface DetectionView {
   everySeconds: number;
   pace: CadenceMode;
   lastCallAt: string | null;
-  /** Typical time until a new stream showed, over the last ones; null before the first. */
-  typicalDelayMs: number | null;
   /** The last new streams, oldest first: how long each took to show, and whether a call announced it. */
   recent: Array<{ ms: number; viaHook: boolean }>;
 }
 
 /** Webhook calls this close together become one read. */
 export const HOOK_DEBOUNCE_MS = 1_000;
+/** Reads a webhook causes are at least this far apart, however often it calls. */
+export const HOOK_MIN_GAP_MS = 3_000;
+/**
+ * Without any call for this long, the webhook no longer earns the slow idle
+ * pace: a webhook that died quietly must not leave new streams waiting 60 s.
+ */
+export const HOOK_TRUST_MS = 6 * 3600_000;
 const MAX_DELAYS = 20;
 
 const freshDetect = (configured: boolean): Detect => ({
@@ -91,6 +98,7 @@ const freshDetect = (configured: boolean): Detect => ({
   hookAt: null,
   hookAtIso: null,
   hookTimer: null,
+  hookReadAt: null,
   missed: 0,
   delays: [],
 });
@@ -391,6 +399,9 @@ export class InstanceRuntime {
       ];
       entry.snapshot = snap;
       entry.current = false;
+      // A gap in what Wardarr saw: streams found after it are not "new", their start is unknown.
+      entry.detect.failures++;
+      entry.detect.lastReadAt = null;
       this.log.debug({ instance: ref.id, kind }, 'instance poll failed');
       this.publishIssues();
       return;
@@ -478,19 +489,27 @@ export class InstanceRuntime {
   private sessionsRead(entry: Entry, sessions: StreamSession[], startedAt: number): void {
     const d = entry.detect;
     const before = entry.snapshot.sessions;
-    // Streams already playing when Wardarr started are not new; their start is unknown.
-    if (before && d.lastReadAt !== null) {
+    // Only a read right after a good one can tell what is new. Streams already
+    // playing at start, or after an outage or a failed read, began at an unknown time.
+    const continuous =
+      before !== null &&
+      d.lastReadAt !== null &&
+      d.failures === 0 &&
+      startedAt - d.lastReadAt <= CADENCE.maxMs;
+    if (continuous) {
       const known = new Set(before.map((s) => s.id));
+      const fresh = sessions.filter((s) => !known.has(s.id));
       const at = this.mono();
-      for (const s of sessions) {
-        if (known.has(s.id)) continue;
-        // Announced: the webhook called after the read before this one started.
-        const viaHook = d.hookAt !== null && d.hookAt > d.lastReadAt;
-        // Not announced, the stream started some time between two reads: the gap is the upper bound.
-        d.delays.push({ viaHook, ms: Math.max(0, at - (viaHook ? d.hookAt! : d.lastReadAt)) });
+      // Announced: the webhook called after the read before this one started.
+      const viaHook = d.hookAt !== null && d.hookAt > d.lastReadAt!;
+      for (let i = 0; i < fresh.length; i++) {
+        // Announced: Wardarr's reaction time to the call. Not announced: the
+        // stream began somewhere between two reads, so the gap is the upper bound.
+        d.delays.push({ viaHook, ms: Math.max(0, at - (viaHook ? d.hookAt! : d.lastReadAt!)) });
         if (d.delays.length > MAX_DELAYS) d.delays.shift();
-        d.missed = viaHook || !d.configured ? 0 : d.missed + 1;
       }
+      // Counted per read: three streams found at once are one missed call, not three.
+      if (fresh.length) d.missed = viaHook || !d.configured ? 0 : d.missed + 1;
     }
     d.lastReadAt = startedAt;
     d.failures = 0;
@@ -506,11 +525,12 @@ export class InstanceRuntime {
   cadence(id: string): { delayMs: number; mode: CadenceMode } {
     const d = this.entries.get(id)?.detect;
     if (!d) return sessionCadence({ live: false, sinceLiveMs: null, failures: 0, instant: false });
+    const now = this.mono();
     return sessionCadence({
       live: d.live,
-      sinceLiveMs: d.lastLiveAt === null ? null : this.mono() - d.lastLiveAt,
+      sinceLiveMs: d.lastLiveAt === null ? null : now - d.lastLiveAt,
       failures: d.failures,
-      instant: this.instantOf(d) === 'instant',
+      instant: this.instantOf(d) === 'instant' && now - d.hookAt! < HOOK_TRUST_MS,
     });
   }
 
@@ -520,13 +540,11 @@ export class InstanceRuntime {
     if (!entry?.adapter.sessions) return null;
     const d = entry.detect;
     const { delayMs, mode } = this.cadence(id);
-    const typical = median(d.delays.map((x) => x.ms));
     return {
       instant: this.instantOf(d),
       everySeconds: Math.round(delayMs / 1000),
       pace: mode,
       lastCallAt: d.hookAtIso,
-      typicalDelayMs: typical === null ? null : Math.round(typical),
       recent: d.delays.map((x) => ({ ms: Math.round(x.ms), viaHook: x.viaHook })),
     };
   }
@@ -544,8 +562,9 @@ export class InstanceRuntime {
 
   /**
    * An authenticated webhook call: read this server's streams soon. What the
-   * call says is never used, only that it came; calls within a second become
-   * one read. False when the connection cannot take calls.
+   * call says is never used, only that it came. Calls within a second become
+   * one read, and such reads are at least 3 s apart. False when the
+   * connection cannot take calls.
    */
   hook(id: string): boolean {
     const entry = this.entries.get(id);
@@ -555,10 +574,15 @@ export class InstanceRuntime {
     d.hookAtIso = this.now().toISOString();
     d.missed = 0;
     if (d.hookTimer) return true;
-    d.hookTimer = setTimeout(() => {
-      d.hookTimer = null;
-      void this.readAfterHook(id);
-    }, HOOK_DEBOUNCE_MS);
+    const sinceRead = d.hookReadAt === null ? Infinity : d.hookAt - d.hookReadAt;
+    d.hookTimer = setTimeout(
+      () => {
+        d.hookTimer = null;
+        d.hookReadAt = this.mono();
+        void this.readAfterHook(id);
+      },
+      Math.max(HOOK_DEBOUNCE_MS, HOOK_MIN_GAP_MS - sinceRead),
+    );
     d.hookTimer.unref();
     return true;
   }

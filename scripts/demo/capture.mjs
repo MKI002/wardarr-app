@@ -666,7 +666,6 @@ try {
   if (jellyfin?.detection) {
     const delays = [8400, 13100, 900, 1200, 700, 1100, 800, 1500, 1000];
     jellyfin.detection.recent = delays.map((ms, i) => ({ ms, viaHook: i > 1 }));
-    jellyfin.detection.typicalDelayMs = 1100;
   }
   const trend = await get('/api/overview/trend');
   const wave = (i, base, spread) =>

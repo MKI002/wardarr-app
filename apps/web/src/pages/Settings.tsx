@@ -616,7 +616,7 @@ function InstanceDetail({ id }: { id: string }) {
       />
       {/* Media servers: how fast new streams are seen, and the webhook that makes it instant. */}
       {adapter.category === 'mediaServer' && instance.enabled ? (
-        <InstantUpdatesCard instance={instance} detection={health?.detection} />
+        <InstantUpdatesCard instance={instance} detection={health?.detection} loading={overview.isPending} />
       ) : null}
       <ConfirmDialog
         open={deleting}

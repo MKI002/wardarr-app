@@ -30,6 +30,11 @@ describe('route security', () => {
     expect(publicRoutes.sort()).toEqual(EXPECTED_PUBLIC.sort());
   });
 
+  it('lets exactly one route skip the session for a token in its path', () => {
+    const webhook = t.routes.filter((r) => r.webhook).map((r) => `${r.method} ${r.url}`);
+    expect(webhook).toEqual(['POST /api/hooks/media/:id/:token']);
+  });
+
   it('answers 401 for every non-public route without a session', async () => {
     const protectedRoutes = t.routes.filter((r) => r.access !== 'public');
     expect(protectedRoutes.length).toBeGreaterThan(15);

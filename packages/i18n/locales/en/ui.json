@@ -266,45 +266,57 @@
   },
   "instant": {
     "title": "How Wardarr sees new streams",
-    "intro": "Wardarr asks {{name}} who is watching. With instant updates, {{name}} tells Wardarr itself the moment playback starts, pauses or stops.",
+    "intro": "Wardarr asks {{name}} who is watching. A webhook is an address your server calls when someone presses play: with one, Wardarr looks at once instead of waiting for its next question.",
     "mode": {
-      "instant": "Instant",
-      "quiet": "Instant updates stopped",
-      "polled": "Polled · every {{seconds}} s now"
+      "instant": "Instant updates",
+      "quiet": "Instant updates no longer arrive",
+      "polled": "Polled · every {{seconds}} s now"
     },
+    "checking": "Checking…",
     "answer": {
-      "instant": "{{name}} tells Wardarr when playback starts or stops. Wardarr still checks every {{seconds}} s, as a safety net.",
-      "waiting": "Instant updates are set up, but no call from {{name}} has come in since Wardarr started. Until one does, Wardarr checks every {{seconds}} s.",
-      "quiet": "The last {{count}} new streams were only found by checking, without a call from {{name}}. Check the webhook in {{name}}.",
-      "quietNever": "No call from {{name}} has come in, yet {{count}} new streams started. Check the webhook address in {{name}}.",
-      "off": "Wardarr checks {{name}} every {{seconds}} s now: every 5 s while someone watches, up to every 30 s when nobody does.",
-      "backoff": "{{name}} does not answer right now, so Wardarr waits {{seconds}} s between tries."
+      "instant": "{{name}} calls Wardarr when playback changes, and Wardarr looks at once. It still checks every {{seconds}} s as a safety net.",
+      "instantPlugin": "The Webhook plugin in {{name}} calls Wardarr when playback starts or stops, and Wardarr looks at once. It still checks every {{seconds}} s as a safety net.",
+      "waiting": "The webhook is set up, but no call from {{name}} has come in since Wardarr started. Until one does, Wardarr checks every {{seconds}} s.",
+      "quiet": "The last {{count}} times new streams started, no call from {{name}} came first: Wardarr only found them by checking.",
+      "quietNever": "No call from {{name}} has come in, yet new streams started {{count}} times.",
+      "quietCheck": "Check in {{name}} that the address is right and complete, that {{name}} can reach Wardarr, and that the webhook is still on; for Plex and Emby also that the subscription is active. This can be normal if {{name}} does not announce some users' plays.",
+      "off": "Wardarr checks {{name}} every {{seconds}} s now: every 5 s while someone watches, up to every 30 s when nobody does.",
+      "backoff": "{{name}} does not answer right now, so Wardarr waits {{seconds}} s between tries."
     },
-    "delay_one": "The last new stream showed up after {{time}}.",
-    "delay_other": "The last {{count}} new streams typically showed up after {{time}}.",
-    "delayNone": "No new stream since Wardarr started, so there is no delay to show yet.",
-    "stripLabel_one": "{{count}} new stream, {{hook}} announced by the server, typically after {{time}}.",
-    "stripLabel_other": "{{count}} new streams, {{hook}} announced by the server, typically after {{time}}.",
-    "dotHook": "Announced, showed after {{time}}",
-    "dotPoll": "Found by checking, after {{time}} at most",
-    "legendHook_one": "{{count}} announced by {{name}}",
-    "legendHook_other": "{{count}} announced by {{name}}",
-    "legendPoll_one": "{{count}} found by checking (at most this late)",
-    "legendPoll_other": "{{count}} found by checking (at most this late)",
-    "underSecond": "under 1 s",
-    "seconds_one": "{{count}} s",
-    "seconds_other": "{{count}} s",
-    "minutes_one": "{{count}} min",
-    "minutes_other": "{{count}} min",
+    "reaction_one": "After a call, Wardarr saw the new stream within {{time}}.",
+    "reaction_other": "After a call, Wardarr typically saw new streams within {{time}}.",
+    "reactionNote": "That is Wardarr's reaction time; how long {{name}} takes before it calls is not included.",
+    "polled_one": "Found by checking: {{time}} late at most.",
+    "polled_other": "Found by checking: typically {{time}} late at most.",
+    "delayNone": "No new stream since Wardarr started. Each new one will show here as a dot: how long it took Wardarr to see it.",
+    "scaleNote": "Point at or tap a dot. The scale stretches the first seconds.",
+    "stripLabel_one": "{{count}} new stream: {{hook}} seen after a call, {{poll}} found by checking.",
+    "stripLabel_other": "{{count}} new streams: {{hook}} seen after a call, {{poll}} found by checking.",
+    "dotHook": "{{time}} after the call (Wardarr's reaction time)",
+    "dotPoll": "Found by checking, {{time}} late at most",
+    "legendHook": "after a call",
+    "legendPoll": "found by checking (at most)",
+    "listTitle": "Show as a list",
+    "underSecond": "under 1 s",
+    "seconds_one": "{{count}} s",
+    "seconds_other": "{{count}} s",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
     "setUp": "Set up {{when}}.",
-    "lastCall": "Last call {{when}}.",
+    "lastCall": "Last webhook call {{when}}.",
     "noCall": "No call since Wardarr started.",
     "create": "Set up instant updates",
     "rotate": "New address",
     "remove": "Turn off",
+    "needs": {
+      "plex": "Needs a Plex Pass on the server owner's account.",
+      "emby": "Needs Emby Premiere.",
+      "jellyfin": "Jellyfin has no built-in notification. Wardarr already checks every 5 s while someone watches. Instant updates need Jellyfin's optional Webhook plugin."
+    },
+    "linkTitle": "Your webhook address",
     "linkLabel": "Webhook address for {{name}}",
-    "linkWarning": "This address works like a password. Wardarr shows it only now; make a new one if you lose it.",
-    "reach": "{{name}} must reach Wardarr at this address. If it knows Wardarr by another name or address, change the start of it.",
+    "linkWarning": "It works like a password and is shown only now: leaving this page loses it. If that happens, make a new one.",
+    "reach": "{{name}} must reach Wardarr at this address. If it knows Wardarr under another address, replace everything before /api/hooks/ and keep the rest. With WARDARR_PUBLIC_URL set, Wardarr shows the right address itself.",
     "copy": "Copy",
     "copied": "Copied",
     "copiedLive": "Address copied to the clipboard.",
@@ -312,24 +324,23 @@
     "rotateTitle": "Make a new webhook address?",
     "rotateBody": "The current address stops working at once. Paste the new one into {{name}}.",
     "removeTitle": "Turn instant updates off?",
-    "removeBody": "Calls from {{name}} are refused from now on. Wardarr keeps checking on its own.",
+    "removeBody": "Calls from {{name}} are refused from now on, and Wardarr keeps checking on its own. Remove the webhook entry in {{name}} too.",
     "removed": "Instant updates for {{name}} are off.",
     "stepsTitle": "How to set it up in {{name}}",
     "steps": {
       "plex": {
-        "s1": "In Plex, open Settings and choose Webhooks under your account. Webhooks need a Plex Pass.",
-        "s2": "Choose Add Webhook, paste the address and save.",
-        "s3": "Plex now calls Wardarr when playback starts, pauses, resumes or stops."
+        "s1": "In Plex Web, open your account settings and choose Webhooks.",
+        "s2": "Add a webhook, paste the address and save.",
+        "s3": "If no call arrives, check that webhooks are switched on in the server's network settings (where exactly depends on your Plex version)."
       },
       "emby": {
-        "s1": "In the Emby dashboard, open Notifications and add a Webhooks notification. Webhooks need Emby Premiere.",
-        "s2": "Paste the address as the URL and pick the playback events: start, pause, unpause and stop.",
-        "s3": "Save. Emby now calls Wardarr whenever playback changes."
+        "s1": "In the Emby server settings, add a webhook. Recent versions have it under Notifications, older ones under Webhooks; check your version.",
+        "s2": "Paste the address as the URL, choose the playback events and all users, then save."
       },
       "jellyfin": {
-        "s1": "Jellyfin itself cannot call other servers, and nothing more is needed: Wardarr checks every 5 s while someone watches.",
-        "s2": "If you already use the Webhook plugin from Jellyfin's own catalogue, open it under Dashboard → Plugins, add a Generic destination and paste the address as the webhook URL.",
-        "s3": "Tick Playback Start and Playback Stop and save. Wardarr does not read what is sent, so the template can stay empty."
+        "s1": "In the Jellyfin dashboard, install the Webhook plugin and open it under My Plugins.",
+        "s2": "Add a Generic destination and paste the address as the webhook URL.",
+        "s3": "Switch on Playback Start and Playback Stop and save. Wardarr does not read the message, so whichever template you use works."
       },
       "other": {
         "s1": "Point the server's webhook at this address. Wardarr does not read what it sends, it only checks the server right away."
@@ -341,9 +352,9 @@
     },
     "home": {
       "label": "How new streams are found",
-      "instant": "{{name}} instant",
-      "polled": "{{name}} every {{seconds}} s",
-      "quiet": "{{name}}: instant updates stopped"
+      "instant": "{{name}}: instant updates",
+      "polled": "{{name}}: checked every {{seconds}} s",
+      "quiet": "{{name}}: instant updates no longer arrive"
     }
   },
   "status": {

@@ -199,6 +199,7 @@ export class InstanceStore {
       .set({ webhookTokenHash: digest(token), webhookCreatedAt: new Date().toISOString() })
       .where(eq(instances.id, id))
       .run();
+    this.hookHashes = null;
     return token;
   }
 
@@ -208,11 +209,21 @@ export class InstanceStore {
       .set({ webhookTokenHash: null, webhookCreatedAt: null })
       .where(eq(instances.id, id))
       .run();
+    this.hookHashes = null;
   }
 
   /** Whether a token is this connection's current webhook token, compared in constant time. */
   verifyWebhook(id: string, token: string): boolean {
-    const stored = this.get(id)?.webhookTokenHash;
+    // Every call, good or bad, is answered from memory: a flood of wrong tokens costs no query.
+    this.hookHashes ??= new Map(
+      this.db
+        .select({ id: instances.id, hash: instances.webhookTokenHash })
+        .from(instances)
+        .all()
+        .filter((r): r is { id: string; hash: string } => !!r.hash)
+        .map((r) => [r.id, r.hash]),
+    );
+    const stored = this.hookHashes.get(id);
     if (!stored) return false;
     const a = Buffer.from(digest(token), 'hex');
     const b = Buffer.from(stored, 'hex');
@@ -221,7 +232,11 @@ export class InstanceStore {
 
   delete(id: string): void {
     this.db.delete(instances).where(eq(instances.id, id)).run();
+    this.hookHashes = null;
   }
+
+  /** Webhook token hashes by connection, as many as there are connections; rebuilt after a change. */
+  private hookHashes: Map<string, string> | null = null;
 
   /** Full credentials for the adapter. Never return this from an API. */
   credentials(row: InstanceRow): Record<string, unknown> {

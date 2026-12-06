@@ -3,18 +3,18 @@
 // once, right after it was made; afterwards only its dates are known.
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { api, type Detection, type Instance } from '../lib/api';
 import { loadError } from '../lib/errors';
 import { formatRelative } from '../lib/format';
-import { DotStrip, LiveDot } from './charts';
+import { DotStrip, useCalm } from './charts';
 import { ConfirmDialog } from './Dialog';
 import { useToast } from './Toast';
-import { Badge, Button, Card, InlineError, StableLabel, spring } from './ui';
+import { Badge, Button, Card, Disclosure, InlineError, Skeleton, StableLabel, spring } from './ui';
 
-/** "under a second", "4 s", "2 min". */
+/** "under 1 s", "4 s", "2 min"; number and unit never break apart. */
 export function delayText(t: TFunction, ms: number): string {
   if (ms < 1000) return t('ui.instant.underSecond');
   const s = Math.round(ms / 1000);
@@ -23,33 +23,42 @@ export function delayText(t: TFunction, ms: number): string {
     : t('ui.instant.minutes', { count: Math.round(s / 60) });
 }
 
-/** The state of a media server in one or two words, for its page and for Home. */
+/** The middle value of a few delays. */
+const middle = (values: number[]) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+};
+
+/** The state in one or two words. Only a broken webhook carries a colour. */
 export function DetectionBadge({ detection }: { detection: Detection }) {
   const { t } = useTranslation();
-  if (detection.instant === 'instant')
-    return (
-      <span className="inline-flex items-center gap-1.5 text-sm font-medium">
-        {/* The word says it; the dot only shows it is live. */}
-        <span aria-hidden className="inline-flex">
-          <LiveDot tone="accent" label="" />
-        </span>
-        {t('ui.instant.mode.instant')}
-      </span>
-    );
   if (detection.instant === 'quiet') return <Badge tone="warning">{t('ui.instant.mode.quiet')}</Badge>;
-  return <Badge tone="neutral">{t('ui.instant.mode.polled', { seconds: detection.everySeconds })}</Badge>;
+  return (
+    <Badge tone="neutral">
+      {detection.instant === 'instant'
+        ? t('ui.instant.mode.instant')
+        : t('ui.instant.mode.polled', { seconds: detection.everySeconds })}
+    </Badge>
+  );
 }
 
-const STEPS: Record<string, number> = { plex: 3, emby: 3, jellyfin: 3 };
+/** Numbered steps per server; Jellyfin's start at its plugin, because nothing is built in. */
+const STEPS: Record<string, number> = { plex: 3, emby: 2, jellyfin: 3 };
+const NEEDS = new Set(['plex', 'emby', 'jellyfin']);
 
 export function InstantUpdatesCard({
   instance,
   detection,
+  loading,
 }: {
   instance: Instance;
   detection: Detection | null | undefined;
+  /** The overview is still on its way: the state is not known yet. */
+  loading: boolean;
 }) {
   const { t, i18n } = useTranslation();
+  const calm = useCalm();
   const client = useQueryClient();
   const toast = useToast();
   const name = instance.name;
@@ -58,11 +67,16 @@ export function InstantUpdatesCard({
   const [byHand, setByHand] = useState(false);
   const [asking, setAsking] = useState<'rotate' | 'remove' | null>(null);
   const copyButton = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLInputElement>(null);
   const isSet = !!instance.webhook?.isSet;
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ['instances'] });
     void client.invalidateQueries({ queryKey: ['overview'] });
   };
+  // The address is shown once: the focus goes to it, which selects it for copying.
+  useEffect(() => {
+    if (link) field.current?.focus();
+  }, [link]);
 
   const create = useMutation({
     mutationFn: () =>
@@ -90,7 +104,6 @@ export function InstantUpdatesCard({
 
   const copy = async () => {
     if (!link) return;
-    const field = document.getElementById('instant-link') as HTMLInputElement | null;
     let done = false;
     // The clipboard API exists only on https and localhost; the older copy steps in elsewhere.
     try {
@@ -101,9 +114,9 @@ export function InstantUpdatesCard({
     } catch {
       done = false;
     }
-    if (!done && field) {
-      field.focus();
-      field.select();
+    if (!done && field.current) {
+      field.current.focus();
+      field.current.select();
       try {
         done = document.execCommand('copy');
       } catch {
@@ -114,7 +127,7 @@ export function InstantUpdatesCard({
     setByHand(!done);
     setCopied(done);
     if (done) setTimeout(() => setCopied(false), 2500);
-    else field?.select();
+    else field.current?.select();
   };
 
   const error = create.isError
@@ -122,15 +135,16 @@ export function InstantUpdatesCard({
     : remove.isError
       ? loadError(t, 'ui.instant.err.remove', remove.error)
       : null;
-  const steps = STEPS[instance.adapter] ? instance.adapter : 'other';
-  const stepCount = STEPS[instance.adapter] ?? 1;
+  const kind = STEPS[instance.adapter] ? instance.adapter : 'other';
   const stepList = (
     <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm">
-      {Array.from({ length: stepCount }, (_, i) => (
-        <li key={i}>{t(`ui.instant.steps.${steps}.s${i + 1}`)}</li>
+      {Array.from({ length: STEPS[kind] ?? 1 }, (_, i) => (
+        <li key={i}>{t(`ui.instant.steps.${kind}.s${i + 1}`)}</li>
       ))}
     </ol>
   );
+  // Jellyfin has nothing built in: setting up is the optional path, not the main one.
+  const optional = instance.adapter === 'jellyfin';
 
   return (
     <Card className="flex flex-col gap-4">
@@ -142,25 +156,38 @@ export function InstantUpdatesCard({
         {detection ? <DetectionBadge detection={detection} /> : null}
       </div>
 
-      {detection ? <Answer detection={detection} name={name} /> : null}
+      {detection ? (
+        <Answer detection={detection} name={name} adapter={instance.adapter} />
+      ) : loading ? (
+        <div className="flex flex-col gap-2" aria-busy>
+          <span className="sr-only">{t('ui.instant.checking')}</span>
+          <Skeleton className="h-5 w-3/4" />
+          <Skeleton className="h-7 w-full" />
+        </div>
+      ) : (
+        <p className="text-sm text-muted">{t('ui.instant.checking')}</p>
+      )}
 
       {link ? (
         <motion.div
-          initial={{ opacity: 0, y: 6 }}
+          role="status"
+          initial={calm ? false : { opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={spring}
           className="flex flex-col gap-3 rounded-lg bg-surface-2 p-3"
         >
+          <p className="text-sm font-semibold">{t('ui.instant.linkTitle')}</p>
           <label className="text-xs font-medium text-muted" htmlFor="instant-link">
             {t('ui.instant.linkLabel', { name })}
           </label>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input
               id="instant-link"
+              ref={field}
               readOnly
               value={link}
               onFocus={(e) => e.currentTarget.select()}
-              className="min-h-9 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 font-mono text-xs"
+              className="min-h-9 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 font-mono text-xs pointer-coarse:min-h-11"
             />
             <Button ref={copyButton} variant="primary" onClick={() => void copy()}>
               <StableLabel
@@ -173,20 +200,15 @@ export function InstantUpdatesCard({
             </span>
           </div>
           {byHand ? <p className="text-xs font-medium text-text">{t('ui.instant.copyByHand')}</p> : null}
-          <p className="text-xs text-muted">{t('ui.instant.linkWarning')}</p>
+          <p className="text-xs font-medium">{t('ui.instant.linkWarning')}</p>
           <p className="text-xs text-muted">{t('ui.instant.reach', { name })}</p>
           <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold">{t('ui.instant.stepsTitle', { name })}</h3>
+            <p className="text-sm font-semibold">{t('ui.instant.stepsTitle', { name })}</p>
             {stepList}
           </div>
         </motion.div>
       ) : (
-        <details className="group text-sm">
-          <summary className="inline-flex min-h-9 cursor-pointer items-center rounded font-medium text-accent hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11">
-            {t('ui.instant.stepsTitle', { name })}
-          </summary>
-          <div className="mt-2">{stepList}</div>
-        </details>
+        <Disclosure title={t('ui.instant.stepsTitle', { name })}>{stepList}</Disclosure>
       )}
 
       {!link && isSet ? (
@@ -204,19 +226,24 @@ export function InstantUpdatesCard({
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Button
           id="instant-main"
-          variant={isSet ? 'secondary' : 'primary'}
+          variant={isSet || optional ? 'secondary' : 'primary'}
           busy={create.isPending && !asking}
           onClick={() => (isSet ? setAsking('rotate') : create.mutate())}
         >
           {isSet ? t('ui.instant.rotate') : t('ui.instant.create')}
         </Button>
         {isSet ? (
-          <Button variant="ghost" className="text-critical" onClick={() => setAsking('remove')}>
+          <Button variant="ghost" onClick={() => setAsking('remove')}>
             {t('ui.instant.remove')}
           </Button>
+        ) : NEEDS.has(instance.adapter) ? (
+          // What it takes, before anyone presses the button.
+          <p className="min-w-0 flex-1 basis-60 text-xs text-muted">
+            {t(`ui.instant.needs.${instance.adapter}`)}
+          </p>
         ) : null}
       </div>
       {error && !asking ? <InlineError {...error} /> : null}
@@ -244,62 +271,85 @@ export function InstantUpdatesCard({
 }
 
 /** The state in a sentence, then how fast the last new streams really showed. */
-function Answer({ detection: d, name }: { detection: Detection; name: string }) {
+function Answer({ detection: d, name, adapter }: { detection: Detection; name: string; adapter: string }) {
   const { t } = useTranslation();
   const seconds = d.everySeconds;
-  const missed = d.recent.length - (d.recent.map((x) => x.viaHook).lastIndexOf(true) + 1);
+  const quiet = d.instant === 'quiet';
   const sentence =
     d.pace === 'backoff'
       ? t('ui.instant.answer.backoff', { name, seconds })
-      : d.instant === 'quiet'
+      : quiet
         ? t(d.lastCallAt ? 'ui.instant.answer.quiet' : 'ui.instant.answer.quietNever', {
             name,
-            count: Math.max(2, missed),
+            // The state turns quiet after two such reads (QUIET_AFTER on the server).
+            count: 2,
           })
-        : t(`ui.instant.answer.${d.instant}`, { name, seconds });
-  const hooks = d.recent.filter((x) => x.viaHook);
-  const polls = d.recent.filter((x) => !x.viaHook);
+        : d.instant === 'instant' && adapter === 'jellyfin'
+          ? t('ui.instant.answer.instantPlugin', { name, seconds })
+          : t(`ui.instant.answer.${d.instant}`, { name, seconds });
+  const hooks = d.recent.filter((x) => x.viaHook).map((x) => x.ms);
+  const polls = d.recent.filter((x) => !x.viaHook).map((x) => x.ms);
   const max = Math.max(30_000, ...d.recent.map((x) => x.ms));
-  const ticks = [0, 5_000, 15_000, max].map((v) => ({ value: v, label: delayText(t, v) }));
-  ticks[0]!.label = '0';
+  const ticks = [0, 5_000, 15_000, max].map((v) => ({ value: v, label: v === 0 ? '0' : delayText(t, v) }));
+  const dotLabel = (x: { ms: number; viaHook: boolean }) =>
+    t(x.viaHook ? 'ui.instant.dotHook' : 'ui.instant.dotPoll', { time: delayText(t, x.ms) });
   return (
     <div className="flex flex-col gap-3">
-      <p className={d.instant === 'quiet' || d.pace === 'backoff' ? 'font-medium' : ''}>{sentence}</p>
-      {d.typicalDelayMs === null ? (
+      <p className={quiet || d.pace === 'backoff' ? 'font-medium' : ''}>{sentence}</p>
+      {quiet ? <p className="text-sm">{t('ui.instant.answer.quietCheck', { name })}</p> : null}
+      {d.recent.length === 0 ? (
         <p className="text-sm text-muted">{t('ui.instant.delayNone')}</p>
       ) : (
         <div className="flex flex-col gap-2">
-          <p className="text-sm">
-            {t('ui.instant.delay', { time: delayText(t, d.typicalDelayMs), count: d.recent.length })}
-          </p>
+          {hooks.length ? (
+            <p className="text-sm">
+              {t('ui.instant.reaction', { count: hooks.length, time: delayText(t, middle(hooks)) })}{' '}
+              <span className="text-muted">{t('ui.instant.reactionNote', { name })}</span>
+            </p>
+          ) : null}
+          {polls.length ? (
+            <p className="text-sm">
+              {t('ui.instant.polled', { count: polls.length, time: delayText(t, middle(polls)) })}
+            </p>
+          ) : null}
           <DotStrip
             dots={d.recent.map((x) => ({
               value: x.ms,
               tone: x.viaHook ? 'accent' : 'neutral',
-              label: t(x.viaHook ? 'ui.instant.dotHook' : 'ui.instant.dotPoll', { time: delayText(t, x.ms) }),
+              hollow: !x.viaHook,
+              label: dotLabel(x),
             }))}
             max={max}
             ticks={ticks}
             label={t('ui.instant.stripLabel', {
               count: d.recent.length,
               hook: hooks.length,
-              time: delayText(t, d.typicalDelayMs),
+              poll: polls.length,
             })}
+            note={t('ui.instant.scaleNote')}
           />
+          {/* The legend matches the dots: filled is measured, a ring is only a bound. */}
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
             {hooks.length ? (
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-2.5 rounded-full bg-accent" aria-hidden />
-                {t('ui.instant.legendHook', { name, count: hooks.length })}
+                {t('ui.instant.legendHook')}
               </span>
             ) : null}
             {polls.length ? (
               <span className="inline-flex items-center gap-1.5">
-                <span className="size-2.5 rounded-full bg-muted" aria-hidden />
-                {t('ui.instant.legendPoll', { count: polls.length })}
+                <span className="size-2.5 rounded-full border-2 border-muted" aria-hidden />
+                {t('ui.instant.legendPoll')}
               </span>
             ) : null}
           </p>
+          <Disclosure title={t('ui.instant.listTitle')}>
+            <ol className="flex flex-col gap-1 text-sm">
+              {d.recent.map((x, i) => (
+                <li key={i}>{dotLabel(x)}</li>
+              ))}
+            </ol>
+          </Disclosure>
         </div>
       )}
     </div>

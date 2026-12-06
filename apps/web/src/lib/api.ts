@@ -125,7 +125,6 @@ export interface Detection {
   everySeconds: number;
   pace: 'live' | 'recent' | 'idle' | 'resting' | 'backoff';
   lastCallAt: string | null;
-  typicalDelayMs: number | null;
   recent: Array<{ ms: number; viaHook: boolean }>;
 }
 

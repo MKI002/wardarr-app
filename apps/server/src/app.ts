@@ -60,7 +60,7 @@ import { registerTrashRoutes } from './trash/routes.js';
 import { TrashService } from './trash/service.js';
 import type { GuideSource } from './trash/source.js';
 import type { SecretBox } from './security/crypto.js';
-import { redact, redactString } from './security/redact.js';
+import { MASK, redact, redactString } from './security/redact.js';
 import { registerTopologyRoutes } from './topology/routes.js';
 import { registerTranscodingRoutes } from './transcoding/routes.js';
 import { TranscodingService } from './transcoding/service.js';
@@ -129,7 +129,7 @@ function isFile(p: string): boolean {
   }
 }
 
-function loggerOptions(level: string): FastifyServerOptions['logger'] {
+export function loggerOptions(level: string): FastifyServerOptions['logger'] {
   return {
     level,
     // No host name or pid in logs.
@@ -159,7 +159,8 @@ function loggerOptions(level: string): FastifyServerOptions['logger'] {
     serializers: {
       req: (req: { method?: string; url?: string }) => ({
         method: req.method,
-        url: redactString(req.url ?? ''),
+        // A webhook's token is a password in the path: never in a log line.
+        url: redactString((req.url ?? '').replace(/^(\/api\/hooks\/media\/[^/?#]+\/)[^?#]*/, `$1${MASK}`)),
       }),
       res: (res: { statusCode?: number }) => ({ statusCode: res.statusCode }),
     },

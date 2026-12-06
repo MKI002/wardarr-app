@@ -674,12 +674,9 @@ function StreamsCard({
                   {t('ui.instant.home.quiet', { name: s.name })}
                 </Link>
               );
+            // A healthy state is plain text: colour only where something needs a look.
             return (
-              <span key={s.id} className="inline-flex items-center gap-1.5">
-                <span
-                  className={`size-2 rounded-full ${d.instant === 'instant' ? 'bg-accent' : 'border border-muted'}`}
-                  aria-hidden
-                />
+              <span key={s.id}>
                 {d.instant === 'instant'
                   ? t('ui.instant.home.instant', { name: s.name })
                   : t('ui.instant.home.polled', { name: s.name, seconds: d.everySeconds })}

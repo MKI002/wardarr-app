@@ -19,6 +19,8 @@ export interface RegisteredRoute {
   method: string;
   url: string;
   access: Access;
+  /** Token in the path instead of a session; see `config.webhook`. */
+  webhook?: boolean;
 }
 
 function safeEqual(a: string, b: string): boolean {
@@ -54,7 +56,7 @@ export const authGuard = fp<{ sessions: SessionStore; routes: RegisteredRoute[] 
       const access: Access = route.config?.access ?? 'admin';
       for (const method of methods) {
         if (method === 'HEAD') continue;
-        opts.routes.push({ method, url: route.url, access });
+        opts.routes.push({ method, url: route.url, access, webhook: route.config?.webhook });
       }
     });
 

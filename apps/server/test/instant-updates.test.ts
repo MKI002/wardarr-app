@@ -4,15 +4,17 @@
 import { AdapterError, defineAdapter, type StreamSession } from '@wardarr/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { HOOK_DEBOUNCE_MS } from '../src/instances/runtime.js';
+import { loggerOptions } from '../src/app.js';
+import { HOOK_DEBOUNCE_MS, HOOK_MIN_GAP_MS } from '../src/instances/runtime.js';
 import { HOOK_BODY_LIMIT } from '../src/instances/webhook.js';
 import { Scheduler } from '../src/jobs/scheduler.js';
 import { createTestApp, setupAdmin } from './helpers.js';
 
-const media: { sessions: StreamSession[]; reads: number; failing: boolean } = {
+const media: { sessions: StreamSession[]; reads: number; failing: boolean; down: boolean } = {
   sessions: [],
   reads: 0,
   failing: false,
+  down: false,
 };
 
 const stream = (id: string): StreamSession => ({
@@ -37,7 +39,10 @@ const fakeMedia = defineAdapter({
   credentials: z.object({}),
   capabilities: ['sessions'],
   create: () => ({
-    testConnection: async () => ({ version: '1.0.0' }),
+    testConnection: async () => {
+      if (media.down) throw new AdapterError('unreachable', 'down');
+      return { version: '1.0.0' };
+    },
     sessions: async () => {
       media.reads++;
       if (media.failing) throw new AdapterError('unreachable', 'down');
@@ -79,7 +84,7 @@ const detection = async (id: string) => {
 };
 
 beforeEach(async () => {
-  Object.assign(media, { sessions: [], reads: 0, failing: false });
+  Object.assign(media, { sessions: [], reads: 0, failing: false, down: false });
   t = await createTestApp({ adapters: [fakeMedia] });
   headers = await setupAdmin(t);
   media1 = await add('fakemedia', 'Media');
@@ -188,12 +193,35 @@ describe('webhook calls', () => {
     expect(hook).not.toHaveBeenCalled();
   });
 
-  it('slows a flood of calls down, valid token or not', async () => {
+  it('slows a flood of calls down, per connection', async () => {
     const { path } = await makeHook(media1);
+    const other = await makeHook(media2);
     const codes: number[] = [];
     for (let i = 0; i < 130; i++) codes.push((await call(path)).statusCode);
     expect(codes.slice(0, 120).every((c) => c === 204)).toBe(true);
     expect(codes.slice(120).every((c) => c === 429)).toBe(true);
+    // Another connection behind the same address keeps its own calls.
+    expect((await call(other.path)).statusCode).toBe(204);
+  });
+
+  it('throttles wrong tokens too, before checking them', async () => {
+    await makeHook(media1);
+    const verify = vi.spyOn(t.store, 'verifyWebhook');
+    const codes: number[] = [];
+    for (let i = 0; i < 125; i++)
+      codes.push((await call(`/api/hooks/media/${media1}/${'B'.repeat(43)}`)).statusCode);
+    expect(codes.slice(0, 120).every((c) => c === 404)).toBe(true);
+    expect(codes.slice(120).every((c) => c === 429)).toBe(true);
+    expect(verify).toHaveBeenCalledTimes(120);
+  });
+
+  it('keeps the token out of the log', async () => {
+    const { path } = await makeHook(media1);
+    const token = path.split('/').pop()!;
+    const options = loggerOptions('info') as { serializers: { req: (r: object) => object } };
+    const logged = JSON.stringify(options.serializers.req({ method: 'POST', url: `${path}?x=1` }));
+    expect(logged).not.toContain(token);
+    expect(logged).toContain('/api/hooks/media/');
   });
 
   it('cannot invent a stream: only the server is believed', async () => {
@@ -220,9 +248,11 @@ describe('reading after a call', () => {
     expect(media.reads).toBe(before);
     await vi.advanceTimersByTimeAsync(1);
     expect(media.reads).toBe(before + 1);
-    // The next call starts a new window.
+    // The next call starts a new window, at least 3 s after the last read.
     t.runtime.hook(media1);
     await vi.advanceTimersByTimeAsync(HOOK_DEBOUNCE_MS);
+    expect(media.reads).toBe(before + 1);
+    await vi.advanceTimersByTimeAsync(HOOK_MIN_GAP_MS - HOOK_DEBOUNCE_MS);
     expect(media.reads).toBe(before + 2);
   });
 
@@ -237,7 +267,7 @@ describe('reading after a call', () => {
     expect(d).toMatchObject({ instant: 'instant', pace: 'live', everySeconds: 5 });
     expect(d.recent).toHaveLength(1);
     expect(d.recent[0].viaHook).toBe(true);
-    expect(d.typicalDelayMs).toBeLessThan(5_000);
+    expect(d.recent[0].ms).toBeLessThan(5_000);
     expect(d.lastCallAt).not.toBeNull();
   });
 
@@ -246,8 +276,8 @@ describe('reading after a call', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     t.runtime.hook(media1);
     await vi.advanceTimersByTimeAsync(HOOK_DEBOUNCE_MS);
-    // Two new streams that only reading found.
-    media.sessions = [stream('a')];
+    // Two reads that found new streams no call announced; three at once count as one.
+    media.sessions = [stream('a'), stream('a2'), stream('a3')];
     await t.runtime.pollSessions(media1);
     expect((await detection(media1)).instant).toBe('instant');
     media.sessions = [stream('a'), stream('b')];
@@ -263,7 +293,7 @@ describe('reading after a call', () => {
 
   it('says polled for a server without webhook, at the idle pace', async () => {
     const d = await detection(media2);
-    expect(d).toMatchObject({ instant: 'off', typicalDelayMs: null, recent: [] });
+    expect(d).toMatchObject({ instant: 'off', recent: [] });
     expect(d.everySeconds).toBe(30);
     media.sessions = [stream('x')];
     await t.runtime.pollSessions(media2);
@@ -279,6 +309,37 @@ describe('reading after a call', () => {
     media.failing = false;
     await t.runtime.pollSessions(media1);
     expect(t.runtime.cadence(media1).mode).toBe('resting');
+  });
+
+  it('raises no alarm and measures no delay after an outage', async () => {
+    await makeHook(media1);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    t.runtime.hook(media1);
+    await vi.advanceTimersByTimeAsync(HOOK_DEBOUNCE_MS);
+    media.down = true;
+    await t.runtime.poll(media1);
+    // Two days later the server is back, with two streams that started meanwhile.
+    const later = performance.now() + 2 * 86_400_000;
+    vi.spyOn(performance, 'now').mockImplementation(() => later);
+    media.down = false;
+    media.sessions = [stream('x'), stream('y')];
+    await t.runtime.poll(media1);
+    await t.runtime.pollSessions(media1);
+    const d = await detection(media1);
+    expect(d.instant).toBe('instant');
+    expect(d.recent).toEqual([]);
+  });
+
+  it('stops trusting a webhook that has been silent for hours', async () => {
+    await makeHook(media1);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    t.runtime.hook(media1);
+    await vi.advanceTimersByTimeAsync(HOOK_DEBOUNCE_MS);
+    const start = performance.now();
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => start + 3 * 60_000);
+    expect(t.runtime.cadence(media1)).toEqual({ delayMs: 60_000, mode: 'resting' });
+    clock.mockImplementation(() => start + 7 * 3600_000);
+    expect(t.runtime.cadence(media1).delayMs).toBe(30_000);
   });
 
   it('keeps no detection for services without streams', async () => {

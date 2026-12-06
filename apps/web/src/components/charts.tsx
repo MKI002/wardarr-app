@@ -966,46 +966,93 @@ export function Funnel({ stages, label }: { stages: FunnelStage[]; label: string
 export interface StripDot {
   value: number;
   tone: ChartTone;
-  /** What the dot is, for its tooltip. */
+  /** Ring only: a bound, not a measurement. Tells apart without colour. */
+  hollow?: boolean;
+  /** What the dot is, read out on focus, hover or tap. */
   label: string;
 }
 
 /**
  * Single measurements on one axis, one dot each: where they bunch up is the
  * answer (new streams showing after 1 s or after 20 s). A square-root scale
- * keeps small values apart without hiding large ones. The caller says the
- * finding in words; `label` sums the dots up for screen readers.
+ * keeps small values apart without hiding large ones; the caller says so in
+ * `note`. One tab stop, the arrow keys move between the dots, and a line under
+ * the axis reads out the dot that is pointed at, focused or tapped.
  */
 export function DotStrip({
   dots,
   max,
   ticks,
   label,
+  note,
 }: {
   dots: StripDot[];
   max: number;
   ticks: Array<{ value: number; label: string }>;
   label: string;
+  note?: string;
 }) {
   const calm = useCalm();
+  const [active, setActive] = useState<number | null>(null);
+  const [stop, setStop] = useState(0);
+  const marks = useRef<Array<HTMLSpanElement | null>>([]);
   const at = (v: number) => `${Math.sqrt(Math.max(0, Math.min(v, max)) / max) * 100}%`;
+  const n = dots.length;
+  const onKey = (e: ReactKeyboardEvent) => {
+    const to =
+      e.key === 'ArrowRight'
+        ? stop + 1
+        : e.key === 'ArrowLeft'
+          ? stop - 1
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? n - 1
+              : null;
+    if (to === null) return;
+    e.preventDefault();
+    const next = Math.max(0, Math.min(n - 1, to));
+    setStop(next);
+    marks.current[next]?.focus();
+  };
   return (
-    <div role="img" aria-label={label} className="flex flex-col gap-1">
-      <div className="relative mx-1.5 h-6">
+    <div className="flex flex-col gap-1">
+      <div
+        role="group"
+        aria-label={label}
+        className="relative mx-2 h-7"
+        onKeyDown={onKey}
+        onPointerLeave={() => setActive(null)}
+      >
         <span className="absolute inset-x-0 top-1/2 h-px bg-border" aria-hidden />
         {dots.map((d, i) => (
           <motion.span
             key={i}
-            title={d.label}
-            className={`absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface ${BG_TONE[d.tone]}`}
-            style={{ left: at(d.value) }}
-            initial={calm ? false : { opacity: 0, scale: 0.4 }}
-            animate={{ opacity: 0.85, scale: 1 }}
-            transition={{ type: 'spring', stiffness: 320, damping: 22, delay: Math.min(i, 19) * 0.03 }}
+            ref={(el) => {
+              marks.current[i] = el;
+            }}
+            role="img"
+            aria-label={d.label}
+            tabIndex={i === stop ? 0 : -1}
+            onPointerEnter={() => setActive(i)}
+            onPointerDown={() => setActive(i)}
+            onFocus={() => {
+              setActive(i);
+              setStop(i);
+            }}
+            onBlur={() => setActive(null)}
+            // The surface ring keeps overlapping dots apart; hollow ones are a ring of their tone.
+            className={`absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+              d.hollow ? 'border-2 bg-surface' : BG_TONE[d.tone]
+            } ${active === i ? 'z-10 scale-125' : ''}`}
+            style={{ left: at(d.value), ...(d.hollow ? { borderColor: toneColor(d.tone) } : {}) }}
+            initial={calm ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.25, delay: Math.min(i, 19) * 0.03 }}
           />
         ))}
       </div>
-      <div className="relative mx-1.5 h-4 text-[11px] text-muted tabular-nums" aria-hidden>
+      <div className="relative mx-2 h-4 text-xs text-muted tabular-nums" aria-hidden>
         {ticks.map((tk, i) => (
           <span
             key={tk.value}
@@ -1016,6 +1063,14 @@ export function DotStrip({
           </span>
         ))}
       </div>
+      {/* The readout: screen readers already hear the focused dot's label. */}
+      <p className="min-h-5 text-xs" aria-hidden>
+        {active !== null && dots[active] ? (
+          dots[active].label
+        ) : note ? (
+          <span className="text-muted">{note}</span>
+        ) : null}
+      </p>
     </div>
   );
 }

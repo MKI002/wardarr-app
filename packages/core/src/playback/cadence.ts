@@ -73,17 +73,17 @@ export function sessionCadence(
  * Whether a media server's instant updates work.
  * - `off`: no webhook is set up, Wardarr only asks.
  * - `waiting`: set up, but no call has come in since Wardarr started.
- * - `quiet`: calls came before, yet the last new streams were all found by asking.
+ * - `quiet`: the last reads that found new streams all did so without a call before them.
  * - `instant`: calls arrive.
  */
 export type InstantState = 'off' | 'waiting' | 'quiet' | 'instant';
 
-/** New streams in a row that asking found and no call announced, before Wardarr says so. */
+/** Reads in a row that found new streams no call announced, before Wardarr says so. */
 export const QUIET_AFTER = 2;
 
 export function instantState(input: { configured: boolean; heard: boolean; missed: number }): InstantState {
   if (!input.configured) return 'off';
-  // Two new streams without a word is a broken webhook, whether it ever worked or not.
+  // New streams twice without a word: a broken webhook, whether it ever worked or not.
   if (input.missed >= QUIET_AFTER) return 'quiet';
   return input.heard ? 'instant' : 'waiting';
 }
