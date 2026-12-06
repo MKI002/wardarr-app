@@ -2,7 +2,7 @@
 // icons. The server decides which pages a user may see (/api/capabilities);
 // this file only decides where they go.
 
-export type HubId = 'home' | 'discover' | 'library' | 'calendar' | 'quality' | 'downloads' | 'indexers';
+export type HubId = 'home' | 'discover' | 'library' | 'quality' | 'downloads' | 'indexers';
 
 /**
  * The places in the sidebar, in order. Each answers one question and holds
@@ -11,10 +11,11 @@ export type HubId = 'home' | 'discover' | 'library' | 'calendar' | 'quality' | '
  */
 export const HUBS: Array<{ id: HubId; tabs: string[] }> = [
   { id: 'home', tabs: ['overview', 'issues', 'map'] },
-  { id: 'discover', tabs: ['discover', 'requests'] },
-  { id: 'library', tabs: ['library', 'storage', 'tdarr', 'streamPause'] },
-  { id: 'calendar', tabs: ['calendar'] },
-  { id: 'quality', tabs: ['quality', 'hunting', 'trash'] },
+  // What to add next, and when it arrives.
+  { id: 'discover', tabs: ['discover', 'requests', 'calendar'] },
+  { id: 'library', tabs: ['library', 'storage', 'streamPause'] },
+  // Better files: scores, searches for upgrades, profiles, and conversions.
+  { id: 'quality', tabs: ['quality', 'hunting', 'trash', 'tdarr'] },
   { id: 'downloads', tabs: ['cleaner', 'gatekeeper'] },
   { id: 'indexers', tabs: ['indexers', 'indexerInsights', 'indexerPriorities'] },
 ];
@@ -110,7 +111,7 @@ export const isHubActive = (hub: NavHub, pathname: string) => hub.tabs.some((id)
  * The places a phone shows in its bottom bar, first chosen first: the
  * sidebar's first four, so both sizes start with the same places.
  */
-const PHONE_PRIORITY: string[] = ['home', 'discover', 'library', 'calendar', 'downloads', 'quality'];
+const PHONE_PRIORITY: string[] = ['home', 'library', 'discover', 'downloads', 'quality'];
 
 export function phoneHubs(hubs: NavHub[], settings: boolean): { primary: NavHub[]; rest: boolean } {
   if (hubs.length <= (settings ? 4 : 5)) return { primary: hubs, rest: settings };

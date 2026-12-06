@@ -45,18 +45,19 @@ screens long, and words nobody outside the project understands.
 
 ## Places and pages
 
-Wardarr has seven places, one per question a person opens it with. A place
-can hold several pages. Settings sits apart at the bottom of the sidebar.
+Wardarr has six places, one per question a person opens it with. A place
+can hold several pages. Settings sits apart at the bottom of the sidebar. Where
+the places are heading, and why, is in
+[decision 0013](decisions/0013-places-for-people-and-playback.md).
 
-| Place     | Question                                         | Pages                                                   |
-| --------- | ------------------------------------------------ | ------------------------------------------------------- |
-| Home      | Is everything fine, and what do I need to do?    | Overview, Issues, Service map                           |
-| Discover  | What can I ask for?                              | Browse, Requests                                        |
-| Library   | What do I have, and is there room?               | Statistics, Storage, Transcoding, Pause while streaming |
-| Calendar  | What comes next?                                 | Calendar                                                |
-| Quality   | How good are my files, and what does Wardarr do? | File scores, Auto search, Profile sync                  |
-| Downloads | What is stuck, and what was kept out?            | Stuck downloads, Blocked files                          |
-| Indexers  | Which indexers are worth it?                     | Status, Compare, Priorities                             |
+| Place     | Question                                         | Pages                                               |
+| --------- | ------------------------------------------------ | --------------------------------------------------- |
+| Home      | Is everything fine, and what do I need to do?    | Overview, Issues, Service map                       |
+| Discover  | What can I ask for, and when does it arrive?     | Browse, Requests, Calendar                          |
+| Library   | What do I have, and is there room?               | Statistics, Storage, Pause while streaming          |
+| Quality   | How good are my files, and what does Wardarr do? | File scores, Auto search, Profile sync, Transcoding |
+| Downloads | What is stuck, and what was kept out?            | Stuck downloads, Blocked files                      |
+| Indexers  | Which indexers are worth it?                     | Status, Compare, Priorities                         |
 
 **One name per page.** A page is called by its `ui.tabs.<id>` name in the
 tab row, the palette, the browser title and in running text, in both
@@ -68,8 +69,8 @@ The sidebar lists the places without section headings; it folds to an icon
 rail, remembered per browser. The place list never waits for data: while
 `/api/capabilities` loads or fails, the sidebar, the place tabs and the place
 title show the last known list (or every place), so the frame and the titles
-stay the same in every state. Phones get a bottom bar with the sidebar's first
-four places, in its order, and "Menu", a sheet that lists single-page places
+stay the same in every state. Phones get a bottom bar with the four most used
+places (`PHONE_PRIORITY`), in the sidebar's order, and "Menu", a sheet that lists single-page places
 as rows and the others as a heading without an icon over their pages (each
 page with its icon, one left edge), so no target appears twice. The sheet is a
 step in the history: Back closes it. The Menu tab says which place is open
@@ -95,7 +96,7 @@ Adding a page:
    any old name of the page.
 
 Prefer a new tab in an existing place over a new place. A new place needs a
-question none of the seven answers.
+question none of the others answers.
 
 ## Page anatomy
 
