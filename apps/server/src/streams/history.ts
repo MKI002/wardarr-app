@@ -89,6 +89,8 @@ export class StreamHistoryService {
       transcoding: boolean;
       /** What a skipped write would have said; written when the play ends. */
       seen?: { at: string; progress: number };
+      /** The highest bit rate of the reads that were not written. */
+      peak?: number;
     }
   >();
 
@@ -136,6 +138,7 @@ export class StreamHistoryService {
             (row.address !== null || !s.address);
           if (quiet) {
             written.seen = { at, progress };
+            written.peak = Math.max(written.peak ?? 0, s.targetKbps ?? 0);
             this.sample(tx, playId, minute, s);
             continue;
           }
@@ -157,7 +160,7 @@ export class StreamHistoryService {
               resolution: s.resolution ?? row.resolution,
               // What the server only tells once it converts, or once the player settles.
               playMethod: method,
-              peakKbps: Math.max(row.peakKbps ?? 0, s.targetKbps ?? 0) || null,
+              peakKbps: Math.max(row.peakKbps ?? 0, written?.peak ?? 0, s.targetKbps ?? 0) || null,
               sourceKbps: row.sourceKbps ?? s.sourceKbps ?? null,
               address: row.address ?? this.addressOf(s),
               videoCodecOut: row.videoCodecOut ?? s.videoCodecOut ?? null,
@@ -231,6 +234,7 @@ export class StreamHistoryService {
                   endedAt: late.at,
                   lastSeenAt: late.at,
                   progress: Math.max(row.progress, late.progress),
+                  peakKbps: Math.max(row.peakKbps ?? 0, w.peak ?? 0) || null,
                   playedMs: row.playedMs + (w.state === 'playing' && gap > 0 && gap <= MAX_GAP_MS ? gap : 0),
                 }
               : { endedAt: row.lastSeenAt },

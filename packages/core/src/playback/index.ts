@@ -119,12 +119,6 @@ export function normalizePlaybackConfig(input: unknown): PlaybackPauseConfig {
 // ------------------------------------------------------------------ streams
 
 /**
- * Whether an address belongs to a home network: private IPv4 ranges,
- * loopback, link-local and IPv6 unique local addresses. Carrier-grade NAT
- * (the 100.64/10 block, also used by VPN meshes) counts as outside. Undefined when
- * the text is not an address.
- */
-/**
  * A player address without port, brackets or IPv6 zone, lowercase; IPv4
  * mapped into IPv6 becomes plain IPv4. Undefined for anything that is not an
  * IP address.
@@ -143,9 +137,20 @@ export function normalizeAddress(raw: string | undefined | null): string | undef
   if (ip.startsWith('::ffff:') && ip.includes('.')) ip = ip.slice(7);
   const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
   if (v4) return v4.slice(1).some((n) => Number(n) > 255) ? undefined : ip;
-  return ip.includes(':') && /^[0-9a-f:]+$/.test(ip) ? ip : undefined;
+  // IPv6: hex groups of up to four digits, at most eight, at most one "::", and not only colons.
+  if (!ip.includes(':') || !/^[0-9a-f:]+$/.test(ip) || ip.includes(':::') || ip.split('::').length > 2)
+    return undefined;
+  const groups = ip.split(':').filter(Boolean);
+  const ok = groups.length > 0 && groups.length <= 8 && groups.every((g) => g.length <= 4);
+  return ok && (ip.includes('::') || groups.length === 8) ? ip : undefined;
 }
 
+/**
+ * Whether an address belongs to a home network: private IPv4 ranges,
+ * loopback, link-local and IPv6 unique local addresses. Carrier-grade NAT
+ * (the 100.64/10 block, also used by VPN meshes) counts as outside. Undefined when
+ * the text is not an address.
+ */
 export function isLocalAddress(raw: string | undefined | null): boolean | undefined {
   const ip = normalizeAddress(raw);
   if (!ip) return undefined;

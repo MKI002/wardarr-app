@@ -1047,7 +1047,13 @@
       "videoTranscode": "Video umgewandelt",
       "audioTranscode": "Ton umgewandelt"
     },
-    "peak": "bis {{rate}} Mbit/s"
+    "peak": "bis {{rate}}",
+    "methodHint": {
+      "directPlay": "Die Datei kommt unverändert beim Player an.",
+      "directStream": "Der Player bekommt dasselbe Bild und denselben Ton, nur in einen anderen Container verpackt. Für den Server günstig.",
+      "videoTranscode": "Der Server kodiert das Bild für diesen Player neu, das kostet Prozessor oder Grafikkarte.",
+      "audioTranscode": "Der Server kodiert nur den Ton neu. Das Bild bleibt unberührt."
+    }
   },
   "indexers": {
     "title": "Indexer",

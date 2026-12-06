@@ -10,6 +10,12 @@ export function formatBytes(
   return formatBytesIn(bytes, lang);
 }
 
+/** A bit rate in kbit/s as Mbit/s with the page language's separator (2.8 / 2,8 Mbit/s); kbit/s below one Mbit/s. */
+export function formatBitrate(kbps: number, lang: string = i18next.language || 'en'): string {
+  if (kbps < 1000) return `${Math.round(kbps)} kbit/s`;
+  return `${new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(kbps / 1000)} Mbit/s`;
+}
+
 export function formatSpeed(bps: number | null | undefined, lang?: string): string {
   return bps ? `${formatBytes(bps, lang)}/s` : '–';
 }

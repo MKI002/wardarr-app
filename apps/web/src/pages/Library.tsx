@@ -24,7 +24,7 @@ import {
 import { useOverview } from './Overview';
 import { api } from '../lib/api';
 import { loadError } from '../lib/errors';
-import { formatBytes, formatClock, formatDuration, formatRelative } from '../lib/format';
+import { formatBitrate, formatBytes, formatClock, formatDuration, formatRelative } from '../lib/format';
 import { useSession } from '../lib/session';
 import { useTabs } from '../components/Layout';
 
@@ -660,14 +660,19 @@ function RecentPlays() {
                         {/* The player is the first thing a phone row drops. */}
                         {device ? <span className="hidden sm:inline"> · {device}</span> : null}
                         {/* Only what the server told: no method and no bitrate are never shown as zero. */}
-                        {p.playMethod
-                          ? ` · ${t(`ui.library.method.${p.playMethod}`)}`
-                          : p.transcoding
-                            ? ` · ${t('ui.library.transcoded')}`
-                            : ''}
-                        {p.peakKbps
-                          ? ` · ${t('ui.library.peak', { rate: (p.peakKbps / 1000).toFixed(1) })}`
-                          : ''}
+                        {p.playMethod ? (
+                          <span title={t(`ui.library.methodHint.${p.playMethod}`)}>
+                            {` · ${t(`ui.library.method.${p.playMethod}`)}`}
+                          </span>
+                        ) : p.transcoding ? (
+                          ` · ${t('ui.library.transcoded')}`
+                        ) : null}
+                        {/* The bit rate is the first thing after the player that a phone row drops. */}
+                        {p.peakKbps ? (
+                          <span className="hidden sm:inline">
+                            {` · ${t('ui.library.peak', { rate: formatBitrate(p.peakKbps, i18n.language) })}`}
+                          </span>
+                        ) : null}
                         {` · ${state}`}
                       </p>
                     </div>

@@ -37,16 +37,16 @@ once a minute. What the skipped reads said is written when the play ends. The ro
 up to a minute behind while it runs. That suits an SD card and costs one minute of precision in the
 play's end time at most.
 
-## Obvious versus this
+## The obvious way and this one
 
-The obvious implementation is one extra column per detail on the play row and a sample row per poll.
-That is a write every ten seconds per stream and a table that grows by thousands of rows an hour.
-Mine writes one sample per play and minute, keeps the worst moment of the minute instead of the last
-one, and turns finished hours into a few numbers before deleting the samples, so charts of bandwidth
-and delivery reach back for years in a few kilobytes.
+The obvious way is one extra column per detail on the play row and a sample row per read. That is a
+write every ten seconds per stream and a table that grows by thousands of rows an hour. This writes
+one sample per play and minute, keeps the worst moment of the minute rather than the last one, and
+turns finished hours into a few numbers before deleting the samples. Charts of bandwidth and
+delivery then reach back for years in a few kilobytes.
 
 ## Privacy
 
 Addresses are stored through one function, `protectAddress`, so the address privacy setting (planned
-with geolocation) decides what is kept: nothing but the address as given by default for now. Nothing
+with geolocation) decides what is kept. Until then the address is kept as the server reports it. Nothing
 leaves the machine.

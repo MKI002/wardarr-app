@@ -17,6 +17,8 @@ import {
   MAX_LIBRARY_PAGES,
   accumulate,
   count,
+  eachDistinct,
+  firstThatWorks,
   emptyLibrary,
   externalId,
   hdrOf,
@@ -105,8 +107,9 @@ function plexPlayMethod(t: PlexSession['TranscodeSession']): PlayMethod {
   return 'directStream';
 }
 
+/** Plex leaves `selected` off the streams that are not chosen, so only a stream marked selected counts. */
 function plexSubtitles(streams: PlexStream[]): SubtitleMode {
-  const sub = streams.find((s) => s.streamType === 3 && (s.selected === undefined || yes(s.selected)));
+  const sub = streams.find((s) => s.streamType === 3 && yes(s.selected));
   if (!sub) return 'none';
   if (sub.decision === 'burn') return 'burned';
   return sub.key || yes(sub.external) ? 'external' : 'embedded';
@@ -222,7 +225,8 @@ function plexDetails(s: PlexSession, facts: PlexItemFacts): Partial<StreamSessio
     audioChannels: count(file?.audioChannels),
     videoCodecOut: t?.videoDecision === 'transcode' ? normalizeCodec(lower(t.videoCodec)) : undefined,
     audioCodecOut: t?.audioDecision === 'transcode' ? lower(t.audioCodec) : undefined,
-    subtitles: plexSubtitles(sent?.Part?.[0]?.Stream ?? fileStreams),
+    // Only the session says which subtitle track is chosen; the item's own file list does not.
+    subtitles: sent?.Part?.[0]?.Stream ? plexSubtitles(sent.Part[0].Stream) : undefined,
     hdr,
     tonemapped: hdr ? playMethod === 'videoTranscode' : undefined,
     library: s.librarySectionTitle || undefined,
@@ -283,20 +287,20 @@ export const plex = defineAdapter({
     };
     // The file behind each item, read once: a transcode session only describes what is sent.
     const facts = new ItemCache<PlexItemFacts>();
-    const itemFacts = async (key: string | undefined) => {
-      if (!key || !/^\d{1,12}$/.test(String(key)) || facts.get(String(key))) return;
+    const itemFacts = async (key: string) => {
+      if (!/^\d{1,12}$/.test(key) || facts.get(key)) return;
       try {
-        const res = await get<{ MediaContainer?: { Metadata?: Array<PlexSession & { Media?: PlexMedia[] }> } }>(
-          `/library/metadata/${key}`,
-          { includeGuids: 1 },
-        );
+        const res = await get<{
+          MediaContainer?: { Metadata?: Array<PlexSession & { Media?: PlexMedia[] }> };
+        }>(`/library/metadata/${key}`, { includeGuids: 1 });
         const m = res.MediaContainer?.Metadata?.[0];
-        facts.set(String(key), {
+        facts.set(key, {
           media: m?.Media?.[0],
           guids: (m?.Guid ?? []).map((g) => g.id ?? '').filter(Boolean),
         });
       } catch {
-        // The session's own facts are enough to go on; try again next time.
+        // The session's own facts are enough to go on; ask again in five minutes, not on every read.
+        facts.set(key, {}, 300_000);
       }
     };
     return {
@@ -309,8 +313,19 @@ export const plex = defineAdapter({
       async sessions() {
         const res = await get<{ MediaContainer?: { Metadata?: PlexSession[] } }>('/status/sessions');
         const list = res.MediaContainer?.Metadata ?? [];
-        await Promise.all(list.map((s) => itemFacts(s.ratingKey)));
-        return list.map((s) => mapPlexSession(s, (s.ratingKey && facts.get(String(s.ratingKey))) || {}));
+        await eachDistinct(
+          list.map((s) => (s.ratingKey ? String(s.ratingKey) : undefined)),
+          4,
+          itemFacts,
+        );
+        return list
+          .map((s) =>
+            firstThatWorks(
+              () => mapPlexSession(s, (s.ratingKey && facts.get(String(s.ratingKey))) || {}),
+              () => mapPlexSession({ ...s, Media: undefined, TranscodeSession: undefined }),
+            ),
+          )
+          .filter((s): s is StreamSession => s !== undefined);
       },
       async artwork(ref) {
         if (!PLEX_ART.test(ref)) throw new AdapterError('notFound', 'unknown artwork');

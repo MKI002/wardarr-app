@@ -75,21 +75,52 @@ export function hdrOf(v: {
 export const externalId = (v: unknown): string | undefined =>
   typeof v === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(v) ? v : typeof v === 'number' ? String(v) : undefined;
 
-/** A small cache of what a server said about an item, so each one is read once. */
+/** A small cache whose entries expire: a file replaced under the same item id is read again within the hour. */
 export class ItemCache<T> {
-  private readonly map = new Map<string, T>();
-  constructor(private readonly max = 500) {}
+  private readonly map = new Map<string, { value: T; until: number }>();
+  constructor(
+    private readonly max = 500,
+    private readonly ttlMs = 3_600_000,
+    private readonly now: () => number = Date.now,
+  ) {}
   get(key: string): T | undefined {
-    const v = this.map.get(key);
-    if (v !== undefined) {
-      this.map.delete(key);
-      this.map.set(key, v);
-    }
-    return v;
-  }
-  set(key: string, value: T): void {
+    const hit = this.map.get(key);
+    if (!hit) return undefined;
     this.map.delete(key);
-    this.map.set(key, value);
+    if (hit.until <= this.now()) return undefined;
+    this.map.set(key, hit);
+    return hit.value;
+  }
+  /** `ttlMs` shorter than the default is for a failed read: not asked again on every poll, but soon. */
+  set(key: string, value: T, ttlMs = this.ttlMs): void {
+    this.map.delete(key);
+    this.map.set(key, { value, until: this.now() + ttlMs });
     if (this.map.size > this.max) this.map.delete(this.map.keys().next().value!);
   }
+}
+
+/** Runs `fn` for each distinct key with at most `limit` in flight. */
+export async function eachDistinct(
+  keys: Array<string | undefined>,
+  limit: number,
+  fn: (k: string) => Promise<void>,
+) {
+  const queue = [...new Set(keys.filter((k): k is string => !!k))];
+  await Promise.all(
+    Array.from({ length: Math.min(limit, queue.length) }, async () => {
+      for (let k = queue.shift(); k !== undefined; k = queue.shift()) await fn(k);
+    }),
+  );
+}
+
+/** The first of these that does not throw: a session with odd details still shows, with fewer of them. */
+export function firstThatWorks<T>(...attempts: Array<() => T>): T | undefined {
+  for (const run of attempts) {
+    try {
+      return run();
+    } catch {
+      // Try the next, plainer one.
+    }
+  }
+  return undefined;
 }

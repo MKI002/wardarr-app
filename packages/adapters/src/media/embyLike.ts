@@ -18,6 +18,8 @@ import {
   MAX_LIBRARY_PAGES,
   accumulate,
   count,
+  eachDistinct,
+  firstThatWorks,
   emptyLibrary,
   externalId,
   hdrOf,
@@ -266,13 +268,14 @@ export function createEmbyLike(
 
   // The library an item sits in, read once per item: sessions do not name it.
   const libraries = new ItemCache<string>();
-  const libraryOf = async (id: string | undefined) => {
-    if (!id || !ART_PART.test(id) || libraries.get(id) !== undefined) return;
+  const libraryOf = async (id: string) => {
+    if (!ART_PART.test(id) || libraries.get(id) !== undefined) return;
     try {
       const ancestors = await get<Array<{ Type?: string; Name?: string }>>(`/Items/${id}/Ancestors`);
       libraries.set(id, ancestors.find((a) => a.Type === 'CollectionFolder')?.Name ?? '');
     } catch {
-      // Without it the play simply has no library; try again next time.
+      // Without it the play simply has no library; ask again in five minutes, not on every read.
+      libraries.set(id, '', 300_000);
     }
   };
 
@@ -299,10 +302,33 @@ export function createEmbyLike(
     },
     async sessions() {
       const list = await get<SessionInfo[]>('/Sessions', { ActiveWithinSeconds: 960 });
-      await Promise.all(list.map((s) => libraryOf(s.NowPlayingItem?.Id)));
+      await eachDistinct(
+        list.map((s) => s.NowPlayingItem?.Id),
+        4,
+        libraryOf,
+      );
       return list
-        .map((s) => mapSession(s, s.NowPlayingItem?.Id ? libraries.get(s.NowPlayingItem.Id) || undefined : undefined))
-        .filter((s): s is StreamSession => s !== null);
+        .map((s) =>
+          firstThatWorks(
+            () =>
+              mapSession(
+                s,
+                s.NowPlayingItem?.Id ? libraries.get(s.NowPlayingItem.Id) || undefined : undefined,
+              ),
+            // Odd details (a stream list that is not a list): the session still shows, with fewer of them.
+            () =>
+              mapSession({
+                ...s,
+                NowPlayingItem: s.NowPlayingItem && {
+                  ...s.NowPlayingItem,
+                  MediaStreams: undefined,
+                  ProviderIds: undefined,
+                },
+                TranscodingInfo: undefined,
+              }),
+          ),
+        )
+        .filter((s): s is StreamSession => !!s);
     },
     async artwork(ref) {
       const [id, tag, ...rest] = ref.split('/');

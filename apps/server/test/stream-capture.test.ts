@@ -172,6 +172,18 @@ describe('writes to the play row', () => {
     expect(writes).toBe(3);
   });
 
+  it('keeps the highest bit rate of reads that were not written', () => {
+    const { history, all } = setup();
+    history.record('i1', [session({ targetKbps: 2000 })]);
+    clock += 10_000;
+    history.record('i1', [session({ targetKbps: 9000 })]);
+    clock += 10_000;
+    history.record('i1', [session({ targetKbps: 3000 })]);
+    // The spike was between two writes and the play ends without another one.
+    history.record('i1', []);
+    expect(all('select peak_kbps from stream_history')[0]!.peak_kbps).toBe(9000);
+  });
+
   it('counts the time before a pause as played, and the time in a pause as not', () => {
     const { history, all } = setup();
     history.record('i1', [session()]);

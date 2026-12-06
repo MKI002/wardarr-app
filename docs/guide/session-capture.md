@@ -1,33 +1,46 @@
 # What Wardarr remembers about a play
 
-Every play in **Library → Recent plays** shows how it reached the player: _direct play_, _direct
-stream_, _video converted_ or _audio converted_, and the highest bitrate it used. The same details
-are kept for later pages (who watches from where, delivery, devices).
+Every play in **Library → Last plays** shows how it reached the player and the highest bit rate it
+used. The same details are kept for later pages (who watches from where, delivery, devices).
+
+## How a play reaches the player
+
+- **Direct play**: the file reaches the player unchanged.
+- **Direct stream**: the player gets the same video and audio, repackaged into another container.
+  Cheap for the server.
+- **Video converted** and **audio converted**: the server re-encodes the video or only the sound.
+  That uses processor or graphics card. A play that starts direct and is converted later counts as
+  converted, and keeps its highest bit rate.
 
 ## What is read from your media server
 
-| Detail                                   | Plex | Jellyfin | Emby |
-| ---------------------------------------- | :--: | :------: | :--: |
-| Delivery method, bitrates                |  ✓   |    ✓     |  ✓   |
-| Container, codecs, channels              |  ✓   |    ✓     |  ✓   |
-| Subtitles (burned in or not)             |  ✓   |    ✓     |  ✓   |
-| Dynamic range, tone-mapping              |  ✓   |    ✓     |  ✓   |
-| Player, platform, app version            |  ✓   |    ✓     |  ✓   |
-| Library of the item                      |  ✓   |    ✓     |  ✓   |
-| Item ids (IMDb, TMDb, TVDB, MusicBrainz) |  ✓   |    ✓     |  ✓   |
+Plex, Jellyfin and Emby are read for the same details: delivery method and bit rates, container,
+codecs and channels, subtitles (none, embedded, external, burned in), dynamic range (HDR10, HDR10+,
+Dolby Vision, HLG) and whether it was tone-mapped, the player with its platform and app version, the
+library, the ids of the item (IMDb, TMDb, TVDB, MusicBrainz) and the player's address. Plex reports
+file details only on a second request, made once per item and then remembered.
 
-Where a server does not report something, Wardarr shows nothing instead of a zero ("this server does not
-report bitrate"). Plex's file details come from a second request per item, made once and then
-remembered.
+A server that does not report something leaves it empty, and an empty detail is never shown as zero:
+a row simply has no bit rate. The address of a player is stored on the server and not shown in
+Wardarr. A privacy setting for how it is kept (in full, shortened, a fingerprint or not at all) is
+planned; until then it is kept as the server reports it, for as long as the play.
 
 ## How long it is kept
 
-| Part               | Default  | Setting                      |
-| ------------------ | -------- | ---------------------------- |
-| Plays              | 365 days | 30 to 3650 days, 0 keeps all |
-| Per-minute samples | 14 days  | 1 to 90 days                 |
-| Hourly roll-up     | for ever | one row per server and hour  |
+| Part               | Default  | Setting                                     |
+| ------------------ | -------- | ------------------------------------------- |
+| Plays              | 365 days | 30 to 3650 days, 0 keeps all                |
+| Per-minute samples | 14 days  | 1 to 90 days                                |
+| Hourly roll-up     | forever  | one row per server and hour, nothing to set |
 
-Samples are folded into the hourly roll-up before they are deleted, so bandwidth and delivery charts
-keep their history. The settings are changed with `PUT /api/streams/settings` (admins) for now; the
-page for them arrives with the Privacy settings.
+Samples are folded into the hourly roll-up before they are deleted, so bandwidth and delivery
+charts keep their history.
+
+The settings page comes with the Privacy settings. Until then administrators can read and change
+them through the API. Both values are required, and a play retention below 30 days is raised to 30
+rather than refused:
+
+```
+GET /api/streams/settings                  what is set and what is stored now
+PUT /api/streams/settings                  {"historyKeepDays": 365, "sampleKeepDays": 14}
+```

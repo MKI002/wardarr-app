@@ -7,7 +7,8 @@ import { jellyfin } from '../src/media/jellyfin.js';
 import { mapPlexSession, plex } from '../src/media/plex.js';
 import { createFixtureHttp, type FixtureRoute } from './fixtureHttp.js';
 import { mapSession } from '../src/media/embyLike.js';
-import { hdrOf } from '../src/media/library.js';
+import { ItemCache, eachDistinct, hdrOf } from '../src/media/library.js';
+import { normalizeAddress } from '@wardarr/core';
 
 const plexFile = {
   container: 'mkv',
@@ -360,5 +361,80 @@ describe('reading the extra facts over HTTP', () => {
     const [t] = await broken.adapter.sessions();
     expect(t).toMatchObject({ title: 'Example Film' });
     expect(t!.library).toBeUndefined();
+  });
+});
+
+describe('subtitles, caches and odd input', () => {
+  it('does not report subtitles for streams Plex leaves unmarked', () => {
+    const base = { type: 'movie', title: 'T', ratingKey: '1' };
+    const unmarked = { Part: [{ Stream: [{ streamType: 3, key: '/x' }, { streamType: 3 }] }] };
+    expect(mapPlexSession({ ...base, Media: [unmarked] }).subtitles).toBe('none');
+    // Without a session's own stream list nothing is said.
+    expect(mapPlexSession({ ...base }, { media: unmarked as never }).subtitles).toBeUndefined();
+  });
+
+  it('forgets an item after its time, and a failed read sooner than a good one', () => {
+    let now = 0;
+    const cache = new ItemCache<string>(10, 3_600_000, () => now);
+    cache.set('a', 'file');
+    cache.set('b', '', 300_000);
+    now = 299_999;
+    expect(cache.get('b')).toBe('');
+    now = 300_001;
+    expect(cache.get('b')).toBeUndefined();
+    expect(cache.get('a')).toBe('file');
+    now = 3_600_001;
+    expect(cache.get('a')).toBeUndefined();
+  });
+
+  it('reads each item once at a time and at most four at once', async () => {
+    let open = 0;
+    let most = 0;
+    const seen: string[] = [];
+    await eachDistinct(['1', '2', '1', undefined, '3', '4', '5', '6'], 4, async (k) => {
+      open++;
+      most = Math.max(most, open);
+      seen.push(k);
+      await new Promise((r) => setTimeout(r, 5));
+      open--;
+    });
+    expect(seen.sort()).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(most).toBe(4);
+  });
+
+  it('keeps a session when its details are not what they should be', async () => {
+    const { adapter } = (() => {
+      const http = createFixtureHttp([
+        {
+          path: '/Sessions',
+          json: [
+            {
+              Id: 's1',
+              UserName: 'Example Viewer',
+              NowPlayingItem: { Id: 'i1', Name: 'Odd', Type: 'Movie', MediaStreams: 'nope', ProviderIds: 7 },
+            },
+          ],
+        },
+      ]);
+      const adapter = jellyfin.create({
+        instanceId: 'i1',
+        instanceName: 'T',
+        baseUrl: 'http://svc.example.test',
+        credentials: { apiKey: '00000000000000000000000000000001' },
+        http,
+        log: { debug() {}, warn() {} },
+      } as never) as { sessions(): Promise<StreamSession[]> };
+      return { adapter };
+    })();
+    expect((await adapter.sessions()).map((s) => s.title)).toEqual(['Odd']);
+  });
+
+  it('only calls text an address when it can be one', () => {
+    for (const bad of [':', '::', ':::', '::::', '1:2:3:4:5:6:7:8:9', '12345::1', 'g::1', '1::2::3', '']) {
+      expect(normalizeAddress(bad), bad).toBeUndefined();
+    }
+    for (const ok of ['::1', '2001:db8::7', '1:2:3:4:5:6:7:8']) {
+      expect(normalizeAddress(ok), ok).toBe(ok);
+    }
   });
 });
