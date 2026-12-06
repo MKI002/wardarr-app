@@ -843,8 +843,26 @@ async function qbittorrent(path, req, res) {
   return json(res, {}, 404);
 }
 
+/** Pause and speed limit, as pause while streaming sets them. */
+const SAB_STATE = { pausedUntil: 0, paused: false, limit: 0 };
+
 function sabnzbd(url, res) {
   const mode = url.searchParams.get('mode');
+  const name = url.searchParams.get('name');
+  if (mode === 'pause' || mode === 'resume') {
+    Object.assign(SAB_STATE, { paused: mode === 'pause', pausedUntil: 0 });
+    return json(res, { status: true });
+  }
+  if (mode === 'config' && name === 'set_pause') {
+    const minutes = Number(url.searchParams.get('value') ?? 0);
+    Object.assign(SAB_STATE, { paused: true, pausedUntil: Date.now() + minutes * 60_000 });
+    return json(res, { status: true });
+  }
+  if (mode === 'config' && name === 'speedlimit') {
+    const value = url.searchParams.get('value') ?? '0';
+    SAB_STATE.limit = /k$/i.test(value) ? Number(value.slice(0, -1)) * 1024 : 0;
+    return json(res, { status: true });
+  }
   if (mode === 'version') return json(res, { version: '4.5.3' });
   if (mode === 'warnings') return json(res, { warnings: sabWarnings(NOW) });
   if (mode === 'get_config') return json(res, { config: { misc: SAB_MISC } });
@@ -868,8 +886,16 @@ function sabnzbd(url, res) {
         diskspacetotal1: (DATA_TOTAL / GIB).toFixed(2),
         diskspace2: (DATA_FREE / GIB).toFixed(2),
         diskspacetotal2: (DATA_TOTAL / GIB).toFixed(2),
-        kbpersec: '41250',
-        paused: false,
+        kbpersec: SAB_STATE.paused
+          ? '0'
+          : String(SAB_STATE.limit ? Math.min(41250, SAB_STATE.limit / 1024) : 41250),
+        paused: SAB_STATE.paused,
+        pause_int: SAB_STATE.pausedUntil
+          ? `${Math.floor((SAB_STATE.pausedUntil - Date.now()) / 60_000)}:${String(
+              Math.floor(((SAB_STATE.pausedUntil - Date.now()) % 60_000) / 1000),
+            ).padStart(2, '0')}`
+          : '0',
+        speedlimit_abs: SAB_STATE.limit ? `${SAB_STATE.limit}.0` : '',
         slots: [
           {
             nzo_id: 'SABnzbd_nzo_demo0001',
@@ -906,6 +932,7 @@ const SESSIONS = [
     UserName: 'Mira',
     Client: 'Jellyfin Web',
     DeviceName: 'Living room TV',
+    RemoteEndPoint: '192.168.1.40', // privacy-allow
     PlayMethod: 'DirectPlay',
     PlayState: { PositionTicks: 41 * 60_000 * TICKS, IsPaused: false },
     NowPlayingItem: {
@@ -922,6 +949,7 @@ const SESSIONS = [
     UserName: 'Jonas',
     Client: 'Jellyfin Android',
     DeviceName: 'Phone',
+    RemoteEndPoint: '203.0.113.25',
     PlayMethod: 'Transcode',
     TranscodingInfo: { IsVideoDirect: false, IsAudioDirect: true },
     PlayState: { PositionTicks: 12 * 60_000 * TICKS, IsPaused: true },
@@ -943,6 +971,7 @@ const SESSIONS = [
     UserName: 'Demo',
     Client: 'Jellyfin Media Player',
     DeviceName: 'Desk',
+    RemoteEndPoint: '192.168.1.12', // privacy-allow
     PlayMethod: 'DirectPlay',
     PlayState: { PositionTicks: 6 * 60_000 * TICKS, IsPaused: false },
     NowPlayingItem: {

@@ -51,6 +51,8 @@ import { registerQualityRoutes } from './quality/routes.js';
 import { QualityService } from './quality/service.js';
 import { registerStorageRoutes } from './storage/routes.js';
 import { registerGatekeeperRoutes } from './gatekeeper/routes.js';
+import { registerPlaybackRoutes } from './playback/routes.js';
+import { PlaybackPauseService } from './playback/service.js';
 import { GatekeeperService } from './gatekeeper/service.js';
 import { StorageService } from './storage/service.js';
 import { registerTrashRoutes } from './trash/routes.js';
@@ -109,6 +111,7 @@ export interface App {
   indexerInsights: IndexerInsightsService;
   indexerPriorities: PriorityWatchdog;
   gatekeeper: GatekeeperService;
+  playback: PlaybackPauseService;
   notifications: NotificationService;
   trash: TrashService;
   calendar: CalendarService;
@@ -214,6 +217,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   const indexerInsights = new IndexerInsightsService(opts.db, features, runtime, bus, app.log);
   const indexerPriorities = new PriorityWatchdog(opts.db, runtime, indexerInsights, bus, app.log);
   const gatekeeper = new GatekeeperService(opts.db, runtime, indexerInsights, bus, app.log);
+  const playback = new PlaybackPauseService(opts.db, runtime, bus, app.log);
   const notifications = new NotificationService(opts.db, opts.box, issues, app.log, {
     publicUrl: opts.publicUrl,
     ...opts.notificationOptions,
@@ -282,7 +286,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   registerUserRoutes(app, { users, sessions });
   registerInstanceRoutes(app, { registry, store, runtime });
   registerIssueRoutes(app, { issues, runtime });
-  registerOverviewRoutes(app, { runtime, issues, storage });
+  registerOverviewRoutes(app, { runtime, issues, storage, playback });
   registerTrendRoutes(app, { trend });
   registerEventRoutes(app, { bus });
   registerCleanerRoutes(app, { cleaner });
@@ -293,6 +297,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   registerTopologyRoutes(app, { topology });
   registerIndexerInsightRoutes(app, { insights: indexerInsights, priorities: indexerPriorities });
   registerGatekeeperRoutes(app, { gatekeeper });
+  registerPlaybackRoutes(app, { playback });
   registerNotificationRoutes(app, { notifications });
   registerTrashRoutes(app, { trash });
   if (opts.backups) {
@@ -354,6 +359,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     indexerInsights,
     indexerPriorities,
     gatekeeper,
+    playback,
     notifications,
     trash,
     calendar,

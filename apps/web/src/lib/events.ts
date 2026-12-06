@@ -5,7 +5,7 @@ const INVALIDATES: Record<string, string[][]> = {
   'issues.updated': [['issues'], ['overview']],
   'overview.updated': [['overview'], ['queue'], ['indexers'], ['topology']],
   // Every few seconds while something plays: only the streams.
-  'streams.updated': [['overview']],
+  'streams.updated': [['overview'], ['streamPause']],
   'cleaner.updated': [['cleaner'], ['cleaner-history'], ['cleaner-preview']],
   'hunting.updated': [['hunting']],
   'library.updated': [['library'], ['stats']],
@@ -17,6 +17,7 @@ const INVALIDATES: Record<string, string[][]> = {
   'storage.updated': [['storage'], ['overview']],
   'quality.updated': [['quality']],
   'gatekeeper.updated': [['gatekeeper'], ['indexerInsights']],
+  'playback.updated': [['streamPause'], ['overview']],
 };
 
 export function connectEvents(client: QueryClient): () => void {

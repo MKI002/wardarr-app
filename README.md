@@ -97,6 +97,10 @@ The **Overview** answers the question on one screen: what needs you, what is str
     <td valign="top"><b>Transcoding.</b> What Tdarr saved, its nodes and their workers, and the files that failed. A node that goes offline or a job that stops moving becomes an issue.</td>
     <td valign="top"><b>Calendar: what comes next.</b> One calendar for every Sonarr, Radarr, Lidarr and Readarr, the same release from two instances shown once, and a private iCal link for your calendar app.</td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/stream-pause.png" alt="Pause while streaming: what is held back while people watch, which streams count and the recent pauses" /></td>
+    <td width="50%" valign="top"><b>Pause while streaming.</b> While someone watches, SABnzbd pauses or slows down and Tdarr nodes wait, each with its own rule (any stream or converted ones, at home or outside, how many). Wardarr only gives back what it paused itself.</td>
+  </tr>
 </table>
 
 ### Quality: how good are my files, and what does Wardarr do?
@@ -292,6 +296,8 @@ Found a vulnerability? Please read [SECURITY.md](SECURITY.md).
 - [Backups](docs/guide/backups.md): smart retention, restoring and moving to a new server.
 - [Calendar](docs/guide/calendar.md): what the calendar shows and how the iCal link stays private.
 - [Tdarr](docs/guide/tdarr.md): what Wardarr reads from Tdarr and when it raises an issue.
+- [Pause while streaming](docs/guide/stream-pause.md): what Wardarr pauses while people watch,
+  when, and how it gives back only what it paused itself.
 - [Download client checks](docs/guide/download-clients.md): what Wardarr checks in each
   download client and why some checks wait.
 - [Notifications](docs/guide/notifications.md): channels, events and the webhook format.

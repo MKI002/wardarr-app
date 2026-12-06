@@ -43,6 +43,7 @@ const PAGES = [
   ['hunting', '/hunting'],
   ['trash', '/trash'],
   ['tdarr', '/tdarr'],
+  ['stream-pause', '/stream-pause'],
   ['indexers', '/indexers'],
   ['indexer-insights', '/indexer-insights'],
   ['indexer-priorities', '/indexer-priorities'],

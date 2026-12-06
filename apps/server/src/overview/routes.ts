@@ -3,6 +3,7 @@ import { isMuted, needsAttention, sortGroups, type Capability } from '@wardarr/c
 import type { FastifyInstance } from 'fastify';
 import type { InstanceRuntime } from '../instances/runtime.js';
 import type { IssueService } from '../issues/service.js';
+import type { PlaybackPauseService } from '../playback/service.js';
 import type { StorageService } from '../storage/service.js';
 import { streamArtworkUrl } from '../images/streams.js';
 
@@ -25,6 +26,7 @@ const TABS: Array<{ id: string; needs: Capability | Capability[] | null; role: '
   { id: 'trash', needs: 'trashSync', role: 'admin' },
   { id: 'tdarr', needs: 'transcoding', role: 'admin' },
   { id: 'gatekeeper', needs: 'extensionBlock', role: 'admin' },
+  { id: 'streamPause', needs: 'playbackPause', role: 'admin' },
   { id: 'map', needs: null, role: 'admin' },
   { id: 'storage', needs: 'storage', role: 'admin' },
   { id: 'settings', needs: null, role: 'user' },
@@ -32,7 +34,12 @@ const TABS: Array<{ id: string; needs: Capability | Capability[] | null; role: '
 
 export function registerOverviewRoutes(
   app: FastifyInstance,
-  deps: { runtime: InstanceRuntime; issues: IssueService; storage?: StorageService },
+  deps: {
+    runtime: InstanceRuntime;
+    issues: IssueService;
+    storage?: StorageService;
+    playback?: PlaybackPauseService;
+  },
 ): void {
   app.get('/api/capabilities', { config: { access: 'user' } }, async (req) => {
     const caps = new Set<Capability>();
@@ -98,6 +105,8 @@ export function registerOverviewRoutes(
       streams,
       downloads,
       storage: deps.storage?.summary() ?? null,
+      // What Wardarr holds paused while people stream; null when that was never set up.
+      streamPause: deps.playback?.summary() ?? null,
       issues: {
         counts,
         needsAttention: attention.slice(0, 6).map((i) => ({

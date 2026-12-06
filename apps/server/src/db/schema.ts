@@ -573,3 +573,11 @@ export const gatekeeperCatches = sqliteTable(
   },
   (t) => [index('gatekeeper_catches_at').on(t.at)],
 );
+
+/** Pause while streaming: the rules, and what Wardarr holds paused or limited now. */
+export const playbackPause = sqliteTable('playback_pause', {
+  id: integer('id').primaryKey(),
+  config: text('config', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+  state: text('state', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+  updatedAt: text('updated_at').notNull().default(now),
+});

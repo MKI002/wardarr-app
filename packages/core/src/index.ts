@@ -16,3 +16,4 @@ export * from './storage/disks.js';
 export * from './storage/forecast.js';
 export * from './quality/index.js';
 export * from './gatekeeper/index.js';
+export * from './playback/index.js';

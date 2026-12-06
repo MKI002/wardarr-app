@@ -48,15 +48,15 @@ screens long, and words nobody outside the project understands.
 Wardarr has seven places, one per question a person opens it with. A place
 can hold several pages. Settings sits apart at the bottom of the sidebar.
 
-| Place     | Question                                         | Pages                                  |
-| --------- | ------------------------------------------------ | -------------------------------------- |
-| Home      | Is everything fine, and what do I need to do?    | Overview, Issues, Service map          |
-| Discover  | What can I ask for?                              | Browse, Requests                       |
-| Library   | What do I have, and is there room?               | Statistics, Storage, Transcoding       |
-| Calendar  | What comes next?                                 | Calendar                               |
-| Quality   | How good are my files, and what does Wardarr do? | File scores, Auto search, Profile sync |
-| Downloads | What is stuck, and what was kept out?            | Stuck downloads, Blocked files         |
-| Indexers  | Which indexers are worth it?                     | Status, Compare, Priorities            |
+| Place     | Question                                         | Pages                                                   |
+| --------- | ------------------------------------------------ | ------------------------------------------------------- |
+| Home      | Is everything fine, and what do I need to do?    | Overview, Issues, Service map                           |
+| Discover  | What can I ask for?                              | Browse, Requests                                        |
+| Library   | What do I have, and is there room?               | Statistics, Storage, Transcoding, Pause while streaming |
+| Calendar  | What comes next?                                 | Calendar                                                |
+| Quality   | How good are my files, and what does Wardarr do? | File scores, Auto search, Profile sync                  |
+| Downloads | What is stuck, and what was kept out?            | Stuck downloads, Blocked files                          |
+| Indexers  | Which indexers are worth it?                     | Status, Compare, Priorities                             |
 
 **One name per page.** A page is called by its `ui.tabs.<id>` name in the
 tab row, the palette, the browser title and in running text, in both
@@ -288,6 +288,7 @@ More than six parts fold into "Other".
 | file blocking (what it does)                  | Dateisperre                                     | the gatekeeper                                         |
 | Profile sync                                  | Profilabgleich                                  | TRaSH Guides, Profiles (clashes with quality profiles) |
 | Transcoding                                   | Transkodierung                                  | Tdarr (as a title)                                     |
+| Pause while streaming                         | Pause beim Streamen                             | Throttling, Playback-aware throttling                  |
 | converted for playback (Jellyfin, Plex, Emby) | für die Wiedergabe umgewandelt                  | transcoded (that word is Tdarr's)                      |
 | Service map                                   | Dienstekarte                                    | Stack map, Map                                         |
 | connection (a configured app)                 | Verbindung                                      | service, instance                                      |

@@ -1,6 +1,7 @@
 // Jellyfin and Emby share the session API inherited from Emby.
 import {
   AdapterError,
+  isLocalAddress,
   type AdapterContext,
   type AdapterInstance,
   type LibraryStats,
@@ -17,6 +18,8 @@ interface SessionInfo {
   UserName?: string;
   Client?: string;
   DeviceName?: string;
+  /** The player's address as the server sees it. */
+  RemoteEndPoint?: string;
   NowPlayingItem?: {
     Id?: string;
     Name?: string;
@@ -61,6 +64,12 @@ function embyArtwork(item: NonNullable<SessionInfo['NowPlayingItem']>): string |
   return own;
 }
 
+/** Outside the home network, judged by the player's address. */
+function remoteOf(address: string | undefined): { remote?: boolean } {
+  const local = isLocalAddress(address);
+  return local === undefined ? {} : { remote: !local };
+}
+
 export function mapSession(s: SessionInfo): StreamSession | null {
   const item = s.NowPlayingItem;
   if (!item) return null;
@@ -84,6 +93,7 @@ export function mapSession(s: SessionInfo): StreamSession | null {
     positionMs,
     transcoding:
       s.PlayMethod === 'Transcode' || (!!s.TranscodingInfo && s.TranscodingInfo.IsVideoDirect === false),
+    ...remoteOf(s.RemoteEndPoint),
     device: s.DeviceName,
     client: s.Client,
     resolution: resolutionLabel(item.Height),

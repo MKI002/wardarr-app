@@ -1,0 +1,131 @@
+{
+  "title": "Pause while streaming",
+  "intro": "While someone watches, Wardarr pauses downloads and transcoding, and resumes them when playback ends.",
+  "views": "Pause while streaming views",
+  "view": {
+    "overview": "Now",
+    "settings": "Settings"
+  },
+  "setup": {
+    "title": "Keep streams smooth while people watch",
+    "body": "Pick what Wardarr pauses below and switch it on. When a stream starts on your media server, Wardarr pauses those downloads or nodes, or limits the download speed, and gives everything back after playback ends. It only resumes what it paused itself.",
+    "noServer": "Connect Jellyfin, Plex or Emby first: Wardarr learns from them who is watching."
+  },
+  "answer": {
+    "off": "Pause while streaming is off.",
+    "nothingChosen": "Nothing is chosen to pause. Pick a download client or Tdarr in the settings.",
+    "holding_one": "Wardarr holds back {{names}} while 1 stream plays.",
+    "holding_other": "Wardarr holds back {{names}} while {{count}} streams play.",
+    "waiting": "Playback has ended. Wardarr lets {{names}} go {{when}}, unless a stream starts again.",
+    "yielded_one": "{{names}} was resumed by hand. Wardarr leaves it alone until this playback ends.",
+    "yielded_other": "{{names}} were resumed by hand. Wardarr leaves them alone until this playback ends.",
+    "notCounting_one": "1 stream plays, but it does not count for your rules. Nothing is paused.",
+    "notCounting_other": "{{count}} streams play, but none counts for your rules. Nothing is paused.",
+    "idle": "Nobody is streaming. Wardarr holds back {{names}} when someone does."
+  },
+  "week_one": "In the last 7 days: paused once, {{time}} in total.",
+  "week_other": "In the last 7 days: paused {{count}} times, {{time}} in total.",
+  "weekNone": "Nothing was paused in the last 7 days.",
+  "minutes_one": "1 min",
+  "minutes_other": "{{count}} min",
+  "hoursMinutes": "{{h}} h {{m}} min",
+  "resumeNow": "Resume now",
+  "resumedToast": "Resumed. Wardarr pauses again after this playback.",
+  "openSettings": "Open settings",
+  "onlyOwn": "Wardarr only resumes what it paused itself. Anything you pause or resume by hand stays as you left it.",
+  "held": {
+    "pause": "Paused",
+    "limit": "Limited to {{speed}}",
+    "allNodes_one": "1 node paused",
+    "allNodes_other": "{{count}} nodes paused",
+    "someNodes": "{{count}} of {{total}} nodes paused"
+  },
+  "state": {
+    "since": "since {{time}}",
+    "resumes": "resumes {{when}}",
+    "idle": "Runs; held back when a stream counts",
+    "needs": "Runs; {{count}} of {{min}} streams count",
+    "pauseFailed": "Could not be paused. Wardarr tries again every few seconds.",
+    "resumeFailed": "Could not be resumed. Wardarr tries again every few seconds.",
+    "yielded": {
+      "resumedByHand": "Resumed by hand; left alone until playback ends",
+      "changedOutside": "Changed by hand; left alone until playback ends",
+      "alreadyPaused": "Was paused already; left as it is",
+      "alreadyLimited": "Had a lower limit already; left as it is"
+    }
+  },
+  "streams": {
+    "title": "Playing now",
+    "help": "Which connection each stream counts for, by your rules.",
+    "paused": "Paused",
+    "converted": "Converted for playback",
+    "direct": "Direct play",
+    "outside": "Outside home",
+    "home": "At home",
+    "countsFor": "Counts for {{names}}",
+    "countsForNone": "Does not count"
+  },
+  "history": {
+    "title": "Recent pauses",
+    "empty": "Nothing paused yet. The times Wardarr paused something show up here.",
+    "span": "{{day}}, {{from}} – {{to}}",
+    "since": "{{day}}, since {{from}}",
+    "peak_one": "1 stream",
+    "peak_other": "up to {{count}} streams",
+    "byHand": "resumed by hand",
+    "showAll": "Show all {{count}}",
+    "showFewer": "Show fewer"
+  },
+  "settings": {
+    "when": "When to pause",
+    "enabled": "Pause while streaming",
+    "enabledHelp": "Off: Wardarr resumes what it paused and pauses nothing.",
+    "servers": "Media servers to watch",
+    "serversHelp": "Streams on these servers count.",
+    "serverDown": "Not reachable right now: its streams count again once it answers.",
+    "countPaused": "Count paused playback",
+    "countPausedHelp": "Off: a stream the viewer paused does not count, so a film left paused overnight does not hold downloads back.",
+    "delay": "Resume after",
+    "delayHelp": "How long Wardarr waits after the last stream. A stream that starts in that time keeps everything paused.",
+    "minutesUnit": "minutes",
+    "what": "What to pause",
+    "whatHelp": "Each connection has its own rule, so Tdarr can wait for converted streams while downloads wait for every stream.",
+    "kindHelp": {
+      "downloader": "Pauses all downloads or limits their speed.",
+      "transcoder": "Pauses its nodes, like the pause switch of a node in Tdarr."
+    },
+    "action": "What Wardarr does",
+    "pause": "Pause downloads",
+    "pauseHelp": "Paused with a {{minutes}}-minute timer that Wardarr renews, so downloads resume by themselves if Wardarr stops.",
+    "limit": "Limit the speed",
+    "limitHelp": "Downloads go on at the speed you choose. The limit you had before comes back afterwards.",
+    "limitTo": "Limit to",
+    "nodes": "Nodes to pause",
+    "nodesHelp": "With every node ticked, nodes that join later are paused too.",
+    "noNodes": "Tdarr reports no nodes right now. Wardarr pauses every node that runs.",
+    "streams": "Streams that count",
+    "streamsAny": "Any stream",
+    "streamsConverted": "Converted for playback",
+    "place": "Where",
+    "placeAnywhere": "Anywhere",
+    "placeOutside": "Outside home",
+    "placeHome": "At home",
+    "placeHelp": "Plex says where a player is; for Jellyfin and Emby Wardarr judges by the player's address. A stream whose place is unknown counts only for Anywhere.",
+    "minStreams": "At least",
+    "streamsUnit_one": "stream at once",
+    "streamsUnit_other": "streams at once",
+    "notSupported": "Wardarr can pause SABnzbd and Tdarr. Other download clients follow."
+  },
+  "unsaved": "Unsaved changes",
+  "invalid": "A field is out of range.",
+  "save": "Save",
+  "enable": "Switch on",
+  "savedToast": "Saved.",
+  "enabledToast": "Switched on. Wardarr pauses when the next stream starts.",
+  "homeLine": "Held back while this plays: {{names}}.",
+  "err": {
+    "load": "Could not load pause while streaming.",
+    "resume": "Could not resume everything.",
+    "save": "Could not save the settings."
+  }
+}
