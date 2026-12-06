@@ -1,9 +1,11 @@
 // Deep session capture: what a play keeps, one measurement per minute, the
 // hourly rollup and the retention settings. Time is moved by hand.
 import type { StreamSession } from '@wardarr/core';
+import Database from 'better-sqlite3';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase } from '../src/db/index.js';
-import { streamHistory } from '../src/db/schema.js';
 import { StreamHistoryService } from '../src/streams/history.js';
 
 const T0 = Date.UTC(2026, 2, 28, 20, 0, 0); // a Saturday evening, the night before the clocks change
@@ -196,6 +198,63 @@ describe('writes to the play row', () => {
   });
 });
 
+describe('what the clock and the media server can do to the recorder', () => {
+  it('keeps writing when the clock steps back', () => {
+    const { history, all } = setup();
+    history.record('i1', [session()]);
+    clock -= 3_600_000;
+    for (let i = 0; i < 4; i++) {
+      clock += 20_000;
+      history.record('i1', [session()]);
+    }
+    history.record('i1', []);
+    const [row] = all('select started_at, ended_at from stream_history');
+    expect(String(row!.ended_at) >= String(row!.started_at)).toBe(true);
+  });
+
+  it('writes a row once a minute even when no address is stored', () => {
+    const { sqlite, history } = setup();
+    history.protectAddress = () => null;
+    let writes = 0;
+    sqlite.function('count_write', () => ++writes);
+    sqlite.exec('create temp trigger tw after update on stream_history begin select count_write(); end');
+    for (let i = 0; i < 12; i++) {
+      history.record('i1', [session({ address: '203.0.113.7' })]);
+      clock += 10_000;
+    }
+    expect(writes).toBeLessThanOrEqual(2);
+  });
+
+  it('fills in file facts a later read has, and keeps a pause out of the bandwidth', () => {
+    const { history, all } = setup();
+    history.record('i1', [session({ targetKbps: 5000 })]);
+    clock += 61_000;
+    history.record('i1', [session({ container: 'mkv', videoCodec: 'hevc', hdr: 'dv', library: 'Films' })]);
+    expect(all('select container, video_codec, hdr, library from stream_history')[0]).toEqual({
+      container: 'mkv',
+      video_codec: 'hevc',
+      hdr: 'dv',
+      library: 'Films',
+    });
+    clock += 61_000;
+    history.record('i1', [session({ state: 'paused', targetKbps: 5000 })]);
+    expect(all('select kbps from stream_samples order by minute desc limit 1')[0]!.kbps).toBeNull();
+  });
+
+  it('never lets an impossible bit rate stop the clean-up, and says so when a roll-up fails', () => {
+    const { history, sqlite, all } = setup();
+    history.record('i1', [session({ targetKbps: 5000 })]);
+    sqlite.exec('update stream_samples set kbps = 9000000000000000000');
+    sqlite.exec(
+      'insert into stream_samples (play_id, minute, kbps, state, method) select play_id, minute + 1, 9000000000000000000, 0, 0 from stream_samples',
+    );
+    clock += 30 * 86_400_000;
+    expect(() => history.prune()).toThrow();
+    // Plays are still cleaned up, and the samples that were not folded are kept.
+    expect(all('select count(*) as n from stream_samples')[0]!.n).toBe(2);
+  });
+});
+
 describe('per-minute samples', () => {
   it('writes one sample per play and minute, however often the server is asked', () => {
     const { history, all } = setup();
@@ -342,14 +401,34 @@ describe('hourly rollup and retention', () => {
 
 describe('the migration on an existing install', () => {
   it('keeps the plays recorded before and gives them the defaults', () => {
-    // A database as 1.0 left it: apply every migration but the new one, add a play, then migrate.
-    const { sqlite, db } = openDatabase(':memory:');
-    sqlite
+    // A database as the last release left it: every migration but the new one, one play, then the new one.
+    const dir = path.resolve(import.meta.dirname, '../drizzle');
+    const files = readdirSync(dir)
+      .filter((f) => /^\d{4}_.*\.sql$/.test(f))
+      .sort();
+    const last = files.findIndex((f) => f.includes('session_capture'));
+    expect(last).toBeGreaterThan(0);
+    const raw = new Database(':memory:');
+    const run = (file: string) => {
+      for (const part of readFileSync(path.join(dir, file), 'utf8').split('--> statement-breakpoint'))
+        raw.exec(part);
+    };
+    files.slice(0, last).forEach(run);
+    raw
       .prepare(
         "insert into stream_history (instance_id, session_id, user, title, media_type, started_at, last_seen_at) values ('i1','s','u','Old play','movie','2026-01-01T00:00:00.000Z','2026-01-01T00:10:00.000Z')",
       )
       .run();
-    const row = db.select().from(streamHistory).get()!;
-    expect(row).toMatchObject({ title: 'Old play', source: 'live', playMethod: null, address: null });
+    run(files[last]!);
+    expect(
+      raw.prepare('select title, source, play_method, address, peak_kbps from stream_history').get(),
+    ).toEqual({
+      title: 'Old play',
+      source: 'live',
+      play_method: null,
+      address: null,
+      peak_kbps: null,
+    });
+    raw.close();
   });
 });

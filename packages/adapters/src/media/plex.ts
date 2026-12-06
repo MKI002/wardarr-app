@@ -322,7 +322,12 @@ export const plex = defineAdapter({
           .map((s) =>
             firstThatWorks(
               () => mapPlexSession(s, (s.ratingKey && facts.get(String(s.ratingKey))) || {}),
-              () => mapPlexSession({ ...s, Media: undefined, TranscodeSession: undefined }),
+              // Without the details nothing is known of how it was delivered.
+              () => ({
+                ...mapPlexSession({ ...s, Media: undefined, TranscodeSession: undefined }),
+                playMethod: undefined,
+                targetKbps: undefined,
+              }),
             ),
           )
           .filter((s): s is StreamSession => s !== undefined);

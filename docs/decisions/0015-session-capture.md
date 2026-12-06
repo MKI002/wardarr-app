@@ -25,7 +25,8 @@ the minute keeps its worst state and its highest bitrate. After the sample days 
 sample is deleted, but only after its hour was rolled into one row per server and hour (minutes per
 delivery method, buffering minutes, bitrate sum and peak, peak streams). The roll-up is idempotent
 and catches up after downtime. Samples are only deleted at hour boundaries after their hour was
-rolled, so no hour is lost by pruning. The plays stay for 365 days (0 keeps all; at least 30 otherwise).
+rolled, so pruning never loses an hour that was not folded; if folding fails, the samples stay. A
+sample that arrives after its hour was folded (a clock corrected backwards) is not counted in that hour. The plays stay for 365 days (0 keeps all; at least 30 otherwise).
 
 For 40 users and three servers that is about 45 000 sample rows a month (about 60 bytes each) and
 at most 24 roll-up rows a day and server.
@@ -37,13 +38,14 @@ once a minute. What the skipped reads said is written when the play ends. The ro
 up to a minute behind while it runs. That suits an SD card and costs one minute of precision in the
 play's end time at most.
 
-## The obvious way and this one
+## Alternative considered
 
 The obvious way is one extra column per detail on the play row and a sample row per read. That is a
 write every ten seconds per stream and a table that grows by thousands of rows an hour. This writes
 one sample per play and minute, keeps the worst moment of the minute rather than the last one, and
 turns finished hours into a few numbers before deleting the samples. Charts of bandwidth and
-delivery then reach back for years in a few kilobytes.
+delivery then reach back for years in a few kilobytes. Watching → Delivery (decision 0014) is
+the page that draws them; until it exists the hourly rows are written and not yet shown.
 
 ## Privacy
 

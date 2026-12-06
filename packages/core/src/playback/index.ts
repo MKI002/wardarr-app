@@ -140,6 +140,9 @@ export function normalizeAddress(raw: string | undefined | null): string | undef
   // IPv6: hex groups of up to four digits, at most eight, at most one "::", and not only colons.
   if (!ip.includes(':') || !/^[0-9a-f:]+$/.test(ip) || ip.includes(':::') || ip.split('::').length > 2)
     return undefined;
+  // A lone colon at either end ("1:2:…:8:") is not a "::".
+  if ((ip.startsWith(':') && !ip.startsWith('::')) || (ip.endsWith(':') && !ip.endsWith('::')))
+    return undefined;
   const groups = ip.split(':').filter(Boolean);
   const ok = groups.length > 0 && groups.length <= 8 && groups.every((g) => g.length <= 4);
   return ok && (ip.includes('::') || groups.length === 8) ? ip : undefined;

@@ -50,7 +50,8 @@ export const lower = (v: string | undefined | null): string | undefined =>
 /** A positive whole number, or undefined. */
 export const count = (v: unknown): number | undefined => {
   const n = typeof v === 'string' ? Number(v) : v;
-  return typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.round(n) : undefined;
+  // Nothing real is as big as 10^10 (a bit rate in kbit/s, a size in seconds): that is garbage, not data.
+  return typeof n === 'number' && Number.isFinite(n) && n > 0 && n < 1e10 ? Math.round(n) : undefined;
 };
 
 /**
@@ -73,7 +74,11 @@ export function hdrOf(v: {
 
 /** External ids are short tokens; anything else is ignored rather than stored. */
 export const externalId = (v: unknown): string | undefined =>
-  typeof v === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(v) ? v : typeof v === 'number' ? String(v) : undefined;
+  typeof v === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(v)
+    ? v
+    : typeof v === 'number' && Number.isSafeInteger(v) && v > 0
+      ? String(v)
+      : undefined;
 
 /** A small cache whose entries expire: a file replaced under the same item id is read again within the hour. */
 export class ItemCache<T> {

@@ -1,7 +1,8 @@
 # What Wardarr remembers about a play
 
 Every play in **Library → Last plays** shows how it reached the player and the highest bit rate it
-used. The same details are kept for later pages (who watches from where, delivery, devices).
+used (the rate sent to the player; for direct play, the file's own rate where the server says it). Phone
+rows leave out the player and the bit rate. The same details are kept for later pages (who watches from where, delivery, devices).
 
 ## How a play reaches the player
 
@@ -14,16 +15,19 @@ used. The same details are kept for later pages (who watches from where, deliver
 
 ## What is read from your media server
 
-Plex, Jellyfin and Emby are read for the same details: delivery method and bit rates, container,
-codecs and channels, subtitles (none, embedded, external, burned in), dynamic range (HDR10, HDR10+,
-Dolby Vision, HLG) and whether it was tone-mapped, the player with its platform and app version, the
-library, the ids of the item (IMDb, TMDb, TVDB, MusicBrainz) and the player's address. Plex reports
-file details only on a second request, made once per item and then remembered.
+Plex, Jellyfin and Emby are read for these details, as far as each server reports them: delivery
+method and bit rates, container, codecs and channels, subtitles (none, embedded, external, burned
+in), dynamic range (HDR10, Dolby Vision, HLG; Jellyfin and Emby also HDR10+), whether it was
+tone-mapped (worked out: an HDR file with the video converted), the player with its app version (and
+platform, where the server gives one), the library, the ids of the item (IMDb, TMDb, TVDB,
+MusicBrainz) and the player's address. Plex reports file details only on a second request, remembered
+for an hour per item.
 
 A server that does not report something leaves it empty, and an empty detail is never shown as zero:
 a row simply has no bit rate. The address of a player is stored on the server and not shown in
 Wardarr. A privacy setting for how it is kept (in full, shortened, a fingerprint or not at all) is
-planned; until then it is kept as the server reports it, for as long as the play.
+planned; until then it is kept as the server reports it, for as long as the play is kept (365 days
+by default). It sits in Wardarr's database, so it is in its backups too.
 
 ## How long it is kept
 
@@ -41,6 +45,6 @@ them through the API. Both values are required, and a play retention below 30 da
 rather than refused:
 
 ```
-GET /api/streams/settings                  what is set and what is stored now
+GET /api/streams/settings                  what is set, the defaults and what is stored now
 PUT /api/streams/settings                  {"historyKeepDays": 365, "sampleKeepDays": 14}
 ```

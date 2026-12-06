@@ -7,7 +7,7 @@ import { jellyfin } from '../src/media/jellyfin.js';
 import { mapPlexSession, plex } from '../src/media/plex.js';
 import { createFixtureHttp, type FixtureRoute } from './fixtureHttp.js';
 import { mapSession } from '../src/media/embyLike.js';
-import { ItemCache, eachDistinct, hdrOf } from '../src/media/library.js';
+import { ItemCache, count, eachDistinct, externalId, hdrOf } from '../src/media/library.js';
 import { normalizeAddress } from '@wardarr/core';
 
 const plexFile = {
@@ -429,8 +429,29 @@ describe('subtitles, caches and odd input', () => {
     expect((await adapter.sessions()).map((s) => s.title)).toEqual(['Odd']);
   });
 
+  it('treats an impossible number as no number', () => {
+    expect(count(4e18)).toBeUndefined();
+    expect(count('9e99')).toBeUndefined();
+    expect(count(5000)).toBe(5000);
+    expect(externalId(Number.NaN)).toBeUndefined();
+    expect(externalId(-4)).toBeUndefined();
+    expect(externalId(42)).toBe('42');
+  });
+
   it('only calls text an address when it can be one', () => {
-    for (const bad of [':', '::', ':::', '::::', '1:2:3:4:5:6:7:8:9', '12345::1', 'g::1', '1::2::3', '']) {
+    for (const bad of [
+      ':',
+      '::',
+      ':::',
+      '::::',
+      '1:2:3:4:5:6:7:8:9',
+      '12345::1',
+      'g::1',
+      '1::2::3',
+      '1:2:3:4:5:6:7:8:',
+      ':1:2:3:4:5:6:7:8',
+      '',
+    ]) {
       expect(normalizeAddress(bad), bad).toBeUndefined();
     }
     for (const ok of ['::1', '2001:db8::7', '1:2:3:4:5:6:7:8']) {

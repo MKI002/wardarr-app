@@ -217,7 +217,8 @@ function embyDetails(
     appVersion: s.ApplicationVersion || undefined,
     playMethod,
     sourceKbps,
-    targetKbps: (t ? kbps(t.Bitrate) : undefined) ?? sourceKbps,
+    // A conversion without a reported rate says nothing about what was sent.
+    targetKbps: t ? kbps(t.Bitrate) : sourceKbps,
     container: lower(item.Container?.split(',')[0]),
     videoCodec: normalizeCodec(lower(video?.Codec)),
     audioCodec: lower(audio?.Codec),
