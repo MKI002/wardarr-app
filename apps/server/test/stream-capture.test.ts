@@ -186,7 +186,7 @@ describe('writes to the play row', () => {
     expect(all('select peak_kbps from stream_history')[0]!.peak_kbps).toBe(9000);
   });
 
-  it('keeps a known \"not tone-mapped\" through later writes, and does not write on every flap of delivery', () => {
+  it('keeps a known "not tone-mapped" through later writes, and does not write on every flap of delivery', () => {
     const { sqlite, history, all } = setup();
     let writes = 0;
     sqlite.function('count_write', () => ++writes);
