@@ -11,6 +11,9 @@ Status: accepted
   a quality question, not a capacity one. Its name stays "Transcoding", as in the naming table of
   the design guide. The address `/tdarr` stays, and the command palette still finds the page
   by "library", "bibliothek" and the old names.
+  The placement is a judgment call: the page's headline is space saved, which also speaks to
+  "is there room?", and it is read-only. It sits in Quality because its fix (a better file) and
+  its follow-ups (Converted streams, profiles) live there.
 - **A place that shows one page is named after that page.** Discover without Seerr is only the
   Calendar; calling it "Discover" would hide the page. The same rule applies to every place. A
   place whose only page has the place's own name keeps it. The phone bar ranks places by the

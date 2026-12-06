@@ -61,7 +61,7 @@ the places are heading, and why, is in
 | Indexers  | Which indexers are worth it?                     | Status, Compare, Priorities                         |
 
 A place that shows only one page to the viewer (Discover without Seerr, Downloads
-with a single download client page) is named after that page and takes its icon, so
+with only Blocked files) is named after that page and takes its icon, so
 nobody has to guess what "Discover" hides. A place whose only page has the place's
 own name keeps it. Phones rank the bottom bar by the place, not by that name.
 

@@ -43,27 +43,35 @@ Two pages must never sound alike, so:
 
 ## One home per thing
 
+- **Pause while streaming** (a page of Library today) becomes a section of Watching → Delivery:
+  bandwidth headroom and "hold downloads back while someone watches" are one idea. `/stream-pause`
+  then leads there, and its guide follows.
 - **Plays:** Watching → History owns plays; each opens with its full detail. Library → Statistics
   keeps the shared view by title and shows no names. The ranking by person is in People.
-- **Why a stream converts:** the reason for a stream right now is in Now. Which device keeps
-  causing it is in People → Devices. Which formats cause it is in Quality → Converted streams.
-  Each links to the others and none repeats the others' charts.
-- **Something looks wrong:** Signals is the evidence (the two sessions, who acted, what
-  happened). Rules decide what to do and what to be told. What a rule finds also shows up as an
+- **Why a stream converts:** the reason for a stream right now is in Now. How a client behaves
+  over time (what it forces to convert, and the fix) is a section of Delivery, reached from
+  People → Devices, which stays about whose devices these are and which are new or shared. Which
+  formats cause it is in Quality → Converted streams. Each links to the others and none repeats
+  the others' charts.
+- **Something looks wrong:** Signals is the evidence and the violations log (the two sessions,
+  status, who acted, what happened). Rules decide what to do and what to be told, and show what
+  fired. Rules are about viewers and sessions, plus the issue stream; they appear with a media
+  server, and the rest of the stack's automations stay where they are. What a rule finds also shows up as an
   issue, so triage stays in one list. Rules sit on Home because they are first a status view
   of what fired.
 - **Live TV** is a kind of session: channels and tuners in Now, what was watched in History.
   Music gets **Listening** in Library, because listening is short, many and playlist-shaped and
   needs its own charts.
-- **History import** is an action of Watching → History (preview, progress and rollback), started
-  there and also reachable from Settings → History import. One implementation, two doors.
+- **History import** is an action of Watching → History (preview, progress and rollback). It has
+  one door; Settings only links to it.
 - Logins (Settings → Users), viewers (People) and Seerr users stay three different things; People
   says so where they meet.
 
 ## Who sees what
 
-People, Origins and Delivery are admin only. Now and History show a normal user their own plays
-and nothing else. Library's statistics stay shared, without names.
+People, Origins, Delivery, Signals, Rules and Converted streams are admin only, and so is every
+action on a stream (message, end). Now and History show a normal user their own plays and nothing
+else. Library's statistics stay shared, without names.
 
 ## Budgets
 
@@ -78,6 +86,21 @@ card or SSD):
 | Hourly rollup      | none                                                      | –                                                                  | 2 years, at most 24 rows a day per server   |
 | Player addresses   | –                                                         | stored as the privacy setting says                                 | full for 30 days, then dropped or shortened |
 | Location database  | optional, supplied by the admin, never fetched by Wardarr | cached lookups, bounded                                            | –                                           |
+
+Which table answers what: the hourly rollup (one row per server and hour) answers server-wide
+questions, such as bandwidth, peak streams and the mix of delivery methods, for as long as it is
+kept. Questions about a person, a device or an item read the plays themselves, which are indexed by
+user, device and item, so they reach back as far as plays are kept. Plays are written when
+something changed and at most once a minute otherwise, with the database in WAL mode, which is what
+a Pi on an SD card needs. Music has no per-minute samples: tracks are short and many (about 60 000
+a month for 40 users), so Listening keeps plays per track and sums by album and day. Reading
+sessions every 60 seconds can miss a very short play; the optional webhook of a server closes
+that gap.
+
+Retention and what depends on it: plays imported from older history are exempt from the retention
+of live plays, and violations and standing are their own records that do not go when a play does.
+Player addresses are kept in full for 30 days; the place they resolve to (country, region, city,
+network) stays with the play.
 
 For 40 users and three servers that is about 1 000 plays and 45 000 sample rows a month (plays of about 45 minutes), small
 beside the history table a million plays would make. Queries over history read the hourly rollup

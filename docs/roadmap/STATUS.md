@@ -1,7 +1,7 @@
 # Watching and People: status
 
 Where the work on sessions, people and their analytics stands, so it can be picked up at any
-point. The shape of the places is in [decision 0013](../decisions/0013-places-for-people-and-playback.md).
+point. The move of Calendar and Tdarr is [decision 0013](../decisions/0013-calendar-and-tdarr-move.md); where Watching and People go is [0014](../decisions/0014-watching-and-people.md).
 
 | #   | Work                                         | State       | Pull request | Scores (D / U / V) |
 | --- | -------------------------------------------- | ----------- | ------------ | ------------------ |
