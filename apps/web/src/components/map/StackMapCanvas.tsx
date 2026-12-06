@@ -1,6 +1,7 @@
 // Draws the stack map: nodes as logo circles with a status ring, edges as
 // smooth curves. Downloads in progress run along their edge as small dots.
 // All colours come from the theme tokens, so light and dark both work.
+import type { TFunction } from 'i18next';
 import { motion } from 'motion/react';
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -23,7 +24,7 @@ export const TONE_VAR: Record<MapTone, string> = {
 
 const GLYPH: Partial<Record<MapTone, string>> = { warning: '!', critical: '×', off: '–' };
 
-type T = (key: string, params?: Record<string, unknown>) => string;
+type T = TFunction;
 
 /** A rim in the card's colour behind each label, so a line running under it never cuts the words. */
 const HALO = {

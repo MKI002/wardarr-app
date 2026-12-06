@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES, formatBytes, resources, type Language } from '@wardarr/i18n';
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
@@ -28,7 +29,7 @@ i18next.services.formatter?.add('bytes', (value: number, lng?: string) => format
 /** Languages that have translations in this build. */
 export const AVAILABLE_LANGUAGES = Object.keys(resources);
 
-export function tm(t: (key: string, params?: Record<string, unknown>) => string, msg: Msg): string {
+export function tm(t: TFunction, msg: Msg): string {
   return t(msg.key, msg.params ?? {});
 }
 

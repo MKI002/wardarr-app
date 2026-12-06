@@ -1,6 +1,7 @@
+import type { TFunction } from 'i18next';
 import { ApiError } from './api';
 
-type T = (key: string, params?: Record<string, unknown>) => string;
+type T = TFunction;
 
 const TRASH_ERRORS = new Set([
   'guideMissing',

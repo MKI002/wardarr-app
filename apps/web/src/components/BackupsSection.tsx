@@ -1,5 +1,6 @@
 // Settings → Backups: what is stored, the retention slider with the timeline
 // it keeps, and the stored backups with download, restore and upload.
+import type { TFunction } from 'i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import {
@@ -320,7 +321,7 @@ function Timeline({ policy }: { policy: RetentionPolicy }) {
 
 // --------------------------------------------------------------- retention
 
-function retentionSentence(t: (k: string, o?: Record<string, unknown>) => string, p: RetentionPolicy) {
+function retentionSentence(t: TFunction, p: RetentionPolicy) {
   if (p.intervalHours === null) return t('backups.retention.none', { count: 3 });
   return `${t('backups.retention.every', { count: p.intervalHours })} ${t('backups.retention.thinning')}`;
 }
