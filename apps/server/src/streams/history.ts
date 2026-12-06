@@ -1,14 +1,27 @@
 // Stream history. Media servers only report what is playing right now, so
 // Wardarr records each play from the session polls.
-import type { StreamSession } from '@wardarr/core';
+import {
+  deviceKeyOf,
+  heavierMethod,
+  hourOfMinute,
+  methodCode,
+  minuteOf,
+  normalizeStreamSettings,
+  stateCode,
+  type PlayMethod,
+  type StreamSession,
+  type StreamSettings,
+} from '@wardarr/core';
 import { and, desc, eq, gte, isNull, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
-import { streamHistory } from '../db/schema.js';
+import { streamDevices, streamHistory, streamItems, streamSamples, streamSettings } from '../db/schema.js';
 import type { InstanceRuntime } from '../instances/runtime.js';
 
 /** A gap longer than this between two polls is not counted as play time. */
 const MAX_GAP_MS = 5 * 60_000;
-const KEEP_DAYS = 365;
+/** A play's row is rewritten when its state or delivery changes, and otherwise once a minute (an SD card does not need more). */
+const ROW_WRITE_EVERY_MS = 60_000;
+const HOUR_MS = 3_600_000;
 
 export interface PlayRow {
   id: number;
@@ -24,6 +37,18 @@ export interface PlayRow {
   transcoding: boolean;
   resolution: string | null;
   client: string | null;
+  /** The heaviest way it was delivered; null when the server did not say. */
+  playMethod: PlayMethod | null;
+  sourceKbps: number | null;
+  peakKbps: number | null;
+  container: string | null;
+  videoCodec: string | null;
+  audioCodec: string | null;
+  subtitles: string | null;
+  hdr: string | null;
+  library: string | null;
+  /** `import` rows come from older history and carry less detail. */
+  source: string;
 }
 
 export interface StreamStats {
@@ -39,7 +64,36 @@ export interface StreamStats {
   perHour: number[][];
 }
 
+/** The newest sample written for an open play: enough to write one per minute and keep the worst state. */
+interface LastSample {
+  minute: number;
+  state: number;
+  kbps: number;
+}
+
 export class StreamHistoryService {
+  /**
+   * What the privacy setting keeps of a player address: the address as it is,
+   * a shortened one, a keyed hash, or nothing (null).
+   */
+  protectAddress: (address: string) => string | null = (a) => a;
+  /** Open plays only; an entry goes when its play ends, so this never outgrows the live sessions. */
+  private readonly lastSample = new Map<number, LastSample>();
+  /** When an open play's row was last written, and what it said then: rows change at most once a minute unless something does. */
+  private readonly lastWrite = new Map<
+    number,
+    {
+      at: number;
+      state: string;
+      method: string;
+      transcoding: boolean;
+      /** What a skipped write would have said; written when the play ends. */
+      seen?: { at: string; progress: number };
+      /** The highest bit rate of the reads that were not written. */
+      peak?: number;
+    }
+  >();
+
   constructor(
     private readonly db: Db,
     runtime: InstanceRuntime,
@@ -54,6 +108,7 @@ export class StreamHistoryService {
   record(instanceId: string, sessions: StreamSession[]): void {
     const now = this.now();
     const at = now.toISOString();
+    const minute = minuteOf(now.getTime());
     const open = this.db
       .select()
       .from(streamHistory)
@@ -66,10 +121,42 @@ export class StreamHistoryService {
       for (const s of sessions) {
         const progress = Math.round(Math.max(0, Math.min(1, s.progress)) * 100);
         const row = byKey.get(`${s.id}\u0000${s.title}`);
+        let playId: number;
         if (row) {
+          playId = row.id;
           seen.add(row.id);
           const gap = now.getTime() - Date.parse(row.lastSeenAt);
-          const played = s.state === 'playing' && gap > 0 && gap <= MAX_GAP_MS ? gap : 0;
+          const written = this.lastWrite.get(row.id);
+          // Compared by the heaviest way so far: a session that flaps between two ways is not a change each time.
+          const method0 = heavierMethod((written?.method || null) as PlayMethod | null, s.playMethod) ?? '';
+          const converted = row.transcoding || s.transcoding;
+          // A paused play sends nothing: its rate is no peak.
+          const rate = s.state === 'paused' ? 0 : (s.targetKbps ?? 0);
+          // A clock that stepped back makes the time since the last write negative: that is not "quiet".
+          const since = written ? now.getTime() - written.at : -1;
+          const quiet =
+            written !== undefined &&
+            since >= 0 &&
+            since < ROW_WRITE_EVERY_MS &&
+            written.state === s.state &&
+            written.method === method0 &&
+            written.transcoding === converted &&
+            (row.address !== null || !this.addressOf(s));
+          if (quiet) {
+            written.seen = { at, progress };
+            written.peak = Math.max(written.peak ?? 0, rate);
+            this.sample(tx, playId, minute, s);
+            continue;
+          }
+          this.lastWrite.set(row.id, {
+            at: now.getTime(),
+            state: s.state,
+            method: heavierMethod(row.playMethod as PlayMethod | null, s.playMethod) ?? '',
+            transcoding: converted,
+          });
+          // The time since the last write counts as played when the play was playing then (the state it had before this change).
+          const played = (written?.state ?? s.state) === 'playing' && gap > 0 && gap <= MAX_GAP_MS ? gap : 0;
+          const method = heavierMethod(row.playMethod as PlayMethod | null, s.playMethod);
           tx.update(streamHistory)
             .set({
               lastSeenAt: at,
@@ -77,11 +164,32 @@ export class StreamHistoryService {
               progress: Math.max(row.progress, progress),
               transcoding: row.transcoding || s.transcoding,
               resolution: s.resolution ?? row.resolution,
+              // What the server only tells once it converts, or once the player settles.
+              playMethod: method,
+              // What a failed read at the start left empty is filled in when a later read has it.
+              container: row.container ?? s.container ?? null,
+              videoCodec: row.videoCodec ?? s.videoCodec ?? null,
+              audioCodec: row.audioCodec ?? s.audioCodec ?? null,
+              audioChannels: row.audioChannels ?? s.audioChannels ?? null,
+              hdr: row.hdr ?? s.hdr ?? null,
+              library: row.library ?? s.library ?? null,
+              itemRef: row.itemRef ?? this.itemRef(tx, instanceId, s),
+              deviceRef: row.deviceRef ?? this.deviceRef(tx, instanceId, s, at),
+              peakKbps: Math.max(row.peakKbps ?? 0, written?.peak ?? 0, rate) || null,
+              sourceKbps: row.sourceKbps ?? s.sourceKbps ?? null,
+              address: row.address ?? this.addressOf(s),
+              videoCodecOut: row.videoCodecOut ?? s.videoCodecOut ?? null,
+              audioCodecOut: row.audioCodecOut ?? s.audioCodecOut ?? null,
+              subtitles:
+                !row.subtitles || row.subtitles === 'none' ? (s.subtitles ?? row.subtitles) : row.subtitles,
+              // A known false stays false; only a later true changes it.
+              tonemapped: row.tonemapped || s.tonemapped ? true : (row.tonemapped ?? s.tonemapped ?? null),
             })
             .where(eq(streamHistory.id, row.id))
             .run();
         } else {
-          tx.insert(streamHistory)
+          const inserted = tx
+            .insert(streamHistory)
             .values({
               instanceId,
               sessionId: s.id,
@@ -97,16 +205,168 @@ export class StreamHistoryService {
               resolution: s.resolution ?? null,
               // The device name, as Home's "Now playing" shows it; the player app only without one.
               client: s.device ?? s.client ?? null,
+              itemRef: this.itemRef(tx, instanceId, s),
+              deviceRef: this.deviceRef(tx, instanceId, s, at),
+              address: this.addressOf(s),
+              playMethod: s.playMethod ?? null,
+              sourceKbps: s.sourceKbps ?? null,
+              peakKbps: s.targetKbps ?? null,
+              container: s.container ?? null,
+              videoCodec: s.videoCodec ?? null,
+              audioCodec: s.audioCodec ?? null,
+              audioChannels: s.audioChannels ?? null,
+              videoCodecOut: s.videoCodecOut ?? null,
+              audioCodecOut: s.audioCodecOut ?? null,
+              subtitles: s.subtitles ?? null,
+              hdr: s.hdr ?? null,
+              tonemapped: s.tonemapped ?? null,
+              library: s.library ?? null,
             })
-            .run();
+            .returning({ id: streamHistory.id })
+            .get();
+          playId = inserted.id;
+          this.lastWrite.set(playId, {
+            at: now.getTime(),
+            state: s.state,
+            method: s.playMethod ?? '',
+            transcoding: s.transcoding,
+          });
         }
+        this.sample(tx, playId, minute, s);
       }
       // A session the server no longer reports has ended.
       for (const row of open) {
         if (seen.has(row.id)) continue;
-        tx.update(streamHistory).set({ endedAt: row.lastSeenAt }).where(eq(streamHistory.id, row.id)).run();
+        this.lastSample.delete(row.id);
+        const w = this.lastWrite.get(row.id);
+        this.lastWrite.delete(row.id);
+        // The last reads were not written: the end carries what they said.
+        const late = w?.seen;
+        const gap = late ? Date.parse(late.at) - Date.parse(row.lastSeenAt) : 0;
+        tx.update(streamHistory)
+          .set(
+            late
+              ? {
+                  endedAt: late.at < row.startedAt ? row.startedAt : late.at,
+                  lastSeenAt: late.at,
+                  progress: Math.max(row.progress, late.progress),
+                  peakKbps: Math.max(row.peakKbps ?? 0, w.peak ?? 0) || null,
+                  playedMs: row.playedMs + (w.state === 'playing' && gap > 0 && gap <= MAX_GAP_MS ? gap : 0),
+                }
+              : { endedAt: row.lastSeenAt < row.startedAt ? row.startedAt : row.lastSeenAt },
+          )
+          .where(eq(streamHistory.id, row.id))
+          .run();
       }
     });
+  }
+
+  private addressOf(s: StreamSession): string | null {
+    return s.address ? this.protectAddress(s.address) : null;
+  }
+
+  /** One row per item and server; later plays of the same item reuse it. */
+  private itemRef(tx: Tx, instanceId: string, s: StreamSession): number | null {
+    const item = s.item;
+    if (!item?.key) return null;
+    const values = {
+      instanceId,
+      itemKey: item.key,
+      mediaType: s.mediaType,
+      title: item.grandparentTitle ?? s.title,
+      grandparentTitle: item.grandparentTitle ?? null,
+      parentTitle: item.parentTitle ?? null,
+      season: item.season ?? null,
+      episode: item.episode ?? null,
+      year: item.year ?? null,
+      imdb: item.imdb ?? null,
+      tmdb: item.tmdb ?? null,
+      tvdb: item.tvdb ?? null,
+      mbid: item.mbid ?? null,
+    };
+    // A later play may know more (ids arrive with the item's own metadata): fill gaps, never erase.
+    return tx
+      .insert(streamItems)
+      .values(values)
+      .onConflictDoUpdate({
+        target: [streamItems.instanceId, streamItems.itemKey],
+        set: {
+          imdb: sql`coalesce(${streamItems.imdb}, excluded.imdb)`,
+          tmdb: sql`coalesce(${streamItems.tmdb}, excluded.tmdb)`,
+          tvdb: sql`coalesce(${streamItems.tvdb}, excluded.tvdb)`,
+          mbid: sql`coalesce(${streamItems.mbid}, excluded.mbid)`,
+          year: sql`coalesce(${streamItems.year}, excluded.year)`,
+        },
+      })
+      .returning({ id: streamItems.id })
+      .get().id;
+  }
+
+  /** One row per device and server; a rename or an app update changes the row, not the history. */
+  private deviceRef(tx: Tx, instanceId: string, s: StreamSession, at: string): number | null {
+    const key = deviceKeyOf(s);
+    if (!key) return null;
+    return tx
+      .insert(streamDevices)
+      .values({
+        instanceId,
+        deviceKey: key,
+        name: s.device ?? s.client ?? '',
+        client: s.client ?? null,
+        platform: s.platform ?? null,
+        appVersion: s.appVersion ?? null,
+        firstSeenAt: at,
+        lastSeenAt: at,
+      })
+      .onConflictDoUpdate({
+        target: [streamDevices.instanceId, streamDevices.deviceKey],
+        set: {
+          name: sql`excluded.name`,
+          client: sql`coalesce(excluded.client, ${streamDevices.client})`,
+          platform: sql`coalesce(excluded.platform, ${streamDevices.platform})`,
+          appVersion: sql`coalesce(excluded.app_version, ${streamDevices.appVersion})`,
+          lastSeenAt: sql`excluded.last_seen_at`,
+        },
+      })
+      .returning({ id: streamDevices.id })
+      .get().id;
+  }
+
+  /**
+   * One measurement per play and minute. A minute that saw a stall or a pause
+   * keeps it, and the highest bitrate of the minute wins, so a short buffering
+   * between two polls is not lost.
+   */
+  private sample(tx: Tx, playId: number, minute: number, s: StreamSession): void {
+    const state = stateCode(s.state);
+    // A paused play sends nothing: its bit rate would inflate the hour's bandwidth.
+    const kbps = s.state === 'paused' ? 0 : (s.targetKbps ?? 0);
+    const last = this.lastSample.get(playId);
+    if (!last || last.minute !== minute) {
+      tx.insert(streamSamples)
+        .values({
+          playId,
+          minute,
+          kbps: s.state === 'paused' ? null : (s.targetKbps ?? null),
+          state,
+          method: methodCode(s.playMethod),
+          positionS: s.positionMs === null ? null : Math.round(s.positionMs / 1000),
+        })
+        .onConflictDoNothing()
+        .run();
+      this.lastSample.set(playId, { minute, state, kbps });
+    } else if (state > last.state || kbps > last.kbps) {
+      tx.update(streamSamples)
+        .set({
+          kbps: Math.max(kbps, last.kbps) || null,
+          state: Math.max(state, last.state),
+          method: sql`nullif(max(coalesce(${streamSamples.method}, -1), ${methodCode(s.playMethod) ?? -1}), -1)`,
+        })
+        .where(and(eq(streamSamples.playId, playId), eq(streamSamples.minute, minute)))
+        .run();
+      last.state = Math.max(state, last.state);
+      last.kbps = Math.max(kbps, last.kbps);
+    }
   }
 
   /** Recent plays, newest first. */
@@ -126,12 +386,22 @@ export class StreamHistoryService {
         transcoding: streamHistory.transcoding,
         resolution: streamHistory.resolution,
         client: streamHistory.client,
+        playMethod: streamHistory.playMethod,
+        sourceKbps: streamHistory.sourceKbps,
+        peakKbps: streamHistory.peakKbps,
+        container: streamHistory.container,
+        videoCodec: streamHistory.videoCodec,
+        audioCodec: streamHistory.audioCodec,
+        subtitles: streamHistory.subtitles,
+        hdr: streamHistory.hdr,
+        library: streamHistory.library,
+        source: streamHistory.source,
       })
       .from(streamHistory)
       .where(before ? lt(streamHistory.id, before) : undefined)
       .orderBy(desc(streamHistory.id))
       .limit(Math.min(Math.max(limit, 1), 200))
-      .all();
+      .all() as PlayRow[];
   }
 
   /** Aggregated plays of the last `days` days. `withUsers` adds plays per user. */
@@ -210,8 +480,97 @@ export class StreamHistoryService {
     };
   }
 
+  settings(): StreamSettings {
+    const row = this.db.select().from(streamSettings).where(eq(streamSettings.id, 1)).get();
+    return normalizeStreamSettings(row?.config);
+  }
+
+  saveSettings(next: unknown): StreamSettings {
+    const settings = normalizeStreamSettings(next);
+    const config: Record<string, unknown> = { ...settings };
+    const at = this.now().toISOString();
+    this.db
+      .insert(streamSettings)
+      .values({ id: 1, config, updatedAt: at })
+      .onConflictDoUpdate({ target: streamSettings.id, set: { config, updatedAt: at } })
+      .run();
+    return settings;
+  }
+
+  /** How much is stored, so the settings can say what a number of days costs. */
+  counts(): { plays: number; samples: number; hourly: number; oldestPlay: string | null } {
+    const one = (q: string) => Number((this.db.get(sql.raw(q)) as { n: number } | undefined)?.n ?? 0);
+    const oldest = this.db.get(sql`select min(started_at) as at from stream_history`) as {
+      at: string | null;
+    };
+    return {
+      plays: one('select count(*) as n from stream_history'),
+      samples: one('select count(*) as n from stream_samples'),
+      hourly: one('select count(*) as n from stream_hourly'),
+      oldestPlay: oldest?.at ?? null,
+    };
+  }
+
+  /**
+   * Folds the measurements of every finished hour into one row per server and
+   * hour. Each hour is folded once, when it is over, so running this again
+   * changes nothing and a server that was off for days catches up in one go.
+   */
+  rollup(): void {
+    const currentHour = hourOfMinute(minuteOf(this.now().getTime()));
+    this.db.run(sql`
+      insert into stream_hourly (instance_id, hour, direct_play_min, direct_stream_min, transcode_min,
+        buffering_min, kbps_sum, kbps_n, peak_kbps, peak_streams)
+      select instance_id, minute / 60,
+        sum(direct_play), sum(direct_stream), sum(transcode), sum(buffering),
+        sum(kbps_sum), sum(kbps_n), max(peak), max(streams)
+      from (
+        select h.instance_id as instance_id, s.minute as minute, count(*) as streams,
+          coalesce(sum(s.method = 0), 0) as direct_play, coalesce(sum(s.method = 1), 0) as direct_stream,
+          coalesce(sum(s.method >= 2), 0) as transcode, coalesce(sum(s.state = 2), 0) as buffering, coalesce(sum(s.kbps), 0) as kbps_sum, count(s.kbps) as kbps_n,
+          coalesce(max(s.kbps), 0) as peak
+        from stream_samples s
+        join stream_history h on h.id = s.play_id
+        where s.minute < ${currentHour * 60}
+        group by h.instance_id, s.minute
+      ) per_minute
+      where not exists (
+        select 1 from stream_hourly r where r.instance_id = per_minute.instance_id and r.hour = per_minute.minute / 60
+      )
+      group by instance_id, minute / 60
+    `);
+  }
+
+  /** Rolls up, then drops measurements and plays that are past the retention settings. */
   prune(): void {
-    const cutoff = new Date(this.now().getTime() - KEEP_DAYS * 86_400_000).toISOString();
-    this.db.delete(streamHistory).where(lt(streamHistory.startedAt, cutoff)).run();
+    let failure: unknown;
+    try {
+      this.rollup();
+    } catch (error) {
+      // A roll-up that fails keeps the samples (they are not folded yet) but must not stop the rest; it is thrown after it.
+      failure = error;
+    }
+    const { historyKeepDays, sampleKeepDays } = this.settings();
+    const now = this.now().getTime();
+    // Whole hours only, so an hour is never half rolled up and half gone.
+    const sampleCutoff = hourOfMinute(minuteOf(now - sampleKeepDays * 86_400_000 - HOUR_MS)) * 60;
+    if (failure === undefined)
+      this.db.delete(streamSamples).where(lt(streamSamples.minute, sampleCutoff)).run();
+    if (historyKeepDays > 0) {
+      const cutoff = new Date(now - historyKeepDays * 86_400_000).toISOString();
+      this.db.delete(streamHistory).where(lt(streamHistory.startedAt, cutoff)).run();
+      // Samples of deleted plays go too, unless the roll-up failed: they are not folded yet.
+      if (failure === undefined)
+        this.db.run(sql`delete from stream_samples where play_id not in (select id from stream_history)`);
+      this.db.run(
+        sql`delete from stream_items where id not in (select item_ref from stream_history where item_ref is not null)`,
+      );
+      this.db.run(
+        sql`delete from stream_devices where id not in (select device_ref from stream_history where device_ref is not null)`,
+      );
+    }
+    if (failure !== undefined) throw failure;
   }
 }
+
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];

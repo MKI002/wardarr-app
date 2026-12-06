@@ -1040,7 +1040,20 @@
     "busiest": "Am meisten: {{day}}, {{from}} bis {{to}} Uhr ({{plays}}).",
     "live": "läuft gerade",
     "playsPerWeek": "Wiedergaben pro Woche",
-    "weekOf": "Woche ab {{date}}"
+    "weekOf": "Woche ab {{date}}",
+    "method": {
+      "directPlay": "direkt abgespielt",
+      "directStream": "direkt gestreamt",
+      "videoTranscode": "Video umgewandelt",
+      "audioTranscode": "Ton umgewandelt"
+    },
+    "peak": "bis {{rate}}",
+    "methodHint": {
+      "directPlay": "Die Datei kommt unverändert beim Player an.",
+      "directStream": "Der Player bekommt dasselbe Bild und denselben Ton, nur in einen anderen Container verpackt. Für den Server günstig.",
+      "videoTranscode": "Der Server kodiert das Bild für diesen Player neu. Das kostet Prozessor oder Grafikkarte.",
+      "audioTranscode": "Der Server kodiert nur den Ton neu. Das Bild bleibt unberührt."
+    }
   },
   "indexers": {
     "title": "Indexer",

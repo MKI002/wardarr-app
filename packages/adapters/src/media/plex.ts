@@ -1,12 +1,68 @@
 // Plex Media Server. Uses an X-Plex-Token instead of an API key.
-import { AdapterError, defineAdapter, type LibraryStats, type StreamSession } from '@wardarr/core';
+import {
+  AdapterError,
+  defineAdapter,
+  normalizeAddress,
+  type LibraryStats,
+  type PlayMethod,
+  type SessionItem,
+  type StreamSession,
+  type SubtitleMode,
+} from '@wardarr/core';
 import { z } from 'zod';
 import { ARTWORK_HEIGHT, imageOf, jsonOf } from '../shared/http.js';
 import { folder } from '../shared/topology.js';
-import { MAX_LIBRARY_PAGES, accumulate, emptyLibrary, normalizeCodec } from './library.js';
+import {
+  ItemCache,
+  MAX_LIBRARY_PAGES,
+  accumulate,
+  count,
+  eachDistinct,
+  firstThatWorks,
+  emptyLibrary,
+  externalId,
+  hdrOf,
+  lower,
+  normalizeCodec,
+} from './library.js';
+
+interface PlexStream {
+  streamType?: number;
+  codec?: string;
+  channels?: number;
+  selected?: boolean | number | string;
+  /** "burn" for subtitles drawn into the picture. */
+  decision?: string;
+  /** Set for a subtitle file beside the video. */
+  key?: string;
+  external?: boolean | number | string;
+  DOVIPresent?: boolean | number | string;
+  colorTrc?: string;
+}
+
+interface PlexMedia {
+  videoResolution?: string;
+  bitrate?: number;
+  container?: string;
+  videoCodec?: string;
+  audioCodec?: string;
+  audioChannels?: number;
+  Part?: Array<{ Stream?: PlexStream[] }>;
+}
+
+/** What the file is, from the item's own metadata; the session only says what is sent. */
+export interface PlexItemFacts {
+  media?: PlexMedia;
+  guids?: string[];
+}
 
 interface PlexSession {
   sessionKey?: string;
+  ratingKey?: string;
+  year?: number;
+  parentTitle?: string;
+  librarySectionTitle?: string;
+  Guid?: Array<{ id?: string }>;
   type?: string;
   title?: string;
   grandparentTitle?: string;
@@ -18,10 +74,57 @@ interface PlexSession {
   duration?: number;
   viewOffset?: number;
   User?: { title?: string };
-  Player?: { title?: string; product?: string; state?: string; local?: boolean | string | number };
-  Session?: { id?: string; location?: string };
-  TranscodeSession?: { videoDecision?: string };
-  Media?: Array<{ videoResolution?: string }>;
+  Player?: {
+    title?: string;
+    product?: string;
+    state?: string;
+    local?: boolean | string | number;
+    address?: string;
+    machineIdentifier?: string;
+    platform?: string;
+    version?: string;
+  };
+  /** `bandwidth` is what the stream uses now, in kbit/s. */
+  Session?: { id?: string; location?: string; bandwidth?: number };
+  TranscodeSession?: {
+    videoDecision?: string;
+    audioDecision?: string;
+    videoCodec?: string;
+    audioCodec?: string;
+    sourceVideoCodec?: string;
+    sourceAudioCodec?: string;
+  };
+  Media?: PlexMedia[];
+}
+
+const yes = (v: unknown) => v === true || v === 1 || v === '1' || v === 'true';
+
+/** Direct play without a transcode session; copy of both streams is a direct stream. */
+function plexPlayMethod(t: PlexSession['TranscodeSession']): PlayMethod {
+  if (!t) return 'directPlay';
+  if (t.videoDecision === 'transcode') return 'videoTranscode';
+  if (t.audioDecision === 'transcode') return 'audioTranscode';
+  return 'directStream';
+}
+
+/** Plex leaves `selected` off the streams that are not chosen, so only a stream marked selected counts. */
+function plexSubtitles(streams: PlexStream[]): SubtitleMode {
+  const sub = streams.find((s) => s.streamType === 3 && yes(s.selected));
+  if (!sub) return 'none';
+  if (sub.decision === 'burn') return 'burned';
+  return sub.key || yes(sub.external) ? 'external' : 'embedded';
+}
+
+const GUID = /^(imdb|tmdb|tvdb|mbid):\/\/(.+)$/;
+
+function plexIds(guids: string[]): Pick<SessionItem, 'imdb' | 'tmdb' | 'tvdb' | 'mbid'> {
+  const out: Record<string, string> = {};
+  for (const g of guids) {
+    const m = GUID.exec(g);
+    const id = m && externalId(m[2]);
+    if (m && id && !out[m[1]!]) out[m[1]!] = id;
+  }
+  return out;
 }
 
 function resolution(r: string | undefined): string | undefined {
@@ -59,7 +162,7 @@ function plexRemote(s: PlexSession): { remote?: boolean } {
   return { remote: !(local === true || local === 1 || local === '1' || local === 'true') };
 }
 
-export function mapPlexSession(s: PlexSession): StreamSession {
+export function mapPlexSession(s: PlexSession, facts: PlexItemFacts = {}): StreamSession {
   const isEpisode = s.type === 'episode';
   const pad = (n: number | undefined) => String(n ?? 0).padStart(2, '0');
   const state =
@@ -78,8 +181,56 @@ export function mapPlexSession(s: PlexSession): StreamSession {
     ...plexRemote(s),
     device: s.Player?.title,
     client: s.Player?.product,
-    resolution: resolution(s.Media?.[0]?.videoResolution),
+    resolution: resolution((facts.media ?? s.Media?.[0])?.videoResolution),
     artwork: plexArtwork(s),
+    ...plexDetails(s, facts),
+  };
+}
+
+/** Address, device, how it plays and what the file is. */
+function plexDetails(s: PlexSession, facts: PlexItemFacts): Partial<StreamSession> {
+  const sent = s.Media?.[0];
+  // Without the item's metadata, a direct play's session media is the file.
+  const file = facts.media ?? (s.TranscodeSession ? undefined : sent);
+  const fileStreams = file?.Part?.[0]?.Stream ?? [];
+  const video = fileStreams.find((x) => x.streamType === 1);
+  const t = s.TranscodeSession;
+  const playMethod = plexPlayMethod(t);
+  const hdr = hdrOf({ transfer: video?.colorTrc, dolbyVision: yes(video?.DOVIPresent) });
+  const isEpisode = s.type === 'episode';
+  const isTrack = s.type === 'track';
+  const item: SessionItem | undefined = s.ratingKey
+    ? {
+        key: String(s.ratingKey),
+        grandparentTitle: isEpisode || isTrack ? s.grandparentTitle : undefined,
+        parentTitle: isEpisode || isTrack ? s.parentTitle : undefined,
+        season: isEpisode ? s.parentIndex : undefined,
+        episode: isEpisode ? s.index : undefined,
+        year: count(s.year),
+        ...plexIds([...(facts.guids ?? []), ...(s.Guid ?? []).map((g) => g.id ?? '')]),
+      }
+    : undefined;
+  const sourceKbps = count(file?.bitrate);
+  return {
+    address: normalizeAddress(s.Player?.address),
+    deviceId: s.Player?.machineIdentifier || undefined,
+    platform: s.Player?.platform || undefined,
+    appVersion: s.Player?.version || undefined,
+    playMethod,
+    sourceKbps,
+    targetKbps: count(s.Session?.bandwidth) ?? (t ? count(sent?.bitrate) : sourceKbps),
+    container: lower(file?.container),
+    videoCodec: normalizeCodec(lower(t?.sourceVideoCodec) ?? lower(file?.videoCodec)),
+    audioCodec: lower(t?.sourceAudioCodec) ?? lower(file?.audioCodec),
+    audioChannels: count(file?.audioChannels),
+    videoCodecOut: t?.videoDecision === 'transcode' ? normalizeCodec(lower(t.videoCodec)) : undefined,
+    audioCodecOut: t?.audioDecision === 'transcode' ? lower(t.audioCodec) : undefined,
+    // Only the session says which subtitle track is chosen; the item's own file list does not.
+    subtitles: sent?.Part?.[0]?.Stream ? plexSubtitles(sent.Part[0].Stream) : undefined,
+    hdr,
+    tonemapped: hdr ? playMethod === 'videoTranscode' : undefined,
+    library: s.librarySectionTitle || undefined,
+    item,
   };
 }
 
@@ -134,6 +285,24 @@ export const plex = defineAdapter({
         Directory?: PlexSection[];
       };
     };
+    // The file behind each item, read once: a transcode session only describes what is sent.
+    const facts = new ItemCache<PlexItemFacts>();
+    const itemFacts = async (key: string) => {
+      if (!/^\d{1,12}$/.test(key) || facts.get(key)) return;
+      try {
+        const res = await get<{
+          MediaContainer?: { Metadata?: Array<PlexSession & { Media?: PlexMedia[] }> };
+        }>(`/library/metadata/${key}`, { includeGuids: 1 });
+        const m = res.MediaContainer?.Metadata?.[0];
+        facts.set(key, {
+          media: m?.Media?.[0],
+          guids: (m?.Guid ?? []).map((g) => g.id ?? '').filter(Boolean),
+        });
+      } catch {
+        // The session's own facts are enough to go on; ask again in five minutes, not on every read.
+        facts.set(key, {}, 300_000);
+      }
+    };
     return {
       async testConnection() {
         const res = await get<{ MediaContainer?: { version?: string } }>('/');
@@ -143,7 +312,25 @@ export const plex = defineAdapter({
       },
       async sessions() {
         const res = await get<{ MediaContainer?: { Metadata?: PlexSession[] } }>('/status/sessions');
-        return (res.MediaContainer?.Metadata ?? []).map(mapPlexSession);
+        const list = res.MediaContainer?.Metadata ?? [];
+        await eachDistinct(
+          list.map((s) => (s.ratingKey ? String(s.ratingKey) : undefined)),
+          4,
+          itemFacts,
+        );
+        return list
+          .map((s) =>
+            firstThatWorks(
+              () => mapPlexSession(s, (s.ratingKey && facts.get(String(s.ratingKey))) || {}),
+              // Without the details nothing is known of how it was delivered.
+              () => ({
+                ...mapPlexSession({ ...s, Media: undefined, TranscodeSession: undefined }),
+                playMethod: undefined,
+                targetKbps: undefined,
+              }),
+            ),
+          )
+          .filter((s): s is StreamSession => s !== undefined);
       },
       async artwork(ref) {
         if (!PLEX_ART.test(ref)) throw new AdapterError('notFound', 'unknown artwork');
