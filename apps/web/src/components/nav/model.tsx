@@ -2,7 +2,7 @@
 // icons. The server decides which pages a user may see (/api/capabilities);
 // this file only decides where they go.
 
-export type HubId = 'home' | 'discover' | 'library' | 'calendar' | 'quality' | 'downloads' | 'indexers';
+export type HubId = 'home' | 'discover' | 'library' | 'quality' | 'downloads' | 'indexers';
 
 /**
  * The places in the sidebar, in order. Each answers one question and holds
@@ -11,10 +11,11 @@ export type HubId = 'home' | 'discover' | 'library' | 'calendar' | 'quality' | '
  */
 export const HUBS: Array<{ id: HubId; tabs: string[] }> = [
   { id: 'home', tabs: ['overview', 'issues', 'map'] },
-  { id: 'discover', tabs: ['discover', 'requests'] },
-  { id: 'library', tabs: ['library', 'storage', 'tdarr', 'streamPause'] },
-  { id: 'calendar', tabs: ['calendar'] },
-  { id: 'quality', tabs: ['quality', 'hunting', 'trash'] },
+  // What to add next, and when it arrives.
+  { id: 'discover', tabs: ['discover', 'requests', 'calendar'] },
+  { id: 'library', tabs: ['library', 'storage', 'streamPause'] },
+  // Better files: scores, searches for upgrades, profiles, and conversions.
+  { id: 'quality', tabs: ['quality', 'hunting', 'trash', 'tdarr'] },
   { id: 'downloads', tabs: ['cleaner', 'gatekeeper'] },
   { id: 'indexers', tabs: ['indexers', 'indexerInsights', 'indexerPriorities'] },
 ];
@@ -53,8 +54,10 @@ export function isActive(id: string, pathname: string): boolean {
 }
 
 export interface NavHub {
-  /** A known place, or a tab id for a page this file does not know yet. */
+  /** The name of the place; a place with one page is named after that page. */
   id: string;
+  /** The place this entry stands for, or the page's own id for a page without a place. */
+  place: string;
   /** The pages of this place the viewer may see, in order. */
   tabs: string[];
 }
@@ -68,8 +71,12 @@ export function hubsFor(allowed: string[]): NavHub[] {
   const known = new Set(HUBS.flatMap((h) => h.tabs));
   const extra = allowed.filter((id) => id !== 'settings' && !known.has(id));
   return [
-    ...HUBS.map((h) => ({ id: h.id as string, tabs: h.tabs.filter((id) => allowed.includes(id)) })),
-    ...extra.map((id) => ({ id, tabs: [id] })),
+    ...HUBS.map((h) => {
+      const tabs = h.tabs.filter((id) => allowed.includes(id));
+      // A place with one visible page is named after that page: Discover without Seerr is the Calendar.
+      return { id: tabs.length === 1 ? tabs[0]! : (h.id as string), place: h.id as string, tabs };
+    }),
+    ...extra.map((id) => ({ id, place: id, tabs: [id] })),
   ].filter((h) => h.tabs.length > 0);
 }
 
@@ -107,16 +114,17 @@ export const hubPath = (hub: NavHub) => pathOf(hub.tabs[0]!);
 export const isHubActive = (hub: NavHub, pathname: string) => hub.tabs.some((id) => isActive(id, pathname));
 
 /**
- * The places a phone shows in its bottom bar, first chosen first: the
- * sidebar's first four, so both sizes start with the same places.
+ * The places a phone shows in its bottom bar, first chosen first: the four
+ * most used, in the sidebar's order. Downloads before Quality: a stuck
+ * download is checked on the go, scores and profiles at a desk.
  */
-const PHONE_PRIORITY: string[] = ['home', 'discover', 'library', 'calendar', 'downloads', 'quality'];
+const PHONE_PRIORITY: string[] = ['home', 'library', 'discover', 'downloads', 'quality'];
 
 export function phoneHubs(hubs: NavHub[], settings: boolean): { primary: NavHub[]; rest: boolean } {
   if (hubs.length <= (settings ? 4 : 5)) return { primary: hubs, rest: settings };
   const ranked = [
-    ...PHONE_PRIORITY.flatMap((id) => hubs.filter((h) => h.id === id)),
-    ...hubs.filter((h) => !PHONE_PRIORITY.includes(h.id)),
+    ...PHONE_PRIORITY.flatMap((id) => hubs.filter((h) => h.place === id)),
+    ...hubs.filter((h) => !PHONE_PRIORITY.includes(h.place)),
   ];
   // The four most used, shown in the sidebar's order.
   const chosen = new Set(ranked.slice(0, 4));

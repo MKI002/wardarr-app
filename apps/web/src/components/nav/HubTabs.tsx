@@ -1,6 +1,6 @@
 // The place a page belongs to: its name, which every page header shows as the
-// title, and for places with several pages (Library: statistics, storage,
-// transcoding) an underlined tab row under that title. Filters inside a page
+// title, and for places with several pages (Quality: scores, searches,
+// profiles) an underlined tab row under that title. Filters inside a page
 // use pill tracks, so the two never look alike.
 import { Link, useRouterState } from '@tanstack/react-router';
 import {

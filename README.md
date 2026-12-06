@@ -48,7 +48,7 @@ behind your back.**
 
 ## A tour
 
-Wardarr has seven places in its sidebar, one for each question you open it with.
+Wardarr has six places in its sidebar, one for each question you open it with.
 
 ### Home: is everything fine?
 
@@ -65,16 +65,18 @@ Wardarr has seven places in its sidebar, one for each question you open it with.
 
 The **Overview** answers the question on one screen: what needs you, what is streaming, and what is downloading right now.
 
-### Discover: what can I ask for?
+### Discover: what can I ask for, and when does it arrive?
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/discover.png" alt="Browse: trending films and series, marked when they are in the library, on their way or requested" /></td>
-    <td width="50%"><img src="docs/screenshots/requests.png" alt="Requests waiting for approval, approved, on their way and available" /></td>
+    <td width="33%"><img src="docs/screenshots/discover.png" alt="Browse: trending films and series, marked when they are in the library, on their way or requested" /></td>
+    <td width="33%"><img src="docs/screenshots/requests.png" alt="Requests waiting for approval, approved, on their way and available" /></td>
+    <td width="33%"><img src="docs/screenshots/calendar.png" alt="Calendar: releases of the next days from every Sonarr, Radarr, Lidarr and Readarr" /></td>
   </tr>
   <tr>
     <td valign="top"><b>Browse and request.</b> Trending, popular and search. Requests go through Seerr as the right Seerr user, so its permissions, quotas and approvals stay in charge. Standard or 4K.</td>
     <td valign="top"><b>Requests</b> to approve, decline, adjust or retry, with every step from waiting to available.</td>
+    <td valign="top"><b>Calendar: what comes next.</b> One calendar for every Sonarr, Radarr, Lidarr and Readarr, the same release from two instances shown once, and a private iCal link for your calendar app.</td>
   </tr>
 </table>
 
@@ -88,14 +90,6 @@ The **Overview** answers the question on one screen: what needs you, what is str
   <tr>
     <td valign="top"><b>Statistics.</b> Sizes and counts per media server, plays per day, when people watch and the most watched titles.</td>
     <td valign="top"><b>Storage with a forecast.</b> Every disk your apps use, counted once even when several apps share it, with the day it will be full at the current pace. A disk that fills up soon becomes an issue before downloads stop.</td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/tdarr.png" alt="Transcoding: space saved, nodes and their jobs, and the files that failed" /></td>
-    <td width="50%"><img src="docs/screenshots/calendar.png" alt="Calendar: releases of the next days from every Sonarr, Radarr, Lidarr and Readarr" /></td>
-  </tr>
-  <tr>
-    <td valign="top"><b>Transcoding.</b> What Tdarr saved, its nodes and their workers, and the files that failed. A node that goes offline or a job that stops moving becomes an issue.</td>
-    <td valign="top"><b>Calendar: what comes next.</b> One calendar for every Sonarr, Radarr, Lidarr and Readarr, the same release from two instances shown once, and a private iCal link for your calendar app.</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/stream-pause.png" alt="Pause while streaming: what is held back while people watch, which streams count and the recent pauses" /></td>
@@ -116,12 +110,15 @@ The **Overview** answers the question on one screen: what needs you, what is str
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/trash.png" alt="Profile sync: instances in sync with the TRaSH Guides, templates and the guard" /></td>
-    <td width="50%" valign="top"><br /><b>Every automatic step starts careful.</b> Previews come first, budgets cap the load on your indexers, and switching from preview to doing is always your click.</td>
+    <td width="50%"><img src="docs/screenshots/tdarr.png" alt="Transcoding: space saved, nodes and their jobs, and the files that failed" /></td>
   </tr>
   <tr>
     <td valign="top"><b>Profile sync with the TRaSH Guides.</b> Quality profiles, custom formats, sizes and naming for any number of Sonarrs and Radarrs. Every sync shows a field-by-field preview and takes a backup you can roll back; a guard reports drift or fixes it.</td>
+    <td valign="top"><b>Transcoding.</b> What Tdarr saved, its nodes and their workers, and the files that failed. A node that goes offline or a job that stops moving becomes an issue.</td>
   </tr>
 </table>
+
+**Every automatic step starts careful.** Previews come first, budgets cap the load on your indexers, and switching from preview to doing is always your click.
 
 ### Downloads: what is stuck, and what was kept out?
 
