@@ -78,7 +78,8 @@ export function registerOverviewRoutes(
       problemTitle: problems.get(row.id)?.title ?? null,
     }));
     const streams = snapshots.flatMap(({ row, snapshot }) =>
-      (snapshot.sessions ?? []).map((s) => ({
+      (snapshot.sessions ?? []).map(({ address: _address, deviceId: _deviceId, ...s }) => ({
+        // Home never needs the player's address or id: those stay on the server.
         ...s,
         artwork: streamArtworkUrl(row.id, s.artwork),
         instanceId: row.id,

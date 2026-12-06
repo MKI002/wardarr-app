@@ -85,6 +85,9 @@ interface Play {
   transcoding: boolean;
   resolution: string | null;
   client: string | null;
+  /** How the heaviest part of the play was delivered; null when the server did not say. */
+  playMethod: 'directPlay' | 'directStream' | 'videoTranscode' | 'audioTranscode' | null;
+  peakKbps: number | null;
 }
 
 const RANGES = [7, 30, 90, 365] as const;
@@ -656,7 +659,15 @@ function RecentPlays() {
                         {p.user}
                         {/* The player is the first thing a phone row drops. */}
                         {device ? <span className="hidden sm:inline"> · {device}</span> : null}
-                        {p.transcoding ? ` · ${t('ui.library.transcoded')}` : ''}
+                        {/* Only what the server told: no method and no bitrate are never shown as zero. */}
+                        {p.playMethod
+                          ? ` · ${t(`ui.library.method.${p.playMethod}`)}`
+                          : p.transcoding
+                            ? ` · ${t('ui.library.transcoded')}`
+                            : ''}
+                        {p.peakKbps
+                          ? ` · ${t('ui.library.peak', { rate: (p.peakKbps / 1000).toFixed(1) })}`
+                          : ''}
                         {` · ${state}`}
                       </p>
                     </div>

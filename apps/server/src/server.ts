@@ -53,6 +53,8 @@ async function boot(config: Config, webDir: string, requestRestart: () => void):
   const scheduler = new Scheduler(app.log);
   runtime.start(scheduler);
   scheduler.schedule('sessions:purge', 3600_000, async () => sessions.purgeExpired(), 60_000);
+  // Finished hours are folded once an hour; old plays and measurements go once a day.
+  scheduler.schedule('streams:rollup', 3600_000, async () => history.rollup(), 150_000);
   scheduler.schedule('streams:prune', 24 * 3600_000, async () => history.prune(), 120_000);
   scheduler.schedule('storage:prune', 24 * 3600_000, async () => storage.prune(), 180_000);
   scheduler.schedule('backups:auto', BackupService.TICK_MS, () => backups.tick(), 90_000);

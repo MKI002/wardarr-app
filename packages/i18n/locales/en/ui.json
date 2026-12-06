@@ -1041,7 +1041,14 @@
     "busiest": "Busiest: {{day}}, {{from}} to {{to}} ({{plays}}).",
     "live": "playing now",
     "playsPerWeek": "Plays per week",
-    "weekOf": "Week of {{date}}"
+    "weekOf": "Week of {{date}}",
+    "method": {
+      "directPlay": "direct play",
+      "directStream": "direct stream",
+      "videoTranscode": "video converted",
+      "audioTranscode": "audio converted"
+    },
+    "peak": "up to {{rate}} Mbit/s"
   },
   "indexers": {
     "title": "Indexers",
