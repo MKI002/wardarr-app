@@ -1,6 +1,7 @@
 // Auto search: which titles Wardarr searches next and why, what earlier
 // searches found, and the pace per connection. The pace and every other
 // setting live in a view of their own, saved with the page's save bar.
+import type { TFunction } from 'i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { PACES as PRESETS, type Msg } from '@wardarr/core';
@@ -123,11 +124,7 @@ function paceOf(c: HuntingConfig): Pace {
 }
 
 /** What a mark on a connection chip means, or nothing for a connection that is fine. */
-function markOf(
-  t: (k: string, o?: Record<string, unknown>) => string,
-  i: HuntInstance,
-  lang: string,
-): string | undefined {
+function markOf(t: TFunction, i: HuntInstance, lang: string): string | undefined {
   if (i.error)
     return t('ui.hunting.runFailed', {
       error: t(`ui.instance.testFailed.${i.error}`, { defaultValue: i.error }),
@@ -138,12 +135,7 @@ function markOf(
 }
 
 /** The outage in the words Indexers uses: the indexers by name, "unreachable". */
-function noticeText(
-  t: (k: string, o?: Record<string, unknown>) => string,
-  i: HuntInstance,
-  lang: string,
-  short = false,
-) {
+function noticeText(t: TFunction, i: HuntInstance, lang: string, short = false) {
   const failing = i.notice?.params?.name ? failingIndexers(String(i.notice.params.name)) : [];
   if (!failing.length) return short ? t('ui.hunting.chipWarning') : tm(t, i.notice!);
   const names = new Intl.ListFormat(lang).format(failing);
@@ -449,7 +441,7 @@ function useNow(ms: number): number {
   return now;
 }
 
-function rateText(t: (k: string, p?: Record<string, unknown>) => string, r: Rate): string {
+function rateText(t: TFunction, r: Rate): string {
   if (!Number.isFinite(r.count) || !Number.isFinite(r.everyMinutes) || r.everyMinutes <= 0) return '–';
   if (r.count <= 0) return t('ui.hunting.listOff');
   if (r.everyMinutes === 60) return t('ui.hunting.perHour', { count: r.count });
@@ -465,7 +457,7 @@ function rateText(t: (k: string, p?: Record<string, unknown>) => string, r: Rate
  * "The Lamplighters – Night Shift" is "The Lamplighters · Night Shift" and
  * "The Great Train Robbery (1903)" is "The Great Train Robbery · 1903".
  */
-function shownTitle(t: (k: string, p?: Record<string, unknown>) => string, title: string): string {
+function shownTitle(t: TFunction, title: string): string {
   const [head = title, ...rest] = title.split(' – ');
   const tail = rest.join(' – ');
   const season = /^S(\d{1,3})$/i.exec(tail);

@@ -1,4 +1,5 @@
 // Types and helpers of the TRaSH Guides tab.
+import type { TFunction } from 'i18next';
 import type { SyncPlan, TemplateConfig, TemplateProfile, TrashProduct, TrashWarning } from '@wardarr/core';
 import type { Tone } from '../components/ui';
 
@@ -205,7 +206,7 @@ export function showValue(v: unknown): string {
   return JSON.stringify(v);
 }
 
-type T = (key: string, o?: Record<string, unknown>) => string;
+type T = TFunction;
 
 const ACRONYMS: Record<string, string> = {
   tmdb: 'TMDB',

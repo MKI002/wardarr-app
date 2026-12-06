@@ -3,6 +3,7 @@
 // pass them on, in the apps. One card says what it does and runs it; below it
 // three views: what the next run changes and where each app's priorities are
 // set (said once, there), the history, and the settings with the save bar.
+import type { TFunction } from 'i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '../Dialog';
@@ -58,7 +59,7 @@ const moves = (i: PriorityItem) =>
 export const planChanges = (v: WatchdogView) => planItems(v).filter((i) => i.reason === 'change').length;
 
 type Mode = 'off' | 'preview' | 'apply';
-type T = (k: string, o?: Record<string, unknown>) => string;
+type T = TFunction;
 
 const list = (items: string[], lang: string) =>
   new Intl.ListFormat(lang, { style: 'long', type: 'conjunction' }).format(items);

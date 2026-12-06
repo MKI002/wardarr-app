@@ -4,6 +4,7 @@
 // cost the most points, every profile's perfect file, the titles furthest
 // away and what the files contain. Clicking a state lists its files; the one
 // action asks Sonarr and Radarr to search the lowest-rated files again.
+import type { TFunction } from 'i18next';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { motion } from 'motion/react';
@@ -281,7 +282,7 @@ function StatusNotes({
   );
 }
 
-function progressText(t: (k: string, o?: Record<string, unknown>) => string, i: QualityInstance): string {
+function progressText(t: TFunction, i: QualityInstance): string {
   return i.progress && i.progress.total > 0
     ? t('quality.scanning', { name: i.instanceName, done: i.progress.done, total: i.progress.total })
     : t('quality.scanningStart', { name: i.instanceName });
@@ -393,11 +394,7 @@ function TitleLink({ title, url, label }: { title: string; url?: string | null; 
 const plain = (name: string) => name.replace(/^[^:]{1,20}:\s*/, '');
 
 /** A format's name for a list: a language says it is the audio ("German audio"). */
-function formatName(
-  t: (k: string, o?: Record<string, unknown>) => string,
-  f: { name: string; category?: string },
-  lang?: string,
-): string {
+function formatName(t: TFunction, f: { name: string; category?: string }, lang?: string): string {
   return f.category === 'language'
     ? t('quality.titles.language', { name: languageName(plain(f.name), lang) })
     : plain(f.name);

@@ -1,6 +1,7 @@
 // TRaSH Guides: templates built from the guide, pushed to Sonarr and Radarr
 // with a preview and a backup, and a guard per instance that watches for
 // changes in the guide and in the instance.
+import type { TFunction } from 'i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
@@ -94,7 +95,7 @@ function needsLook(i: TrashInstance): boolean {
 }
 
 /** Why an instance needs a look, as a sentence of its own. */
-function whyText(t: (k: string, o?: Record<string, unknown>) => string, i: TrashInstance): string {
+function whyText(t: TFunction, i: TrashInstance): string {
   const b = instanceBadge(i);
   const name = i.name;
   switch (b?.key) {

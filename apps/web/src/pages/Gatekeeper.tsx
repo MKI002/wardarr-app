@@ -1,6 +1,7 @@
 // Blocked files (the gatekeeper): which file types never get through, where
 // they are blocked, and what got caught. The first view answers "is anything
 // slipping through, and from where?"; the Settings view says what is blocked where.
+import type { TFunction } from 'i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import {
@@ -796,13 +797,13 @@ function ListEditor({ extensions, onChange }: { extensions: string[]; onChange: 
 }
 
 /** A service's state in words; switched on but not written yet is not "Off". */
-function syncLabel(t: (k: string) => string, x: Target): string {
+function syncLabel(t: TFunction, x: Target): string {
   return x.enabled && x.sync === 'off'
     ? t('gatekeeper.targets.sync.notWritten')
     : t(`gatekeeper.targets.sync.${x.sync}`);
 }
 
-function shortList(t: (k: string, o?: Record<string, unknown>) => string, list: string[], max = 5) {
+function shortList(t: TFunction, list: string[], max = 5) {
   const shown = list.slice(0, max).map((e) => `.${e}`);
   const more = list.length - shown.length;
   return more > 0 ? `${shown.join(', ')} ${t('gatekeeper.targets.more', { count: more })}` : shown.join(', ');
