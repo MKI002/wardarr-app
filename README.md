@@ -112,8 +112,6 @@
 <a href="https://tdarr.io"><img src="apps/web/src/assets/logos/tdarr.png" height="26" alt="Tdarr" /></a>
 </p>
 
-<sub><a href="docs/guide/install.md#supported-services">All supported services</a></sub>
-
 </div>
 
 ## Install
