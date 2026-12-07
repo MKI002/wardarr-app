@@ -470,6 +470,48 @@ export interface LiveTvInfo {
 }
 
 /**
+ * One play from a server's own record of what was watched (not a running session). Only what the
+ * record says is filled in; a field it does not have stays null and is never made up.
+ */
+export interface HistoricPlay {
+  /** ISO time the play started, or the time the server recorded it at. */
+  startedAt: string;
+  user: string;
+  /** The film, the show for an episode, the artist for a track. */
+  title: string;
+  /** `S01E02 · Name` for an episode, the same form a live session uses. */
+  subtitle: string | null;
+  mediaType: 'movie' | 'episode' | 'track' | 'other';
+  /** Time actually played; null when the record has no play time. */
+  playedMs: number | null;
+  durationMs: number | null;
+  /** Device name and player app, as the record names them. */
+  device: string | null;
+  app: string | null;
+  library: string | null;
+  /** The server's id of the item, when the record has one. */
+  itemKey: string | null;
+  /** All the record says of how it was delivered; `converted` does not say video or audio. */
+  delivery: 'directPlay' | 'directStream' | 'converted' | null;
+  season: number | null;
+  episode: number | null;
+  year: number | null;
+  imdb: string | null;
+  tmdb: string | null;
+  tvdb: string | null;
+  mbid: string | null;
+}
+
+/** A page of a server's play record, oldest first, so a later play never shifts the pages already read. */
+export interface HistoryPage {
+  plays: HistoricPlay[];
+  /** How many plays the record holds, when the server says. */
+  total: number | null;
+  /** Where the next page starts; null at the end. */
+  next: number | null;
+}
+
+/**
  * Whether a download client downloads right now, and how fast it may
  * (capability `playbackPause`).
  */
@@ -847,6 +889,13 @@ export interface AdapterInstance {
   sessions?(): Promise<StreamSession[]>;
   /** The live TV tuners of a media server; throws when the server cannot say. */
   liveTv?(): Promise<LiveTvInfo>;
+
+  /**
+   * Reads one page of the server's own record of past plays, oldest first, from position `from`: 0 for the
+   * first page, then the `next` the page before gave (a count of plays, or a row number; the caller does not
+   * tell them apart). Capability `sessions`. Absent when the server keeps no such record.
+   */
+  playHistory?(from: number, limit: number): Promise<HistoryPage>;
   /** What can be done to a running stream (capability `sessionControl`). */
   control?: SessionControl;
   /** Reads the cover a session's `artwork` names, small enough for a list. */

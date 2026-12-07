@@ -40,7 +40,10 @@ export interface OriginPlace {
   /** The database's own radius around the point, null when it gave none. */
   accuracyKm: number | null;
   plays: number;
+  /** Minutes of the plays that say how long they ran. */
   minutes: number;
+  /** Imported plays here that do not say how long they ran: their minutes are not zero, they are not known. */
+  noTimePlays: number;
   /** People matched to plays here; plays of an account without a person are in `plays` only. */
   people: number;
 }
@@ -97,6 +100,7 @@ interface Group {
   city: string | null;
   plays: number;
   playedMs: number;
+  noTime: number;
   points: number;
   lat: number | null;
   lon: number | null;
@@ -118,7 +122,7 @@ export function originsReport(db: Db, input: OriginInputs): OriginsReport {
   const groups = db.all(sql`
     select a.viewer_id as person, h.geo_kind as geoKind, h.hosting as hosting, h.country as country,
       h.region as region, h.city as city, count(*) as plays, coalesce(sum(h.played_ms), 0) as playedMs,
-      count(h.lat) as points, avg(h.lat) as lat, avg(h.lon) as lon, max(h.accuracy_km) as acc
+      coalesce(sum(h.import_id is not null and h.played_ms = 0), 0) as noTime, count(h.lat) as points, avg(h.lat) as lat, avg(h.lon) as lon, max(h.accuracy_km) as acc
     from stream_history h
     left join viewer_accounts a on a.kind = 'media' and a.instance_id = h.instance_id and a.account = h.user
     where h.started_at >= ${since}
@@ -152,6 +156,7 @@ export function originsReport(db: Db, input: OriginInputs): OriginsReport {
         accuracyKm: null,
         plays: 0,
         minutes: 0,
+        noTimePlays: 0,
         people: 0,
         sumLat: 0,
         sumLon: 0,
@@ -164,6 +169,7 @@ export function originsReport(db: Db, input: OriginInputs): OriginsReport {
     const minutes = Number(g.playedMs) / 60_000;
     p.plays += plays;
     p.minutes += minutes;
+    p.noTimePlays += Number(g.noTime);
     if (o.kind === 'place' && o.level !== 'country' && g.points > 0 && g.lat !== null && g.lon !== null) {
       p.sumLat += g.lat * g.points;
       p.sumLon += g.lon * g.points;

@@ -14,8 +14,9 @@ export const HUBS: Array<{ id: HubId; tabs: string[] }> = [
   { id: 'home', tabs: ['overview', 'issues', 'map'] },
   // What to add next, and when it arrives.
   { id: 'discover', tabs: ['discover', 'requests', 'calendar'] },
-  // Who plays what, where from, how it reaches them, and what channels and music make of the week.
-  { id: 'watching', tabs: ['now', 'origins', 'delivery', 'liveTv', 'music'] },
+  // Who plays what, where from, how it reaches them, what channels and music make of the week, and how far the
+  // record of plays reaches back (History holds the import).
+  { id: 'watching', tabs: ['now', 'origins', 'delivery', 'liveTv', 'music', 'history'] },
   // Who watches, across servers, on which devices, and what looks shared or misused, and what to do about it: admins only, and only with a media server connected.
   { id: 'people', tabs: ['people', 'devices', 'signals', 'automations'] },
   { id: 'library', tabs: ['library', 'catalog', 'storage'] },
@@ -44,6 +45,7 @@ export const TAB_PATHS: Record<string, string> = {
   origins: '/origins',
   liveTv: '/live-tv',
   music: '/music',
+  history: '/history',
   cleaner: '/cleaner',
   hunting: '/hunting',
   trash: '/trash',
@@ -172,6 +174,8 @@ const ICONS: Record<string, string> = {
   // A screen with a play triangle: something is playing now.
   watching: 'M3 5h18v11H3zM8 20h8M12 16v4M10.5 8.5v4.5l4-2.25z',
   now: 'M3 5h18v11H3zM8 20h8M12 16v4M10.5 8.5v4.5l4-2.25z',
+  // A clock with a return arrow: plays from before.
+  history: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7.5V12l3 2',
   // A pin: where plays came from.
   origins:
     'M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 1 1 13 0c0 5.4-6.5 11-6.5 11zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',

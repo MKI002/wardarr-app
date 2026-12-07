@@ -7,6 +7,8 @@ import { IssuesPage } from './pages/Issues';
 import { NowPage } from './pages/Now';
 import { LiveTvPage } from './pages/LiveTv';
 import { MusicPage } from './pages/Music';
+
+import { HistoryPage } from './pages/History';
 import { OriginsPage } from './pages/Origins';
 import { OverviewPage } from './pages/Overview';
 import { CleanerPage } from './pages/Cleaner';
@@ -147,6 +149,15 @@ const musicRoute = createRoute({
     by: s.by === 'albums' || s.by === 'tracks' ? s.by : undefined,
   }),
   component: MusicPage,
+});
+const historyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/history',
+  // `import`: the import opened on the page.
+  validateSearch: (s: Record<string, unknown>): { import?: number } => ({
+    import: Number.isInteger(Number(s.import)) && Number(s.import) > 0 ? Number(s.import) : undefined,
+  }),
+  component: HistoryPage,
 });
 const libraryRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -519,6 +530,8 @@ const routeTree = rootRoute.addChildren([
   originsRoute,
   liveTvRoute,
   musicRoute,
+
+  historyRoute,
   libraryRoute,
   catalogRoute,
   calendarRoute,

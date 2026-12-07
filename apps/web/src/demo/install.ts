@@ -119,6 +119,45 @@ if (liveRecording) {
   });
 }
 
+/**
+ * The history import counts by calendar month ("2026-03"), which the general shift does not know: its keys
+ * move by the whole months between the recording and today, so the chart keeps its shape and its place.
+ */
+(() => {
+  const was = new Date(capturedAt);
+  const now = new Date();
+  const months = (now.getUTCFullYear() - was.getUTCFullYear()) * 12 + now.getUTCMonth() - was.getUTCMonth();
+  if (months === 0) return;
+  const move = (month: string) => {
+    const d = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + months, 1));
+    return d.toISOString().slice(0, 7);
+  };
+  const preview = (v: Json | undefined): Json => {
+    const p = obj(v);
+    if (!p.months) return v ?? null;
+    return { ...p, months: Object.fromEntries(Object.entries(obj(p.months)).map(([k, n]) => [move(k), n])) };
+  };
+  const job = (v: Json | undefined): Json => ({ ...obj(v), preview: preview(obj(v).preview) });
+  const cover = answers.get('/api/history-import/coverage');
+  if (cover)
+    answers.set('/api/history-import/coverage', {
+      ...cover,
+      body: {
+        ...obj(cover.body),
+        months: list(obj(cover.body).months).map((m) => ({ ...obj(m), month: move(String(obj(m).month)) })),
+      },
+    });
+  for (const [key, answer] of answers) {
+    if (key === '/api/history-import')
+      answers.set(key, {
+        ...answer,
+        body: { ...obj(answer.body), imports: list(obj(answer.body).imports).map(job) },
+      });
+    else if (/^\/api\/history-import\/\d+$/.test(key))
+      answers.set(key, { ...answer, body: job(answer.body) });
+  }
+})();
+
 /** Applies `change` to every recorded answer under a path prefix. */
 function updateAll(prefix: string, change: (body: Json) => Json) {
   for (const [key, answer] of answers) {
@@ -171,6 +210,18 @@ function get(path: string, url: URL): Answer {
         ...obj(answer.body),
         plays: list(obj(answer.body).plays).filter((p) => obj(obj(p).person).id === id),
       });
+  }
+
+  // Imported plays older than a number of days: counted from the coverage by month (whole months, as an estimate).
+  if (path === '/api/history-import/older') {
+    const days = Number(url.searchParams.get('days') ?? 0);
+    const cutoff = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 7);
+    const cover = obj(body('/api/history-import/coverage'));
+    const count = list(cover.months)
+      .map(obj)
+      .filter((m) => String(m.month) < cutoff)
+      .reduce((s, m) => s + Number(m.imported ?? 0), 0);
+    return ok({ count });
   }
 
   // A backup file needs a real server.
@@ -983,6 +1034,88 @@ function privacyMutation(path: string, input: Record<string, Json>): Answer {
   return { status: 409, body: { error: 'demo' } };
 }
 
+/**
+ * History import in the demo: Start adds the previewed plays (to the coverage as well), Roll back takes them out again
+ * and Discard forgets an import. Reading a server's record, uploading a file and changing names need a real server.
+ */
+function importMutation(method: string, path: string): Answer {
+  if (method === 'POST' && path === '/api/history-import/discard-failed') {
+    const view = obj(body('/api/history-import'));
+    const jobs = list(view.imports).map(obj);
+    const keep = jobs.filter((j) => !(j.status === 'failed' && Number(j.added ?? 0) === 0));
+    answers.set('/api/history-import', ok({ ...view, imports: keep }));
+    return ok({ removed: jobs.length - keep.length });
+  }
+  const hit = /^\/api\/history-import\/(\d+)(?:\/(start|rollback))?$/.exec(path);
+  if (!hit) return { status: 409, body: { error: 'demo' } };
+  const id = Number(hit[1]);
+  const view = obj(body('/api/history-import'));
+  const jobs = list(view.imports).map(obj);
+  const job = jobs.find((j) => j.id === id);
+  if (!job) return notFound();
+  const detail = obj(body(`/api/history-import/${id}`));
+  const store = (next: Record<string, Json> | null) => {
+    answers.set(
+      '/api/history-import',
+      ok({
+        ...view,
+        imports: next
+          ? jobs.map((j) => (j.id === id ? { ...j, ...next } : j))
+          : jobs.filter((j) => j.id !== id),
+      }),
+    );
+    if (next) answers.set(`/api/history-import/${id}`, ok({ ...detail, ...next }));
+  };
+  // Coverage follows: the previewed months of new plays join the imported ones, or leave them.
+  const months = (sign: 1 | -1) => {
+    const cover = obj(body('/api/history-import/coverage'));
+    const fresh = obj(obj(job.preview).months);
+    const rows = new Map(list(cover.months).map((m) => [String(obj(m).month), { ...obj(m) }]));
+    let moved = 0;
+    for (const [month, pair] of Object.entries(fresh)) {
+      const n = Number(list(pair)[0] ?? 0);
+      const row = rows.get(month) ?? { month, recorded: 0, imported: 0 };
+      row.imported = Math.max(0, Number(row.imported) + sign * n);
+      moved += n;
+      rows.set(month, row);
+    }
+    const all = [...rows.values()]
+      .filter((m) => Number(m.recorded) + Number(m.imported) > 0)
+      .sort((a, b) => String(a.month).localeCompare(String(b.month)));
+    answers.set(
+      '/api/history-import/coverage',
+      ok({ ...cover, months: all, imported: Number(cover.imported) + sign * moved }),
+    );
+  };
+  const preview = obj(job.preview);
+  const fresh = Math.max(0, Number(preview.plays ?? 0) - Number(preview.duplicates ?? 0));
+  if (hit[2] === 'start' && (job.status === 'ready' || job.status === 'paused')) {
+    months(1);
+    store({
+      status: 'done',
+      added: fresh,
+      duplicates: Number(preview.duplicates ?? 0),
+      cursor: Number(job.total ?? 0),
+      finishedAt: new Date().toISOString(),
+    });
+    return ok({ ...job, status: 'done' });
+  }
+  if (hit[2] === 'rollback' && job.status === 'done') {
+    months(-1);
+    store({ status: 'rolledBack', finishedAt: new Date().toISOString() });
+    return ok({ ...job, status: 'rolledBack' });
+  }
+  if (
+    !hit[2] &&
+    method === 'DELETE' &&
+    ['ready', 'failed', 'rolledBack', 'setup'].includes(String(job.status))
+  ) {
+    store(null);
+    return ok();
+  }
+  return { status: 409, body: { error: 'demo' } };
+}
+
 /** The home page's line under Now playing follows what pause while streaming holds. */
 function holdingOnHome(targets: Json[]) {
   const holding = targets
@@ -1106,6 +1239,7 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
     return ok(next.user.preferences);
   }
 
+  if (path.startsWith('/api/history-import')) return importMutation(method, path);
   if (path.startsWith('/api/people')) return peopleMutation(method, path, input);
   if (path.startsWith('/api/signals')) return signalsMutation(method, path, input);
   if (path.startsWith('/api/standing')) return standingMutation(method, path, input);

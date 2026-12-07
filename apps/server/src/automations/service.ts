@@ -1115,6 +1115,8 @@ export class AutomationsService {
       this.db
         .select({ v: sql<string | null>`min(${streamHistory.startedAt})` })
         .from(streamHistory)
+        // Imported plays reach back before Wardarr watched: they say nothing about how long it has been looking.
+        .where(isNull(streamHistory.importId))
         .get()?.v,
       this.db
         .select({ v: sql<string | null>`min(${signals.detectedAt})` })

@@ -214,7 +214,7 @@ export async function liveTvReport(
     );
     for (const r of db.all<{ hour: number }>(sql`
       select distinct cast(strftime('%s', started_at) as integer) / 3600 as hour from stream_history
-      where instance_id = ${server} and started_at >= ${since}`))
+      where instance_id = ${server} and started_at >= ${since} and import_id is null`))
       seen.add(r.hour);
     const dayOf = (hour: number) => Math.floor((hour * HOUR_MS + HOUR_MS / 2 - start) / DAY_MS);
     for (const h of seen) {

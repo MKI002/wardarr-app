@@ -41,6 +41,7 @@ const PAGES = [
   ['origins', '/origins'],
   ['live-tv', '/live-tv'],
   ['music', '/music'],
+  ['history', '/history'],
   ['people', '/people'],
   ['devices', '/devices'],
   ['library', '/library'],

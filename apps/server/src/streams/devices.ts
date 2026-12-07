@@ -341,12 +341,16 @@ function analyse(
     select count(*) as plays, coalesce(sum(${CONVERTED}), 0) as converted,
       coalesce(sum(h.play_method in ('directPlay', 'directStream') or ${CONVERTED}), 0) as known
     from stream_history h
-    where h.started_at >= ${since} and h.device_ref is null`) ?? { plays: 0, converted: 0, known: 0 };
-  // The first play Wardarr holds in the range: a recording that began later covers fewer days than the range
+    where h.started_at >= ${since} and h.device_ref is null and h.import_id is null`) ?? {
+    plays: 0,
+    converted: 0,
+    known: 0,
+  };
+  // The first play Wardarr watched in the range (an import reaches back further and says nothing about when recording began): a recording that began later covers fewer days than the range
   // names, and a week of load is counted over the days it covers (never over less than one week).
   const firstPlay =
     db.get<{ m: string | null }>(
-      sql`select min(h.started_at) as m from stream_history h where h.started_at >= ${since}`,
+      sql`select min(h.started_at) as m from stream_history h where h.started_at >= ${since} and h.import_id is null`,
     )?.m ?? null;
   const covered = Math.min(
     o.days,

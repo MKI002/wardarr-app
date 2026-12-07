@@ -210,6 +210,8 @@ export const streamHistory = sqliteTable(
     client: text('client'),
     /** `live` for plays Wardarr watched, `import` for rows brought in from older history. */
     source: text('source').notNull().default('live'),
+    /** The import that brought this play in (`history_imports.id`); null for a play Wardarr watched. */
+    importId: integer('import_id'),
     /** What played, and on which device: shared rows, so a play stays small. */
     itemRef: integer('item_ref'),
     deviceRef: integer('device_ref'),
@@ -257,7 +259,65 @@ export const streamHistory = sqliteTable(
     index('stream_history_item').on(t.itemRef),
     // Music and live TV are read apart from films and shows: by kind, then by time.
     index('stream_history_kind').on(t.mediaType, t.startedAt),
+
+    // Only imported plays are in it: a roll-back and the coverage chart read it, a live play costs nothing.
+    index('stream_history_import')
+      .on(t.importId, t.startedAt)
+      .where(sql`import_id is not null`),
   ],
+);
+
+/**
+ * One import of older history: where it came from, how far it got and what it found. The file an upload
+ * is read from lives in the data directory under a name made from `id` and is deleted when the import
+ * ends. Kept for good (a few hundred bytes a row): it is the record of what a roll-back would undo.
+ */
+export const historyImports = sqliteTable(
+  'history_imports',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    /** `server`: read from the media server's own record. `file`: Wardarr's import format. */
+    source: text('source', { enum: ['server', 'file'] }).notNull(),
+    /** The connection the plays are recorded under. */
+    instanceId: text('instance_id').notNull(),
+    /** A name for the list: the server's name, or the file name as it was sent (text only, never a path). */
+    label: text('label').notNull(),
+    status: text('status', {
+      enum: [
+        'scanning',
+        'setup',
+        'ready',
+        'running',
+        'paused',
+        'rollingBack',
+        'done',
+        'failed',
+        'rolledBack',
+      ],
+    }).notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+    finishedAt: text('finished_at'),
+    actor: text('actor'),
+    /** Rows of the source read so far (the scan, then the run), and how many it holds when known. */
+    cursor: integer('cursor').notNull().default(0),
+    total: integer('total'),
+    added: integer('added').notNull().default(0),
+    duplicates: integer('duplicates').notNull().default(0),
+    skipped: integer('skipped').notNull().default(0),
+    /** What the scan found: counts, range, users, months. Small and bounded. */
+    preview: text('preview', { mode: 'json' }).$type<Record<string, unknown>>(),
+    /** Source name to account name, set by the person in the preview. */
+    mapping: text('mapping', { mode: 'json' }).$type<Record<string, string>>().notNull().default({}),
+    /** Accounts the import brought in that Wardarr had not seen, so a roll-back can take them out again. */
+    newAccounts: text('new_accounts', { mode: 'json' }).$type<string[]>().notNull().default([]),
+    error: text('error', { mode: 'json' }).$type<{ code: string; detail?: string[] }>(),
+    /** How to read the file, as chosen: the table of a database, which column is which field, the date format, the zone. */
+    options: text('options', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+    /** What the file turned out to be: its kind, the column names it uses, the tables of a database. Small and bounded. */
+    sourceInfo: text('source_info', { mode: 'json' }).$type<Record<string, unknown>>(),
+  },
+  (t) => [index('history_imports_created').on(t.createdAt)],
 );
 
 /** What was played, once per item and server: titles, episode numbers and ids that match across servers. */

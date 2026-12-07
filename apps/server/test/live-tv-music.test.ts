@@ -57,6 +57,8 @@ function world() {
       channel?: string | null;
       samples?: number;
       source?: string;
+      /** An imported play, of the import with this number. */
+      importId?: number;
     } = { kind: 'track', at: NOW, minutes: 3 },
   ) => {
     n++;
@@ -69,8 +71,8 @@ function world() {
     const r = sqlite
       .prepare(
         `insert into stream_history (instance_id, session_id, user, title, media_type, started_at, last_seen_at,
-          ended_at, played_ms, item_ref, channel, source)
-         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ended_at, played_ms, item_ref, channel, source, import_id)
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         instance,
@@ -84,7 +86,8 @@ function world() {
         p.minutes * MIN,
         ref,
         p.channel ?? null,
-        p.source ?? 'live',
+        p.importId === undefined ? (p.source ?? 'live') : 'import',
+        p.importId ?? null,
       );
     const id = Number(r.lastInsertRowid);
     for (let m = 0; m < (p.samples ?? 0); m++)
@@ -323,6 +326,34 @@ describe('Music', () => {
     expect(r.discovery).toMatchObject({ fresh: 0, again: 0, unjudged: 0 });
     // Wardarr did see the film: the record starts there.
     expect(r.recordedFrom).toBe(new Date(NOW - HOUR).toISOString());
+  });
+
+  it('does not count an imported track of unknown length as zero minutes, and says how many', () => {
+    const w = world();
+    const base = NOW - 6 * HOUR;
+    // Two tracks Wardarr watched, back to back (8 minutes), and three imported ones that do not know their length.
+    for (let i = 0; i < 2; i++)
+      w.insert({ kind: 'track', at: base + i * 4 * MIN, minutes: 4, artist: 'Band', album: 'LP' });
+    for (let i = 0; i < 3; i++)
+      w.insert({
+        kind: 'track',
+        at: base + (40 + i) * MIN,
+        minutes: 0,
+        artist: 'Band',
+        album: 'LP',
+        importId: 1,
+      });
+    // An imported track that does know it (a file said so) counts like any other.
+    w.insert({ kind: 'track', at: base + 90 * MIN, minutes: 5, artist: 'Band', album: 'LP', importId: 1 });
+    const r = report(w);
+    expect(r.plays).toBe(6);
+    expect(r.noTimePlays).toBe(3);
+    expect(r.playedMs).toBe(13 * MIN);
+    // Two sessions of known length (8 and 5 minutes); the unknown ones are in none, not sessions of zero minutes.
+    expect(r.sessions).toBe(2);
+    expect(r.lengths.medianMinutes).toBeCloseTo(6.5);
+    expect(r.artists[0]).toMatchObject({ name: 'Band', plays: 6, playedMs: 13 * MIN });
+    expect(r.rhythm.flat().reduce((a, b) => a + b, 0)).toBeCloseTo(13);
   });
 
   it('turns many short plays into sessions: a break of more than 30 minutes ends one', () => {
@@ -671,6 +702,17 @@ describe('Live TV', () => {
     expect(r.peak).toMatchObject({ channels: 2, atMost: true });
     expect(r.perDay.some((d) => d.atMost)).toBe(true);
     expect(r.daysAtLimit).toBe(0);
+  });
+
+  it('does not turn an imported film into a day with no channel in use', async () => {
+    const w = world();
+    w.insert({ kind: 'live', at: NOW - 20 * MIN, minutes: 10, channel: 'Demo One', samples: 10 });
+    // Two days earlier an import brought a film: it says nothing about what Wardarr watched that day.
+    w.insert({ kind: 'movie', at: NOW - 2 * DAY, minutes: 0, importId: 1 });
+    const r = await report(w, { i1: { tuners: 2, atLeast: false } });
+    expect(r.perDay.at(-1)?.channels).toBe(1);
+    expect(r.perDay.at(-3)?.channels).toBeNull();
+    expect(r.perDay.at(-3)?.streams).toBeNull();
   });
 
   it('reads the hours that are not folded yet', async () => {

@@ -17,6 +17,7 @@ import {
   type StreamSession,
 } from '@wardarr/core';
 import { folder } from '../shared/topology.js';
+import { REPORT_COLUMNS, mapReportRow, userKey } from './history.js';
 import { ARTWORK_HEIGHT, ensureOk, imageOf, jsonOf } from '../shared/http.js';
 import {
   CATALOG_BATCH,
@@ -410,6 +411,17 @@ export function createEmbyLike(
     }
   };
 
+  // Names of accounts for the ids a play record holds, read again when one is missing.
+  const users = new Map<string, string>();
+  let usersAt = 0;
+  const usersKnown = async () => users.size > 0 && Date.now() - usersAt < 300_000;
+  const readUsers = async () => {
+    const list = await get<Array<{ Id?: string; Name?: string }>>('/Users');
+    users.clear();
+    for (const u of list) if (u.Id && u.Name) users.set(userKey(u.Id), u.Name);
+    usersAt = Date.now();
+  };
+
   const post = async (id: string, tail: string, json?: unknown) =>
     ensureOk(
       await ctx.http.request({
@@ -500,6 +512,42 @@ export function createEmbyLike(
       );
       if (!Array.isArray(conf.TunerHosts)) throw new AdapterError('badResponse', 'no live TV settings');
       return tunersOf(conf.TunerHosts.map((h) => h?.TunerCount));
+    },
+    async playHistory(from, limit) {
+      // The server's reporting add-on answers a query over its own record. The query is fixed text: the
+      // two numbers in it are whole numbers made here, never anything that came from a browser.
+      const n = (v: number) => String(Math.max(0, Math.min(Math.trunc(Number(v)) || 0, 1e9)));
+      const ask = async (query: string) =>
+        jsonOf<{ results?: unknown[][]; message?: string }>(
+          await ctx.http.request({
+            method: 'POST',
+            path: `${opts.prefix}/user_usage_stats/submit_custom_query`,
+            headers: opts.headers,
+            json: { CustomQueryString: query, ReplaceUserId: false },
+          }),
+        );
+      // Paged by row number, not by offset: an offset makes the server count past every row already read, so a
+      // long record would take longer with every page. `from` is the row number the last page ended at.
+      const page = await ask(
+        `SELECT rowid, ${REPORT_COLUMNS.join(', ')} FROM PlaybackActivity WHERE rowid > ${n(from)} ORDER BY rowid LIMIT ${n(limit)}`,
+      );
+      const rows = Array.isArray(page.results) ? page.results : [];
+      let total: number | null = null;
+      try {
+        const t = Number((await ask('SELECT COUNT(*) FROM PlaybackActivity')).results?.[0]?.[0]);
+        total = Number.isFinite(t) && t >= 0 ? t : null;
+      } catch {
+        // A count the add-on will not give is not needed: the pages end when they are empty.
+      }
+      if (!(await usersKnown())) await readUsers();
+      const plays = rows.flatMap((r) => (Array.isArray(r) ? (mapReportRow(r.slice(1), users) ?? []) : []));
+      const last = Number((rows.at(-1) as unknown[] | undefined)?.[0]);
+      // The pages end when one comes back empty (or its numbers do not go forward, which would loop for ever).
+      return {
+        plays,
+        total,
+        next: rows.length === 0 || !Number.isFinite(last) || last <= from ? null : last,
+      };
     },
     async artwork(ref) {
       // `<id>/<tag>` for what plays now; a bare `<id>` for a title of the catalog (no tag to follow, so the poster is kept by the caller).

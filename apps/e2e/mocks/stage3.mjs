@@ -273,6 +273,61 @@ export function createStage3({ apiKey, base, record }) {
         },
       ]);
     }
+
+    // The reporting add-on's record of past plays, for the history import: a fixed query over invented rows.
+    if (path === '/Users')
+      return json(res, [{ Id: 'a1b2c3d4e5f60718293a4b5c6d7e8f90', Name: 'Example Viewer' }]);
+    if (path === '/user_usage_stats/submit_custom_query' && req.method === 'POST') {
+      return new Promise((resolve) => {
+        let raw = '';
+        req.on('data', (c) => (raw += c));
+        req.on('end', () => {
+          const q = String(JSON.parse(raw || '{}').CustomQueryString ?? '');
+          const rows = [
+            [
+              1,
+              '2024-03-02 20:15:00',
+              'a1b2c3d4e5f60718293a4b5c6d7e8f90',
+              '1',
+              'Movie',
+              'Example Harbor',
+              'DirectPlay',
+              'Example Client',
+              'Example Device',
+              3600,
+            ],
+            [
+              2,
+              '2024-03-09 21:00:00',
+              'a1b2c3d4-e5f6-0718-293a-4b5c6d7e8f90',
+              '2',
+              'Episode',
+              'Example Show - s01e02 - Second Light',
+              'Transcode',
+              'Example Client',
+              'Example Device',
+              1500,
+            ],
+            [
+              3,
+              '2024-04-01 19:30:00',
+              'a1b2c3d4e5f60718293a4b5c6d7e8f90',
+              '1',
+              'Movie',
+              'Example Harbor',
+              'DirectStream',
+              'Example Client',
+              'Example Device',
+              0,
+            ],
+          ];
+          if (/COUNT\(/i.test(q)) return resolve(json(res, { results: [[rows.length]], message: '' }));
+          const after = Number(/rowid > (\d+)/.exec(q)?.[1] ?? 0);
+          const limit = Number(/LIMIT (\d+)/.exec(q)?.[1] ?? 100);
+          resolve(json(res, { results: rows.filter((r) => r[0] > after).slice(0, limit), message: '' }));
+        });
+      });
+    }
     if (path === '/Library/VirtualFolders') return json(res, LIBRARIES);
     if (path === '/Items') {
       const list =

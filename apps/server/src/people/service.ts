@@ -226,12 +226,13 @@ export class PeopleService {
     const accounts = this.accountViews();
     const per = this.db.all(sql`
       select a.viewer_id as viewer, h.instance_id as instance, count(*) as plays,
-        coalesce(sum(h.played_ms), 0) as playedMs
+        coalesce(sum(h.played_ms), 0) as playedMs,
+        coalesce(sum(h.import_id is not null and h.played_ms = 0), 0) as noTime
       from stream_history h
       join viewer_accounts a on a.kind = 'media' and a.instance_id = h.instance_id and a.account = h.user
       where h.started_at >= ${cutoff}
       group by a.viewer_id, h.instance_id
-    `) as Array<{ viewer: number; instance: string; plays: number; playedMs: number }>;
+    `) as Array<{ viewer: number; instance: string; plays: number; playedMs: number; noTime: number }>;
     const hasPlays = !!this.db.get(sql`select 1 as x from stream_history limit 1`);
     const byViewer = new Map<number, AccountView[]>();
     for (const a of accounts)
@@ -253,6 +254,8 @@ export class PeopleService {
         accounts: accs,
         plays: mine.reduce((s, r) => s + Number(r.plays), 0),
         playedMs: mine.reduce((s, r) => s + Number(r.playedMs), 0),
+        // Imported plays with no play time: the time above is what is known, not all of it.
+        noTime: mine.reduce((s, r) => s + Number(r.noTime), 0),
         lastPlayAt: last,
         perServer: Object.fromEntries(
           mine.map((r) => [r.instance, { plays: Number(r.plays), playedMs: Number(r.playedMs) }]),
@@ -282,6 +285,7 @@ export class PeopleService {
         recent: [],
         plays: 0,
         playedMs: 0,
+        noTime: 0,
       };
     const mine = or(
       ...media.map((a) => sql`(h.user = ${a.view.account} and h.instance_id = ${a.view.instanceId})`),
@@ -292,8 +296,10 @@ export class PeopleService {
       from stream_history h where ${where} group by day, h.instance_id order by day
     `) as Array<{ day: string; instance: string; plays: number }>;
     const total = this.db.get(sql`
-      select count(*) as plays, coalesce(sum(h.played_ms), 0) as playedMs from stream_history h where ${where}
-    `) as { plays: number; playedMs: number };
+      select count(*) as plays, coalesce(sum(h.played_ms), 0) as playedMs,
+        coalesce(sum(h.import_id is not null and h.played_ms = 0), 0) as noTime
+      from stream_history h where ${where}
+    `) as { plays: number; playedMs: number; noTime: number };
     const devices = this.db.all(sql`
       select d.id as id, d.instance_id as instance, d.name as name, d.client as client, d.platform as platform,
         d.app_version as appVersion, count(*) as plays, max(h.started_at) as lastAt
@@ -322,7 +328,8 @@ export class PeopleService {
       : [];
     const recent = this.db.all(sql`
       select h.id as id, h.instance_id as instance, h.title as title, h.subtitle as subtitle,
-        h.media_type as mediaType, h.started_at as startedAt, h.played_ms as playedMs, h.user as user, h.client as client
+        h.media_type as mediaType, h.started_at as startedAt, h.played_ms as playedMs, h.user as user, h.client as client,
+        (h.import_id is not null and h.played_ms = 0) as noTime
       from stream_history h where ${mine} order by h.started_at desc limit 10
     `) as Array<{
       id: number;
@@ -334,12 +341,15 @@ export class PeopleService {
       playedMs: number;
       user: string;
       client: string | null;
+      noTime: number;
     }>;
     return {
       ...empty,
       servers: this.servers([...new Set(accs.map((a) => a.view.instanceId))]),
       plays: Number(total.plays),
       playedMs: Number(total.playedMs),
+      // Imported plays that carry no play time: the time above is what is known, not all of it.
+      noTime: Number(total.noTime),
       perDay: perDay.map((r) => ({ day: r.day, instance: r.instance, plays: Number(r.plays) })),
       devices: devices.map(({ id: ref, ...d }) => ({
         ...d,
@@ -349,6 +359,7 @@ export class PeopleService {
       recent: recent.map((r) => ({
         ...r,
         playedMs: Number(r.playedMs),
+        noTime: r.noTime === 1,
         user: safe(r.user, fallbackName(r.user)),
       })),
     };
@@ -418,7 +429,7 @@ export class PeopleService {
     }
     const recent = this.db.all(sql`
       select h.instance_id as instance, h.user as user, d.device_key as device, h.address as address
-      from (select instance_id, user, device_ref, address from stream_history order by started_at desc limit ${FACT_PLAYS}) h
+      from (select instance_id, user, device_ref, address from stream_history where import_id is null order by started_at desc limit ${FACT_PLAYS}) h
       left join stream_devices d on d.id = h.device_ref
       group by h.instance_id, h.user, d.device_key, h.address
     `) as Array<{ instance: string; user: string; device: string | null; address: string | null }>;

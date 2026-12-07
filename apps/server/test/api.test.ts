@@ -650,6 +650,47 @@ describe('what a key sees', () => {
     expect((await call('/api/v1/people/abc', k.secret)).statusCode).toBe(400);
   });
 
+  it('says where a play time is unknown instead of showing a confident zero', async () => {
+    client(t.db).prepare('delete from stream_history').run();
+    const day = new Date(Date.now() - 86_400_000).toISOString();
+    const put = client(t.db).prepare(
+      `insert into stream_history (instance_id, session_id, user, title, media_type, started_at, last_seen_at,
+         ended_at, played_ms, progress, source, import_id) values (?, ?, 'Ann', ?, 'movie', ?, ?, ?, ?, ?, 'import', 1)`,
+    );
+    put.run(server, 'i1', 'Unknown Time', day, day, day, 0, 0);
+    put.run(server, 'i2', 'Known Time', day, day, day, 3_600_000, 50);
+    const plays = await makeKey(['sessions:read']);
+    const listed = (await call('/api/v1/plays', plays.secret)).json().data as Array<{
+      title: string;
+      playedMs: number | null;
+      progress: number | null;
+    }>;
+    expect(listed.find((p) => p.title === 'Unknown Time')).toMatchObject({ playedMs: null, progress: null });
+    expect(listed.find((p) => p.title === 'Known Time')).toMatchObject({
+      playedMs: 3_600_000,
+      progress: 0.5,
+    });
+
+    const ppl = await makeKey(['people:read']);
+    const people = (await call('/api/v1/people', ppl.secret)).json().data as Array<{
+      id: number;
+      playedMs: number;
+      noTimePlays: number;
+    }>;
+    expect(people[0]).toMatchObject({ playedMs: 3_600_000, noTimePlays: 1 });
+    const one = (await call(`/api/v1/people/${people[0]!.id}`, ppl.secret)).json().data;
+    expect(one).toMatchObject({ plays: 2, playedMs: 3_600_000, noTimePlays: 1 });
+    expect(one.recentPlays.find((p: { title: string }) => p.title === 'Unknown Time').playedMs).toBeNull();
+    const moved = (await call('/api/v1/delivery/moved', ppl.secret)).json().data;
+    expect(moved.people[0]).toMatchObject({ noTimePlays: 1 });
+    expect(moved.total).toMatchObject({ noTimePlays: 1 });
+
+    const usage = await makeKey(['usage:read']);
+    const origins = (await call('/api/v1/origins', usage.secret)).json().data;
+    expect(origins.noTimePlays).toBe(1);
+    expect(origins.places.reduce((n: number, p: { noTimePlays: number }) => n + p.noTimePlays, 0)).toBe(1);
+  });
+
   it('answers totals with usage:read and no names', async () => {
     t.history.record(server, [stream('a', { user: 'Ann Example' })]);
     const k = await makeKey(['usage:read'], { ratePerMinute: 600 });

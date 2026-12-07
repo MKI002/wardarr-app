@@ -47,6 +47,8 @@ const ROUTES = routeArgs.length
       '/trash',
       '/tdarr',
       '/delivery',
+      '/history',
+      '/history?import=2',
       '/delivery?view=moved',
       '/delivery?view=pause',
       '/indexers',

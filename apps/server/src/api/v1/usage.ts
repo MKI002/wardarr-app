@@ -59,9 +59,21 @@ export function usage(api: Api, deps: ApiDeps): void {
             lon: nullableNumber,
             accuracyKm: nullableNumber,
             plays: z.number().int(),
-            playedMinutes: z.number(),
+            playedMinutes: z
+              .number()
+              .describe('Minutes of the plays that say how long they ran: see `noTimePlays`.'),
+            noTimePlays: z
+              .number()
+              .int()
+              .describe(
+                'Imported plays here whose source did not say how long they ran: their minutes are unknown, not zero.',
+              ),
           }),
         ),
+        noTimePlays: z
+          .number()
+          .int()
+          .describe('Imported plays in the range with no play time, over every place.'),
         morePlaces: z.number().int().describe('Places left out because the list holds the biggest 150.'),
         cityDays: z
           .number()
@@ -75,6 +87,7 @@ export function usage(api: Api, deps: ApiDeps): void {
         ...r,
         plays: r.total,
         places: r.places.map((p) => ({ ...p, playedMinutes: p.minutes })),
+        noTimePlays: r.places.reduce((s, p) => s + p.noTimePlays, 0),
       };
     },
   );

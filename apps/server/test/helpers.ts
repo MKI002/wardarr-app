@@ -83,6 +83,7 @@ export async function createTestApp(
     restart: extra.restart,
     geo: extra.geo ?? { dir: path.join(dataDir, 'geoip') },
     addressKey: randomBytes(32),
+    importDir: path.join(dataDir, 'imports'),
   });
   await built.app.ready();
   return {

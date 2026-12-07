@@ -120,6 +120,8 @@
   },
   "person": {
     "summary": "{{plays}}, {{time}} watched in the last {{days}} days",
+    "noTime_one": "1 imported play has no play time and is not in that",
+    "noTime_other": "{{count}} imported plays have no play time and are not in that",
     "accounts": "Accounts",
     "takeOut": "Take out",
     "takeOutLabel": "Take out {{account}} ({{server}})",

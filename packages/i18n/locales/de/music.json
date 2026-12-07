@@ -22,6 +22,8 @@
     "sessions_other": "{{formatted}} Hörsitzungen",
     "accounts_one": "{{formatted}} Konto",
     "accounts_other": "{{formatted}} Konten",
+    "noTime_one": "{{formatted}} importierte Wiedergabe sagt nicht, wie lange sie gehört wurde. Sie zählt als Wiedergabe, bringt keine Minuten ein und steht in keiner Hörsitzung.",
+    "noTime_other": "{{formatted}} importierte Wiedergaben sagen nicht, wie lange sie gehört wurden. Sie zählen als Wiedergaben, bringen keine Minuten ein und stehen in keiner Hörsitzung.",
     "typical": "Eine typische Hörsitzung dauert {{length}} und umfasst {{tracks}}. Insgesamt {{plays}}.",
     "tracks_one": "{{count}} Titel",
     "tracks_other": "{{count}} Titel",

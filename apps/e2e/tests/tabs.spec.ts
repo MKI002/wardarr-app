@@ -598,3 +598,65 @@ test('Live TV and Music are tabs of Watching and are honest when nothing was rec
   await expect(page).toHaveURL(/range=7/);
   await settled(page);
 });
+
+// History is the fourth page of Watching: how far the record of plays reaches, and the import. The media server's
+// own record is read into a preview, imported (twice, the second time adds nothing) and rolled back.
+test('History is a tab of Watching and imports and rolls back a server record', async () => {
+  await page.goto('/now');
+  const pages = page.getByRole('navigation', { name: 'Pages in Watching' });
+  await pages.getByRole('link', { name: 'History', exact: true }).click();
+  await expect(page).toHaveURL(/\/history$/);
+  const main = page.locator('main#main');
+  await expect(pages.getByRole('link', { name: 'History', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(main.getByText('Nothing imported yet')).toBeVisible();
+  await settled(page);
+
+  // The palette finds it by what people look for, in either language.
+  await page.keyboard.press('Control+k');
+  const input = page.getByRole('combobox', { name: 'Where to?' });
+  await input.fill('importieren');
+  await expect(page.getByRole('option').first()).toContainText('History');
+  await page.keyboard.press('Escape');
+
+  const readRecord = async () => {
+    await main.getByRole('button', { name: 'Import history' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Import history' });
+    await dialog.getByRole('button', { name: 'Read its record' }).click();
+    await expect(page).toHaveURL(/history\?import=\d+/);
+    await expect(dialog).toHaveCount(0);
+  };
+
+  await readRecord();
+  // The preview: what will be added, who the names are, and what stays unknown.
+  await expect(main.getByText('plays will be added')).toBeVisible();
+  await expect(main.getByText('Example Viewer', { exact: true })).toBeVisible();
+  await expect(main.getByText(/None has a bit rate or an address/)).toBeVisible();
+  await main.getByRole('button', { name: 'Import 3 plays' }).click();
+  await expect(main.getByText('plays were added')).toBeVisible();
+  await expect(main.getByText('Done', { exact: true })).toBeVisible();
+  const first = new URL(page.url()).searchParams.get('import');
+
+  // The same record again adds nothing: every play is already there.
+  await page.getByRole('link', { name: 'All imports' }).click();
+  await expect(main.getByText('3 plays added')).toBeVisible();
+  await readRecord();
+  await expect(main.getByText(/All of them are already in Wardarr/)).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Nothing new to import' })).toBeDisabled();
+  await main.getByRole('button', { name: 'Discard' }).click();
+  await expect(page).toHaveURL(/\/history$/);
+
+  // Rolling back asks first, then takes the plays out again.
+  await page.goto(`/history?import=${first}`);
+  await main.getByRole('button', { name: 'Roll back' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Roll back this import?' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Roll back' }).click();
+  await expect(main.getByText(/This import was rolled back/)).toBeVisible();
+  await main.getByRole('button', { name: 'Remove it from the list' }).click();
+  await expect(page).toHaveURL(/\/history$/);
+  await expect(main.getByText('Nothing imported yet')).toBeVisible();
+  await settled(page);
+});

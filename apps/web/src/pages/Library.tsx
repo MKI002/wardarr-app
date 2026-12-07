@@ -56,7 +56,12 @@ interface StreamStats {
   plays: number;
   playedMs: number;
   transcodes: number;
-  users?: Array<{ user: string; plays: number; playedMs: number }>;
+  /** Plays whose delivery is known; an imported play that does not say is not among them. */
+  deliveryKnown: number;
+  /** Imported plays, and those without a play time (they add nothing to the hours, which is not the same as zero). */
+  imported: number;
+  importedNoTime: number;
+  users?: Array<{ user: string; plays: number; playedMs: number; noTime?: number }>;
   topTitles: Array<{ title: string; mediaType: string; plays: number }>;
   perDay: Array<{ day: string; plays: number }>;
   /** Plays per weekday (Monday first) and local hour. */
@@ -225,7 +230,10 @@ function Hero({ stats, admin }: { stats: StreamStats; admin: boolean }) {
         return { day: week[0]!.day, plays: week.reduce((sum, d) => sum + d.plays, 0) };
       }).reverse()
     : perDay;
-  const share = stats.plays > 0 ? Math.round((stats.transcodes / stats.plays) * 100) : 0;
+  // Of the plays that say how they were delivered: an import that cannot say is not counted as played directly.
+  const share = stats.deliveryKnown > 0 ? Math.round((stats.transcodes / stats.deliveryKnown) * 100) : 0;
+  // Some plays (imported ones) cannot say how they were delivered: then the share is of those that can.
+  const partial = stats.deliveryKnown < stats.plays;
   const chartTitle = weekly ? t('ui.library.playsPerWeek') : t('ui.library.playsPerDay');
   return (
     // Both halves start on one line: the number and the chart's title.
@@ -237,12 +245,24 @@ function Hero({ stats, admin }: { stats: StreamStats; admin: boolean }) {
         </div>
         <p className="text-base font-medium text-balance">
           {t('ui.library.heroPlays', { count: stats.plays })}{' '}
-          {stats.plays > 0
+          {stats.deliveryKnown > 0
             ? stats.transcodes > 0
-              ? t('ui.library.transcodeShare', { percent: share })
-              : t('ui.library.allDirect')
+              ? t(partial ? 'ui.library.transcodeShareSome' : 'ui.library.transcodeShare', { percent: share })
+              : t(partial ? 'ui.library.allDirectSome' : 'ui.library.allDirect')
             : null}
         </p>
+        {stats.deliveryKnown < stats.plays || stats.importedNoTime > 0 ? (
+          <p className="text-sm text-pretty text-muted">
+            {[
+              stats.deliveryKnown < stats.plays
+                ? t('ui.library.deliveryPartial', { count: stats.plays - stats.deliveryKnown })
+                : null,
+              stats.importedNoTime > 0 ? t('ui.library.noPlayTime', { count: stats.importedNoTime }) : null,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          </p>
+        ) : null}
         <Apart stats={stats} admin={admin} />
       </div>
       <div className="flex min-w-0 flex-col gap-2">
@@ -497,6 +517,7 @@ function MostWatched({ stats, users }: { stats: StreamStats; users?: StreamStats
                 <span className="min-w-0 truncate font-medium">{u.user}</span>
                 <span className="shrink-0 text-muted tabular-nums">
                   {plays(u.plays)} · {formatDuration(Math.round(u.playedMs / 1000))}
+                  {u.noTime ? ` · ${t('ui.library.noTimeUser', { count: u.noTime })}` : ''}
                 </span>
               </li>
             ))}

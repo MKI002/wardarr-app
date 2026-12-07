@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hubLabelKey, hubsFor, phoneHubs } from './model';
+import { hubLabelKey, hubsFor, pathOf, phoneHubs } from './model';
 
 describe('places', () => {
   it('names a place with one visible page after that page', () => {
@@ -49,6 +49,13 @@ describe('places', () => {
     expect(hubs.find((h) => h.id === 'library')?.tabs).toEqual(['library']);
     // Watching shows when the admin sees one of its pages; a person who sees neither has no such place.
     expect(hubsFor(['overview', 'library']).some((h) => h.id === 'watching')).toBe(false);
+  });
+
+  it('gives Watching its History tab for an admin who sees it, and nothing for anyone else', () => {
+    const hubs = hubsFor(['overview', 'now', 'history']);
+    expect(hubs.find((h) => h.id === 'watching')?.tabs).toEqual(['now', 'history']);
+    expect(hubsFor(['overview', 'now']).find((h) => h.place === 'watching')?.tabs).toEqual(['now']);
+    expect(pathOf('history')).toBe('/history');
   });
 
   it('puts the four most used places in the phone bar, in sidebar order', () => {

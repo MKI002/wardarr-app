@@ -120,6 +120,8 @@
   },
   "person": {
     "summary": "{{plays}}, {{time}} geschaut in den letzten {{days}} Tagen",
+    "noTime_one": "1 importierte Wiedergabe hat keine Spieldauer und ist darin nicht enthalten",
+    "noTime_other": "{{count}} importierte Wiedergaben haben keine Spieldauer und sind darin nicht enthalten",
     "accounts": "Konten",
     "takeOut": "Herausnehmen",
     "takeOutLabel": "{{account}} ({{server}}) herausnehmen",

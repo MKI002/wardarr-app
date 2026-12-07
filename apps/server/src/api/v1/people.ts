@@ -157,7 +157,13 @@ export function people(api: Api, deps: ApiDeps): void {
         name: z.string(),
         accounts: z.array(account),
         plays: z.number().int(),
-        playedMs: z.number(),
+        playedMs: z.number().describe('The play time that is known: see `noTimePlays`.'),
+        noTimePlays: z
+          .number()
+          .int()
+          .describe(
+            'Imported plays in the range with no play time. They add nothing to `playedMs`: unknown, not zero.',
+          ),
         lastPlayAt: time.nullable(),
       }),
     },
@@ -176,6 +182,7 @@ export function people(api: Api, deps: ApiDeps): void {
           })),
           plays: p.plays,
           playedMs: p.playedMs,
+          noTimePlays: p.noTime,
           lastPlayAt: p.lastPlayAt,
         }))
         .sort((a, b) => a.id - b.id);
@@ -199,7 +206,13 @@ export function people(api: Api, deps: ApiDeps): void {
         days: z.number().int(),
         accounts: z.array(account),
         plays: z.number().int(),
-        playedMs: z.number(),
+        playedMs: z.number().describe('The play time that is known: see `noTimePlays`.'),
+        noTimePlays: z
+          .number()
+          .int()
+          .describe(
+            'Imported plays in the range with no play time. They add nothing to `playedMs`: unknown, not zero.',
+          ),
         perDay: z.array(
           z.object({
             day: z.string().meta({ format: 'date' }),
@@ -227,7 +240,10 @@ export function people(api: Api, deps: ApiDeps): void {
             subtitle: z.string().nullable(),
             mediaType: z.string(),
             startedAt: time,
-            playedMs: z.number(),
+            playedMs: z
+              .number()
+              .nullable()
+              .describe('Null for an imported play with no play time: unknown, not zero.'),
             client: z.string().nullable(),
           }),
         ),
@@ -248,6 +264,7 @@ export function people(api: Api, deps: ApiDeps): void {
         })),
         plays: p.plays,
         playedMs: p.playedMs,
+        noTimePlays: p.noTime,
         perDay: p.perDay.map((d) => ({ day: d.day, serverId: d.instance, plays: d.plays })),
         players: p.devices.map((d) => ({
           name: d.name,
@@ -266,7 +283,7 @@ export function people(api: Api, deps: ApiDeps): void {
           subtitle: r.subtitle,
           mediaType: r.mediaType,
           startedAt: r.startedAt,
-          playedMs: r.playedMs,
+          playedMs: r.noTime ? null : r.playedMs,
           client: r.client,
         })),
       };
@@ -372,6 +389,12 @@ export function people(api: Api, deps: ApiDeps): void {
             name: z.string(),
             plays: z.number().int(),
             playedMs: z.number(),
+            noTimePlays: z
+              .number()
+              .int()
+              .describe(
+                'Imported plays with no play time: they add nothing to `playedMs`, and are not zero minutes.',
+              ),
             bytes: z.number(),
             measuredBytes: z.number(),
             estimatedBytes: z.number(),
@@ -382,6 +405,7 @@ export function people(api: Api, deps: ApiDeps): void {
         total: z.object({
           plays: z.number().int(),
           playedMs: z.number(),
+          noTimePlays: z.number().int().describe('Imported plays with no play time, over everyone.'),
           bytes: z.number(),
           measuredBytes: z.number(),
           estimatedBytes: z.number(),

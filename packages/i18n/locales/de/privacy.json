@@ -26,7 +26,7 @@
     "foreverShort": "dauerhaft",
     "noneDetail": "ab jetzt keine; ältere gehen danach",
     "axisYear": "Ein Jahr später (maßstäblich)",
-    "historyHint": "Die Wiedergaben selbst bleiben {{days}} lang, und keine Angabe überlebt ihre Wiedergabe. Diese Zeit lässt sich bisher nur über die API ändern: GET und PUT /api/streams/settings.",
+    "historyHint": "Die Wiedergaben selbst bleiben {{days}} lang, und keine Angabe überlebt ihre Wiedergabe. Importierte Wiedergaben entfernt sie nicht: Unter Wiedergabe, Verlauf kannst du alte herausnehmen. Diese Zeit lässt sich bisher nur über die API ändern: GET und PUT /api/streams/settings.",
     "historyHintForever": "Die Wiedergaben selbst bleiben dauerhaft. Das lässt sich bisher nur über die API ändern: GET und PUT /api/streams/settings.",
     "form": {
       "hashed": "als Fingerabdruck",

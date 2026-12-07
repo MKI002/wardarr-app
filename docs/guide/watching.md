@@ -55,3 +55,5 @@ At 360 px the rows stack and the buttons sit under the title.
 
 See also [Origins](origins.md): where plays came from over 7 to 365 days, and
 [Live TV and Music](live-tv-music.md): channels, tuners and listening.
+
+[History import](history-import.md): how far the record reaches and how to bring in older plays.

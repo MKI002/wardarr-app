@@ -97,6 +97,7 @@
     "delivery": "Delivery",
     "now": "Now",
     "origins": "Origins",
+    "history": "History",
     "people": "People",
     "devices": "Devices",
     "liveTv": "Live TV",
@@ -1127,6 +1128,12 @@
     "heroPlays_one": "1 play.",
     "heroPlays_other": "{{count}} plays.",
     "allDirect": "All of them played directly, none was converted for playback.",
+    "allDirectSome": "All of those that say played directly, none was converted for playback.",
+    "transcodeShareSome": "{{percent}}% of those that say were converted for playback.",
+    "deliveryPartial_one": "1 imported play does not say how it was delivered and is left out of that.",
+    "deliveryPartial_other": "{{count}} imported plays do not say how they were delivered and are left out of that.",
+    "noPlayTime_one": "1 imported play has no play time, so it adds nothing to the hours.",
+    "noPlayTime_other": "{{count}} imported plays have no play time, so they add nothing to the hours.",
     "totals": "In the library: {{list}}.",
     "totalMovies_one": "1 movie ({{size}})",
     "totalMovies_other": "{{formatted}} movies ({{size}})",
@@ -1174,7 +1181,9 @@
     "apart": "Not counted here: {{list}}.",
     "apartMusic": "{{time}} of music",
     "apartLive": "{{time}} of live TV",
-    "apartOpen": "Open:"
+    "apartOpen": "Open:",
+    "noTimeUser_one": "1 imported play without time",
+    "noTimeUser_other": "{{count}} imported plays without time"
   },
   "indexers": {
     "title": "Indexers",

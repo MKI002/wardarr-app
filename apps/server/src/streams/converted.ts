@@ -208,6 +208,9 @@ export function dayList(now: number, days: number, tzMinutes: number): string[] 
 }
 
 /**
+ * Imported plays are not in anything on this page: they carry no codecs, no bit rate and often no play time, which
+ * is what it is about, and an imported "converted" would show as a play of zero converted minutes.
+ *
  * The converted plays since `since`, newest first: what each was played on, what the server converted and
  * how many of its recorded minutes were converted.
  */
@@ -226,7 +229,7 @@ export function convertedPlayRows(db: Db, since: string, o: { limit: number }): 
     from stream_history h
       left join stream_devices d on d.id = h.device_ref
       left join stream_items it on it.id = h.item_ref
-    where h.started_at >= ${since} and ${CONVERTED}
+    where h.started_at >= ${since} and h.import_id is null and ${CONVERTED}
     order by h.started_at desc, h.id desc
     limit ${o.limit}`);
 }
@@ -380,7 +383,7 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
       coalesce(sum(h.play_method = 'directStream'), 0) as repackaged,
       coalesce(sum(${CONVERTED}), 0) as converted
     from stream_history h left join instances i on i.id = h.instance_id
-    where h.started_at >= ${since}
+    where h.started_at >= ${since} and h.import_id is null
     group by h.instance_id`);
   const plays = { total: 0, direct: 0, repackaged: 0, converted: 0, unknown: 0 };
   const silent: ConvertedReport['silent'] = [];
@@ -435,7 +438,7 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
       h.audio_codec as audioCodec, h.play_method as playMethod, lower(h.hdr) as hdr,
       coalesce(h.subtitles, 'none') as subtitles, h.device_ref as deviceRef, count(*) as n
     from stream_history h left join stream_devices d on d.id = h.device_ref
-    where h.started_at >= ${since} and h.play_method is not null
+    where h.started_at >= ${since} and h.import_id is null and h.play_method is not null
     group by 1, 2, 3, 4, 5, 6, 7, 8`);
 
   // ---- the converted plays
@@ -443,7 +446,8 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
   // The oldest minute still kept: a play that began before it has lost the start of its record.
   const oldestSample = oldestSampleMinute(db);
   const oldestPlay =
-    db.get<{ m: string | null }>(sql`select min(started_at) as m from stream_history`)?.m ?? null;
+    db.get<{ m: string | null }>(sql`select min(started_at) as m from stream_history where import_id is null`)
+      ?.m ?? null;
   const truncated = rows.length > MAX_PLAYS;
   if (truncated) rows.length = MAX_PLAYS;
 
@@ -632,7 +636,7 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
 
   const repackaged = db.all<{ container: string | null; plays: number }>(sql`
     select container, count(*) as plays from stream_history h
-    where h.started_at >= ${since} and h.play_method = 'directStream'
+    where h.started_at >= ${since} and h.import_id is null and h.play_method = 'directStream'
     group by container order by plays desc, container limit 5`);
 
   return {

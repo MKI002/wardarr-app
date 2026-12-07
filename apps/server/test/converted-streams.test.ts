@@ -509,6 +509,24 @@ describe('the diagnosis', () => {
     expect(report(w, 30, -720).playsFrom).toBe('2026-06-02');
   });
 
+  it('leaves imported plays out: no minutes of their own, and no say in how far the plays reach back', () => {
+    const w = world();
+    w.add({ videoOut: 'h264', daysAgo: 3 });
+    const before = report(w, 30);
+    // An import that says "converted" and reaches back 25 days, with no play time and no method.
+    w.sqlite
+      .prepare(
+        `insert into stream_history (instance_id, session_id, user, title, media_type, started_at, last_seen_at,
+           played_ms, transcoding, source, import_id) values ('i1', 'imp', 'u', 'Old', 'movie', ?, ?, 0, 1, 'import', 1)`,
+      )
+      .run(new Date(NOW - 25 * DAY).toISOString(), new Date(NOW - 25 * DAY).toISOString());
+    const after = report(w, 30);
+    expect(after.playsFrom).toBe(before.playsFrom);
+    expect(after.plays).toEqual(before.plays);
+    expect(after.zeroMinutePlays).toBe(before.zeroMinutePlays);
+    expect(after.minutes).toEqual(before.minutes);
+  });
+
   it('keeps the evidence of players apart whatever their names contain', () => {
     const w = world();
     w.add({ videoOut: 'h264', app: 'a|b', platform: 'c', device: 'D1', title: 'x' });

@@ -51,16 +51,16 @@ the places are heading, and why, is in
 [decision 0013](decisions/0013-calendar-and-tdarr-move.md) and
 [0014](decisions/0014-watching-and-people.md) and [0018](decisions/0018-live-sessions.md).
 
-| Place     | Question                                          | Pages                                                                  |
-| --------- | ------------------------------------------------- | ---------------------------------------------------------------------- |
-| Home      | Is everything fine, and what do I need to do?     | Overview, Issues, Service map                                          |
-| Discover  | What can I ask for, and when does it arrive?      | Browse, Requests, Calendar                                             |
-| Watching  | Who is watching what, and how does it reach them? | Now, Origins, Delivery (holds Pause while streaming), Live TV, Music   |
-| People    | Who watches, and which accounts are one person?   | People, Devices, Signals, Automations (admins, with a media server)    |
-| Library   | What do I have, and is there room?                | Statistics, Catalog, Storage                                           |
-| Quality   | How good are my files, and what does Wardarr do?  | File scores, Auto search, Profile sync, Transcoding, Converted streams |
-| Downloads | What is stuck, and what was kept out?             | Stuck downloads, Blocked files                                         |
-| Indexers  | Which indexers are worth it?                      | Status, Compare, Priorities                                            |
+| Place     | Question                                          | Pages                                                                         |
+| --------- | ------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Home      | Is everything fine, and what do I need to do?     | Overview, Issues, Service map                                                 |
+| Discover  | What can I ask for, and when does it arrive?      | Browse, Requests, Calendar                                                    |
+| Watching  | Who is watching what, and how does it reach them? | Now, Origins, Delivery (holds Pause while streaming), Live TV, Music, History |
+| People    | Who watches, and which accounts are one person?   | People, Devices, Signals, Automations (admins, with a media server)           |
+| Library   | What do I have, and is there room?                | Statistics, Catalog, Storage                                                  |
+| Quality   | How good are my files, and what does Wardarr do?  | File scores, Auto search, Profile sync, Transcoding, Converted streams        |
+| Downloads | What is stuck, and what was kept out?             | Stuck downloads, Blocked files                                                |
+| Indexers  | Which indexers are worth it?                      | Status, Compare, Priorities                                                   |
 
 A place that shows only one page to the viewer (Discover without Seerr, Downloads
 with only Blocked files) is named after that page and takes its icon, so

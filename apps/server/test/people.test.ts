@@ -221,6 +221,38 @@ describe('suggestions', () => {
     expect(ole.evidence.every((e: { kind: string }) => e.kind === 'name')).toBe(true);
     expect(suggestions.indexOf(marlene)).toBeLessThan(suggestions.indexOf(ole));
   });
+  it('keeps looking at the plays Wardarr watched, however many recent plays an import brought', async () => {
+    const phone = device(ids.plex!, 'id:phone-pat');
+    const phoneJ = device(ids.jf!, 'id:phone-pat');
+    play(ids.plex!, 'pat_a', { deviceRef: phone, address: '203.0.113.77', startedAt: daysAgo(30) });
+    play(ids.jf!, 'pat_b', { deviceRef: phoneJ, address: '203.0.113.77', startedAt: daysAgo(30) });
+    const at = daysAgo(1);
+    const rows = Array.from({ length: 20_100 }, (_, i) => ({
+      instanceId: ids.plex!,
+      sessionId: `imp-bulk-${i}`,
+      user: 'bulk_import',
+      title: 'Example Film',
+      mediaType: 'movie' as const,
+      startedAt: new Date(Date.parse(at) + i * 1000).toISOString(),
+      lastSeenAt: at,
+      endedAt: at,
+      playedMs: 0,
+      source: 'import',
+      importId: 9,
+    }));
+    for (let i = 0; i < rows.length; i += 1000)
+      t.db
+        .insert(streamHistory)
+        .values(rows.slice(i, i + 1000))
+        .run();
+    const { suggestions } = await get('/api/people/suggestions');
+    const pair = suggestions.find(
+      (s: { left: { name: string }; right: { name: string } }) =>
+        [s.left.name, s.right.name].sort().join() === 'pat_a,pat_b',
+    );
+    expect(pair?.evidence.map((e: { kind: string }) => e.kind)).toContain('device');
+  });
+
   it('never offers the household accounts as one person', async () => {
     const { suggestions } = await get('/api/people/suggestions');
     const household = ['Mum', 'Dad', 'Kid'];

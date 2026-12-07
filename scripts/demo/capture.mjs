@@ -142,6 +142,159 @@ async function must(method, p, body) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
+ * Two imports of invented history, made through the API like a person would: a file for the first server that is
+ * imported (older plays, a few of them already on record), and a file for the second that is left at its preview, so
+ * the demo shows both a finished import and the mapping of names. Nothing here names any other product: the files
+ * are in Wardarr's own import format.
+ */
+async function seedImports(ids, get) {
+  const require = createRequire(path.join(root, 'apps/server/package.json'));
+  const Database = require('better-sqlite3');
+  const db = new Database(path.join(dataDir, 'wardarr.db'));
+  let seed = 23;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const pick = (list) => list[Math.floor(rand() * list.length)];
+  const DAY = 86_400_000;
+  const now = Date.now();
+  const EPISODES = {
+    Lanternfall: ['The Dark Coast', 'Lamp Oil', 'The Long Watch', 'Fog Signal'],
+    'The Salt Archive': ['Index Cards', 'Water Damage', 'Dated Tomorrow', 'The Ledger'],
+  };
+  const csv = (rows) =>
+    [
+      'started_at,user,title,type,show,season,episode,played_seconds,duration_seconds,device,delivery',
+      ...rows.map((r) =>
+        r.map((v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v)).join(','),
+      ),
+    ].join('\n');
+  /** [from, to] days ago; the users and the devices they play on. */
+  const make = (count, [from, to], users) => {
+    const rows = [];
+    for (let i = 0; i < count; i++) {
+      const [user, device] = pick(users);
+      const at = new Date(now - (to + rand() * (from - to)) * DAY);
+      at.setUTCHours(pick([12, 18, 19, 20, 20, 21, 21, 22]), Math.floor(rand() * 60), 0, 0);
+      const film = rand() < 0.4;
+      const full = film ? pick([94, 13, 12, 79]) * 60 : (48 + Math.floor(rand() * 10)) * 60;
+      // About a quarter of the rows do not say how long it ran, and not every row says how it was delivered.
+      const played = rand() < 0.25 ? '' : Math.round(full * (rand() < 0.8 ? 1 : 0.4));
+      const delivery = rand() < 0.4 ? '' : pick(['directPlay', 'directPlay', 'directStream', 'converted']);
+      if (film) {
+        const f = pick(['Nosferatu', 'A Trip to the Moon', 'The Great Train Robbery', 'Nanook of the North']);
+        rows.push([at.toISOString(), user, f, 'movie', '', '', '', played, full, device, delivery]);
+      } else {
+        const show = pick(Object.keys(EPISODES));
+        const n = Math.floor(rand() * EPISODES[show].length);
+        rows.push([
+          at.toISOString(),
+          user,
+          EPISODES[show][n],
+          'episode',
+          show,
+          1,
+          n + 1,
+          played,
+          full,
+          device,
+          delivery,
+        ]);
+      }
+    }
+    return rows;
+  };
+  // A few plays Wardarr watched itself, written again by the file: they are recognised and skipped.
+  const already = db
+    .prepare(
+      `SELECT user, title, subtitle, media_type AS type, started_at AS at, duration_ms AS dur, client
+         FROM stream_history WHERE instance_id = ? AND import_id IS NULL AND started_at < ? ORDER BY started_at LIMIT 7`,
+    )
+    .all(ids.jellyfin, new Date(now - 250 * DAY).toISOString())
+    .map((r) => {
+      const m = /^S(\d+)E(\d+) · (.*)$/.exec(r.subtitle ?? '');
+      const at = new Date(Date.parse(r.at) + 90_000).toISOString();
+      return m
+        ? [
+            at,
+            r.user,
+            m[3],
+            'episode',
+            r.title,
+            Number(m[1]),
+            Number(m[2]),
+            '',
+            Math.round(r.dur / 1000),
+            r.client,
+            '',
+          ]
+        : [at, r.user, r.title, 'movie', '', '', '', '', Math.round(r.dur / 1000), r.client, ''];
+    });
+  const first = make(
+    150,
+    [610, 245],
+    [
+      ['Mira', 'Living room TV'],
+      ['Mira', 'Mira’s phone'],
+      ['Jonas', 'Phone'],
+      ['Demo', 'Desk'],
+      ['Tilda', 'Tablet'],
+    ],
+  );
+  const second = make(
+    60,
+    [330, 120],
+    [
+      ['Jonas', 'Phone'],
+      ['Lena', 'Living room TV'],
+      ['Mira K', 'Mira’s phone'],
+      ['guest', 'Browser'],
+    ],
+  );
+  const send = async (server, name, rows) => {
+    const res = await fetch(
+      `${BASE}/api/history-import/file?server=${encodeURIComponent(server)}&name=${name}`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/octet-stream',
+          cookie,
+          ...(csrf ? { 'x-csrf-token': csrf } : { 'x-wardarr-request': '1' }),
+        },
+        body: typeof rows === 'string' ? rows : csv(rows),
+      },
+    );
+    if (res.status !== 201) throw new Error(`import upload: ${res.status}`);
+    return (await res.json()).id;
+  };
+  const settle = async (id, until) => {
+    for (let i = 0; i < 100; i++) {
+      const job = (await call('GET', `/api/history-import/${id}`)).data;
+      if (until.includes(job.status)) return job;
+      await sleep(200);
+    }
+    throw new Error(`import ${id} did not settle`);
+  };
+  const a = await send(ids.jellyfin, 'plays-two-years.csv', [...first, ...already]);
+  await settle(a, ['ready']);
+  await must('POST', `/api/history-import/${a}/start`);
+  await settle(a, ['done']);
+  const b = await send(ids.emby, 'older-plays.csv', second);
+  await settle(b, ['ready']);
+  // A file whose dates are written day first, with a byte order mark and semicolons: no row can be read yet.
+  const c = await send(
+    ids.emby,
+    'day-first.csv',
+    '\ufeffstarted_at;user;title;played_seconds\n05/03/2024 20:11;Jonas;Example Film;3600\n',
+  );
+  await settle(c, ['setup']);
+  await get('/api/history-import');
+  await get('/api/history-import/coverage');
+  await get(`/api/history-import/${a}`);
+  await get(`/api/history-import/${b}`);
+  await get(`/api/history-import/${c}`);
+  db.close();
+}
+
+/**
  * Up and down changes of the invented indexers over the last 30 days, written
  * straight into the database: Wardarr only records them while it runs.
  */
@@ -2482,6 +2635,9 @@ try {
   await get('/api/indexer-insights/priorities');
   for (const days of [30, 90, 365]) await get(`/api/storage?days=${days}`);
   for (const range of ['7d', '30d', '90d']) await get(`/api/gatekeeper?range=${range}`);
+
+  // History import: after every play was seeded, before the numbers that include the imported plays are recorded.
+  await seedImports(ids, get);
 
   for (const days of [7, 30, 90, 365]) {
     await get(`/api/library?days=${days}`);

@@ -1110,6 +1110,43 @@ async function jellyfin(server, path, url, req, res) {
     return res.end();
   }
   if (path === '/__calls') return json(res, CONTROL_CALLS);
+
+  // The reporting add-on's record of past plays, for the history import: a fixed query over invented rows.
+  if (path === '/Users')
+    return json(res, [
+      { Id: '11111111-1111-1111-1111-111111111111', Name: 'Mira' },
+      { Id: '22222222222222222222222222222222', Name: 'Jonas' },
+    ]);
+  if (path === '/user_usage_stats/submit_custom_query' && req.method === 'POST') {
+    return new Promise((resolve) => {
+      let raw = '';
+      req.on('data', (c) => (raw += c));
+      req.on('end', () => {
+        const q = String(JSON.parse(raw || '{}').CustomQueryString ?? '');
+        const rows = Array.from({ length: 36 }, (_, i) => {
+          const at = new Date(Date.UTC(2024, 0, 6 + i * 9, 18 + (i % 4), (i * 7) % 60));
+          const user = ['11111111111111111111111111111111', '22222222222222222222222222222222'][i % 2];
+          const film = i % 3 === 0;
+          return [
+            i + 1,
+            at.toISOString().slice(0, 19).replace('T', ' '),
+            user,
+            String(i),
+            film ? 'Movie' : 'Episode',
+            film ? 'Nosferatu' : `Lanternfall - s01e0${(i % 4) + 1} - The Long Watch`,
+            i % 5 === 0 ? 'Transcode' : 'DirectPlay',
+            'Jellyfin Web',
+            'Living room TV',
+            film ? 5400 : 2900,
+          ];
+        });
+        if (/COUNT\(/i.test(q)) return resolve(json(res, { results: [[rows.length]], message: '' }));
+        const after = Number(/rowid > (\d+)/.exec(q)?.[1] ?? 0);
+        const limit = Number(/LIMIT (\d+)/.exec(q)?.[1] ?? 100);
+        resolve(json(res, { results: rows.filter((r) => r[0] > after).slice(0, limit), message: '' }));
+      });
+    });
+  }
   if (path === '/Library/VirtualFolders') return json(res, libraries);
   if (path === '/Items') {
     const list =

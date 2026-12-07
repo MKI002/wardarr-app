@@ -21,7 +21,7 @@ point. The move of Calendar and Tdarr is [decision 0013](../decisions/0013-calen
 | 13  | Standing per person                          | in review | #105         | 8 / 7.5 / 7.5      |
 | 14  | Violations and evidence log                  | in review | (this PR)    | –                  |
 | 15  | Rules and automations                        | in review | #107         | 7 / 7 / 7          |
-| 16  | History import                               | open      | –            | –                  |
+| 16  | History import                               | in review | (this PR)    | 7.5 / 6.5 / 6.5    |
 | 17  | Read API                                     | in review | (this PR)    | 7.5 / 7.5 / 7      |
 
 Scores: D design, U ease of use, V value, each from a reviewer who did not write the change. A
@@ -34,6 +34,7 @@ change merges once all three are 7 or above.
   doorbell, never a messenger.
 - Numbers: decision records up to 0019 are taken (0017 geolocation, 0018 live sessions, 0019 converted streams), 0020 is Identities, 0021 the origin map, 0022 Devices (no migration) and 0023 Delivery (migration 0019), 0024 Live TV and music (migration 0022), 0025 Catalog (migration 0021; the follow-up in review on `catalog-fixes`: filters, posters, composition, days of room, migration 0024 genres), 0031 Read API (migration 0023); migrations: 0016 stream control, 0017 tone mapping not guessed, 0018 Identities.
 
+- History import ([0030](../decisions/0030-history-import.md), guide [History import](../guide/history-import.md)): Watching → History, admin only. The source is staged on disk and read in two bounded passes (preview, then batches with a saved cursor); one rule for duplicates (same account and title within 5 minutes); an imported play is marked (`import_id`) and unknown fields stay null, never zero; the retention clean-up leaves imports alone; a roll-back takes out exactly what one import added. Files (CSV, JSON Lines, SQLite) are read with a column mapping, a date format and a time zone chosen on the page. Migration 0029.
 - Places: decisions 0013 (the move) and 0014 (where Watching and People go).
 - Live sessions and stream control: [decision 0018](../decisions/0018-live-sessions.md).
 - The Tdarr page keeps its name, Transcoding; media-server conversions are "Converted streams".

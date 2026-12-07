@@ -983,6 +983,7 @@ export function NumberField({
   invalid = false,
   placeholder,
   step,
+  selectOnFocus = false,
 }: {
   label: string;
   help?: string;
@@ -997,6 +998,8 @@ export function NumberField({
   placeholder?: string;
   /** Marks the field that breaks a rule; a text says which rule when it is not the range. */
   invalid?: boolean | string;
+  /** Selects the number when the field gets focus, so a value that was filled in is replaced by typing. */
+  selectOnFocus?: boolean;
 }) {
   const id = useId();
   const { t } = useTranslation();
@@ -1025,6 +1028,7 @@ export function NumberField({
           max={max}
           value={Number.isFinite(value) ? value : ''}
           placeholder={placeholder}
+          onFocus={selectOnFocus ? (e) => e.currentTarget.select() : undefined}
           onChange={(e) => onChange(e.target.value === '' ? NaN : Number(e.target.value))}
           aria-describedby={hint ? `${id}-hint` : undefined}
           aria-invalid={invalid ? true : undefined}
@@ -1262,12 +1266,12 @@ export function Select({
   options: Array<[string, string]>;
 }) {
   return (
-    <label className="flex flex-col gap-1.5 text-sm font-medium">
+    <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
       {label}
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="min-h-10 rounded-lg border border-border bg-bg px-3 text-sm font-normal outline-none focus:border-accent"
+        className="min-h-10 w-full min-w-0 rounded-lg border border-border bg-bg px-3 text-sm font-normal outline-none focus:border-accent"
       >
         {options.map(([v, text]) => (
           <option key={v} value={v}>

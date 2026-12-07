@@ -105,6 +105,8 @@ interface Person {
   measuredBytes: number;
   estimatedBytes: number;
   unknownPlays: number;
+  /** Imported plays that do not say how long they were watched. */
+  noTimePlays: number;
 }
 
 interface Moved {
@@ -1000,7 +1002,16 @@ function MovedView({ days, server, go }: { days: number; server: string | undefi
                       : total.unknownPlays > 0
                         ? t('delivery.moved.measuredSome', { count: total.unknownPlays })
                         : t('delivery.moved.measured')}
+                  {/* An estimate is no reason to stay quiet about the plays that have no rate at all. */}
+                  {total.unknownPlays > 0 && (allEstimated || total.estimatedBytes > 0)
+                    ? ` ${t('delivery.moved.alsoUnknown', { count: total.unknownPlays })}`
+                    : ''}
                 </p>
+                {total.noTimePlays > 0 ? (
+                  <p className="text-sm text-pretty text-muted">
+                    {t('delivery.moved.noTimePlays', { count: total.noTimePlays })}
+                  </p>
+                ) : null}
               </>
             ) : (
               <p className="text-lg font-medium text-balance">{t('delivery.moved.noRate')}</p>
@@ -1129,5 +1140,6 @@ function personCaption(t: TFunction, p: Person, lang: string, showEstimate: bool
   if (showEstimate && p.bytes > 0 && p.estimatedBytes > 0)
     parts.push(t('delivery.moved.estimated', { percent: percent(p.estimatedBytes / p.bytes, lang) }));
   if (p.unknownPlays > 0) parts.push(t('delivery.moved.unknownPlays', { count: p.unknownPlays }));
+  if (p.noTimePlays > 0) parts.push(t('delivery.moved.noTimeShort', { count: p.noTimePlays }));
   return parts.join(' · ');
 }

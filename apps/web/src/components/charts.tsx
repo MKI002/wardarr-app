@@ -336,7 +336,8 @@ export interface ColumnDatum {
   /** Short label under the axis; only first, middle and last are shown. */
   label: string;
   /** Stacked from the bottom in this order. */
-  parts: Array<{ tone: ChartTone; value: number; label: string }>;
+  /** `hatched`: diagonal stripes, a part that differs from the others by more than its colour. */
+  parts: Array<{ tone: ChartTone; value: number; label: string; hatched?: boolean }>;
 }
 
 /**
@@ -349,6 +350,7 @@ export function Columns({
   label,
   emptyLabel,
   legend = false,
+  format = String,
 }: {
   data: ColumnDatum[];
   height?: number;
@@ -356,8 +358,12 @@ export function Columns({
   emptyLabel?: string;
   /** Lists each series with its total below the chart (for two or more series). */
   legend?: boolean;
+  /** How a count is written (grouped digits in the language of the page). */
+  format?: (n: number) => string;
 }) {
-  const chart = <ColumnsChart data={data} height={height} label={label} emptyLabel={emptyLabel} />;
+  const chart = (
+    <ColumnsChart data={data} height={height} label={label} emptyLabel={emptyLabel} format={format} />
+  );
   if (!legend) return chart;
   const series = (data[0]?.parts ?? []).map((p, j) => ({
     ...p,
@@ -369,9 +375,13 @@ export function Columns({
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         {series.map((s) => (
           <li key={s.label} className="flex items-center gap-1.5">
-            <span className={`size-2.5 rounded-sm ${BG_TONE[s.tone]}`} aria-hidden />
+            <span
+              className={`size-2.5 rounded-sm ${s.hatched ? '' : BG_TONE[s.tone]}`}
+              style={s.hatched ? { background: stripedFill(toneColor(s.tone), true) } : undefined}
+              aria-hidden
+            />
             {s.label}
-            <span className="text-text tabular-nums">{s.total}</span>
+            <span className="text-text tabular-nums">{format(s.total)}</span>
           </li>
         ))}
       </ul>
@@ -384,13 +394,16 @@ function ColumnsChart({
   height,
   label,
   emptyLabel,
+  format,
 }: {
   data: ColumnDatum[];
   height: number;
   label: string;
   emptyLabel?: string;
+  format: (n: number) => string;
 }) {
   const calm = useCalm();
+  const stripes = useId();
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   // One tab stop for the whole chart; the arrow keys move between the columns.
@@ -434,6 +447,17 @@ function ColumnsChart({
           className="absolute top-0 left-0"
           onKeyDown={onKey}
         >
+          <defs>
+            <pattern
+              id={stripes}
+              width={6}
+              height={6}
+              patternUnits="userSpaceOnUse"
+              patternTransform="rotate(45)"
+            >
+              <line x1={0} y1={0} x2={0} y2={6} strokeWidth={2.5} style={{ stroke: 'var(--surface)' }} />
+            </pattern>
+          </defs>
           <line
             x1={0}
             x2={width}
@@ -454,7 +478,7 @@ function ColumnsChart({
                 }}
                 tabIndex={i === stop ? 0 : -1}
                 role="img"
-                aria-label={`${d.label}: ${parts.map((p) => `${p.label} ${p.value}`).join(', ') || 0}`}
+                aria-label={`${d.label}: ${parts.map((p) => `${p.label} ${format(p.value)}`).join(', ') || 0}`}
                 onPointerEnter={() => setHover(i)}
                 onFocus={() => {
                   setHover(i);
@@ -486,12 +510,18 @@ function ColumnsChart({
                     const h = Math.max(3 + gap, (p.value / max) * plot);
                     y -= h;
                     const isTop = j === parts.length - 1;
+                    const d = roundedTop(
+                      cx - bar / 2,
+                      y,
+                      bar,
+                      h - gap,
+                      isTop ? Math.min(4, bar / 2, h / 2) : 0,
+                    );
                     return (
-                      <path
-                        key={j}
-                        d={roundedTop(cx - bar / 2, y, bar, h - gap, isTop ? Math.min(4, bar / 2, h / 2) : 0)}
-                        fill={toneColor(p.tone)}
-                      />
+                      <g key={j}>
+                        <path d={d} fill={toneColor(p.tone)} />
+                        {p.hatched ? <path d={d} fill={`url(#${stripes})`} /> : null}
+                      </g>
                     );
                   })}
                 </motion.g>
@@ -504,7 +534,7 @@ function ColumnsChart({
             const anchor = i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle';
             const tx = i === 0 ? 0 : i === n - 1 ? width : band * i + band / 2;
             return (
-              <text key={d.key} x={tx} y={height - 4} fontSize={10} textAnchor={anchor} fill="var(--muted)">
+              <text key={d.key} x={tx} y={height - 4} fontSize={12} textAnchor={anchor} fill="var(--muted)">
                 {d.label}
               </text>
             );
@@ -527,7 +557,7 @@ function ColumnsChart({
                   <span key={p.label} className="flex items-center gap-1.5">
                     <span className={`size-2 rounded-full ${BG_TONE[p.tone]}`} aria-hidden />
                     <span className="text-muted">{p.label}</span>
-                    <span className="ml-auto pl-2 tabular-nums">{p.value}</span>
+                    <span className="ml-auto pl-2 tabular-nums">{format(p.value)}</span>
                   </span>
                 ))}
               </span>

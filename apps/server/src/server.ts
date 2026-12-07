@@ -62,6 +62,7 @@ async function boot(config: Config, webDir: string, requestRestart: () => void):
     restart: requestRestart,
     geo: { dir: path.join(config.dataDir, 'geoip'), cityPath: config.geoipCity, asnPath: config.geoipAsn },
     addressKey: deriveAddressKey(key),
+    importDir: path.join(config.dataDir, 'imports'),
   });
   if (restored !== null) app.log.info({ backup: restored }, 'restored backup');
 
