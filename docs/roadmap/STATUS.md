@@ -3,30 +3,30 @@
 Where the work on sessions, people and their analytics stands, so it can be picked up at any
 point. The move of Calendar and Tdarr is [decision 0013](../decisions/0013-calendar-and-tdarr-move.md); where Watching and People go is [0014](../decisions/0014-watching-and-people.md).
 
-| #   | Work                                         | State     | Pull request | Scores (D / U / V) |
-| --- | -------------------------------------------- | --------- | ------------ | ------------------ |
-| 0   | Places: Calendar → Discover, Tdarr → Quality | merged    | #83          | 8.5 / 8 / 7        |
-| 1   | Deep session capture                         | merged    | #84          | 8 / 8 / 8          |
-| 2   | Faster, cheaper detection                    | merged    | #85          | 7 / 7 / 7          |
-| 3   | Offline geolocation                          | merged    | #87          | 7.5 / 7 / 7        |
-| 4   | Identities across servers                    | merged    | #91          | 7 / 7.5 / 7        |
-| 5   | Live sessions and stream control             | merged    | #89          | 7 / 7 / 8          |
-| 6   | Stream origin map                            | merged    | #93          | 7 / 8 / 8          |
-| 7   | Bandwidth and delivery                       | merged    | #95          | 7.5 / 8 / 8        |
-| 8   | Devices and client health                    | merged    | #94          | 7.5 / 7 / 7        |
-| 9   | Media server transcodes (Converted streams)  | merged    | #90          | 7 / 7.5 / 7        |
-| 10  | Live TV and music                            | in review | (this PR)    | 7 / 8 / 7.5        |
-| 11  | Catalog and content reports                  | merged    | #92, #101    | 8 / 7.5 / 7.5      |
-| 12  | Sharing and misuse signals                   | in review | #103         | 7.5 / 7.5 / 7.0    |
-| 13  | Standing per person                          | in review | #105         | 8 / 7.5 / 7.5      |
-| 14  | Violations and evidence log                  | in review | (this PR)    | –                  |
-| 15  | Rules and automations                        | in review | #107         | 7 / 7 / 7          |
-| 16  | History import                               | in review | (this PR)    | 7.5 / 6.5 / 6.5    |
-| 17  | Read API                                     | in review | (this PR)    | 7.5 / 7.5 / 7      |
-| 18  | Tdarr library statistics                     | in review | (this PR)    | -                  |
+| #   | Work                                         | State  | Pull request | Scores (D / U / V) |
+| --- | -------------------------------------------- | ------ | ------------ | ------------------ |
+| 0   | Places: Calendar → Discover, Tdarr → Quality | merged | #83          | 8.5 / 8 / 7        |
+| 1   | Deep session capture                         | merged | #84          | 8 / 8 / 8          |
+| 2   | Faster, cheaper detection                    | merged | #85          | 7 / 7 / 7          |
+| 3   | Offline geolocation                          | merged | #87          | 7.5 / 7 / 7        |
+| 4   | Identities across servers                    | merged | #91          | 7 / 7.5 / 7        |
+| 5   | Live sessions and stream control             | merged | #89          | 7 / 7 / 8          |
+| 6   | Stream origin map                            | merged | #93          | 7 / 8 / 8          |
+| 7   | Bandwidth and delivery                       | merged | #95          | 7.5 / 8 / 8        |
+| 8   | Devices and client health                    | merged | #94          | 7.5 / 7 / 7        |
+| 9   | Media server transcodes (Converted streams)  | merged | #90          | 7 / 7.5 / 7        |
+| 10  | Live TV and music                            | merged | #98          | 7 / 8 / 7.5        |
+| 11  | Catalog and content reports                  | merged | #92, #101    | 8 / 7.5 / 7.5      |
+| 12  | Sharing and misuse signals                   | merged | #103         | 7.5 / 7.5 / 7      |
+| 13  | Standing per person                          | merged | #105         | 8 / 7.5 / 7.5      |
+| 14  | Violations and evidence log                  | merged | #108         | 7 / 7 / 8          |
+| 15  | Rules and automations                        | merged | #107         | 7 / 7 / 7          |
+| 16  | History import                               | merged | #110         | 7.5 / 6.5 / 6.5    |
+| 17  | Read API                                     | merged | #99          | 7.5 / 7.5 / 7      |
+| 18  | Tdarr library statistics                     | merged | #109         | 7.5 / 8.5 / 7.5    |
 
 Scores: D design, U ease of use, V value, each from a reviewer who did not write the change. A
-change merges once all three are 7 or above.
+change merges once all three are 7 or above. Exception: History import (16) was merged by the owner's decision after a third round that left usability and value at 6.5.
 
 ## Decisions along the way
 
@@ -50,4 +50,4 @@ change merges once all three are 7 or above.
 - Read API ([0031](../decisions/0031-read-api.md), guide [API](../guide/api.md)): `/api/v1`, read only, behind keys made in Settings → API keys (admin only), with the whole API shown in Settings → API reference (no try-it, no key in the browser); the answer of each endpoint is an allowlist, the OpenAPI document is generated from it, the personal scopes (`sessions:read`, `people:read`, `addresses:read`) are ticked on purpose and a key never reaches further than its maker; a call costs 1, 5 or 10 of a key's per-minute limit and the reports also share a budget across keys; a right key is never held back by wrong keys from its address. Version 1 only grows, a deprecated route lives twelve months. Migration 0023.
 - Tdarr library statistics ([0032](../decisions/0032-tdarr-library-stats.md), guide [Tdarr](../guide/tdarr.md)): Quality → Transcoding → Libraries, admin only. The per-library statistics Tdarr already sends with the numbers Wardarr read (status of transcodes and health checks, video codecs, containers, resolutions, audio codecs) are read from the same one request per library, cached five minutes; the page states findings (most of a library is H.264, 38% already HEVC, files waiting, failed health checks, a rough saving said to be rough); what Tdarr did not send is said as not reported, never drawn as zero. Not verified against a live Tdarr: the nested shape Tdarr 2.2x and 2.7x return (observed from public sample data) is read first, other layouts only as a fallback. No migration, no new table.
 - Origin map ([0021](../decisions/0021-origin-map.md), guide [Origins](../guide/origins.md)): Watching → Origins, admin only. A self-hosted public-domain world outline; places are drawn as wide as the location database says (rings, hatched countries), networks that are no place are classes, and a person seen in two far-apart places at once is "to look at", never scored.
-- Catalog ([0025](../decisions/0025-catalog.md), guide [Catalog](../guide/catalog.md)): Library → Catalog, admin only; what the media servers hold, duplicates, and titles nobody has played as far as Wardarr saw. Wardarr only suggests, it never deletes. Migrations 0021 and 0024 (genres). Follow-up in review on the branch `catalog-fixes`: filters (codec, genre, year, size, added), poster view, composition cuts, days of room per disk, and the review fixes.
+- Catalog ([0025](../decisions/0025-catalog.md), guide [Catalog](../guide/catalog.md)): Library → Catalog, admin only; what the media servers hold, duplicates, and titles nobody has played as far as Wardarr saw. Wardarr only suggests, it never deletes. Migrations 0021 and 0024 (genres). Follow-up merged (#101): filters (codec, genre, year, size, added), poster view, composition cuts, days of room per disk, and the review fixes.
