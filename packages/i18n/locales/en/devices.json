@@ -1,0 +1,234 @@
+{
+  "intro": "Which devices make a server convert streams, and what would stop it.",
+  "loading": "Loading devices…",
+  "back": "All devices",
+  "range": {
+    "label": "Time range",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "updating": "Updating…"
+  },
+  "devices_one": "{{count}} device",
+  "devices_other": "{{count}} devices",
+  "errors": {
+    "load": "Devices could not be loaded.",
+    "range": "The last {{count}} days could not be loaded. The numbers shown are from the range before.",
+    "detail": "This device could not be loaded.",
+    "gone": "This device is not known (any more)."
+  },
+  "empty": {
+    "title": "No device played in this time",
+    "body": "Wardarr records the device of every play while it is running. Once someone watches, each device appears here with what it plays and whether it makes a server convert streams."
+  },
+  "lead": {
+    "dominant": "{{name}} causes about {{percent}} % of the conversion load{{because}}.",
+    "spread": "No single device stands out. The biggest, {{name}}, causes about {{percent}} % of the conversion load{{because}}.",
+    "none_one": "No device made a server convert a stream in the last day.",
+    "none_other": "No device made a server convert a stream in the last {{count}} days.",
+    "unjudged": "Streams were converted, but no device has {{min}} plays with a known delivery yet, so none is judged.",
+    "silent": "The servers did not say how streams were delivered, so no device can be judged.",
+    "because": ", mostly {{what}}",
+    "what": {
+      "video": "{{from}} converted to {{to}}",
+      "audio": "{{from}} sound converted to {{to}}",
+      "audioPlain": "sound converted",
+      "subtitles": "subtitles drawn into the picture",
+      "hdr": "{{from}} the player does not support",
+      "limit": "{{from}} converted although the format is the same",
+      "unclear": "conversions the server did not explain"
+    },
+    "counts": "{{devices}} played, {{converted}} converted a stream.",
+    "becauseMost": ", most often {{what}}",
+    "outside_one": "1 play has no device and counts in the shares.",
+    "outside_other": "{{count}} plays have no device and count in the shares.",
+    "estimated_one": "{{percent}} % of this load is estimated from whole play times; the minute record reaches back {{count}} day.",
+    "estimated_other": "{{percent}} % of this load is estimated from whole play times; the minute record reaches back {{count}} days.",
+    "estimatedNone": "{{percent}} % of this load rests on whole play times, because there is no minute record.",
+    "few_one": "{{count}} device with too few plays to be judged holds about {{percent}} % of the load.",
+    "few_other": "{{count}} devices with too few plays to be judged hold about {{percent}} % of the load.",
+    "cutNone": "Only the newest {{max}} converted plays were read, so the shares are of those.",
+    "cut_one": "Only the newest {{max}} converted plays were read, so {{count}} device missing a tenth or more of its own is not judged and could be the culprit.",
+    "cut_other": "Only the newest {{max}} converted plays were read, so {{count}} devices missing a tenth or more of their own are not judged and could be the culprits.",
+    "cutAll": "The newest {{max}} converted plays are spread over devices that lost older plays, so none is judged.",
+    "cutHold_one": "Only the newest {{max}} converted plays were read, so {{count}} device missing a tenth or more of its own is not judged. It holds about {{percent}} % of the load and could be the culprit.",
+    "cutHold_other": "Only the newest {{max}} converted plays were read, so {{count}} devices missing a tenth or more of their own are not judged. They hold about {{percent}} % of the load and could be the culprits.",
+    "countsNone": "{{devices}} played; the servers did not say how the streams were delivered.",
+    "countsFew": "{{devices}} played, {{converted}} converted a stream, but the delivery is known for only {{known}} of {{total}} plays.",
+    "noneUnknown": "No converted stream was reported, but the delivery is known for only {{known}} of {{total}} plays, so conversions are not ruled out.",
+    "fewMore_one": "{{count}} device with too few plays to be judged holds about {{percent}} % of the load, while {{name}}, the biggest that can be judged, causes {{share}} %. It could be the culprit.",
+    "fewMore_other": "{{count}} devices with too few plays to be judged hold about {{percent}} % of the load, while {{name}}, the biggest that can be judged, causes {{share}} %. One of them could be the culprit."
+  },
+  "chart": {
+    "label": "Conversion load per week by device, in weighted minutes (a guess at effort, not CPU use), largest first. Choose a device to open it.",
+    "hint": "Weighted minutes a week: a guess at effort, not CPU use. Each pattern is one cause.",
+    "row": "{{name}}: {{converted}} of {{known}} plays converted, {{share}} % of the load, {{value}} weighted minutes a week (a guess at effort, not CPU use), {{causes}}. Open.",
+    "help": "Arrow keys move between devices, Home and End jump, Enter opens the device.",
+    "readout": "{{name}}: {{share}} % of the load, {{value}} weighted min a week.",
+    "cause": "{{percent}} % {{cause}}",
+    "more": "and {{count}} more"
+  },
+  "how": {
+    "title": "How the conversion load is counted",
+    "sum": "For each converted play, Wardarr takes the minutes the server converted and multiplies them by a weight for the cause. A device's load is that sum per week of the days Wardarr has plays for in this range.",
+    "weight": "{{cause}}: × {{weight}}",
+    "repackaged": "Repackaging only (direct stream): not counted, it costs the server little.",
+    "guess": "The weights are a stated guess at relative effort. Wardarr does not see your server's processor or graphics card, so the load is not a measurement of CPU use.",
+    "min": "A device needs {{min}} plays with a known delivery in this time before it is judged. Below that it has no load at all, which is not the same as a load of zero.",
+    "minutes": "Minutes are counted one by one while Wardarr keeps the minute record of a play (14 days by default, a setting). For older plays the whole play counts, at most, and the page says so.",
+    "share": "A share is the device's part of the load of every converted play, including plays whose device Wardarr does not know.",
+    "shared": "Shared means more than one person played on the device; accounts not linked to a person count one each. A family TV is normal; Wardarr draws no conclusion from it.",
+    "newDevice": "New means first seen in the last {{days}} days, counted from the oldest device Wardarr still holds, and only said once Wardarr has recorded for twice as long. A device whose older history was pruned can look new.",
+    "size": "Picture size and bit rate are not counted, and tone mapping can cost the server far more than a plain conversion.",
+    "days": "In the daily chart, direct play and direct stream show the time played and converted shows the minutes converted."
+  },
+  "list": {
+    "title": "All devices",
+    "filter": "Show",
+    "all": "All",
+    "converted": "Converted",
+    "new": "New",
+    "shared": "Shared",
+    "search": "Find a device or person",
+    "label": "Devices, with what they play and whether they made a server convert streams",
+    "status": "{{shown}} of {{count}} devices",
+    "none": "No device matches.",
+    "emptyConverted": "No device made a server convert a stream in this time.",
+    "emptyNew": "No device appeared in the last {{days}} days.",
+    "newUnknown": "Wardarr has recorded for less than {{days}} days, too few to tell a new device from one it has not met yet.",
+    "emptyShared": "No device was used by more than one person in this time.",
+    "more": "Show {{count}} more",
+    "fewer": "Show fewer",
+    "truncated": "The first {{max}} of {{count}} devices are listed, and the search covers only these.",
+    "notJudged": "{{known}} of {{min}} plays needed",
+    "noDelivery": "Delivery not reported",
+    "cleanOf": "None of {{known}} plays converted",
+    "someOf": "{{converted}} of {{known}} plays converted",
+    "lastPlay": "last played {{when}}",
+    "newBadge": "New",
+    "peopleBadge": "{{count}} people",
+    "andMore": "{{names}} and {{count}} more",
+    "open": "Open {{name}}",
+    "partial": "Not judged: older plays were not read",
+    "estimated": "minutes estimated",
+    "clear": "Clear search",
+    "load": "load {{value}} weighted min a week",
+    "emptyConvertedUnknown": "No converted stream was reported, but for many plays the server did not say how they were delivered."
+  },
+  "detail": {
+    "intro": "{{player}} on {{server}}, first seen {{date}}.",
+    "introServer": "On {{server}}, first seen {{date}}.",
+    "lead": {
+      "converted": "{{converted}} of {{known}} plays converted.",
+      "clean": "None of {{known}} plays converted.",
+      "unjudged": "Not enough plays to judge: {{known}} of the {{min}} plays with a known delivery that a device needs.",
+      "unknown": "The server did not say how this device's plays were delivered, so nothing can be said about conversions.",
+      "idle": "It did not play in this time.",
+      "partial": "Not judged: more plays were converted than Wardarr reads, and this device's older ones were left out."
+    },
+    "load": "Load: {{value}} weighted minutes a week.",
+    "noLoad": "No conversion load: this device is not judged yet.",
+    "plays": {
+      "title": "What it plays: {{what}}",
+      "usual": "{{percent}} % of the plays that name a format.",
+      "unknown": "The server did not name the formats this device plays.",
+      "container": "Container",
+      "video": "Video",
+      "audio": "Audio",
+      "resolution": "Resolution",
+      "hdr": "HDR",
+      "notReported": "not reported {{count}}"
+    },
+    "why": {
+      "title": "Why it converts",
+      "label": "Conversion load by cause, largest first",
+      "display": "{{time}} × {{weight}}",
+      "caption": "{{plays}} · {{percent}} % of the weighted load",
+      "estimated": "Up to {{time}} of the converted time is the whole play time, because the minute-by-minute record of those plays is gone."
+    },
+    "fix": {
+      "title": "What would stop it",
+      "none": "Nothing was converted for this device in this time, so there is nothing to stop.",
+      "label": "Causes of this device's conversions, with what would stop each",
+      "heading": {
+        "video": "{{from}} converted to {{to}}",
+        "audio": "{{from}} sound converted to {{to}}",
+        "audioPlain": "Sound converted",
+        "subtitles": "Subtitles burned in",
+        "hdr": "{{from}} not supported by the player",
+        "limit": "{{from}} converted anyway",
+        "unclear": "Reason not reported"
+      },
+      "meta": "{{plays}} · {{time}}",
+      "metaEstimated": "{{plays}} · up to {{time}}",
+      "share": "This cause is {{percent}} % of the converted minutes, unweighted.",
+      "reach": "A fix here would remove up to {{percent}} % of the converted minutes, unweighted.",
+      "also": "Also: {{list}}",
+      "more": "More on Converted streams",
+      "strength": {
+        "supported": "Backed by this device's own plays",
+        "unconfirmed": "The usual remedy, not shown by the data",
+        "none": "Nothing to suggest",
+        "noSingle": "No single remedy",
+        "tooFew": "Not confirmed: too few plays to judge this device"
+      },
+      "copy": {
+        "supported": "This device has played {{to}} directly {{n}} times in this time, so a copy in {{to}} should play without conversion as far as the codec goes. Picture size and bit rate were not compared.",
+        "unconfirmed": "A copy in {{to}} is the usual way to stop this. This device has not played {{to}} directly in this time, so check that it can."
+      },
+      "copyAudio": {
+        "supported": "This device has played {{to}} sound directly {{n}} times in this time, so a copy with {{to}} sound should play without conversion as far as the codec goes. Channels and bit rate were not compared.",
+        "unconfirmed": "A copy with {{to}} sound is the usual way to stop this. This device has not played {{to}} sound directly in this time, so check that it can."
+      },
+      "hdrLost": "The picture is HDR: a copy in {{to}} gives up HDR, and 10-bit {{to}} often fails in browsers.",
+      "browserHevc": "Browsers often cannot decode HEVC. A different app for the same device, such as a native app or a media player, often plays it directly.",
+      "checkClient": {
+        "video": "This device has played {{codec}} directly {{n}} times in this time, so the codec is not what stops it. Look at what differs in the converted plays: a bit rate limit, a profile such as 10-bit, or the player's own settings.",
+        "audio": "This device has played {{codec}} sound directly {{n}} times in this time, so the format is not what stops it. Check the audio settings of the converted plays.",
+        "hdr": "This device has shown {{codec}} directly {{n}} times in this time, so it can in principle. Check its display mode and the quality limit used for the converted plays."
+      },
+      "hdrFormat": "This device has played {{codec}} without HDR directly {{n}} times in this time, so the codec may not be the problem: the HDR format ({{hdr}}) may be. Resolution, bit rate or bit depth can also differ. A copy in another codec would give up HDR.",
+      "channels": "The sound is {{codec}} on both sides, so the codec is not the problem. The server changed something else, most often the number of channels (for example 5.1 down to stereo). Check the audio settings of this player.",
+      "textSubtitles": "Subtitles drawn into the picture make the server re-encode it. Try another subtitle track, or the player's own subtitle setting, first. A plain-text file shown by the player loses any ASS styling.",
+      "alsoVideo": "Some of these plays also needed a different picture format, so another subtitle track alone may not stop the conversion.",
+      "sdrReason": "The server's reason: the player does not support this HDR format. Wardarr cannot see whether the server tone-mapped it or converted it another way. Try the gentler options first: hardware tone mapping on the server, if it has a graphics card for it, and the HDR output setting of the player and the TV.",
+      "sdrCopy": {
+        "supported": "Last resort, an SDR copy: this device has played {{codec}} without HDR directly {{n}} times in this time, so it should play without conversion, but the copy gives up HDR for every player. Picture size and bit rate were not compared.",
+        "unconfirmed": "Last resort, an SDR copy: it removes HDR for every player, including those that can show it, and this device has not played {{codec}} without HDR directly in this time, so check that it can."
+      },
+      "sameCodec": {
+        "rates": "The picture is {{codec}} on both sides, yet it was converted: the file is about {{source}} and about {{sent}} was sent. Often that is a bit rate limit, but other causes are possible, so no remedy is shown.",
+        "nearFile": "The picture is {{codec}} on both sides, yet it was converted: the file is about {{source}} and about {{sent}} was sent, nearly all of it. A bit rate limit is unlikely; a 10-bit picture or a profile the player does not take is likelier.",
+        "plain": "The picture is {{codec}} on both sides, yet it was converted. Often that is a bit rate limit, but other causes are possible, the server did not report the bit rates, and no remedy is shown.",
+        "hdr": "The file is HDR, and the conversion may include tone mapping to SDR; Wardarr cannot see that."
+      },
+      "unclear": "The server reported that it converted these streams, but not to what. Nothing can be said about the cause.",
+      "unknownFormat": "The server did not report the format of these plays, so there is nothing to compare and nothing to suggest.",
+      "details": "More about this fix"
+    },
+    "time": {
+      "title": "Stream time per day, by how it was delivered",
+      "label": "Stream time per day by delivery for this device: direct play, direct stream and converted",
+      "lead": "Most converted on {{day}}: {{time}}",
+      "gap": "A day without colour has no record.",
+      "leadEstimated": "Most converted on {{day}}: up to {{time}}"
+    },
+    "people": {
+      "title": "Who uses it",
+      "label": "People who played on this device",
+      "line": "{{plays}} · last {{when}}",
+      "more": "and {{count}} more",
+      "addresses_one": "Its plays came from one address; {{withAddress}} of {{plays}} plays kept it.",
+      "addresses_other": "Its plays came from {{count}} addresses; {{withAddress}} of {{plays}} plays kept one.",
+      "addressesNet_one": "Its plays came from one network range; {{withAddress}} of {{plays}} plays kept it.",
+      "addressesNet_other": "Its plays came from {{count}} network ranges; {{withAddress}} of {{plays}} plays kept one.",
+      "noAddresses": "Addresses are not kept for these plays, so nothing can be said about where they came from.",
+      "none": "No account name was reported for these plays."
+    },
+    "titles": {
+      "title": "Titles it converts most",
+      "label": "Titles that were converted on this device, with plays and minutes",
+      "none": "No title was converted on this device in this time."
+    },
+    "peopleLink": "Open {{name}} in People"
+  }
+}

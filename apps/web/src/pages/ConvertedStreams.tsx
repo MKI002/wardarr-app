@@ -106,10 +106,10 @@ const FIXES_ID = 'converted-fixes';
 const tz = () => -new Date().getTimezoneOffset();
 
 /** Values stay on one line: "66 h 23 min" is never broken after the "h". */
-const nb = (s: string) => s.replace(/ /g, ' ');
+export const nb = (s: string) => s.replace(/ /g, ' ');
 
 /** Minutes as people read them: 0 is "0 min", not a rounded-up "1 s". */
-const inMinutes = (n: number) => nb(n < 60 ? `${Math.round(n)} min` : formatDuration(n * 60));
+export const inMinutes = (n: number) => nb(n < 60 ? `${Math.round(n)} min` : formatDuration(n * 60));
 
 const CODECS: Record<string, string> = {
   hevc: 'HEVC',
@@ -129,9 +129,10 @@ const CODECS: Record<string, string> = {
   opus: 'Opus',
   mp3: 'MP3',
 };
-const codec = (c: string | null | undefined) => (c ? (CODECS[c.toLowerCase()] ?? c.toUpperCase()) : '');
+export const codec = (c: string | null | undefined) =>
+  c ? (CODECS[c.toLowerCase()] ?? c.toUpperCase()) : '';
 const HDR: Record<string, string> = { hdr10: 'HDR10', 'hdr10+': 'HDR10+', dv: 'Dolby Vision', hlg: 'HLG' };
-const hdrName = (h: string | null | undefined) => (h ? (HDR[h.toLowerCase()] ?? h.toUpperCase()) : '');
+export const hdrName = (h: string | null | undefined) => (h ? (HDR[h.toLowerCase()] ?? h.toUpperCase()) : '');
 
 /** The player as people know it: its app, with the platform when the app's name does not hold it. */
 function playerName(t: TFunction, c: { client: string | null; platform: string | null }): string {
@@ -142,7 +143,7 @@ function playerName(t: TFunction, c: { client: string | null; platform: string |
 }
 
 /** A play of the browser: the page may suggest another app for the same device. */
-const isBrowser = (c: { client: string | null; platform: string | null }) =>
+export const isBrowser = (c: { client: string | null; platform: string | null }) =>
   /\b(web|browser|chrome|firefox|safari|edge)\b/i.test(`${c.client ?? ''} ${c.platform ?? ''}`);
 
 export function ConvertedStreamsPage() {

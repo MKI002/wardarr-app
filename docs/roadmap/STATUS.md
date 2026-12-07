@@ -13,7 +13,7 @@ point. The move of Calendar and Tdarr is [decision 0013](../decisions/0013-calen
 | 5   | Live sessions and stream control             | in review | –            | –                  |
 | 6   | Stream origin map                            | in review | (this PR)    | 7 / 8 / 8          |
 | 7   | Bandwidth and delivery                       | open      | –            | –                  |
-| 8   | Devices and client health                    | open      | –            | –                  |
+| 8   | Devices and client health                    | in review | (this PR)    | 7.5 / 7 / 7        |
 | 9   | Media server transcodes (Converted streams)  | in review | –            | –                  |
 | 10  | Live TV and music                            | open      | –            | –                  |
 | 11  | Catalog and content reports                  | open      | –            | –                  |
@@ -32,10 +32,11 @@ change merges once all three are 7 or above.
 - Session capture (0015): per-minute samples are folded into hourly rows before they are deleted;
   the play row is written on change or once a minute. Instant updates (0016): a webhook is a
   doorbell, never a messenger.
-- Numbers: decision records up to 0019 are taken (0017 geolocation, 0018 live sessions, 0019 converted streams), 0020 is Identities and 0021 the origin map; migrations: 0016 stream control, 0017 tone mapping not guessed, 0018 Identities.
+- Numbers: decision records up to 0019 are taken (0017 geolocation, 0018 live sessions, 0019 converted streams), 0020 is Identities, 0021 the origin map and 0022 is Devices (no migration); migrations: 0016 stream control, 0017 tone mapping not guessed, 0018 Identities.
 
 - Places: decisions 0013 (the move) and 0014 (where Watching and People go).
 - Live sessions and stream control: [decision 0018](../decisions/0018-live-sessions.md).
 - The Tdarr page keeps its name, Transcoding; media-server conversions are "Converted streams".
+- Devices ([0022](../decisions/0022-devices.md), guide [Devices](../guide/devices.md)): a tab of People, admin only. The conversion load is a stated-guess weight of the converted minutes per week; a device with fewer than 5 plays of known delivery has no load, not zero; a device is judged on its own plays; new and shared are flags, not verdicts. No migration.
 - Identities ([0020](../decisions/0020-identities.md), guide [People](../guide/people.md)): People is a place of its own, admin only. One person has one account per server; strong needs two independent kinds of evidence; address evidence needs addresses kept in full; forgetting a person is for good.
 - Origin map ([0021](../decisions/0021-origin-map.md), guide [Origins](../guide/origins.md)): Watching → Origins, admin only. A self-hosted public-domain world outline; places are drawn as wide as the location database says (rings, hatched countries), networks that are no place are classes, and a person seen in two far-apart places at once is "to look at", never scored.

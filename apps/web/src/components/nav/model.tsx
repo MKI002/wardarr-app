@@ -16,8 +16,8 @@ export const HUBS: Array<{ id: HubId; tabs: string[] }> = [
   { id: 'discover', tabs: ['discover', 'requests', 'calendar'] },
   // Who plays what, where from, and how it reaches them. Delivery and History join it with their work.
   { id: 'watching', tabs: ['now', 'origins'] },
-  // Who watches, across servers: admins only, and only with a media server connected.
-  { id: 'people', tabs: ['people'] },
+  // Who watches, across servers, and on which devices: admins only, and only with a media server connected.
+  { id: 'people', tabs: ['people', 'devices'] },
   { id: 'library', tabs: ['library', 'storage', 'streamPause'] },
   // Better files: scores, searches for upgrades, profiles, conversions on disk, and conversions while playing.
   { id: 'quality', tabs: ['quality', 'hunting', 'trash', 'tdarr', 'convertedStreams'] },
@@ -33,6 +33,7 @@ export const TAB_PATHS: Record<string, string> = {
   requests: '/requests',
   library: '/library',
   people: '/people',
+  devices: '/devices',
   quality: '/quality',
   calendar: '/calendar',
   now: '/now',
@@ -203,6 +204,9 @@ const ICONS: Record<string, string> = {
   appearance:
     'M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1.5-1.1-1.9-1.1-3 0-.9.7-1.4 1.6-1.4H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8zM7.5 12h.01M9.5 8h.01M14.5 8h.01',
   people: PEOPLE_ICON,
+  // A phone beside a screen: the devices people play on.
+  devices:
+    'M3 5h13v9H3zM6 18h7M9.5 14v4M19 8h-1.5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1H19a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1z',
   users: PEOPLE_ICON,
   notifications: 'M6 17V11a6 6 0 1 1 12 0v6l2 2H4zM10 21h4',
 };

@@ -96,7 +96,8 @@
     "streamPause": "Pause beim Streamen",
     "now": "Läuft gerade",
     "origins": "Herkunft",
-    "people": "Personen"
+    "people": "Personen",
+    "devices": "Geräte"
   },
   "hubs": {
     "home": "Start",
