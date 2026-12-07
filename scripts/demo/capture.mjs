@@ -224,32 +224,206 @@ function seedStreamHistory(instanceId) {
   rows.sort((a, b) => a[6].localeCompare(b[6]));
   db.prepare('UPDATE stream_history SET id = id + 100000').run();
   rows.forEach((row, i) => insert.run(i + 1, ...row));
-  // How each play was delivered, as the media server would have told it (invented).
-  const detail = db.prepare(
-    `UPDATE stream_history SET play_method = ?, source_kbps = ?, peak_kbps = ?, container = ?, video_codec = ?,
-       audio_codec = ?, audio_channels = ?, subtitles = ?, hdr = ?, library = ?, address = ? WHERE id = ?`,
+  // Four invented players, each with its own habits: what its plays are made of decides what the
+  // media server has to convert for it (see `scenarioFor`).
+  const PLAYERS = {
+    'Jellyfin Web': { device: 'Mira laptop', platform: 'Web', key: 'demo-laptop' },
+    'Jellyfin Android': { device: 'Jonas phone', platform: 'Android', key: 'demo-phone' },
+    'Jellyfin Media Player': { device: 'Desk PC', platform: 'Windows', key: 'demo-desk' },
+    'Jellyfin for Android TV': { device: 'Living room TV', platform: 'Android TV', key: 'demo-tv' },
+  };
+  const addDevice = db.prepare(
+    `INSERT INTO stream_devices (instance_id, device_key, name, client, platform, first_seen_at, last_seen_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
   );
+  const deviceRef = {};
+  const firstPlay = rows[0][6];
+  for (const [client, p] of Object.entries(PLAYERS))
+    deviceRef[client] = Number(
+      addDevice.run(
+        instanceId,
+        `id:${p.key}`,
+        p.device,
+        client,
+        p.platform,
+        firstPlay,
+        new Date(now).toISOString(),
+      ).lastInsertRowid,
+    );
+  const addItem = db.prepare(
+    `INSERT INTO stream_items (instance_id, item_key, media_type, title, grandparent_title) VALUES (?, ?, ?, ?, ?)`,
+  );
+  const itemRef = {};
+  const item = (title, film) =>
+    (itemRef[title] ??= Number(
+      addItem.run(instanceId, `demo-${title}`, film ? 'movie' : 'episode', title, film ? null : title)
+        .lastInsertRowid,
+    ));
+  // What each play was and how it reached the player, as the media server would have told it (invented).
+  const scenarioFor = (client, r) => {
+    const pick100 = Math.floor(r * 100);
+    switch (client) {
+      case 'Jellyfin Web':
+        // A browser cannot decode HEVC and does not like E-AC-3.
+        if (pick100 < 45) return { method: 'directPlay', video: 'h264', audio: 'aac', container: 'mp4' };
+        if (pick100 < 62) return { method: 'directStream', video: 'h264', audio: 'aac', container: 'mkv' };
+        if (pick100 < 88)
+          return {
+            method: 'videoTranscode',
+            video: 'hevc',
+            videoOut: 'h264',
+            audio: 'eac3',
+            container: 'mkv',
+            source: 18000,
+          };
+        return { method: 'audioTranscode', video: 'h264', audio: 'eac3', audioOut: 'aac', container: 'mkv' };
+      case 'Jellyfin Android':
+        // A phone on mobile data: a low quality limit, and subtitles drawn into the picture.
+        if (pick100 < 25) return { method: 'directPlay', video: 'h264', audio: 'aac', container: 'mp4' };
+        if (pick100 < 40) return { method: 'directStream', video: 'h264', audio: 'aac', container: 'mkv' };
+        if (pick100 < 72)
+          return {
+            method: 'videoTranscode',
+            video: 'h264',
+            videoOut: 'h264',
+            audio: 'aac',
+            container: 'mp4',
+            source: 9000,
+            sent: 2500,
+          };
+        return {
+          method: 'videoTranscode',
+          video: 'h264',
+          videoOut: 'h264',
+          audio: 'aac',
+          container: 'mkv',
+          subtitles: 'burned',
+          source: 8000,
+          sent: 4000,
+        };
+      case 'Jellyfin Media Player':
+        // A desktop with an SDR screen: 4K HDR10 files are turned into SDR now and then.
+        if (pick100 < 84)
+          return {
+            method: 'directPlay',
+            video: 'hevc',
+            audio: 'eac3',
+            container: 'mkv',
+            hdr: 'hdr10',
+            source: 24000,
+          };
+        return {
+          method: 'videoTranscode',
+          video: 'hevc',
+          videoOut: 'hevc',
+          audio: 'eac3',
+          container: 'mkv',
+          hdr: 'hdr10',
+          tonemapped: true,
+          source: 24000,
+          sent: 14000,
+        };
+      default:
+        // A television that plays H.264 without trouble but not HEVC, and reports less when it is unsure.
+        if (pick100 < 44) return { method: 'directPlay', video: 'h264', audio: 'aac', container: 'mp4' };
+        if (pick100 < 54) return { method: 'directStream', video: 'h264', audio: 'ac3', container: 'mkv' };
+        if (pick100 < 82)
+          return {
+            method: 'videoTranscode',
+            video: 'hevc',
+            videoOut: 'h264',
+            audio: 'ac3',
+            container: 'mkv',
+            hdr: pick100 < 70 ? 'hdr10' : null,
+            tonemapped: pick100 < 70,
+            source: 20000,
+          };
+        if (pick100 < 90)
+          return {
+            method: 'audioTranscode',
+            video: 'h264',
+            audio: 'truehd',
+            audioOut: 'ac3',
+            container: 'mkv',
+          };
+        // The same sound codec on both sides: the server only changed the channels.
+        if (pick100 < 92)
+          return {
+            method: 'audioTranscode',
+            video: 'h264',
+            audio: 'aac',
+            audioOut: 'aac',
+            container: 'mkv',
+          };
+        // The server converted and did not say to what.
+        return { method: 'videoTranscode', video: 'hevc', audio: 'ac3', container: 'mkv', source: 15000 };
+    }
+  };
+  const detailRow = db.prepare(
+    `UPDATE stream_history SET play_method = ?, source_kbps = ?, peak_kbps = ?, container = ?, video_codec = ?,
+       audio_codec = ?, audio_channels = ?, subtitles = ?, hdr = ?, library = ?, address = ?, transcoding = ?,
+       video_codec_out = ?, audio_codec_out = ?, tonemapped = ?, client = ?, device_ref = ?, item_ref = ? WHERE id = ?`,
+  );
+  const sample = db.prepare(
+    'INSERT INTO stream_samples (play_id, minute, kbps, state, method) VALUES (?, ?, ?, 0, ?)',
+  );
+  const CODES = { directPlay: 0, directStream: 1, audioTranscode: 2, videoTranscode: 3 };
   rows.forEach((row, i) => {
-    const [, , user, , subtitle, , , , , , , , converted, resolution] = row;
+    const [, , user, title, subtitle, , startedAt, , , played, , , , , client] = row;
     const film = subtitle === null;
-    const kbps = { '4K': 24000, '1080p': 8000, '720p': 4000, SD: 1500 }[resolution] ?? 4000;
-    const method = converted ? 'videoTranscode' : i % 4 === 0 ? 'directStream' : 'directPlay';
-    detail.run(
-      method,
-      kbps,
-      converted ? Math.round(kbps / 3) : kbps,
-      film ? 'mkv' : 'mp4',
-      resolution === '4K' ? 'hevc' : 'h264',
-      resolution === '4K' ? 'eac3' : 'aac',
-      resolution === '4K' ? 6 : 2,
-      i % 5 === 0 ? 'external' : 'none',
-      resolution === '4K' ? 'hdr10' : null,
+    const s = scenarioFor(client, rand());
+    const source = s.source ?? { '4K': 24000, '1080p': 8000, '720p': 4000 }[row[13]] ?? 6000;
+    const converted = s.method === 'videoTranscode' || s.method === 'audioTranscode';
+    const sent = s.sent ?? (s.method === 'videoTranscode' ? Math.round(source / 3) : source);
+    detailRow.run(
+      s.method,
+      source,
+      sent,
+      s.container,
+      s.video,
+      s.audio,
+      s.audio === 'aac' ? 2 : 6,
+      s.subtitles ?? (i % 5 === 0 ? 'external' : 'none'),
+      s.hdr ?? null,
       film ? 'Films' : 'Shows',
       // Documentation ranges only: one home address per viewer, one visitor.
       user === 'Jonas' ? `198.51.100.${10 + (i % 3)}` : '192.0.2.20',
+      converted ? 1 : 0,
+      s.videoOut ?? null,
+      s.audioOut ?? null,
+      s.tonemapped ? 1 : s.method === 'videoTranscode' ? 0 : null,
+      PLAYERS[client].device,
+      deviceRef[client],
+      item(title, film),
       i + 1,
     );
+    // One measurement per minute, as the recorder writes them: a converted play often starts direct
+    // and is converted a few minutes in.
+    const minutes = Math.round(played / 60_000);
+    const first = Math.floor(Date.parse(startedAt) / 60_000);
+    const lateAt = converted && s.method === 'videoTranscode' && i % 3 === 0 ? 4 : 0;
+    for (let m = 0; m < minutes; m++)
+      sample.run(i + 1, first + m, m < lateAt ? source : sent, m < lateAt ? 0 : CODES[s.method]);
   });
+  // The same fold as the recorder's hourly roll-up, then the minutes older than two weeks go.
+  const currentHour = Math.floor(now / 3_600_000);
+  db.exec(`
+    INSERT INTO stream_hourly (instance_id, hour, direct_play_min, direct_stream_min, transcode_min,
+      buffering_min, kbps_sum, kbps_n, peak_kbps, peak_streams)
+    SELECT instance_id, minute / 60, SUM(direct_play), SUM(direct_stream), SUM(transcode), 0, SUM(kbps_sum),
+      SUM(kbps_n), MAX(peak), MAX(streams)
+    FROM (
+      SELECT h.instance_id AS instance_id, s.minute AS minute, COUNT(*) AS streams,
+        COALESCE(SUM(s.method = 0), 0) AS direct_play, COALESCE(SUM(s.method = 1), 0) AS direct_stream,
+        COALESCE(SUM(s.method >= 2), 0) AS transcode, COALESCE(SUM(s.kbps), 0) AS kbps_sum,
+        COUNT(s.kbps) AS kbps_n, COALESCE(MAX(s.kbps), 0) AS peak
+      FROM stream_samples s JOIN stream_history h ON h.id = s.play_id
+      WHERE s.minute < ${currentHour * 60}
+      GROUP BY h.instance_id, s.minute
+    ) GROUP BY instance_id, minute / 60`);
+  db.prepare('DELETE FROM stream_samples WHERE minute < ?').run(
+    Math.floor((now - 14 * 86_400_000) / 3_600_000) * 60,
+  );
   db.close();
 }
 
@@ -915,6 +1089,7 @@ try {
   for (const days of [7, 30, 90, 365]) {
     await get(`/api/library?days=${days}`);
     await get(`/api/stats?days=${days}`);
+    await get(`/api/streams/converted?days=${days}`);
   }
 
   // People: Jonas has two accounts and one person is merged on purpose, so the page shows a

@@ -29,6 +29,8 @@ const TABS: Array<{ id: string; needs: Capability | Capability[] | null; role: '
   { id: 'indexerPriorities', needs: ['indexers', 'search'], role: 'admin' },
   { id: 'trash', needs: 'trashSync', role: 'admin' },
   { id: 'tdarr', needs: 'transcoding', role: 'admin' },
+  // Which formats and players make a media server convert streams; needs one that reports sessions.
+  { id: 'convertedStreams', needs: 'sessions', role: 'admin' },
   { id: 'gatekeeper', needs: 'extensionBlock', role: 'admin' },
   { id: 'streamPause', needs: 'playbackPause', role: 'admin' },
   { id: 'map', needs: null, role: 'admin' },

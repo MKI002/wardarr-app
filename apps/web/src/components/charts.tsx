@@ -554,6 +554,15 @@ export interface Segment {
   tone: ChartTone;
   /** Opacity for steps of one hue (sequential), 0-1. */
   shade?: number;
+  /** Diagonal stripes over the colour: a part that differs from its neighbour by more than lightness. */
+  hatched?: boolean;
+}
+
+/** A part's fill: its colour, or its colour striped. */
+export function stripedFill(color: string, hatched?: boolean): string {
+  return hatched
+    ? `repeating-linear-gradient(45deg, ${color} 0 3px, color-mix(in srgb, var(--surface) 70%, ${color}) 3px 6px)`
+    : color;
 }
 
 /**
@@ -604,12 +613,16 @@ export function SegmentBar({
                     ? { type: 'button' as const, 'aria-label': text, onClick: () => onSelect(s.key) }
                     : {})}
                   className={`flex h-full min-w-1 items-center overflow-hidden ${tall ? 'rounded-[4px] px-2' : ''} ${onSelect ? 'cursor-pointer transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none' : ''}`}
-                  style={{ flexGrow: share, flexBasis: 0, background: tint(s.tone, (s.shade ?? 1) * 100) }}
+                  style={{
+                    flexGrow: share,
+                    flexBasis: 0,
+                    background: stripedFill(tint(s.tone, (s.shade ?? 1) * 100), s.hatched),
+                  }}
                   initial={calm ? false : { scaleX: 0, originX: 0 }}
                   animate={{ scaleX: 1 }}
                   transition={{ duration: 0.45, delay: 0.05 + i * 0.05, ease: [0.2, 0.8, 0.2, 1] }}
                 >
-                  {tall && numbers && share >= 0.1 ? (
+                  {tall && numbers && share >= 0.1 && !s.hatched ? (
                     <span
                       className={`text-xs font-semibold tabular-nums ${(s.shade ?? 1) < 0.55 ? 'text-text' : 'text-accent-contrast'}`}
                     >
@@ -628,7 +641,7 @@ export function SegmentBar({
               <>
                 <span
                   className="size-2.5 rounded-sm"
-                  style={{ background: tint(s.tone, (s.shade ?? 1) * 100) }}
+                  style={{ background: stripedFill(tint(s.tone, (s.shade ?? 1) * 100), s.hatched) }}
                   aria-hidden
                 />
                 {s.label}
@@ -1542,6 +1555,14 @@ export function SessionTimeline({
 
 // ----------------------------------------------------------------- dot grid
 
+/**
+ * Diameter in px of the dot for `v` plays when the busiest dot has `max`: the area follows the
+ * count (diameter goes with its square root), never below 8 so one play stays visible; no play is a ring.
+ */
+export function dotSize(v: number, max: number): number {
+  return v <= 0 ? 6 : Math.max(8, Math.round(26 * Math.sqrt(v / Math.max(1, max))));
+}
+
 export interface DotGridRow {
   key: string;
   /** The row's name and a quieter line under it (the accounts it stands for). */
@@ -1584,7 +1605,7 @@ export function DotGrid({
   const max = Math.max(1, ...rows.flatMap((r) => r.values));
   // Area follows the count (the diameter goes with its square root), down to a smallest dot that
   // stays visible: one play is a dot, not a speck, so the smallest counts are drawn a little large.
-  const size = (v: number) => (v <= 0 ? 6 : Math.max(8, Math.round(26 * Math.sqrt(v / max))));
+  const size = (v: number) => dotSize(v, max);
   const [stopAt, setStop] = useState(0);
   const [active, setActive] = useState<[number, number | null] | null>(null);
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
@@ -1819,5 +1840,469 @@ export function Confidence({
         )}
       </div>
     </div>
+  );
+}
+
+// ------------------------------------------------------------ stacked area
+
+export interface AreaSeries {
+  key: string;
+  label: string;
+  /** A CSS colour, e.g. `tint('accent', 40)`. */
+  color: string;
+  /** Draw diagonal stripes over the layer, so two neighbours differ by more than their lightness. */
+  hatched?: boolean;
+}
+
+export interface AreaDay {
+  key: string;
+  /** Said in the readout and to screen readers, e.g. "Sat 13 Jun". */
+  label: string;
+  /** One value per series, bottom first; null when nothing was recorded that day (not a zero). */
+  values: Array<number | null>;
+}
+
+/**
+ * Parts of a whole over time as stacked areas. A day without a record is a
+ * gap, not a zero (and says so under the chart, so a gap is not read as an outage). One tab stop: the arrow keys move a marker from day to day
+ * (Home and End jump), the pointer and a tap move it too, and the line under
+ * the chart reads out that day. The areas draw in from the left unless
+ * motion is reduced.
+ */
+export function StackedArea({
+  days,
+  series,
+  label,
+  height = 200,
+  format = (n) => String(n),
+  axisFormat = format,
+  noRecord,
+  caption,
+  startNote,
+  dayHeading,
+  timeAxis = false,
+  mark,
+  gapNote,
+}: {
+  days: AreaDay[];
+  series: AreaSeries[];
+  label: string;
+  height?: number;
+  /** A value in full, for the readout. */
+  format?: (n: number) => string;
+  /** A value short enough for the axis; defaults to `format`. */
+  axisFormat?: (n: number) => string;
+  /** Said in the readout for a day without a record. */
+  noRecord: string;
+  /** What the readout line says while no day is selected. */
+  caption?: string;
+  /** Said when the keyboard enters the chart, before the day itself, e.g. "Starting at Mon 15 Jun." */
+  startNote?: (dayLabel: string) => string;
+  /** Header of the first column of the table for screen readers. */
+  dayHeading?: string;
+  /** The values are minutes: the axis ends on whole minutes or hours (8 h, 4 h) instead of 8.3 h. */
+  timeAxis?: boolean;
+  /** A dot on the top of the first (bottom) series on one day, and its name in the legend: the day a caption names. */
+  mark?: { key: string; label: string };
+  /** Shown under the chart, in plain text, when some day has no record. */
+  gapNote?: string;
+}) {
+  const calm = useCalm();
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const clip = useId();
+  const stripes = useId();
+  const [at, setAt] = useState<number | null>(null);
+  const [keyboard, setKeyboard] = useState(false);
+  const n = days.length;
+  const left = 50;
+  const right = 6;
+  const top = 10;
+  const axis = 22;
+  const plot = height - top - axis;
+  const innerW = Math.max(0, width - left - right);
+  const totals = days.map((d) =>
+    d.values.every((v) => v === null) ? null : d.values.reduce<number>((s, v) => s + (v ?? 0), 0),
+  );
+  const top1 = Math.max(1, ...totals.map((t) => t ?? 0));
+  const max = timeAxis ? niceTimeMax(top1) : niceMax(top1);
+  // Page Up and Page Down: a week, or a month for a long range.
+  const page = n > 120 ? 30 : 7;
+  const step = n > 1 ? innerW / (n - 1) : 0;
+  const x = (i: number) => left + (n > 1 ? i * step : innerW / 2);
+  const y = (v: number) => top + plot - (v / max) * plot;
+  // Runs of days that have a record: each is drawn on its own, so a gap stays a gap.
+  const runs: Array<[number, number]> = [];
+  totals.forEach((t, i) => {
+    if (t === null) return;
+    const last = runs[runs.length - 1];
+    if (last && last[1] === i - 1) last[1] = i;
+    else runs.push([i, i]);
+  });
+  const cum = (i: number, upTo: number) =>
+    days[i]!.values.slice(0, upTo).reduce<number>((s, v) => s + (v ?? 0), 0);
+  const layer = (k: number) =>
+    runs
+      .map(([a, b]) => {
+        // One day alone is a short block, since a line needs two points.
+        if (a === b) {
+          const half = Math.max(2, Math.min(step, 24) * 0.4);
+          return `M ${x(a) - half} ${y(cum(a, k + 1))} H ${x(a) + half} V ${y(cum(a, k))} H ${x(a) - half} Z`;
+        }
+        const idx = Array.from({ length: b - a + 1 }, (_, j) => a + j);
+        const up = idx.map((i, j) => `${j ? 'L' : 'M'} ${x(i)} ${y(cum(i, k + 1))}`);
+        const down = [...idx].reverse().map((i) => `L ${x(i)} ${y(cum(i, k))}`);
+        return `${up.join(' ')} ${down.join(' ')} Z`;
+      })
+      .join(' ');
+  const onKey = (e: ReactKeyboardEvent) => {
+    const from = at ?? n - 1;
+    const to =
+      e.key === 'ArrowRight'
+        ? from + 1
+        : e.key === 'ArrowLeft'
+          ? from - 1
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? n - 1
+              : e.key === 'PageUp'
+                ? from - page
+                : e.key === 'PageDown'
+                  ? from + page
+                  : null;
+    if (to === null) return;
+    e.preventDefault();
+    setEntered(true);
+    setKeyboard(true);
+    setAt(Math.max(0, Math.min(n - 1, to)));
+  };
+  const fromPointer = (e: { clientX: number; currentTarget: Element }) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const i = n > 1 && step > 0 ? Math.round((e.clientX - box.left - left) / step) : 0;
+    setKeyboard(false);
+    setAt(Math.max(0, Math.min(n - 1, i)));
+  };
+  const markAt = mark ? days.findIndex((d) => d.key === mark.key) : -1;
+  const hasGap = totals.some((t) => t === null);
+  const day = at === null ? null : (days[at] ?? null);
+  const said = day
+    ? day.values.every((v) => v === null)
+      ? `${day.label}: ${noRecord}`
+      : `${day.label}: ${series.map((s, j) => `${s.label} ${format(day.values[j] ?? 0)}`).join(', ')}`
+    : null;
+  // The first reading after the keyboard arrives also says where it starts.
+  const [entered, setEntered] = useState(false);
+  const readout = said && startNote && keyboard && !entered && day ? `${startNote(day.label)} ${said}` : said;
+  // Edge of a layer: a thin line along its top, so a faint layer still has a visible limit.
+  const edge = (k: number) =>
+    runs
+      .map(([a, b]) => {
+        if (a === b) {
+          const half = Math.max(2, Math.min(step, 24) * 0.4);
+          return `M ${x(a) - half} ${y(cum(a, k + 1))} H ${x(a) + half}`;
+        }
+        return Array.from({ length: b - a + 1 }, (_, j) => a + j)
+          .map((i, j) => `${j ? 'L' : 'M'} ${x(i)} ${y(cum(i, k + 1))}`)
+          .join(' ');
+      })
+      .join(' ');
+  const ticks = [0, 0.5, 1].map((f) => Math.round(max * f));
+  const xTicks = n > 2 ? [0, Math.floor((n - 1) / 2), n - 1] : days.map((_, i) => i);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div
+        ref={ref}
+        role="group"
+        tabIndex={0}
+        aria-label={label}
+        aria-roledescription="chart"
+        onKeyDown={onKey}
+        onFocus={(e) => {
+          if (at !== null || n === 0) return;
+          setAt(n - 1);
+          // Keyboard focus is announced, with the day it starts on; a click is not.
+          if (e.currentTarget.matches(':focus-visible')) setKeyboard(true);
+        }}
+        onBlur={() => {
+          setAt(null);
+          setKeyboard(false);
+          setEntered(false);
+        }}
+        className="relative w-full rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        style={{ height }}
+      >
+        {width > 0 ? (
+          <svg
+            width={width}
+            height={height}
+            className="absolute top-0 left-0 touch-pan-y"
+            onPointerMove={fromPointer}
+            onPointerDown={fromPointer}
+            onPointerLeave={(e) => {
+              if (e.pointerType !== 'touch' && !keyboard) setAt(null);
+            }}
+          >
+            <defs>
+              <pattern
+                id={stripes}
+                width={6}
+                height={6}
+                patternUnits="userSpaceOnUse"
+                patternTransform="rotate(45)"
+              >
+                <line
+                  x1={0}
+                  y1={0}
+                  x2={0}
+                  y2={6}
+                  strokeWidth={2.5}
+                  style={{ stroke: 'color-mix(in srgb, var(--surface) 75%, transparent)' }}
+                />
+              </pattern>
+              <clipPath id={clip}>
+                <motion.rect
+                  x={0}
+                  y={0}
+                  height={height}
+                  initial={calm ? false : { width: 0 }}
+                  animate={{ width }}
+                  transition={{ duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }}
+                />
+              </clipPath>
+            </defs>
+            {ticks.map((v, ti) => (
+              <g key={ti}>
+                <line
+                  x1={left}
+                  x2={width - right}
+                  y1={y(v) + 0.5}
+                  y2={y(v) + 0.5}
+                  stroke="var(--border)"
+                  strokeWidth={1}
+                />
+                <text x={left - 6} y={y(v) + 4} fontSize={12} textAnchor="end" fill="var(--muted)">
+                  {axisFormat(v)}
+                </text>
+              </g>
+            ))}
+            <g clipPath={`url(#${clip})`}>
+              {series.map((s, k) => (
+                <g key={s.key}>
+                  <path
+                    d={layer(k)}
+                    fill={s.color}
+                    stroke="var(--surface)"
+                    strokeWidth={1}
+                    strokeLinejoin="round"
+                  />
+                  {s.hatched ? <path d={layer(k)} fill={`url(#${stripes})`} /> : null}
+                  <path
+                    d={edge(k)}
+                    fill="none"
+                    strokeWidth={1.25}
+                    strokeLinejoin="round"
+                    style={{ stroke: `color-mix(in oklab, ${s.color} 55%, var(--text))` }}
+                  />
+                </g>
+              ))}
+            </g>
+            {markAt >= 0 && totals[markAt] !== null ? (
+              <circle
+                cx={x(markAt)}
+                cy={y(cum(markAt, 1))}
+                r={4.5}
+                fill="var(--accent)"
+                stroke="var(--surface)"
+                strokeWidth={2}
+                aria-hidden
+              />
+            ) : null}
+            {xTicks.map((i) => (
+              <text
+                key={i}
+                x={x(i)}
+                y={height - 5}
+                fontSize={12}
+                textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}
+                fill="var(--muted)"
+              >
+                {days[i]?.label}
+              </text>
+            ))}
+            {at !== null ? (
+              <g aria-hidden>
+                <line
+                  x1={x(at)}
+                  x2={x(at)}
+                  y1={top}
+                  y2={top + plot}
+                  stroke="var(--text)"
+                  strokeWidth={1}
+                  strokeDasharray="3 3"
+                />
+                {totals[at] !== null ? (
+                  <circle
+                    cx={x(at)}
+                    cy={y(totals[at]!)}
+                    r={3.5}
+                    fill="var(--surface)"
+                    stroke="var(--text)"
+                    strokeWidth={2}
+                  />
+                ) : null}
+              </g>
+            ) : null}
+          </svg>
+        ) : null}
+      </div>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+        {/* Top of the stack first, as the areas lie. */}
+        {[...series].reverse().map((s) => (
+          <li key={s.key} className="flex items-center gap-1.5">
+            <span
+              className="size-3 rounded-sm"
+              style={{
+                background: stripedFill(s.color, s.hatched),
+              }}
+              aria-hidden
+            />
+            {s.label}
+          </li>
+        ))}
+        {mark && markAt >= 0 ? (
+          <li className="flex items-center gap-1.5">
+            <span className="size-3 rounded-full border-2 border-surface bg-accent" aria-hidden />
+            {mark.label}
+          </li>
+        ) : null}
+      </ul>
+      {hasGap && gapNote ? <p className="text-xs text-muted">{gapNote}</p> : null}
+      {/* The numbers as a table for screen readers: the chart is a picture of it. */}
+      <table className="sr-only">
+        <caption>{label}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{dayHeading ?? ''}</th>
+            {series.map((s) => (
+              <th key={s.key} scope="col">
+                {s.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {days.map((d) => (
+            <tr key={d.key}>
+              <th scope="row">{d.label}</th>
+              {series.map((s, j) => (
+                <td key={s.key}>{d.values[j] === null ? noRecord : format(d.values[j] ?? 0)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {/* Heard only from the keyboard: a pointer passing over would chatter. */}
+      <p className="min-h-5 text-xs tabular-nums" aria-live={keyboard ? 'polite' : 'off'}>
+        {readout ?? <span className="text-muted">{caption}</span>}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * A round upper end for a time axis in minutes: whole minutes under three hours, else whole hours with an
+ * even half, so the middle tick is round too (8 h and 4 h, 30 min and 15 min).
+ */
+function niceTimeMax(minutes: number): number {
+  for (const m of [10, 20, 30, 40, 60, 90, 120, 180]) if (minutes <= m) return m;
+  const hours = minutes / 60;
+  for (const h of [4, 6, 8, 10, 12, 16, 20, 30, 40, 60, 80, 100]) if (hours <= h) return h * 60;
+  return niceMax(hours) * 60;
+}
+
+/** A round upper end for an axis: 1, 2, 5 times a power of ten. */
+function niceMax(v: number): number {
+  const p = 10 ** Math.floor(Math.log10(v));
+  const f = v / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+}
+
+// ------------------------------------------------------------ ranked bars
+
+export interface RankedBar {
+  key: string;
+  label: string;
+  value: number;
+  /** The value as printed, e.g. "3 h 20 min". */
+  display: string;
+  /** What this bar found, in a sentence. Chart and sentence say the same thing. */
+  caption: string;
+}
+
+/**
+ * A ranked list of bars, each with the finding it stands for in words under
+ * it. With `onSelect` every bar is a toggle button (`aria-pressed`), so the
+ * list can filter what lies below it; the keyboard reaches each in turn.
+ */
+export function RankedBars({
+  bars,
+  label,
+  selected,
+  onSelect,
+}: {
+  bars: RankedBar[];
+  label: string;
+  selected?: string | null;
+  onSelect?: (key: string | null) => void;
+}) {
+  const calm = useCalm();
+  const max = Math.max(1, ...bars.map((b) => b.value));
+  return (
+    <ul className="flex flex-col gap-1" aria-label={label}>
+      {bars.map((b, i) => {
+        const on = selected === b.key;
+        const body = (
+          <>
+            <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+              <span className="flex min-w-0 items-baseline gap-1.5 font-medium text-pretty">
+                {onSelect && on ? (
+                  <svg viewBox="0 0 12 12" className="size-3 shrink-0 self-center text-text" aria-hidden>
+                    <path d="M2 6.5 5 9.5 10 3" fill="none" stroke="currentColor" strokeWidth={2} />
+                  </svg>
+                ) : null}
+                {b.label}
+              </span>
+              <span className="text-xs text-muted tabular-nums">{b.display}</span>
+            </span>
+            <span className="block h-2 w-full rounded-full bg-surface-2" aria-hidden>
+              <motion.span
+                className="block h-full rounded-full bg-accent"
+                style={{ width: `${Math.max(2, (b.value / max) * 100)}%`, originX: 0 }}
+                initial={calm ? false : { scaleX: 0 }}
+                animate={{ scaleX: 1 }}
+                transition={{ duration: 0.5, delay: 0.05 + i * 0.06, ease: [0.2, 0.8, 0.2, 1] }}
+              />
+            </span>
+            <span className="text-xs text-pretty text-muted">{b.caption}</span>
+          </>
+        );
+        return (
+          <li key={b.key}>
+            {onSelect ? (
+              <button
+                type="button"
+                aria-pressed={on}
+                onClick={() => onSelect(on ? null : b.key)}
+                className={`flex w-full flex-col gap-1 rounded-lg border-l-4 px-2 py-2 text-left transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none pointer-coarse:min-h-11 ${on ? 'border-text bg-surface-2' : 'border-transparent'}`}
+              >
+                {body}
+              </button>
+            ) : (
+              <div className="flex flex-col gap-1 px-2 py-2">{body}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

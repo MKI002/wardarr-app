@@ -91,6 +91,7 @@
     "calendar": "Kalender",
     "storage": "Speicher",
     "tdarr": "Transkodierung",
+    "convertedStreams": "Umgewandelte Streams",
     "gatekeeper": "Gesperrte Dateien",
     "streamPause": "Pause beim Streamen",
     "now": "Läuft gerade",
