@@ -135,7 +135,7 @@ Unraid, `docker run`, every setting and a reverse proxy: [Install and configure]
 [Guides for every page](docs/guide/) · [Install and configure](docs/guide/install.md) ·
 [Security and privacy](docs/guide/install.md#security-and-privacy) ·
 [Live demo](https://mki002.github.io/wardarr-app/) · [Design decisions](docs/decisions/) ·
-[Write an adapter](docs/guide/adapters.md)
+[Read API](docs/guide/api.md) · [Write an adapter](docs/guide/adapters.md)
 
 <br />
 

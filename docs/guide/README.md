@@ -47,6 +47,7 @@ what it keeps. New here? Start with [Install and configure](install.md).
 - [Download client checks](download-clients.md): what Wardarr checks in each
   download client and why some checks wait.
 - [Notifications](notifications.md): channels, events and the webhook format.
+- [API](api.md): a read-only API with scoped keys for dashboards, scripts and home automation.
 - [Writing an adapter](adapters.md): add support for another service.
 - [Live demo](../demo.md): how the demo is built and why its films are public domain.
 - [Design decisions](../decisions/): why Wardarr works the way it does.
