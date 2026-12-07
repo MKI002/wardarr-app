@@ -15,7 +15,7 @@ point. The move of Calendar and Tdarr is [decision 0013](../decisions/0013-calen
 | 7   | Bandwidth and delivery                       | merged    | #95          | 7.5 / 8 / 8         |
 | 8   | Devices and client health                    | merged    | #94          | 7.5 / 7 / 7         |
 | 9   | Media server transcodes (Converted streams)  | merged    | #90          | 7 / 7.5 / 7         |
-| 10  | Live TV and music                            | in review | (this PR)    | –                   |
+| 10  | Live TV and music                            | in review | (this PR)    | 7 / 8 / 7.5         |
 | 11  | Catalog and content reports                  | in review | #92          | 6 / 7 / 7 (blocked) |
 | 12  | Sharing and misuse signals                   | open      | –            | –                   |
 | 13  | Standing per person                          | open      | –            | –                   |
