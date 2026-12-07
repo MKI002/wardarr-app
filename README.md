@@ -89,18 +89,30 @@
 
 <br />
 
+<p>
 <img src="apps/web/src/assets/logos/sonarr.svg" height="26" alt="Sonarr" />&nbsp;&nbsp;
 <img src="apps/web/src/assets/logos/radarr.svg" height="26" alt="Radarr" />&nbsp;&nbsp;
 <img src="apps/web/src/assets/logos/lidarr.svg" height="26" alt="Lidarr" />&nbsp;&nbsp;
+<img src="apps/web/src/assets/logos/readarr.svg" height="26" alt="Readarr" />&nbsp;&nbsp;
+<img src="apps/web/src/assets/logos/whisparr.svg" height="26" alt="Whisparr" />&nbsp;&nbsp;
 <img src="apps/web/src/assets/logos/prowlarr.svg" height="26" alt="Prowlarr" />&nbsp;&nbsp;
+<img src="apps/web/src/assets/logos/bazarr.png" height="26" alt="Bazarr" />&nbsp;&nbsp;
+<img src="apps/web/src/assets/logos/seerr.svg" height="26" alt="Seerr" />
+</p>
+
+<p>
 <img src="apps/web/src/assets/logos/sabnzbd.svg" height="26" alt="SABnzbd" />&nbsp;&nbsp;
+<img src="apps/web/src/assets/logos/nzbget.svg" height="26" alt="NZBGet" />&nbsp;&nbsp;
 <img src="apps/web/src/assets/logos/qbittorrent.svg" height="26" alt="qBittorrent" />&nbsp;&nbsp;
+<img src="apps/web/src/assets/logos/transmission.svg" height="26" alt="Transmission" />&nbsp;&nbsp;
+<img src="apps/web/src/assets/logos/deluge.png" height="26" alt="Deluge" />&nbsp;&nbsp;
 <img src="apps/web/src/assets/logos/jellyfin.svg" height="26" alt="Jellyfin" />&nbsp;&nbsp;
 <img src="apps/web/src/assets/logos/plex.svg" height="26" alt="Plex" />&nbsp;&nbsp;
 <img src="apps/web/src/assets/logos/emby.png" height="26" alt="Emby" />&nbsp;&nbsp;
-<img src="apps/web/src/assets/logos/seerr.svg" height="26" alt="Seerr" />
+<img src="apps/web/src/assets/logos/tdarr.png" height="26" alt="Tdarr" />
+</p>
 
-<sub>Also Whisparr, Readarr, Bazarr, NZBGet, Transmission, Deluge and Tdarr. <a href="docs/guide/install.md#supported-services">All supported services</a></sub>
+<sub><a href="docs/guide/install.md#supported-services">All supported services</a></sub>
 
 </div>
 
