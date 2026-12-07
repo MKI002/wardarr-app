@@ -31,9 +31,9 @@
     "nothingKnown_one": "Für diese Wiedergabe hat Wardarr keine Adresse und kann nicht sagen, woher sie kam.",
     "nothingKnown_other": "Für diese {{count}} Wiedergaben hat Wardarr keine Adresse und kann nicht sagen, woher sie kamen.",
     "noPlace": "Wardarr konnte sie keinem Ort zuordnen.",
-    "pairs_one": "{{count}} Paar zum Hinschauen.",
-    "pairs_other": "{{count}} Paare zum Hinschauen.",
-    "pairsNone": "Kein Paar zum Hinschauen.",
+    "pairs_one": "{{count}} Paar, das einen Blick wert ist.",
+    "pairs_other": "{{count}} Paare, die einen Blick wert sind.",
+    "pairsNone": "Kein Paar unter den Wiedergaben mit Ort gefunden.",
     "pairsNothing": "Niemand wurde an mehr als einem Ort gesehen, also gibt es nichts zu vergleichen.",
     "seePairs": "Paare ansehen",
     "pairsNonePartial": "Kein Paar in den gelesenen Wiedergaben gefunden."
@@ -47,7 +47,8 @@
     "showingBoth": "Gezeigt: {{person}} · {{place}}",
     "clear": "Alles zeigen",
     "nothing": "Zu dieser Auswahl gibt es in diesem Zeitraum keine Wiedergaben.",
-    "spread": "{{places}} in {{countries}}"
+    "spread": "{{places}} in {{countries}}",
+    "gone": "Zu deiner Auswahl gibt es in diesem Zeitraum keine Wiedergaben."
   },
   "notes": {
     "label": "Hinweise zu den Daten",
@@ -70,7 +71,8 @@
     "legend": {
       "dot": "Punkt: eine Stadt oder Region, größer bei mehr Wiedergaben",
       "ring": "Gestrichelter Ring: wie weit daneben die Datenbank den Punkt für möglich hält",
-      "hatch": "Schraffiertes Land: nur das Land ist bekannt"
+      "hatch": "Schraffiertes Land: nur das Land ist bekannt",
+      "arc": "Gestrichelte Linie: ein Paar, das einen Blick wert ist"
     },
     "noPosition_one": "{{count}} Ort steht nur in der Liste: Die Karte kennt die Lage seines Landes nicht.",
     "noPosition_other": "{{count}} Orte stehen nur in der Liste: Die Karte kennt die Lage ihrer Länder nicht.",
@@ -103,44 +105,44 @@
   "classes": {
     "home": {
       "label": "Heimnetz",
-      "caption": "In deinem eigenen Netz oder ein Reverse-Proxy vor deinem Medienserver",
+      "caption": "Dein eigenes Netz oder ein Reverse-Proxy",
       "filtered": "Heimnetz: Wiedergaben von {{people}}"
     },
     "cgnat": {
       "label": "Geteilte Adresse (Carrier-grade NAT)",
-      "caption": "Von vielen Kunden oder einem VPN-Netz geteilt; zählt als außerhalb",
+      "caption": "Geteilte Adresse, zählt als außerhalb",
       "filtered": "Geteilte Adressen: Wiedergaben von {{people}}"
     },
     "hosting": {
       "label": "Außerhalb, aus einem Hosting-Netz",
-      "caption": "Ein VPN, Proxy oder gemieteter Server",
-      "captionNamed": "Ein VPN, Proxy oder gemieteter Server ({{names}})",
+      "caption": "VPN, Proxy oder gemieteter Server",
+      "captionNamed": "VPN, Proxy oder gemieteter Server ({{names}})",
       "filtered": "Hosting-Netze: Wiedergaben von {{people}}"
     },
     "outside": {
       "label": "Außerhalb, Ort unbekannt",
-      "caption": "Eine öffentliche Adresse, die die Standortdatenbank nicht zuordnen konnte",
+      "caption": "Öffentliche Adresse, kein Ort gefunden",
       "filtered": "Außerhalb, Ort unbekannt: Wiedergaben von {{people}}"
     },
     "unrecorded": {
       "label": "Keine Adresse aufgezeichnet",
-      "caption": "Keine gesendet, aus der Zeit vor der Ortsbestimmung oder keine echte Adresse",
+      "caption": "Keine brauchbare Adresse",
       "filtered": "Ohne aufgezeichnete Adresse: Wiedergaben von {{people}}"
     }
   },
   "pairs": {
-    "title": "Zum Hinschauen",
-    "intro": "Eine Person mit Streams an zwei weit entfernten Orten gleichzeitig. Ein VPN, ein Handy im Mobilfunknetz, ein Carrier-Gateway oder ein zweiter Haushalt am selben Konto erklärt das oft.",
+    "title": "Einen Blick wert",
+    "intro": "Eine Person mit Streams an zwei weit entfernten Orten gleichzeitig; ein VPN, ein Handy im Mobilfunknetz oder ein zweiter Haushalt erklärt das oft.",
     "row": "{{name}}: zwischen {{a}} und {{b}}",
     "detail": "Mindestens {{km}} km Abstand. Beide waren {{duration}} gleichzeitig offen, ab {{when}}.",
-    "repeat": "{{count}} Wiedergabepaare überschnitten sich so.",
+    "repeat": "Das kam {{count}}-mal vor.",
     "show": "Auf der Karte zeigen",
-    "showing": "Auf der Karte gezeigt",
     "showFewer": "Weniger zeigen",
     "cut": "{{count}} weitere sind nicht aufgelistet.",
     "partial": "Einige Wiedergaben oder Orte blieben bei der Suche außen vor, daher kann es weitere Paare geben.",
-    "list": "Paare zum Hinschauen",
-    "showMore": "Mehr zeigen"
+    "list": "Paare, die einen Blick wert sind",
+    "showMore": "Mehr zeigen",
+    "cutFiltered": "{{count}} weitere Paare sind nicht aufgelistet, einige gehören vielleicht zu dieser Auswahl."
   },
   "here": {
     "title": "Letzte Wiedergaben: {{place}}",
@@ -156,7 +158,8 @@
   "caveats": {
     "title": "Was diese Karte sagen kann und was nicht",
     "where": "Ein Ort ist die Stelle, an die die Standortdatenbank eine Adresse legt, nicht der Aufenthaltsort der Person. Mobilfunknetze, VPNs und geteilte Anschlüsse können weit vom Zuschauer entfernt sein.",
-    "pairs": "Ein Paar zum Hinschauen heißt: Zwei Streams einer Person waren mindestens {{minutes}} Minuten gleichzeitig offen, an Orten mit mindestens {{km}} km Abstand, abzüglich der Unsicherheit jedes Ortes. Diese Genauigkeit ist der Vertrauensradius der Datenbank, keine harte Grenze. Familien teilen Konten und viele nutzen VPNs, also ist das ein Anlass zum Hinschauen, kein Befund.",
+    "classes": "Heimnetz: dein eigenes Netz oder ein Reverse-Proxy vor deinem Medienserver. Eine geteilte Adresse (Carrier-grade NAT) teilen sich viele Kunden oder ein VPN-Netz, sie zählt als außerhalb. Ein Hosting-Netz ist ein VPN, ein Proxy oder ein gemieteter Server. Außerhalb, Ort unbekannt: eine öffentliche Adresse, die die Datenbank nicht zuordnen konnte. Keine Adresse aufgezeichnet: Es wurde keine gesendet, die Wiedergabe stammt aus der Zeit vor der Ortsbestimmung oder es war keine echte Adresse.",
+    "pairs": "Ein Paar, das einen Blick wert ist, heißt: Zwei Streams einer Person waren mindestens {{minutes}} Minuten gleichzeitig offen, an Orten mit mindestens {{km}} km Abstand, abzüglich der Unsicherheit jedes Ortes. Diese Genauigkeit ist der Vertrauensradius der Datenbank, keine harte Grenze. Familien teilen Konten und viele nutzen VPNs, also ist das ein Grund nachzusehen, kein Befund.",
     "map": "Die Kartendatei kommt mit Wardarr (Natural Earth, gemeinfrei). Von einem Kartendienst wird nichts geladen."
   },
   "placesDat_one": "{{count}} Ort",

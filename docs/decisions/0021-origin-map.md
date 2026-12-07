@@ -108,10 +108,14 @@ what the admin asked the database for). So the page does not look at the mode.
   100,000 per person and 2,000,000 in all, after which the person's search stops. `pairsPartial` is set
   when any of this cut something, and also when groups, places or people were cut before the pair search
   began; the page then says "no pair found in the plays that were read", never "no pair".
-  `pairsChecked` is the number of people whose plays were read.
-- The answer for a range is kept for 60 seconds in memory and dropped at once when a play is added or
-  removed or the retention or database settings change (the key is the number and the last id of the
-  plays, plus those settings). On a NAS the year view is therefore computed once a minute at most.
+  `pairsChecked` is the number of people whose plays were all compared: a person whose search a work
+  budget cut off is not counted. At most 100,000 place pairs are kept while searching (`partial` when
+  that is hit), so a person in thousands of places cannot grow the memory without end.
+- The answer for a range is kept for 60 seconds in memory. It is dropped at once when plays are added,
+  removed, played further or purged of their towns, or when the retention or database settings change:
+  the key is the row count, the last id, the latest `last_seen_at`, the sum of `played_ms` and the counts
+  of rows with coordinates and with a country, plus those settings. A merge of two people changes none of
+  these and shows within the minute. On a NAS the year view is computed once a minute at most.
 - `GET /api/streams/origins/plays?days=&place=&person=&limit=` returns the latest plays at one place,
   at most 25, with the person, title, time, app and network name, never an address. A malformed place
   key is a 400.
@@ -135,6 +139,10 @@ the 365 day view, plays older than that are placed by country (hatched), and the
 hourly roll-up of 0015 holds no places and is not read. No migration was needed: every column was there.
 
 ## Known limits
+
+- Capping a stream at the time it was played can miss an overlap: a stream paused for an hour and then
+  played on is counted from its start for as long as it was played in all, so the later part may not
+  reach the other stream. That is a false negative only (a pair may be missed, never invented).
 
 - Towns of the same name in one region and country share a place key (`at:<country>|<region>|<city>`)
   and are one place on the page; the database does not give a finer identity.

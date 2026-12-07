@@ -33,7 +33,7 @@
     "noPlace": "Wardarr could not place them.",
     "pairs_one": "{{count}} pair to look at.",
     "pairs_other": "{{count}} pairs to look at.",
-    "pairsNone": "No pair to look at.",
+    "pairsNone": "No pair found among plays with a place.",
     "pairsNothing": "No one was seen in more than one place, so there is nothing to compare.",
     "seePairs": "See them",
     "pairsNonePartial": "No pair found in the plays that were read."
@@ -47,7 +47,8 @@
     "showingBoth": "Showing {{person}} in {{place}}",
     "clear": "Show everything",
     "nothing": "No plays match this choice in this time.",
-    "spread": "{{places}} across {{countries}}"
+    "spread": "{{places}} across {{countries}}",
+    "gone": "What you chose has no plays in this time."
   },
   "notes": {
     "label": "Notes about the data",
@@ -70,7 +71,8 @@
     "legend": {
       "dot": "Dot: a town or region, bigger for more plays",
       "ring": "Dashed ring: how far off the database says it may be",
-      "hatch": "Hatched country: only the country is known"
+      "hatch": "Hatched country: only the country is known",
+      "arc": "Dashed line: a pair to look at"
     },
     "noPosition_one": "{{count}} place is only in the list: this map has no position for its country.",
     "noPosition_other": "{{count}} places are only in the list: this map has no position for their countries.",
@@ -103,44 +105,44 @@
   "classes": {
     "home": {
       "label": "Home network",
-      "caption": "Inside your own network, or a reverse proxy in front of your media server",
+      "caption": "Your own network, or a reverse proxy",
       "filtered": "plays from your home network by {{people}}"
     },
     "cgnat": {
       "label": "Shared address (carrier-grade NAT)",
-      "caption": "Shared by many customers or a VPN mesh; counted as outside",
+      "caption": "Shared address, counted as outside",
       "filtered": "plays from shared addresses by {{people}}"
     },
     "hosting": {
       "label": "Outside, from a hosting network",
-      "caption": "A VPN, proxy or rented server",
-      "captionNamed": "A VPN, proxy or rented server ({{names}})",
+      "caption": "VPN, proxy or rented server",
+      "captionNamed": "VPN, proxy or rented server ({{names}})",
       "filtered": "plays from hosting networks by {{people}}"
     },
     "outside": {
       "label": "Outside, place not known",
-      "caption": "A public address the location database did not place",
+      "caption": "Public address, no place found",
       "filtered": "plays from outside, place not known, by {{people}}"
     },
     "unrecorded": {
       "label": "No address recorded",
-      "caption": "None sent, from before places were recorded, or not a real address",
+      "caption": "No usable address",
       "filtered": "plays with no address recorded, by {{people}}"
     }
   },
   "pairs": {
     "title": "To look at",
-    "intro": "One person with streams open in two far-apart places at once. A VPN, a phone on mobile data, a carrier gateway or a second household on one account often explains it.",
+    "intro": "One person with streams open in two far-apart places at once; a VPN, a phone on mobile data or a second household often explains it.",
     "row": "{{name}}: between {{a}} and {{b}}",
     "detail": "At least {{km}} km apart. Both were open for {{duration}} together, from {{when}}.",
     "repeat": "{{count}} pairs of plays overlapped like this.",
     "show": "Show on the map",
-    "showing": "Showing on the map",
     "showFewer": "Show fewer",
     "cut": "{{count}} more are not listed.",
     "partial": "Some plays or places were left out of the search, so there may be more pairs.",
     "list": "Pairs to look at",
-    "showMore": "Show more"
+    "showMore": "Show more",
+    "cutFiltered": "{{count}} more pairs are not listed; some may belong to this choice."
   },
   "here": {
     "title": "Latest plays: {{place}}",
@@ -156,6 +158,7 @@
   "caveats": {
     "title": "What this map can and cannot say",
     "where": "A place is where the location database puts an address, not where the person is. Mobile networks, VPNs and shared connections can be far from the viewer.",
+    "classes": "Home network: your own network, or a reverse proxy in front of your media server. A shared address (carrier-grade NAT) is shared by many customers or a VPN mesh and counts as outside. A hosting network is a VPN, a proxy or a rented server. Outside, place not known: a public address the database could not place. No address recorded: none was sent, the play is from before places were recorded, or it was not a real address.",
     "pairs": "A pair to look at means two streams of one person were open together for at least {{minutes}} minutes in places at least {{km}} km apart, less how unsure each place is. That accuracy is the database’s confidence radius, not a hard limit. Families share accounts and people use VPNs, so it is a reason to look, not a finding.",
     "map": "The map file ships with Wardarr (Natural Earth, public domain). Nothing is fetched from a map service."
   },

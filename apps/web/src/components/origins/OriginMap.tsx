@@ -66,8 +66,8 @@ interface View {
 }
 
 const MIN_SPAN = 260;
-const R_MIN = 5;
-const R_MAX = 15;
+/** Dot radius in px from the fewest to the most plays; smaller at the whole-world view, where places lie close together. */
+const R_RANGE = { places: [5, 15], world: [3, 8] } as const;
 
 /** Smallest box that holds the marks (and the doubt around them), in the shape of the drawing area. */
 function fit(world: World, marks: MapMark[], aspect: number, mode: 'places' | 'world'): View {
@@ -238,7 +238,8 @@ export function OriginMap({
     };
   };
   const maxPlays = Math.max(1, ...marks.map((m) => m.plays));
-  const radius = (plays: number) => R_MIN + (R_MAX - R_MIN) * Math.sqrt(plays / maxPlays);
+  const [rMin, rMax] = R_RANGE[mode];
+  const radius = (plays: number) => rMin + (rMax - rMin) * Math.sqrt(plays / maxPlays);
   const spots = new Map(marks.map((m) => [m.key, { m, at: project(m.spot) }]));
   // The hatching is laid on the land, which is scaled; its stripes are sized to come out the same on the screen.
   const scale = view && width > 0 ? width / view.w : 1;
@@ -304,32 +305,6 @@ export function OriginMap({
                   onHover={hoverCountry}
                 />
               </g>
-              {arcs.map((a) => {
-                const from = spots.get(a.a)?.at;
-                const to = spots.get(a.b)?.at;
-                if (!from || !to) return null;
-                // A curve bulging to one side, so two places on a line still show a line and not a dash on the map.
-                const mx = (from.x + to.x) / 2;
-                const my = (from.y + to.y) / 2;
-                const dx = to.x - from.x;
-                const dy = to.y - from.y;
-                const bend = Math.min(0.28 * Math.hypot(dx, dy), 90);
-                const side = dx >= 0 ? -1 : 1;
-                const len = Math.hypot(dx, dy) || 1;
-                const cx = mx + (side * -dy * bend) / len;
-                const cy = my + (side * dx * bend) / len;
-                return (
-                  <path
-                    key={a.id}
-                    d={`M${from.x} ${from.y}Q${cx} ${cy} ${to.x} ${to.y}`}
-                    fill="none"
-                    stroke="var(--text)"
-                    strokeWidth={a.strong ? 2.5 : 1.5}
-                    strokeDasharray="7 5"
-                    strokeLinecap="round"
-                  />
-                );
-              })}
               {marks.map((m) => {
                 const p = spots.get(m.key)?.at;
                 if (!p || m.level === 'country') return null;
@@ -365,7 +340,7 @@ export function OriginMap({
               {marks.map((m) => {
                 const p = spots.get(m.key)?.at;
                 if (!p || m.level !== 'country') return null;
-                const r = m.spot.radiusKm * p.perKm;
+                const r = countryMainKm(m.country) * p.perKm;
                 if (r >= 7) return null;
                 return (
                   <circle
@@ -376,6 +351,32 @@ export function OriginMap({
                     fill={`url(#${hatch}px)`}
                     stroke={m.key === selected ? 'var(--text)' : 'var(--accent)'}
                     strokeWidth={m.key === selected ? 2.5 : 1.5}
+                  />
+                );
+              })}
+              {arcs.map((a) => {
+                const from = spots.get(a.a)?.at;
+                const to = spots.get(a.b)?.at;
+                if (!from || !to) return null;
+                // A curve bulging to one side, so two places on a line still show a line and not a dash on the map.
+                const mx = (from.x + to.x) / 2;
+                const my = (from.y + to.y) / 2;
+                const dx = to.x - from.x;
+                const dy = to.y - from.y;
+                const bend = Math.min(0.28 * Math.hypot(dx, dy), 90);
+                const side = dx >= 0 ? -1 : 1;
+                const len = Math.hypot(dx, dy) || 1;
+                const cx = mx + (side * -dy * bend) / len;
+                const cy = my + (side * dx * bend) / len;
+                return (
+                  <path
+                    key={a.id}
+                    d={`M${from.x} ${from.y}Q${cx} ${cy} ${to.x} ${to.y}`}
+                    fill="none"
+                    stroke="var(--text)"
+                    strokeWidth={a.strong ? 2.5 : 1.5}
+                    strokeDasharray="7 5"
+                    strokeLinecap="round"
                   />
                 );
               })}

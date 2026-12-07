@@ -22,7 +22,7 @@ const DAY_MS = 86_400_000;
 export const MAX_GROUPS = 5000;
 /** Places listed: the biggest; the rest are counted. */
 export const MAX_PLACES = 150;
-/** Plays the pair finder reads at most (newest last cut first). */
+/** Plays the pair finder reads at most, newest first: when there are more, the oldest are not read. */
 export const MAX_PAIR_PLAYS = 50_000;
 /** People whose plays the pair finder reads: only those seen in more than one place. */
 const MAX_PAIR_PEOPLE = 500;
@@ -242,7 +242,7 @@ export function originsReport(db: Db, input: OriginInputs): OriginsReport {
     truncated,
     pairs: pair.pairs,
     pairsTotal: pair.total,
-    pairsChecked: looked.length,
+    pairsChecked: looked.length - Math.min(pair.unfinished, looked.length),
     // Anything cut anywhere makes "none found" mean "none found in what was read": groups, places, people, plays, work.
     pairsPartial:
       pair.partial || candidates.length > looked.length || truncated || ranked.length > kept.length,
@@ -268,7 +268,7 @@ interface PairRow {
 }
 
 function pairsFor(db: Db, since: string, people: number[]) {
-  if (people.length === 0) return { pairs: [] as OriginPair[], total: 0, partial: false };
+  if (people.length === 0) return { pairs: [] as OriginPair[], total: 0, partial: false, unfinished: 0 };
   const rows = db.all(sql`
     select a.viewer_id as person, h.started_at as startedAt, coalesce(h.ended_at, h.last_seen_at) as endAt,
       h.played_ms as playedMs,
@@ -325,6 +325,7 @@ function pairsFor(db: Db, since: string, people: number[]) {
     })),
     total,
     partial: partial || found.partial,
+    unfinished: found.unfinished,
   };
 }
 

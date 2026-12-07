@@ -36,8 +36,7 @@ and the choice, so a link opens the same view.
 
 The map is one tab stop. Inside it, the arrow keys move between places (in the order of the list), Home and
 End jump to the first and last, Enter chooses, and Escape clears the choice from anywhere on the page. The place under focus is read
-out. On a phone, marks are at least 44 px to touch. Nothing on the page moves, so reduced motion changes
-nothing.
+out. On a phone, marks are at least 44 px to touch. The only motion is the big number fading in for 0.2 seconds when it changes; with reduced motion set, it does not.
 
 ## What the places mean
 
@@ -52,7 +51,12 @@ nothing.
 
 ## Limits
 
-The page reads up to 5,000 groups of plays, shows up to 150 places, and compares at most 50,000 plays for
-pairs; when a limit applied, the page says "no pair found in the plays that were read" instead of "no pair". On 100,000 invented plays the year view takes
-about half a second on a laptop and the shorter ranges well under a fifth of a second. How it works and why:
-[decision 0021](../decisions/0021-origin-map.md).
+The page reads up to 5,000 groups of plays and shows up to 150 places. For pairs it looks at the 500 busiest
+people with plays in two or more places, at most 50,000 of their plays (the oldest are left out), holds at
+most 200 streams of one person as open at once, and stops a person's search after a fixed amount of work. When
+any limit applied, anywhere, the page says "no pair found in the plays that were read" instead of "no pair",
+or that more pairs may exist. The latest plays of a chosen place show the newest 12.
+
+On 100,000 invented plays (more crowded than real use) the year view takes about half a second on a laptop,
+90 days about 150 ms and 30 days or less 25 to 100 ms; the same view again within a minute is answered from
+memory. How it works and why: [decision 0021](../decisions/0021-origin-map.md).

@@ -313,6 +313,18 @@ describe('Origins', () => {
     play('memo', PLACES.berlin!, 1);
     const after = await report();
     expect(after.total).toBe(before.total + 1);
+    // A change to a play that was already there (it was played further) shows at once as well.
+    const minutes = (r: Report) =>
+      r.cells.filter((c) => c.place === 'at:DE|Berlin|Berlin').reduce((n, c) => n + c.minutes, 0);
+    t.db.run(sql`update stream_history set played_ms = played_ms + 600000 where user = 'memo'`);
+    expect(minutes(await report())).toBe(minutes(after) + 10);
+    // So does the purge of towns: the place columns go, the play stays.
+    t.db.run(
+      sql`update stream_history set city = null, region = null, lat = null, lon = null where user = 'memo'`,
+    );
+    expect((await report()).places.find((p) => p.key === 'at:DE|Berlin|Berlin')!.plays).toBe(
+      after.places.find((p) => p.key === 'at:DE|Berlin|Berlin')!.plays - 1,
+    );
     t.db.run(sql`delete from stream_history where user = 'memo'`);
   });
 

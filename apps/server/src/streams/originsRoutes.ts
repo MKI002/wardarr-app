@@ -22,8 +22,9 @@ export function registerOriginRoutes(
     .refine((n) => (ORIGIN_RANGES as readonly number[]).includes(n))
     .default(30);
   const now = () => deps.now?.() ?? new Date();
-  // The year view is a second of work on a big history, done in the server's only thread. An answer is kept for a minute
-  // and dropped at once when a play was added or removed or a setting changed, so it is never older than that.
+  // The year view is half a second of work on a big history, done in the server's only thread. An answer is kept for a
+  // minute and dropped at once when plays were added, removed, played further or purged of their towns, or a setting
+  // changed. A merge of two people is the one change it does not see: that shows within the minute.
   const memo = new Map<string, { at: number; key: string; answer: unknown }>();
 
   app.get('/api/streams/origins', admin, async (req) => {
@@ -36,11 +37,11 @@ export function registerOriginRoutes(
       city: dbs.some((d) => d.kind === 'city' && d.type !== null),
       asn: dbs.some((d) => d.kind === 'asn' && d.type !== null),
     };
-    const seen = deps.db.get(sql`select count(*) as n, max(id) as last from stream_history`) as {
-      n: number;
-      last: number | null;
-    };
-    const key = `${seen.n}|${seen.last}|${settings.cityDays}|${geo.city}|${geo.asn}`;
+    const seen = deps.db.get(
+      sql`select count(*) as n, max(id) as last, max(last_seen_at) as seenAt, coalesce(sum(played_ms), 0) as played,
+        count(lat) as points, count(country) as countries from stream_history`,
+    );
+    const key = `${JSON.stringify(seen)}|${settings.cityDays}|${geo.city}|${geo.asn}`;
     const kept = memo.get(String(q.days));
     if (kept && kept.key === key && Date.now() - kept.at < 60_000) return kept.answer;
     const answer = originsReport(deps.db, { days: q.days, now: now(), cityDays: settings.cityDays, geo });

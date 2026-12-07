@@ -222,6 +222,8 @@ export const PAIR_LIMITS = {
   comparisonsInAll: 2_000_000,
   /** Streams of one person that are looked at as open at once; the oldest fall out of the list. */
   openAtOnce: 200,
+  /** Rows of place pairs kept while searching, so that a person in thousands of places cannot grow the memory without end. */
+  maxFound: 100_000,
 } as const;
 
 /**
@@ -231,8 +233,9 @@ export const PAIR_LIMITS = {
  */
 export function findPairs(
   plays: readonly PairPlay[],
-  opts: Partial<Pick<typeof PAIR_LIMITS, 'minApartKm' | 'minOverlapMs' | 'maxPairs'>> = {},
-): { pairs: TravelPair[]; total: number; partial: boolean } {
+  opts: { [K in 'minApartKm' | 'minOverlapMs' | 'maxPairs' | 'maxFound']?: number } = {},
+): { pairs: TravelPair[]; total: number; partial: boolean; unfinished: number } {
+  const maxFound = opts.maxFound ?? PAIR_LIMITS.maxFound;
   const minApart = opts.minApartKm ?? PAIR_LIMITS.minApartKm;
   const minOverlap = opts.minOverlapMs ?? PAIR_LIMITS.minOverlapMs;
   const byPerson = new Map<number, PairPlay[]>();
@@ -244,16 +247,20 @@ export function findPairs(
   // Set when any limit stopped the search: "none found" then means none found in what was looked at.
   let partial = false;
   let all = PAIR_LIMITS.comparisonsInAll;
+  // People whose plays were all compared; the rest were cut off by a budget.
+  let finished = 0;
   for (const [person, list] of byPerson) {
     list.sort((x, y) => x.start - y.start || x.end - y.end);
     let active: PairPlay[] = [];
     let budget = PAIR_LIMITS.comparisonsPerPerson;
+    let cut = false;
     for (const cur of list) {
       // Dropping the finished streams costs as much as comparing, so it is paid for from the same budget.
       budget -= active.length + 1;
       all -= active.length + 1;
       if (budget < 0 || all < 0) {
         partial = true;
+        cut = true;
         break;
       }
       active = active.filter((o) => o.end > cur.start);
@@ -266,7 +273,11 @@ export function findPairs(
         const [a, b] = o.key < cur.key ? [o.key, cur.key] : [cur.key, o.key];
         const id = `${person}\u0000${a}\u0000${b}`;
         const had = found.get(id);
-        if (!had)
+        if (!had) {
+          if (found.size >= maxFound) {
+            partial = true;
+            continue;
+          }
           found.set(id, {
             person,
             a,
@@ -276,7 +287,7 @@ export function findPairs(
             at: cur.start,
             overlaps: 1,
           });
-        else {
+        } else {
           had.overlaps++;
           if (overlap > had.overlapMs) {
             had.overlapMs = overlap;
@@ -290,11 +301,17 @@ export function findPairs(
         partial = true;
       }
     }
+    if (!cut) finished++;
     if (all < 0) break;
   }
   const sorted = [...found.values()].sort(
     (x, y) =>
       y.apartKm - x.apartKm || y.overlapMs - x.overlapMs || x.person - y.person || (x.a < y.a ? -1 : 1),
   );
-  return { pairs: sorted.slice(0, opts.maxPairs ?? PAIR_LIMITS.maxPairs), total: sorted.length, partial };
+  return {
+    pairs: sorted.slice(0, opts.maxPairs ?? PAIR_LIMITS.maxPairs),
+    total: sorted.length,
+    partial,
+    unfinished: byPerson.size - finished,
+  };
 }

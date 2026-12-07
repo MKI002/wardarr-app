@@ -300,8 +300,19 @@ describe('findPairs', () => {
     const out = findPairs(plays);
     expect(Date.now() - started).toBeLessThan(1000);
     expect(out.partial).toBe(true);
+    // The person's search was cut off: they do not count as looked at.
+    expect(out.unfinished).toBe(1);
     // What was looked at is still reported: the first plays overlap, so the pair is found.
     expect(out.total).toBe(1);
+  });
+
+  it('stops collecting pairs at a cap and says so', () => {
+    const plays: PairPlay[] = [];
+    for (let p = 1; p <= 5; p++) plays.push(at(p, LIS, 0, 60), at(p, BER, 0, 60));
+    const out = findPairs(plays, { maxFound: 3 });
+    expect(out.total).toBe(3);
+    expect(out.partial).toBe(true);
+    expect(out.unfinished).toBe(0);
   });
 
   it('says nothing is cut when nothing was', () => {

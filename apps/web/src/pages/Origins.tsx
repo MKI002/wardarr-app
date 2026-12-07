@@ -7,7 +7,7 @@
 import { PAIR_LIMITS } from '@wardarr/core';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { RankedBars, type RankedBar } from '../components/charts';
@@ -199,6 +199,28 @@ function Body({
   };
   const root = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState<'places' | 'world'>('places');
+  // Something chosen in the address (a link, or another range) that has no plays in this time.
+  const gone =
+    (placeParam !== null && filter.place === null) || (personParam !== null && filter.person === null);
+  const chosen = filter.place !== null || filter.person !== null;
+  // Escape lets go of the choice from anywhere on the page, unless something else (a dialog, a text field) is using it.
+  useEffect(() => {
+    if (!chosen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      const typing =
+        !!el &&
+        (el.isContentEditable ||
+          el.tagName === 'TEXTAREA' ||
+          el.tagName === 'SELECT' ||
+          (el instanceof HTMLInputElement && !['radio', 'checkbox', 'button'].includes(el.type)));
+      if (typing || document.querySelector('[role="dialog"]')) return;
+      setSearch({ place: null, person: null });
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [chosen, setSearch]);
 
   if (report.total === 0)
     return (
@@ -210,11 +232,10 @@ function Body({
   const personName = (id: number | null) => report.people.find((p) => p.id === id)?.name ?? '';
   const chosenPlace = report.places.find((p) => p.key === filter.place) ?? null;
   const clear = () => {
+    // The button that was pressed is gone: the focus goes back to the row that was chosen, or to the map.
+    const row = root.current?.querySelector<HTMLElement>('[data-origins-list] button[aria-pressed="true"]');
     setSearch({ place: null, person: null });
-    // The button that was pressed is gone: the focus goes to the first item of the list that takes its place.
-    requestAnimationFrame(() =>
-      root.current?.querySelector<HTMLElement>('[data-origins-list] button')?.focus(),
-    );
+    requestAnimationFrame(() => (row?.isConnected ? row : document.getElementById('origins-map'))?.focus());
   };
   const showing =
     filter.person !== null && chosenPlace
@@ -234,17 +255,24 @@ function Body({
   };
   const seePairs = () => goTo('origins-pairs');
   const seeMap = () => requestAnimationFrame(() => goTo('origins-map'));
+  // On a phone the map is far above the list: choosing a row brings it into view, where what is shown is said.
+  const scrollToMap = () =>
+    requestAnimationFrame(() => document.getElementById('origins-map')?.scrollIntoView({ block: 'start' }));
 
   return (
-    <div
-      ref={root}
-      className="flex flex-col gap-6"
-      // Escape lets go of the choice from anywhere on the page, unless something else (a menu) used it.
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' && !e.defaultPrevented && (filter.place !== null || filter.person !== null))
-          setSearch({ place: null, person: null });
-      }}
-    >
+    <div ref={root} className="flex flex-col gap-6">
+      {gone ? (
+        <p role="status" className="flex flex-wrap items-baseline gap-x-3 text-sm">
+          <span className="min-w-0 text-pretty">{t('origins.filtered.gone')}</span>
+          <button
+            type="button"
+            onClick={() => setSearch({ place: null, person: null })}
+            className="min-h-9 rounded-md font-medium text-text underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
+          >
+            {t('origins.filtered.clear')}
+          </button>
+        </p>
+      ) : null}
       <Hero
         report={report}
         filter={filter}
@@ -268,6 +296,7 @@ function Body({
           names={names}
           showing={showing}
           onClear={clear}
+          onScrollToMap={scrollToMap}
           setSearch={setSearch}
         />
       </section>
@@ -440,6 +469,7 @@ function MapCard({
   names,
   showing,
   onClear,
+  onScrollToMap,
   setSearch,
 }: {
   report: Report;
@@ -450,6 +480,7 @@ function MapCard({
   names: Names;
   showing: string | null;
   onClear: () => void;
+  onScrollToMap: () => void;
   setSearch: (next: { place?: string | null; person?: number | null; by?: 'people' | null }) => void;
 }) {
   const { t } = useTranslation();
@@ -498,6 +529,11 @@ function MapCard({
   const classes = rows.filter((r) => isClass(r.place.level));
   const max = Math.max(1, ...rows.map((r) => r.plays));
   const toggle = (key: string | null) => setSearch({ place: key });
+  const pick = (key: string | null) => {
+    toggle(key);
+    if (key !== null && marks.length > 0 && !window.matchMedia('(min-width: 1024px)').matches)
+      onScrollToMap();
+  };
   const chosenPlace = report.places.find((p) => p.key === filter.place);
   const mapSelected = chosenPlace && !isClass(chosenPlace.level) ? chosenPlace.key : null;
   // Where the outside plays came from, said once, under the map; a choice has its own words in the header.
@@ -561,8 +597,12 @@ function MapCard({
           />
         ) : null}
       </div>
+      {/* The live region is always there, so a change of its text is read out. */}
+      <p role="status" className="sr-only">
+        {showing ?? ''}
+      </p>
       {showing ? (
-        <p className="-mt-2 flex flex-wrap items-baseline gap-x-3 text-sm" role="status">
+        <p className="-mt-2 flex flex-wrap items-baseline gap-x-3 text-sm">
           <span className="min-w-0 font-medium text-pretty">{showing}</span>
           <button
             type="button"
@@ -594,6 +634,7 @@ function MapCard({
               {hasDoubt ? <Legend kind="dot" text={t('origins.map.legend.dot')} /> : null}
               {rings ? <Legend kind="ring" text={t('origins.map.legend.ring')} /> : null}
               {hasCountry ? <Legend kind="hatch" text={t('origins.map.legend.hatch')} /> : null}
+              {arcs.length > 0 ? <Legend kind="arc" text={t('origins.map.legend.arc')} /> : null}
             </ul>
             {noPosition > 0 ? (
               <p className="text-sm text-muted">{t('origins.map.noPosition', { count: noPosition })}</p>
@@ -618,7 +659,7 @@ function MapCard({
                   bars={placeBars(visible)}
                   label={t('origins.list.placesLabel')}
                   selected={filter.place}
-                  onSelect={toggle}
+                  onSelect={pick}
                   max={max}
                 />
               ) : null}
@@ -629,7 +670,7 @@ function MapCard({
                     bars={placeBars(classes)}
                     label={t('origins.list.classesLabel')}
                     selected={filter.place}
-                    onSelect={toggle}
+                    onSelect={pick}
                     max={max}
                   />
                 </div>
@@ -645,7 +686,11 @@ function MapCard({
               bars={shownPeople}
               label={t('origins.list.peopleLabel')}
               selected={filter.person === null ? null : String(filter.person)}
-              onSelect={(k) => setSearch({ person: k === null ? null : Number(k) })}
+              onSelect={(k) => {
+                setSearch({ person: k === null ? null : Number(k) });
+                if (k !== null && marks.length > 0 && !window.matchMedia('(min-width: 1024px)').matches)
+                  onScrollToMap();
+              }}
             />
           )}
           {moreCount > 0 ? (
@@ -703,7 +748,7 @@ function readout(t: TFunction, names: Names, r: { plays: number; people: number 
   return parts.join(' · ');
 }
 
-function Legend({ kind, text }: { kind: 'dot' | 'ring' | 'hatch'; text: string }) {
+function Legend({ kind, text }: { kind: 'dot' | 'ring' | 'hatch' | 'arc'; text: string }) {
   return (
     <li className="flex items-center gap-1.5">
       <svg viewBox="0 0 20 14" className="h-3.5 w-5 shrink-0" aria-hidden>
@@ -724,6 +769,15 @@ function Legend({ kind, text }: { kind: 'dot' | 'ring' | 'hatch'; text: string }
             <rect x="2" y="1" width="16" height="12" rx="2" fill="var(--border)" />
             <path d="M5 13 13 1M9 13 17 1M2 10 8 1" stroke="var(--accent)" strokeWidth="1.5" />
           </>
+        ) : null}
+        {kind === 'arc' ? (
+          <path
+            d="M2 11Q10 -3 18 11"
+            fill="none"
+            stroke="var(--text)"
+            strokeWidth="1.5"
+            strokeDasharray="4 3"
+          />
         ) : null}
       </svg>
       <span>{text}</span>
@@ -751,7 +805,20 @@ function Pairs({
   const { t, i18n } = useTranslation();
   const [all, setAll] = useState(false);
   const pairs = visiblePairs(report, filter);
-  if (pairs.length === 0) return null;
+  const filtered = filter.place !== null || filter.person !== null;
+  const cut = report.pairsTotal - report.pairs.length;
+  // What the choice may be hiding: pairs the answer did not list, or a search that was cut short.
+  const note = filtered
+    ? cut > 0
+      ? t('origins.pairs.cutFiltered', { count: cut })
+      : report.pairsPartial
+        ? t('origins.pairs.partial')
+        : null
+    : cut > 0
+      ? t('origins.pairs.cut', { count: cut })
+      : null;
+  if (pairs.length === 0)
+    return filtered && note ? <p className="text-sm text-pretty text-muted">{note}</p> : null;
   const byKey = new Map(report.places.map((p) => [p.key, p]));
   const when = new Intl.DateTimeFormat(i18n.language, {
     weekday: 'short',
@@ -761,7 +828,6 @@ function Pairs({
     minute: '2-digit',
   });
   const shown = all ? pairs : pairs.slice(0, FIRST_PAIRS);
-  const cut = report.pairsTotal - report.pairs.length;
   return (
     <section
       id="origins-pairs"
@@ -808,7 +874,7 @@ function Pairs({
                     if (!on) onSeeMap();
                   }}
                 >
-                  {on ? t('origins.pairs.showing') : t('origins.pairs.show')}
+                  {t('origins.pairs.show')}
                 </Button>
               </li>
             );
@@ -824,9 +890,7 @@ function Pairs({
             {all ? t('origins.pairs.showFewer') : t('origins.pairs.showMore')}
           </button>
         ) : null}
-        {cut > 0 && filter.person === null && filter.place === null ? (
-          <p className="text-sm text-muted">{t('origins.pairs.cut', { count: cut })}</p>
-        ) : null}
+        {note ? <p className="text-sm text-pretty text-muted">{note}</p> : null}
       </Card>
     </section>
   );
@@ -927,6 +991,7 @@ function Caveats() {
     <Disclosure title={t('origins.caveats.title')}>
       <ul className="flex max-w-3xl list-disc flex-col gap-2 pl-5 text-sm text-pretty">
         <li>{t('origins.caveats.where')}</li>
+        <li>{t('origins.caveats.classes')}</li>
         <li>{t('origins.caveats.sure')}</li>
         <li>
           {t('origins.caveats.pairs', {
