@@ -923,13 +923,14 @@ function HistoryCard({ history }: { history: Day[] }) {
         label={t('ui.tdarr.history')}
         emptyLabel={t('ui.tdarr.historyEmpty')}
       />
-      <ul className="mt-3 flex gap-4 text-xs text-muted">
-        <li className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-accent" aria-hidden />
+      {/* Wraps, so a wider font puts the second entry under the first instead of out of the card. */}
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+        <li className="flex min-w-0 items-center gap-1.5">
+          <span className="size-2.5 shrink-0 rounded-sm bg-accent" aria-hidden />
           {t('ui.tdarr.finished')}
         </li>
-        <li className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-critical" aria-hidden />
+        <li className="flex min-w-0 items-center gap-1.5">
+          <span className="size-2.5 shrink-0 rounded-sm bg-critical" aria-hidden />
           {t('ui.tdarr.state.failed')}
         </li>
       </ul>

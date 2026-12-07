@@ -58,35 +58,32 @@ test('Libraries state what is in each library, and the keyboard picks the librar
 });
 
 /**
- * Elements of the Libraries card that stick out of its right edge. Only this card: the rows of the failed
- * files below slide in with an animation of their own, which a slow machine may not have finished.
+ * Elements of any card of the page that stick out of its right edge. The whole page, not only the Libraries
+ * card: CI's earlier failure ("LI Failed") was the legend of the "Jobs per day" card, a row that did not wrap (the rows of the failed files start with the file name). Only 2em shows it on a machine with narrower fonts; found by
+ * this check. It is polled, because the rows of the failed files slide in with an animation of their own.
  */
-const outsideCard = (page: Page) =>
+const outsideCards = (page: Page) =>
   page.evaluate(() => {
-    const card = [...document.querySelectorAll('main section')].find(
-      (s) => s.querySelector('h2')?.textContent === 'Libraries',
-    );
-    if (!card) return ['no Libraries card'];
     const out: string[] = [];
-    const edge = card.getBoundingClientRect().right + 1;
-    for (const el of card.querySelectorAll('*')) {
-      const hidden = el.closest('svg, .sr-only, [class*="overflow-x"]');
-      if (hidden && card.contains(hidden) && hidden !== card) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width > 0 && r.right > edge)
-        out.push(`${el.tagName} ${(el.textContent ?? '').slice(0, 30)} +${Math.round(r.right - edge)}px`);
+    for (const card of document.querySelectorAll('main section')) {
+      const edge = card.getBoundingClientRect().right + 1;
+      for (const el of card.querySelectorAll('*')) {
+        const hidden = el.closest('svg, .sr-only, [class*="overflow-x"]');
+        if (hidden && card.contains(hidden) && hidden !== card) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.right > edge)
+          out.push(`${el.tagName} ${(el.textContent ?? '').slice(0, 30)} +${Math.round(r.right - edge)}px`);
+      }
     }
     return out;
   });
 
 test('Libraries fit a phone, also with wider letters than this machine has', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
-  for (const spacing of ['0', '0.12em', '0.4em', '0.8em', '1.2em']) {
+  for (const spacing of ['0', '0.12em', '0.4em', '0.8em', '1.2em', '2em']) {
     await page.goto('/tdarr');
     await expect(libraries(page).getByRole('heading', { name: 'Libraries' })).toBeVisible();
     await page.addStyleTag({ content: `body { letter-spacing: ${spacing} !important; }` });
-    // Measure when the card's own entrance has settled.
-    await page.waitForTimeout(800);
     for (const name of ['Films', 'Films 4K', 'Series']) {
       await libraries(page).getByRole('tab', { name, exact: true }).click();
       // Open the details every time, so the longest sentences and legends are measured too.
@@ -96,7 +93,7 @@ test('Libraries fit a phone, also with wider letters than this machine has', asy
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
       ).toBeLessThanOrEqual(0);
-      expect(await outsideCard(page)).toEqual([]);
+      await expect.poll(() => outsideCards(page)).toEqual([]);
     }
   }
 });
