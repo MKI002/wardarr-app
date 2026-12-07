@@ -32,14 +32,18 @@ The sentence has three forms, and never invents a culprit:
 
 - **dominant**: one device carries at least 40 % of the conversion load of the range;
 - **spread**: no device does; the sentence says so and names the biggest;
-- **none** (nobody converted) or **unjudged** (too few plays with a known delivery to judge any
-  device) or **silent** (the servers never said how streams were delivered).
+- **none** (nobody converted; worded as "not ruled out" when the delivery is known for fewer than
+  half of the plays) or **unjudged** (too few plays with a known delivery to judge any device) or
+  **cut** (every device that holds load lost older plays to the read limit, so "too few plays"
+  would be false) or **silent** (the servers never said how streams were delivered).
 
 The lead only considers devices that can be judged, so "no single device stands out" could be false
 when a new device with four converted plays holds most of the load. The report therefore carries
 `unjudged` (how many devices have too few plays and what share of the load they hold, and how many
 are `partial`), and the page adds one line under the finding: "2 devices have too few plays to be
-judged and hold about 38 % of the load", and for the cut devices that they could be the culprit.
+judged and hold about 38 % of the load", and for the cut devices how much they hold and that they
+could be the culprit. When the unjudged devices hold as much as the lead, or 40 % or more, the
+headline says so instead of "no single device stands out".
 
 The chart is `LoadBars` in `charts.tsx`: one row per device, the eight
 heaviest, a bar as long as
@@ -123,7 +127,9 @@ The honesty rules of 0019 carry over unchanged:
   blank user names are ignored). A family television is normal; the page says so in its
   explanation and draws no conclusion. It does not count addresses, score people or log a
   violation: standing, signals and rules are later work (phase 3) and read what this page shows;
-  nothing here writes anything for them.
+  nothing here writes anything for them. (The page itself is read-only, with one exception:
+  asking who owns an account, `people.owners()`, first brings the viewer list up to date, so a GET can
+  insert a viewer that did not exist yet.)
 
 ## The device's page
 
@@ -165,7 +171,8 @@ Two admin-only endpoints, both bounded:
   culprit. A few plays beyond the cut change nothing and do not unjudge a device. The answer also
   carries `limits` (rows, plays) so the page never repeats these numbers. The
   filter is applied on the server; **the search box filters in the browser only**, because request
-  URLs are written to the server log and a device is often named after a person.
+  URLs are written to the server log and a device is often named after a person. A row carries at
+  most 10 people (`MAX_PEOPLE_ROW`), so the search finds no person beyond the tenth of a device.
 - `GET /api/devices/:id?days=&tz=`: one device. The id is the row id; 404 when it does not exist.
   It runs the same analysis as the list (the other devices' rows are built lazily and not returned),
   so it costs the same read, not more. A device is the media server's own device id where it sends one (the recorder's `deviceKeyOf`), and
@@ -189,7 +196,7 @@ minute.
 
 ## Retention
 
-The page adds no record. It reads plays (kept 365 days by default, changeable, 0 keeps all),
+The page adds no table and keeps no record of its own (apart from the viewer sync noted above). It reads plays (kept 365 days by default, changeable, 0 keeps all),
 per-minute samples (14 days by default, a setting of 1 to 90, then folded into hourly rows) and the device rows that already exist.
 A device is listed when it played in the range, so the longest useful range is the retention the
 admin chose; minutes older than the samples are estimated and said to be. Plays with no device are

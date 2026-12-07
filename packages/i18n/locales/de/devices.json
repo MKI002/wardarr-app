@@ -41,19 +41,27 @@
     "becauseMost": ", am häufigsten {{what}}",
     "outside_one": "1 Wiedergabe hat kein Gerät und zählt bei den Anteilen mit.",
     "outside_other": "{{count}} Wiedergaben haben kein Gerät und zählen bei den Anteilen mit.",
-    "estimated_one": "{{percent}} % dieser Last beruhen auf der ganzen Dauer der Wiedergaben: Keine Minutenaufzeichnung deckt sie ab (sie reicht {{count}} Tag zurück).",
-    "estimated_other": "{{percent}} % dieser Last beruhen auf der ganzen Dauer der Wiedergaben: Keine Minutenaufzeichnung deckt sie ab (sie reicht {{count}} Tage zurück).",
+    "estimated_one": "{{percent}} % dieser Last sind aus der ganzen Dauer der Wiedergaben geschätzt; die Minutenaufzeichnung reicht {{count}} Tag zurück.",
+    "estimated_other": "{{percent}} % dieser Last sind aus der ganzen Dauer der Wiedergaben geschätzt; die Minutenaufzeichnung reicht {{count}} Tage zurück.",
     "estimatedNone": "{{percent}} % dieser Last beruhen auf der ganzen Dauer der Wiedergaben, weil es keine Minutenaufzeichnung gibt.",
     "few_one": "{{count}} Gerät mit zu wenigen Wiedergaben zum Beurteilen trägt etwa {{percent}} % der Last.",
     "few_other": "{{count}} Geräte mit zu wenigen Wiedergaben zum Beurteilen tragen etwa {{percent}} % der Last.",
     "cutNone": "Nur die neuesten {{max}} umgewandelten Wiedergaben wurden gelesen, die Anteile beziehen sich auf diese.",
     "cut_one": "Nur die neuesten {{max}} umgewandelten Wiedergaben wurden gelesen, deshalb wird {{count}} Gerät, dem ein Zehntel oder mehr der eigenen fehlt, nicht beurteilt und könnte der Verursacher sein.",
-    "cut_other": "Nur die neuesten {{max}} umgewandelten Wiedergaben wurden gelesen, deshalb werden {{count}} Geräte, denen ein Zehntel oder mehr der eigenen fehlt, nicht beurteilt und könnten die Verursacher sein."
+    "cut_other": "Nur die neuesten {{max}} umgewandelten Wiedergaben wurden gelesen, deshalb werden {{count}} Geräte, denen ein Zehntel oder mehr der eigenen fehlt, nicht beurteilt und könnten die Verursacher sein.",
+    "cutAll": "Die neuesten {{max}} umgewandelten Wiedergaben verteilen sich auf Geräte, denen ältere fehlen, deshalb wird keins beurteilt.",
+    "cutHold_one": "Nur die neuesten {{max}} umgewandelten Wiedergaben wurden gelesen, deshalb wird {{count}} Gerät, dem ein Zehntel oder mehr der eigenen fehlt, nicht beurteilt. Es trägt etwa {{percent}} % der Last und könnte der Verursacher sein.",
+    "cutHold_other": "Nur die neuesten {{max}} umgewandelten Wiedergaben wurden gelesen, deshalb werden {{count}} Geräte, denen ein Zehntel oder mehr der eigenen fehlt, nicht beurteilt. Sie tragen etwa {{percent}} % der Last und könnten die Verursacher sein.",
+    "countsNone": "{{devices}} haben abgespielt; die Server haben nicht gesagt, wie die Streams übertragen wurden.",
+    "countsFew": "{{devices}} haben abgespielt, {{converted}} davon einen Stream umgewandelt, aber die Übertragungsart ist nur für {{known}} von {{total}} Wiedergaben bekannt.",
+    "noneUnknown": "Es wurde kein umgewandelter Stream gemeldet, aber die Übertragungsart ist nur für {{known}} von {{total}} Wiedergaben bekannt, Umwandlungen sind also nicht ausgeschlossen.",
+    "fewMore_one": "{{count}} Gerät mit zu wenigen Wiedergaben zum Beurteilen trägt etwa {{percent}} % der Last, während {{name}}, das größte beurteilbare, {{share}} % verursacht. Es könnte der Verursacher sein.",
+    "fewMore_other": "{{count}} Geräte mit zu wenigen Wiedergaben zum Beurteilen tragen etwa {{percent}} % der Last, während {{name}}, das größte beurteilbare, {{share}} % verursacht. Eins davon könnte der Verursacher sein."
   },
   "chart": {
-    "label": "Umwandlungslast pro Woche nach Gerät, größte zuerst. Wähle ein Gerät, um es zu öffnen.",
-    "hint": "Gewichtete Minuten pro Woche, eine angegebene Schätzung des Aufwands, keine CPU-Last. Jedes Muster ist eine Ursache.",
-    "row": "{{name}}: {{converted}} von {{known}} Wiedergaben umgewandelt, {{share}} % der Last, {{value}} gewichtete Minuten pro Woche, {{causes}}. Öffnen.",
+    "label": "Umwandlungslast pro Woche nach Gerät, in gewichteten Minuten (eine Schätzung des Aufwands, keine CPU-Last), die größte zuerst. Ein Gerät wählen, um es zu öffnen.",
+    "hint": "Gewichtete Minuten pro Woche: eine Schätzung des Aufwands, keine CPU-Last. Jedes Muster ist eine Ursache.",
+    "row": "{{name}}: {{converted}} von {{known}} Wiedergaben umgewandelt, {{share}} % der Last, {{value}} gewichtete Minuten pro Woche (eine Schätzung des Aufwands, keine CPU-Last), {{causes}}. Öffnen.",
     "help": "Pfeiltasten wechseln zwischen den Geräten, Pos1 und Ende springen, Enter öffnet das Gerät.",
     "readout": "{{name}}: {{share}} % der Last, {{value}} gewichtete Min. pro Woche.",
     "cause": "{{percent}} % {{cause}}",
@@ -103,13 +111,14 @@
     "partial": "Nicht beurteilt: ältere Wiedergaben wurden nicht gelesen",
     "estimated": "Minuten geschätzt",
     "clear": "Suche löschen",
-    "load": "Last {{value}}"
+    "load": "Last {{value}} gewichtete Min. pro Woche",
+    "emptyConvertedUnknown": "Es wurde kein umgewandelter Stream gemeldet, aber bei vielen Wiedergaben hat der Server nicht gesagt, wie sie übertragen wurden."
   },
   "detail": {
     "intro": "{{player}} auf {{server}}, zum ersten Mal gesehen am {{date}}.",
     "introServer": "Auf {{server}}, zum ersten Mal gesehen am {{date}}.",
     "lead": {
-      "converted": "{{converted}} von {{known}} Wiedergaben umgewandelt{{because}}.",
+      "converted": "{{converted}} von {{known}} Wiedergaben umgewandelt.",
       "clean": "Keine von {{known}} Wiedergaben umgewandelt.",
       "unjudged": "Zu wenige Wiedergaben zum Beurteilen: {{known}} der {{min}} Wiedergaben mit bekannter Übertragungsart, die ein Gerät braucht.",
       "unknown": "Der Server hat nicht gemeldet, wie die Wiedergaben dieses Geräts übertragen wurden. Über Umwandlungen lässt sich deshalb nichts sagen.",
@@ -133,7 +142,7 @@
       "title": "Warum es umwandelt",
       "label": "Umwandlungslast nach Ursache, größte zuerst",
       "display": "{{time}} × {{weight}}",
-      "caption": "{{plays}}, {{percent}} %",
+      "caption": "{{plays}}, {{percent}} % der gewichteten Last",
       "estimated": "Bis zu {{time}} der umgewandelten Zeit sind die ganze Dauer der Wiedergabe, weil die Minutenaufzeichnung dieser Wiedergaben weg ist."
     },
     "fix": {
@@ -151,15 +160,16 @@
       },
       "meta": "{{plays}} · {{time}}",
       "metaEstimated": "{{plays}} · bis zu {{time}}",
-      "share": "Diese Ursache macht {{percent}} % der umgewandelten Zeit aus.",
-      "reach": "Das würde bis zu {{percent}} % der umgewandelten Zeit beenden.",
+      "share": "Diese Ursache macht {{percent}} % der umgewandelten Minuten aus, ungewichtet.",
+      "reach": "Das würde bis zu {{percent}} % der umgewandelten Minuten beenden, ungewichtet.",
       "also": "Außerdem: {{list}}",
       "more": "Mehr unter Umgewandelte Streams",
       "strength": {
         "supported": "Durch die eigenen Wiedergaben dieses Geräts belegt",
         "unconfirmed": "Das übliche Mittel, aber nicht durch die Daten belegt",
         "none": "Nichts vorzuschlagen",
-        "noSingle": "Kein einzelnes Mittel"
+        "noSingle": "Kein einzelnes Mittel",
+        "tooFew": "Nicht bestätigt: zu wenige Wiedergaben, um dieses Gerät zu beurteilen"
       },
       "copy": {
         "supported": "Dieses Gerät hat {{to}} in diesem Zeitraum {{n}}-mal direkt abgespielt, eine Kopie in {{to}} sollte also, was den Codec betrifft, ohne Umwandlung laufen. Bildgröße und Datenrate wurden nicht verglichen.",
@@ -220,13 +230,5 @@
       "none": "Auf diesem Gerät wurde in diesem Zeitraum kein Titel umgewandelt."
     },
     "peopleLink": "{{name}} unter Personen öffnen"
-  },
-  "cause": {
-    "subtitles": "Untertitel",
-    "video": "Videoformat",
-    "hdr": "HDR-Format",
-    "limit": "gleicher Codec",
-    "unclear": "Grund nicht gemeldet",
-    "audio": "Ton"
   }
 }

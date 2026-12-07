@@ -588,6 +588,17 @@ describe('what the numbers rest on', () => {
     expect(y.report().rows[0]!.main!.reach).toBeNull();
   });
 
+  it('promises no reach for a device that cannot be judged yet', () => {
+    const w = world();
+    // Three converted plays and one direct play of the target codec: a supported fix, but only four plays.
+    for (let i = 0; i < 3; i++) w.add({ samples: 60, minutes: 60 });
+    w.add({ method: 'directPlay', video: 'h264' });
+    const row = w.report().rows[0]!;
+    expect(row.score.judged).toBe(false);
+    expect(row.main!.fix.strength).toBe('supported');
+    expect(row.main!.reach).toBeNull();
+  });
+
   it('counts a converted play that converted no minute: the filter, the row and the days agree', () => {
     const w = world();
     // Flagged as converted, and every minute of every play was direct.
@@ -803,6 +814,8 @@ describe('cost at scale', () => {
     // Every device has the same share of plays: those below nine tenths of their own are left unjudged, never zero.
     expect(r.rows.every((d) => d.score.partial === (d.score.perWeek === null))).toBe(true);
     expect(r.unjudged.partialDevices).toBe(400);
+    // Nobody can be judged because of the read limit, not because plays are few: the lead says that.
+    expect(r.lead.kind).toBe('cut');
     expect(r.estimated.exactDays).toBeGreaterThan(0);
     expect(ms).toBeLessThan(8000);
   }, 60_000);

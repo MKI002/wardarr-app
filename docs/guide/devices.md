@@ -68,13 +68,20 @@ not take.
 
 - **The finding.** "X causes N % of the conversion load" when one device carries at least 40 %. When
   none does, it says no single device stands out and names the biggest. If devices with too few
-  plays hold some of the load, a line under it says how many and about how much: they cannot be
-  judged, and one of them could be the culprit. When nothing was converted,
-  it says so. When no device has enough plays yet, it says that instead of picking one.
+  plays hold some of the load, a line under it says how many and about how much. When they hold
+  as much as the biggest device that can be judged, or 40 % or more, the headline itself says so
+  and that one of them could be the culprit, instead of "no single device stands out". When
+  nothing was converted, it says so, unless the delivery is known for fewer than half of the
+  plays: then it says conversions are not ruled out. When no device has enough plays yet, it says
+  that instead of picking one. When every device that holds the load lost older plays to the read
+  limit, it says that the newest plays are spread over devices that lost older ones, so none is
+  judged; it does not say that plays are too few. When the read limit cuts the list, the line
+  under it also says how much of the load the cut devices hold.
 - **The chart.** One row per device, longest bar first (up to eight). The bar is split by cause,
-  each with its own pattern (subtitles solid, then stripes, dots, a cross-hatch, back stripes and
+  each with its own pattern (subtitles solid, then stripes, dots, a cross-hatch, a checkerboard and
   horizontal lines for audio), also in the legend, so no cause depends on lightness alone.
-  Under each name the biggest causes are written out ("95 % video format, 5 % audio"). Choose a row
+  Under each name the causes are written out ("95 % video format, 5 % audio"; up to three, else
+  two and "and N more"). The load is in weighted minutes a week: a stated guess at effort, not CPU use. Choose a row
   to open the device. Use the arrow keys
   to move between rows, Home and End to jump, Enter to open; the line under the chart says what the
   row you are on holds.
@@ -83,7 +90,8 @@ not take.
   The filters show all, only the ones that converted, the new ones or the shared ones. The search
   box (shown when you have more than ten devices) finds a device or a person in the browser; what
   you type is never sent to the server. Escape clears it. It searches only the devices listed: the
-  list is cut at 200, and the page says when it is.
+  list is cut at 200, and the page says when it is. It reads at most 10 people per device, so a
+  person beyond the tenth on a very shared device is not found by name.
 
 ## New and shared
 

@@ -40,10 +40,10 @@ test('Devices finds the one bad client, explains it, and opens its page', async 
   await expect(page.getByText('What would stop it')).toBeVisible();
   // A fix is said to end a share only where it removes the cause; an unconfirmed one only says how big the cause is.
   await expect(
-    page.getByText(/A fix here would remove up to \d+ % of the converted time\./).first(),
+    page.getByText(/A fix here would remove up to \d+ % of the converted minutes, unweighted./).first(),
   ).toBeVisible();
   await page.getByRole('button', { name: /^Show \d+ more/ }).click();
-  await expect(page.getByText(/^This cause is \d+ % of the converted time\./)).toBeVisible();
+  await expect(page.getByText(/^This cause is \d+ % of the converted minutes, unweighted./)).toBeVisible();
   await expect(page.getByText('Who uses it')).toBeVisible();
   await page.getByRole('link', { name: 'All devices' }).click();
   await expect(page).toHaveURL(/\/devices$/);

@@ -113,7 +113,11 @@ interface Report {
   limits: { rows: number; plays: number };
   unjudged: { devices: number; share: number | null; partialDevices: number; partialShare: number | null };
   estimated: { share: number | null; exactFrom: string | null; exactDays: number | null };
-  lead: { kind: 'none' | 'unjudged' | 'dominant' | 'spread'; share: number | null; device: Row | null };
+  lead: {
+    kind: 'none' | 'unjudged' | 'cut' | 'dominant' | 'spread';
+    share: number | null;
+    device: Row | null;
+  };
   counts: { all: number; converted: number; new: number; shared: number; unjudged: number };
   newKnown: boolean;
   top: Row[];
@@ -155,10 +159,14 @@ const SEARCH_FROM = 10;
 const SAY_ESTIMATED = 0.25;
 /** The "mostly" of a cause is only said above this share of a device's load. */
 const MOSTLY = 0.5;
+/** How long after a device's page was left the list still gives its row (or else its heading) the focus. */
+const FRESH_MS = 10_000;
+/** Plays whose delivery is known, below this share of all plays: "none converted" says nothing. */
+const KNOWN_ENOUGH = 0.5;
 
 const tz = () => -new Date().getTimezoneOffset();
 
-/** The row to put the focus on when a device's page is left, and when it was left (a stale one is ignored). */
+/** The row to put the focus on when a device's page is left, and when it was left (a long-gone one is ignored). */
 const trail: { id: number | null; left: number } = { id: null, left: 0 };
 
 /** Each cause has its own pattern (the subtitles are the only solid one) in the accent: none is told apart by lightness alone. */
@@ -167,7 +175,7 @@ const KEYS: Array<Omit<LoadKey, 'label'> & { reason: Reason }> = [
   { key: 'video', reason: 'video', shade: 0.9, pattern: 'stripes' },
   { key: 'hdr', reason: 'hdr', shade: 0.9, pattern: 'dots' },
   { key: 'limit', reason: 'limit', shade: 0.8, pattern: 'cross' },
-  { key: 'unclear', reason: 'unclear', shade: 0.8, pattern: 'back' },
+  { key: 'unclear', reason: 'unclear', shade: 0.8, pattern: 'check' },
   { key: 'audio', reason: 'audio', shade: 0.8, pattern: 'lines' },
 ];
 
@@ -264,7 +272,7 @@ function causeShares(t: TFunction, d: Row): string[] {
     .map((p) =>
       t('devices.chart.cause', {
         percent: Math.round((p.points / total) * 100),
-        cause: t(`devices.cause.${p.reason}`),
+        cause: t(`converted.causes.reason.${p.reason}`),
       }),
     );
 }
@@ -388,13 +396,33 @@ function DeviceList({ days, show }: { days: number; show: Show }) {
 
 // --------------------------------------------------------------------- lead
 
+/** Delivery is known for under half of the plays: "nothing was converted" would be a guess, not a finding. */
+const mostlyUnknown = (d: Report) => d.plays.total > 0 && d.plays.known < d.plays.total * KNOWN_ENOUGH;
+
+/** Devices that cannot be judged hold as much as the biggest one that can, or a lot: the headline must not hide them. */
+const unjudgedLoom = (d: Report) => {
+  const u = d.unjudged.share;
+  return u !== null && d.lead.share !== null && percent(u) >= 1 && (u >= d.lead.share || u >= 0.4);
+};
+
 /** The sentence the page opens with: who causes it, or that nobody does, or that nobody can be judged yet. */
-function leadText(t: TFunction, d: Report): string {
+function leadText(t: TFunction, d: Report, max: string): string {
   const l = d.lead;
   if (d.plays.total > 0 && d.plays.known === 0) return t('devices.lead.silent');
-  if (l.kind === 'none') return t('devices.lead.none', { count: d.days });
+  if (l.kind === 'none')
+    return mostlyUnknown(d)
+      ? t('devices.lead.noneUnknown', { known: d.plays.known, total: d.plays.total })
+      : t('devices.lead.none', { count: d.days });
+  if (l.kind === 'cut') return t('devices.lead.cutAll', { max });
   if (l.kind === 'unjudged') return t('devices.lead.unjudged', { min: d.rules.minPlays });
   const dev = l.device!;
+  if (unjudgedLoom(d))
+    return t('devices.lead.fewMore', {
+      count: d.unjudged.devices,
+      percent: percent(d.unjudged.share),
+      name: dev.label,
+      share: percent(l.share),
+    });
   return t(l.kind === 'dominant' ? 'devices.lead.dominant' : 'devices.lead.spread', {
     name: dev.label,
     percent: percent(l.share),
@@ -414,8 +442,9 @@ function Lead({ data, onOpen, loading }: { data: Report; onOpen: (id: number) =>
     const share = percent(d.loadShare);
     const causes = causeShares(t, d);
     // Two causes fit under a name; the rest are said in the row's name for assistive technology, and on the device's page.
-    const shown = causes.slice(0, 2);
-    if (causes.length > 2) shown.push(t('devices.chart.more', { count: causes.length - 2 }));
+    // Three fit under a name when they are all there is; with more, two and "and N more" (never "and 1 more").
+    const shown = causes.length <= 3 ? causes : causes.slice(0, 2);
+    if (causes.length > 3) shown.push(t('devices.chart.more', { count: causes.length - 2 }));
     return {
       key: String(d.id),
       name: d.label,
@@ -438,36 +467,55 @@ function Lead({ data, onOpen, loading }: { data: Report; onOpen: (id: number) =>
   const lead = data.lead.device;
   const est = lead ? estimatedLine(t, lead.score, data.estimated.exactDays) : null;
   // Devices that cannot be judged can still hold much of the load: "nobody stands out" is only half the picture.
+  // When they hold as much as the lead, or a lot, the headline says it; otherwise one line does.
+  const fewInHead = unjudgedLoom(data);
   const few =
-    data.unjudged.share !== null && percent(data.unjudged.share) >= 1 && data.lead.kind !== 'unjudged';
+    data.unjudged.share !== null &&
+    percent(data.unjudged.share) >= 1 &&
+    data.lead.kind !== 'unjudged' &&
+    data.lead.kind !== 'cut' &&
+    !fewInHead;
+  const max = list.format(data.limits.plays);
+  const partial = data.unjudged.partialDevices;
+  const cutLine =
+    data.cut && data.lead.kind !== 'cut'
+      ? partial > 0
+        ? data.unjudged.partialShare !== null && percent(data.unjudged.partialShare) >= 1
+          ? t('devices.lead.cutHold', { count: partial, max, percent: percent(data.unjudged.partialShare) })
+          : t('devices.lead.cut', { count: partial, max })
+        : t('devices.lead.cutNone', { max })
+      : null;
+  // What the sample says about delivery: "none converted" is only said where the delivery is known for most plays.
+  const counts =
+    data.plays.known === 0
+      ? t('devices.lead.countsNone', { devices: t('devices.devices', { count: data.counts.all }) })
+      : mostlyUnknown(data)
+        ? t('devices.lead.countsFew', {
+            devices: t('devices.devices', { count: data.counts.all }),
+            converted: list.format(data.counts.converted),
+            known: data.plays.known,
+            total: data.plays.total,
+          })
+        : t('devices.lead.counts', {
+            devices: t('devices.devices', { count: data.counts.all }),
+            converted: list.format(data.counts.converted),
+          });
+  // One block under the headline, so the chart starts after two lines of text, however many caveats there are.
+  const notes = [
+    est,
+    few
+      ? t('devices.lead.few', { count: data.unjudged.devices, percent: percent(data.unjudged.share) })
+      : null,
+    cutLine,
+    counts,
+    data.plays.withoutDevice > 0 ? t('devices.lead.outside', { count: data.plays.withoutDevice }) : null,
+  ].filter(Boolean);
   return (
     <Card className={`flex min-w-0 flex-col gap-3 ${loading ? 'opacity-60' : ''}`}>
       <div className="flex max-w-3xl flex-col gap-1">
-        <h2 className="text-base font-semibold text-pretty">{leadText(t, data)}</h2>
-        {est ? <p className="text-sm text-muted text-pretty">{est}</p> : null}
-        {few ? (
-          <p className="text-sm text-muted text-pretty">
-            {t('devices.lead.few', { count: data.unjudged.devices, percent: percent(data.unjudged.share) })}
-          </p>
-        ) : null}
-        {data.cut ? (
-          <p className="text-sm text-muted text-pretty">
-            {data.unjudged.partialDevices > 0
-              ? t('devices.lead.cut', {
-                  count: data.unjudged.partialDevices,
-                  max: list.format(data.limits.plays),
-                })
-              : t('devices.lead.cutNone', { max: list.format(data.limits.plays) })}
-          </p>
-        ) : null}
+        <h2 className="text-base font-semibold text-pretty">{leadText(t, data, max)}</h2>
         <p className="text-sm text-muted text-pretty">
-          {t('devices.lead.counts', {
-            devices: t('devices.devices', { count: data.counts.all }),
-            converted: list.format(data.counts.converted),
-          })}
-          {data.plays.withoutDevice > 0
-            ? ` ${t('devices.lead.outside', { count: data.plays.withoutDevice })}`
-            : ''}
+          {notes.join(' ')}
           {loading ? <span aria-hidden> {t('devices.range.updating')}</span> : null}
         </p>
       </div>
@@ -565,6 +613,8 @@ function AllDevices({
       ).includes(needle),
   );
   const visible = rows.slice(0, shown);
+  // The devices of the chart above already show their load and what is estimated there.
+  const chartIds = new Set(data.top.map((d) => d.id));
   useEffect(() => {
     if (focusRow.current === null) return;
     const at = focusRow.current;
@@ -574,10 +624,13 @@ function AllDevices({
   // Coming back from a device's page: the row that was opened takes the focus, or else the list's heading.
   useEffect(() => {
     const id = trail.id;
-    const fresh = Date.now() - trail.left < 1500;
+    const fresh = Date.now() - trail.left < FRESH_MS;
     trail.id = null;
-    if (id === null || !fresh) return;
-    (document.querySelector<HTMLElement>(`[data-device="${id}"]`) ?? title.current)?.focus();
+    trail.left = 0;
+    if (!fresh) return;
+    // The opener if it is there; else the heading, so the focus never stays on the page that is gone.
+    const row = id === null ? null : document.querySelector<HTMLElement>(`[data-device="${id}"]`);
+    (row ?? title.current)?.focus();
   }, []);
   const choose = (v: Show) =>
     void navigate({ search: (s) => ({ ...s, show: v === 'all' ? undefined : v }), replace: true });
@@ -594,7 +647,9 @@ function AllDevices({
   ];
   const nothing =
     show === 'converted'
-      ? t('devices.list.emptyConverted')
+      ? mostlyUnknown(data)
+        ? t('devices.list.emptyConvertedUnknown')
+        : t('devices.list.emptyConverted')
       : show === 'new'
         ? data.newKnown
           ? t('devices.list.emptyNew', { days: data.rules.newDays })
@@ -663,6 +718,7 @@ function AllDevices({
               days={data.days}
               show={show}
               min={data.rules.minPlays}
+              inChart={chartIds.has(d.id)}
             />
           ))}
         </ul>
@@ -711,12 +767,14 @@ function DeviceItem({
   days,
   show,
   min,
+  inChart,
 }: {
   d: Row;
   onOpen: (id: number) => void;
   days: number;
   show: Show;
   min: number;
+  inChart: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const { people } = useNames(t, i18n.language);
@@ -741,6 +799,8 @@ function DeviceItem({
         }}
         data-device={d.id}
         aria-label={t('devices.list.open', { name: d.label })}
+        // The label names the link; what the row says besides (people, flags, counts, load) is its description.
+        aria-describedby={`device-${d.id}-badges device-${d.id}-line device-${d.id}-state`}
         onClick={(e) => {
           // A plain click keeps the focus bookkeeping; a modified one opens the address in a new tab as usual.
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -752,22 +812,26 @@ function DeviceItem({
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="min-w-0 truncate text-sm font-medium">{d.label}</span>
-            {d.isNew ? <Badge tone="neutral">{t('devices.list.newBadge')}</Badge> : null}
-            {d.shared ? (
-              <Badge tone="neutral">{t('devices.list.peopleBadge', { count: d.people.count })}</Badge>
-            ) : null}
+            <span id={`device-${d.id}-badges`} className="contents">
+              {d.isNew ? <Badge tone="neutral">{t('devices.list.newBadge')}</Badge> : null}
+              {d.shared ? (
+                <Badge tone="neutral">{t('devices.list.peopleBadge', { count: d.people.count })}</Badge>
+              ) : null}
+            </span>
           </span>
-          {line ? <span className="text-xs text-muted text-pretty">{line}</span> : null}
+          <span id={`device-${d.id}-line`} className="text-xs text-muted text-pretty">
+            {line}
+          </span>
         </span>
         <span className="flex shrink-0 flex-col text-xs text-muted sm:items-end sm:text-right">
-          <span>
+          <span id={`device-${d.id}-state`}>
             <span className="font-medium text-text">{state}</span>
             {/* What it is sorted by, small: the number of the chart, so the order is no secret. */}
-            {d.score.perWeek !== null
+            {!inChart && d.score.perWeek !== null
               ? ` · ${t('devices.list.load', { value: number(i18n.language, d.score.perWeek) })}`
               : ''}
             {/* Said only where a quarter or more of the load is a guess, or every row would carry it. */}
-            {d.score.judged && estimatedShare(d.score) >= SAY_ESTIMATED
+            {!inChart && d.score.judged && estimatedShare(d.score) >= SAY_ESTIMATED
               ? ` · ${t('devices.list.estimated')}`
               : ''}
           </span>
@@ -869,7 +933,6 @@ function Summary({ d }: { d: Detail }) {
               : t('devices.detail.lead.converted', {
                   converted: dev.delivery.converted,
                   known: s.knownPlays,
-                  because: because(t, dev),
                 });
   const est = estimatedLine(t, s, d.exactDays);
   const usual = usualOf(dev);
@@ -994,9 +1057,13 @@ function fixLines(t: TFunction, c: Cluster, dev: Row): string[] {
   switch (kind) {
     case 'copy': {
       const to = codec(String(facts.to ?? ''));
+      // What the copy gives up is said in the same paragraph as the copy, not a click away.
+      const claim = t(`devices.detail.fix.${c.reason === 'audio' ? 'copyAudio' : 'copy'}.${state}`, {
+        to,
+        n,
+      });
       return [
-        t(`devices.detail.fix.${c.reason === 'audio' ? 'copyAudio' : 'copy'}.${state}`, { to, n }),
-        ...(facts.hdrLost ? [t('devices.detail.fix.hdrLost', { to })] : []),
+        facts.hdrLost ? `${claim} ${t('devices.detail.fix.hdrLost', { to })}` : claim,
         ...(c.reason === 'video' &&
         c.videoCodec?.toLowerCase() === 'hevc' &&
         isBrowser({ client: dev.app, platform: dev.platform })
@@ -1047,7 +1114,7 @@ function fixLines(t: TFunction, c: Cluster, dev: Row): string[] {
 }
 
 /** A glyph before the label, so the three levels of confidence differ by more than a word. */
-const GLYPH = { supported: '✓', unconfirmed: '?', none: '–' } as const;
+const GLYPH = { supported: '✓', unconfirmed: '?', tooFew: '?', none: '–' } as const;
 
 function Fixes({ d }: { d: Detail }) {
   const { t } = useTranslation();
@@ -1106,12 +1173,25 @@ function Fixes({ d }: { d: Detail }) {
 function FixItem({ c, d, link }: { c: Cluster; d: Detail; link: boolean }) {
   const { t, i18n } = useTranslation();
   const list = new Intl.ListFormat(i18n.language, { type: 'conjunction' });
-  const strength = c.fix.kind === 'none' ? 'none' : c.fix.strength;
+  // A device with too few plays has no proof: its fix is never "backed", and promises no share.
+  const judged = d.device.score.judged;
+  const given = c.fix.kind === 'none' ? 'none' : c.fix.strength;
+  const strength = given === 'supported' && !judged ? 'tooFew' : given;
   const label = c.fix.kind === 'sameCodec' && strength === 'none' ? 'noSingle' : strength;
   // One sentence: what a proven fix would end, or else only how big the cause is. Never both.
-  const reach = percent(c.reach);
+  const reach = judged ? percent(c.reach) : 0;
   const share = c.share === null ? null : percent(c.share);
   const lines = fixLines(t, c, d.device);
+  const stat =
+    reach > 0 || share !== null ? (
+      <p className="max-w-3xl text-sm font-medium text-pretty">
+        {reach > 0
+          ? t('devices.detail.fix.reach', { percent: reach })
+          : t('devices.detail.fix.share', { percent: share })}
+      </p>
+    ) : null;
+  // An SDR copy is a last resort: the share it would end comes after it says so, never above it.
+  const last = c.fix.kind === 'sdrCopy';
   return (
     <li className="flex flex-col gap-2 py-4 first:pt-1 last:pb-1">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -1125,15 +1205,10 @@ function FixItem({ c, d, link }: { c: Cluster; d: Detail; link: boolean }) {
           })}
         </span>
       </div>
-      {reach > 0 || share !== null ? (
-        <p className="max-w-3xl text-sm font-medium text-pretty">
-          {reach > 0
-            ? t('devices.detail.fix.reach', { percent: reach })
-            : t('devices.detail.fix.share', { percent: share })}
-        </p>
-      ) : null}
+      {last ? null : stat}
       {/* The first sentence says what to do; the rest is the detail behind it, one click away. */}
       {lines[0] ? <p className="max-w-3xl text-sm text-pretty">{lines[0]}</p> : null}
+      {last ? stat : null}
       {lines.length > 1 ? (
         <Disclosure title={t('devices.detail.fix.details')}>
           <div className="flex max-w-3xl flex-col gap-2 text-sm text-pretty">

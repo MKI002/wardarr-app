@@ -1779,7 +1779,7 @@ export function Monogram({ name, size = 'size-8' }: { name: string; size?: strin
 // ---------------------------------------------------------------- load bars
 
 /** How a cause is drawn: each has its own pattern, so no two look alike in either theme, or in grey. */
-export type LoadPattern = 'solid' | 'lines' | 'stripes' | 'back' | 'dots' | 'cross';
+export type LoadPattern = 'solid' | 'lines' | 'stripes' | 'check' | 'dots' | 'cross';
 
 /** The palest ink of any pattern: 3:1 against the card in both themes (checked at 0.7: 3.2 light, 3.6 dark). */
 export const LOAD_MIN_SHADE = 0.7;
@@ -1820,8 +1820,8 @@ export function loadFill(shade: number, pattern: LoadPattern): string {
       return `repeating-linear-gradient(0deg, ${ink} 0 3px, ${ground} 3px 6px)`;
     case 'stripes':
       return `repeating-linear-gradient(45deg, ${ink} 0 3px, ${ground} 3px 7px)`;
-    case 'back':
-      return `repeating-linear-gradient(-45deg, ${ink} 0 3px, ${ground} 3px 7px)`;
+    case 'check':
+      return `conic-gradient(${ink} 25%, ${ground} 0 50%, ${ink} 0 75%, ${ground} 0) 0 0 / 8px 8px`;
     case 'dots':
       return `radial-gradient(circle at 50% 50%, ${ink} 2px, transparent 2.6px) 0 0 / 7px 7px, ${ground}`;
     case 'cross':
@@ -1970,7 +1970,7 @@ export function LoadBars({
             .filter((k) => used.has(k.key))
             .map((k) => (
               <li key={k.key} className="flex items-center gap-1.5">
-                <span className="size-3.5 rounded-sm" style={{ background: loadFill(k.shade, k.pattern) }} />
+                <span className="h-4 w-6 rounded-sm" style={{ background: loadFill(k.shade, k.pattern) }} />
                 {k.label}
               </li>
             ))}

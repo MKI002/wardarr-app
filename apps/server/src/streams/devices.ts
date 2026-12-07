@@ -1,8 +1,9 @@
 // Devices and client health: every device that played in a range, what it
 // plays, how much it makes the server convert and why, and what would stop it.
 // Reads plays by start time (indexed) and the per-minute samples of converted
-// plays only. Nothing is written, and no table is added: a device is a row of
-// `stream_devices`, as the recorder keeps it. Admin only; names of devices and
+// plays only. The analysis writes nothing and no table is added: a device is a row of
+// `stream_devices`, as the recorder keeps it. (Asking who the accounts are, `people.owners()`, first brings
+// the viewer list up to date, so a request can add a viewer that was not there yet; nothing else is stored.) Admin only; names of devices and
 // people never leave through anything a normal user can fetch.
 import {
   classifyDelivery,
@@ -142,7 +143,11 @@ export interface DevicesReport {
   points: number;
   /** How much of that rests on whole play times (the minute record only reaches back `exactDays`). */
   estimated: { share: number | null; exactFrom: string | null; exactDays: number | null };
-  lead: Lead & { device: DeviceRow | null };
+  /**
+   * `cut` is the lead when no device can be judged only because the plays beyond the read limit are missing:
+   * "no device has enough plays" would be false then.
+   */
+  lead: Omit<Lead, 'kind'> & { kind: Lead['kind'] | 'cut'; device: DeviceRow | null };
   counts: { all: number; converted: number; new: number; shared: number; unjudged: number };
   /** The first day Wardarr knows a device from; `new` is only said when this is long enough ago. */
   recordingSince: string | null;
@@ -570,7 +575,8 @@ function analyse(
           share: share(a.minutes, score.minutes),
           estimatedMinutes: Math.round(a.estimated),
           pointShare: share(a.points, score.points),
-          reach: reach(fix, a.soleMinutes, score.minutes),
+          // A device that cannot be judged has no proof that a fix would end anything.
+          reach: score.judged ? reach(fix, a.soleMinutes, score.minutes) : null,
           fix,
         };
       });
@@ -668,11 +674,13 @@ export function devicesReport(
 ): DevicesReport {
   const a = analyse(db, owners, o);
   const L = a.lights;
-  const lead = findLead(
+  const lead: Omit<Lead, 'kind'> & { kind: Lead['kind'] | 'cut' } = findLead(
     L.map((l) => ({ judged: l.score.judged, points: l.score.points })),
     a.points,
   );
   const newKnown = a.recordingSince !== null && a.now - Date.parse(a.recordingSince) >= 2 * NEW_DAYS * DAY_MS;
+  const unjudged = unjudgedOf(L, a.points);
+  if (lead.kind === 'unjudged' && unjudged.partialDevices > 0) lead.kind = 'cut';
   const filter = o.filter ?? 'all';
   const matching = L.filter((l) =>
     filter === 'converted'
@@ -699,7 +707,7 @@ export function devicesReport(
     since: a.since,
     rules: rules(),
     limits: { rows: MAX_ROWS, plays: MAX_PLAYS },
-    unjudged: unjudgedOf(L, a.points),
+    unjudged,
     plays: {
       total: sum((b) => b.plays) + a.outside.plays,
       withoutDevice: a.outside.plays,
