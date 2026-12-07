@@ -4,19 +4,12 @@ import {
   codecKey,
   deliveryOf,
   middleValue,
+  NO_EVIDENCE,
   suggestFix,
-  type ClientEvidence,
   type FixInput,
 } from '../src/streams/conversion.js';
 
-const none: ClientEvidence = {
-  sourceDirect: 0,
-  sourceConverted: 0,
-  targetDirect: 0,
-  hdrDirect: 0,
-  sdrDirect: 0,
-  subtitlesDirect: 0,
-};
+const none = NO_EVIDENCE;
 
 describe('codec names', () => {
   it('compares spellings of one codec as equal and keeps unknown ones', () => {
@@ -80,6 +73,16 @@ describe('why a play was converted', () => {
         .reasons,
     ).toEqual(['hdr']);
   });
+  it('does not call a conversion of an HDR file tone-mapping unless the server said so', () => {
+    const hdr = { ...video, videoCodec: 'hevc', hdr: 'hdr10' };
+    // Same codec out, nothing said about the range: "same codec, converted anyway", not HDR to SDR.
+    for (const tonemapped of [undefined, null, false])
+      expect(classifyDelivery({ ...hdr, videoCodecOut: 'hevc', tonemapped }).reasons).toEqual(['limit']);
+    // Unknown codec out and nothing said about the range: unclear, not HDR.
+    expect(classifyDelivery({ ...hdr, tonemapped: null }).reasons).toEqual(['unclear']);
+    // Another codec out: the picture's codec is the reason.
+    expect(classifyDelivery({ ...hdr, videoCodecOut: 'h264', tonemapped: null }).reasons).toEqual(['video']);
+  });
   it('says a limit only when the codec is known on both sides and nothing else shows', () => {
     expect(classifyDelivery({ ...video, videoCodec: 'h264', videoCodecOut: 'h264' }).reasons).toEqual([
       'limit',
@@ -136,7 +139,7 @@ const input = (over: Partial<FixInput>): FixInput => ({
   targetAudio: null,
   evidence: none,
   sourceKbps: null,
-  peakKbps: null,
+  sentKbps: null,
   ...over,
 });
 
@@ -174,19 +177,52 @@ describe('what would stop it', () => {
       'checkClient',
     );
   });
-  it('never says a limit is shown by the data, and does not blame one when the file rate was sent', () => {
-    expect(suggestFix(input({ reason: 'limit', sourceKbps: 20000, peakKbps: 4000 }))).toMatchObject({
+  it('never says a limit is shown by the data, and keeps the other causes when the file rate was sent', () => {
+    expect(suggestFix(input({ reason: 'limit', sourceKbps: 20000, sentKbps: 4000 }))).toMatchObject({
       kind: 'sameCodec',
       strength: 'unconfirmed',
+      facts: { nearFile: 0 },
     });
-    expect(suggestFix(input({ reason: 'limit', sourceKbps: 8000, peakKbps: 7600 }))).toMatchObject({
-      kind: 'none',
-      strength: 'none',
+    // Sent as much as the file has: a cap is unlikely, but the 10-bit and profile causes remain: not "nothing".
+    expect(suggestFix(input({ reason: 'limit', sourceKbps: 8000, sentKbps: 7600 }))).toMatchObject({
+      kind: 'sameCodec',
+      strength: 'unconfirmed',
+      facts: { nearFile: 1 },
     });
     expect(suggestFix(input({ reason: 'limit' }))).toMatchObject({
       kind: 'sameCodec',
       strength: 'unconfirmed',
+      facts: { nearFile: 0 },
     });
+  });
+  it('warns that a copy gives up HDR, and points at the HDR format when the player plays the codec without it', () => {
+    const hdr = { sourceHdr: 'hdr10' };
+    expect(suggestFix(input({ ...hdr, evidence: { ...none, targetDirect: 5 } }))).toMatchObject({
+      kind: 'copy',
+      strength: 'supported',
+      facts: { to: 'h264', hdrLost: 1 },
+    });
+    expect(suggestFix(input({}))).toMatchObject({ kind: 'copy', facts: { hdrLost: 0 } });
+    // Plain HEVC plays directly on this player: the codec is fine, the HDR format is what differs.
+    expect(
+      suggestFix(
+        input({ ...hdr, evidence: { ...none, sdrDirect: 6, sdrDirectDevices: 2, targetDirect: 5 } }),
+      ),
+    ).toMatchObject({
+      kind: 'hdrFormat',
+      strength: 'unconfirmed',
+      facts: { hdr: 'hdr10', n: 6, devices: 2 },
+    });
+    // The same HDR played directly: not the codec, not the HDR.
+    expect(suggestFix(input({ ...hdr, evidence: { ...none, sourceDirect: 1 } })).kind).toBe('checkClient');
+  });
+  it('says how many devices the proof came from, and that subtitles may also need a picture fix', () => {
+    expect(
+      suggestFix(input({ evidence: { ...none, targetDirect: 4, targetDirectDevices: 1, playerDevices: 3 } }))
+        .facts,
+    ).toMatchObject({ n: 4, devices: 1 });
+    expect(suggestFix(input({ reason: 'subtitles', also: ['video'] })).facts).toMatchObject({ alsoVideo: 1 });
+    expect(suggestFix(input({ reason: 'subtitles', also: [] })).facts).toMatchObject({ alsoVideo: 0 });
   });
   it('compares no codec the server did not report: every such cluster is unconfirmed with nothing to suggest', () => {
     const lots = { ...none, sourceDirect: 9, targetDirect: 9, sdrDirect: 9 };

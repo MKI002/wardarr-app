@@ -1,5 +1,6 @@
 {
   "intro": "Which titles, formats and players make your media servers convert streams while people watch, what that costs, and what would stop it.",
+  "loading": "Loading converted streams…",
   "range": {
     "label": "Time range",
     "days_one": "{{count}} day",
@@ -12,6 +13,8 @@
   "titles_other": "{{count}} titles",
   "suggestions_one": "{{count}} suggestion",
   "suggestions_other": "{{count}} suggestions",
+  "deviceCount_one": "{{count}} device",
+  "deviceCount_other": "{{count}} devices",
   "unknownPlayer": "Unknown player",
   "errors": {
     "load": "Converted streams could not be loaded.",
@@ -32,11 +35,17 @@
   },
   "hero": {
     "of": "of stream time was converted for playback in the last {{count}} days",
-    "define": "Converted time is the minutes people watched while the server changed the picture or the sound for their player. It is stream time, not a measure of server load.",
-    "share": "That is {{percent}}% of the {{total}} of stream time whose delivery is known.",
-    "top": "Biggest cause: {{cause}}, {{percent}}% of the converted time.",
+    "share": "That is {{percent}} % of the {{total}} of stream time whose delivery is known.",
+    "top": "Biggest cause: {{cause}}, {{percent}} % of the converted time in the plays below.",
+    "topLight": "Biggest cause: {{cause}}, {{percent}} % of the converted time in the plays below. Converting only the sound is light work for the server.",
+    "start": "Start with: {{what}}",
+    "seeWhat": "See what to change",
     "none": "No stream was converted in this time. Everything reached the player as it is, or only repackaged.",
     "noMinutes": "No minute-by-minute record exists for this time yet, so the page cannot say how much time was converted.",
+    "what": "What counts as converted",
+    "def1": "Converted time is the minutes people watched while the server changed the picture or the sound for their player. It is stream time, not a measure of server load.",
+    "def2": "Changing only the sound is light work for the server, and so is repackaging (direct stream). Changing the picture is the heavy part.",
+    "def3": "Plex also calls a play Direct Stream when the picture is copied and the sound is converted. Here that counts as converted, because the server converts the sound.",
     "segments": "Stream time by delivery",
     "direct": "Direct play",
     "repackaged": "Direct stream",
@@ -45,23 +54,31 @@
   "trend": {
     "title": "Stream time per day, by how it was delivered",
     "label": "Stream time per day by delivery: direct play, direct stream and converted",
-    "peak": "Conversions peaked on {{day}}: {{converted}} of {{total}}, {{percent}}% of that day's stream time.",
+    "peak": "Conversions peaked on {{day}}: {{converted}} of {{total}}, {{percent}} % of that day's stream time.",
     "calm": "Nothing was converted on any day in this time.",
     "noRecord": "nothing recorded, or the server did not say how it was delivered",
     "hint": "Point at the chart or use the arrow keys to read a day. Page Up and Page Down move by a week.",
+    "hintMonth": "Point at the chart or use the arrow keys to read a day. Page Up and Page Down move by a month.",
     "start": "Starting at {{day}}.",
     "day": "Day"
   },
   "causes": {
     "title": "Why streams were converted",
     "label": "Converted time by cause, largest first",
+    "lead": "{{cause}} causes {{percent}} % of the converted time ({{time}}); the top two causes make {{top}} %.",
+    "leadOne": "{{cause}} is the only cause: {{time}} of converted time.",
     "hint": "Choose a cause to show only its suggestions below. Choose it again to see all.",
     "counts": "{{plays}} · {{titles}}",
-    "share": "{{time}} · {{percent}}%",
+    "countsLight": "{{plays}} · {{titles}} · light work for the server",
+    "share": "{{time}} · {{percent}} %",
     "filtered": "Showing only: {{cause}} · {{suggestions}} below",
+    "filteredPartial": "Showing only: {{cause}} · the {{shown}} biggest of {{suggestions}} below",
     "seeThem": "See them",
     "showAll": "Show all causes",
-    "estimated": "Up to {{percent}}% of these minutes are estimates: for plays before {{date}} the minute-by-minute record is gone, so the whole play counts. The figure at the top is exact.",
+    "estimated": "Up to {{percent}} % of these minutes are estimates: for plays before {{date}}, and plays without a minute record, the whole play counts. The figure at the top is exact.",
+    "estimatedNoRecord": "Up to {{percent}} % of these minutes are estimates: the minute-by-minute record of these plays is gone, so each counts its whole length. The figure at the top is exact.",
+    "zero_one": "{{count}} play flagged as converted had no converted minute and is left out.",
+    "zero_other": "{{count}} plays flagged as converted had no converted minute and are left out.",
     "truncated": "This time holds more converted plays than Wardarr reads at once. The newest {{max}} are used, so the causes are a floor, not a total.",
     "none": "Nothing was converted for playback in this time.",
     "reason": {
@@ -86,52 +103,71 @@
       "video": "{{client}}: {{from}} to {{to}}",
       "audio": "{{client}}: {{from}} sound to {{to}}",
       "subtitles": "{{client}}: subtitles burned in",
-      "hdr": "{{client}}: {{from}} {{hdr}} to SDR",
+      "hdr": "{{client}}: {{from}} {{hdr}} turned into SDR",
       "limit": "{{client}}: {{from}} converted anyway",
       "unclear": "{{client}}: reason not reported"
     },
     "strength": {
-      "supported": "Backed by this player's own plays",
+      "supported": "Backed by this app's own plays",
       "unconfirmed": "The usual remedy, not shown by the data",
       "none": "Nothing to suggest"
     },
     "copy": {
-      "supported": "This player plays {{to}} directly ({{n}} times in this time), so a copy in {{to}} should play without conversion.",
-      "unconfirmed": "A copy in {{to}} is the usual way to stop this. This player has not played {{to}} directly in this time, so check that it can."
+      "supported": "This app has played {{to}} directly on {{devices}} ({{n}} times in this time), so a copy in {{to}} should play without conversion there.",
+      "unconfirmed": "A copy in {{to}} is the usual way to stop this. This app has not played {{to}} directly in this time, so check that it can."
     },
     "copyAudio": {
-      "supported": "This player plays {{to}} sound directly ({{n}} times in this time), so a copy with {{to}} sound should play without conversion.",
-      "unconfirmed": "A copy with {{to}} sound is the usual way to stop this. This player has not played {{to}} sound directly in this time, so check that it can."
+      "supported": "This app has played {{to}} sound directly on {{devices}} ({{n}} times in this time), so a copy with {{to}} sound should play without conversion there.",
+      "unconfirmed": "A copy with {{to}} sound is the usual way to stop this. This app has not played {{to}} sound directly in this time, so check that it can."
     },
+    "hdrLost": "The picture is HDR: a copy in {{to}} gives up HDR, and 10-bit {{to}} often fails in browsers.",
+    "browserHevc": "Browsers often cannot decode HEVC. A different app for the same device, such as a native app or a media player, often plays it directly.",
     "checkClient": {
-      "video": "This player plays {{codec}} directly ({{n}} times in this time), so the codec is not what stops it. Look at what differs in these plays: a bit rate limit, a profile such as 10-bit, or the player's own settings.",
-      "audio": "This player plays {{codec}} sound directly ({{n}} times in this time), so the format is not what stops it. Check the audio settings of these plays.",
-      "hdr": "This player shows HDR directly ({{n}} times in this time), so it can. Check its display mode and the quality limit used for these plays."
+      "video": "This app plays {{codec}} directly on {{devices}} ({{n}} times in this time), so the codec is not what stops it.",
+      "videoMore": "Look at what differs in these plays: a bit rate limit, a profile such as 10-bit, or the player's own settings.",
+      "audio": "This app plays {{codec}} sound directly on {{devices}} ({{n}} times in this time), so the format is not what stops it.",
+      "audioMore": "Check the audio settings of these plays.",
+      "hdr": "This app shows {{codec}} directly on {{devices}} ({{n}} times in this time), so it can.",
+      "hdrMore": "Check its display mode and the quality limit used for these plays."
     },
-    "channels": "The sound is {{codec}} on both sides, so the codec is not the problem. The server changed something else, most often the number of channels (for example 5.1 down to stereo) for a player or an audio setting that cannot take them. Check the audio settings of this player.",
+    "hdrFormat": {
+      "short": "This app plays {{codec}} without HDR directly on {{devices}} ({{n}} times in this time), so the codec is not the problem: the HDR format ({{hdr}}) is. A copy in another codec would give up HDR.",
+      "more": "Check the HDR and display settings of the player and the screen."
+    },
+    "channels": {
+      "short": "The sound is {{codec}} on both sides, so the codec is not the problem. The server changed something else, most often the number of channels (for example 5.1 down to stereo).",
+      "more": "Check the audio settings of this player: it may be set to stereo or to fewer channels than the file has."
+    },
     "textSubtitles": {
-      "unconfirmed": "Subtitles drawn into the picture make the server re-encode it. Wardarr cannot see the subtitle format: picture subtitles (PGS, VobSub) and styled text (ASS, SSA) are often drawn in by the server, plain text (SRT) is usually shown by the player itself. First try the subtitle choice of the single play, such as another track or the player's own subtitle setting. For lasting relief, give these titles a plain-text subtitle file."
+      "short": "Subtitles drawn into the picture make the server re-encode it. Try another subtitle track, or the player's own subtitle setting, first.",
+      "alsoVideo": "Some of these plays also needed a different picture format, so another subtitle track alone may not stop the conversion: see the video suggestion for this player.",
+      "more": "Wardarr cannot see the subtitle format: picture subtitles (PGS, VobSub) and styled text (ASS, SSA) are often drawn in by the server, plain text (SRT) is usually shown by the player itself. For lasting relief, give these titles a plain-text subtitle file."
     },
     "sdrCopy": {
-      "supported": "This player plays {{codec}} without HDR directly ({{n}} times in this time), so an SDR copy would play without conversion. It would also give up HDR for every player, including those that can show it.",
-      "unconfirmed": "A copy in SDR is the usual way to stop this. This player has not played {{codec}} without HDR directly in this time, so check that it can. An SDR copy also gives up HDR for every player, including those that can show it."
+      "supported": "The server said it turned HDR into SDR for this player. This app plays {{codec}} without HDR directly on {{devices}} ({{n}} times in this time), so an SDR copy would play without conversion. It would give up HDR for every player, including those that can show it.",
+      "unconfirmed": "The server said it turned HDR into SDR for this player. A copy in SDR is the usual way to stop that, but this app has not played {{codec}} without HDR directly in this time, so check that it can. It would give up HDR for every player, including those that can show it."
     },
     "sameCodec": {
-      "rates": "The picture is {{codec}} on both sides, yet it was converted. The file is about {{source}} and about {{sent}} was sent. Often that is a bit rate limit, but it can also be a 10-bit picture for a player that only takes 8-bit, a profile or level the player does not take (such as Hi10P in a browser), downscaling, an anamorphic or interlaced picture, or too many reference frames. Wardarr cannot tell these apart.",
-      "plain": "The picture is {{codec}} on both sides, yet it was converted. Often that is a bit rate limit, but it can also be a 10-bit picture for a player that only takes 8-bit, a profile or level the player does not take (such as Hi10P in a browser), downscaling, an anamorphic or interlaced picture, or too many reference frames. Wardarr cannot tell these apart, and the server did not report both bit rates.",
-      "where": "If a bit rate limit is the cause, it is the remote stream bit rate in Plex, or the remote bit rate limit of the user in Jellyfin or Emby. Such limits usually protect your upload bandwidth, so change one only if you know there is room."
+      "rates": "The picture is {{codec}} on both sides, yet it was converted: the file is about {{source}} and about {{sent}} was sent. Often that is a bit rate limit, but other causes are possible.",
+      "nearFile": "The picture is {{codec}} on both sides, yet it was converted: the file is about {{source}} and about {{sent}} was sent, nearly all of it. A bit rate limit is unlikely; a 10-bit picture or a profile the player does not take is likelier.",
+      "plain": "The picture is {{codec}} on both sides, yet it was converted. Often that is a bit rate limit, but other causes are possible, and the server did not report the bit rates.",
+      "hdr": "The file is HDR, and the conversion may include tone mapping to SDR; Wardarr cannot see that.",
+      "causes": "Other causes are a 10-bit picture for a player that only takes 8-bit, a profile or level the player does not take (such as Hi10P in a browser), downscaling, an anamorphic picture (stretched pixels) or an interlaced one (half-frames), or too many reference frames. Wardarr cannot tell these apart.",
+      "where": "If a bit rate limit is the cause, it is set in the player or on the server. As far as we know, the player's own limit is the Video Quality setting in the Plex app (Settings, Quality), the maximum streaming bit rate in the Jellyfin app (Settings, Playback), or the Quality choice in the Emby app. On the server it is the remote stream bit rate in Plex, or the remote bit rate limit of the user in Jellyfin or Emby. Server limits usually protect your upload bandwidth, so change one only if you know there is room."
     },
     "none": {
-      "limit": "The player was sent about as much as the file has ({{sent}} of {{source}}), so a bit rate limit does not explain this. The server did not say why.",
       "unclear": "The server reported that it converted these streams, but not to what. Nothing can be said about the cause.",
       "unknown": "The server did not report the format of these plays, so there is nothing to compare and nothing to suggest."
     },
-    "evidence": "Evidence",
+    "evidence": "Details and evidence",
     "basis": {
-      "player": "A player here is an app on a platform, such as {{player}}, not one device. Counted over its plays in this time whose delivery the server reported.",
+      "devicesSeen_one": "{{count}} device",
+      "devicesSeen_other": "{{count}} devices",
+      "player": "A player here is an app on a platform, such as {{player}}, not one device. It had {{devices}} in this time. Counted over its plays whose delivery the server reported.",
+      "unnamed": "These plays name neither app nor platform, so no other plays could be compared.",
       "video": "Plays of {{from}}: {{direct}} without a picture conversion, {{converted}} with one. Plays of {{to}}: {{target}} without.",
       "audio": "Plays with {{from}} sound: {{direct}} without a sound conversion, {{converted}} with one. Plays with {{to}} sound: {{target}} without.",
-      "hdr": "Plays with HDR and no picture conversion: {{hdr}}. Plays of {{codec}} without HDR and without a picture conversion: {{sdr}}.",
+      "hdr": "Plays of {{codec}} with the same HDR and no picture conversion: {{hdr}}. Plays of {{codec}} without HDR and without a picture conversion: {{sdr}}.",
       "subtitles": "Plays with subtitles that were not drawn into the picture: {{n}}.",
       "limit": "Bit rates, middle values of these plays: the file {{source}}, sent {{sent}}.",
       "limitUnknown": "The server did not report bit rates for these plays.",
@@ -147,8 +183,8 @@
     "transcodingLead": "Copies in another format are made for files on disk, under"
   },
   "repackaged": {
-    "note_one": "{{count}} play was only repackaged (direct stream), mostly from {{containers}}. That costs the server little and is not counted as converted. Plex calls this Direct Stream too; here a play whose picture was copied but whose sound was converted counts as converted.",
-    "note_other": "{{count}} plays were only repackaged (direct stream), mostly from {{containers}}. That costs the server little and is not counted as converted. Plex calls this Direct Stream too; here a play whose picture was copied but whose sound was converted counts as converted.",
+    "note_one": "{{count}} play was only repackaged (direct stream, mostly {{containers}}), which costs the server little and is not counted as converted.",
+    "note_other": "{{count}} plays were only repackaged (direct stream, mostly {{containers}}), which costs the server little and is not counted as converted.",
     "unknownContainer": "an unnamed container"
   }
 }

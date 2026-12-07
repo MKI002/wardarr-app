@@ -18,8 +18,9 @@ export const CONVERT_REASONS = [
  * - video: the picture's codec had to change
  * - audio: the sound's codec or channels had to change
  * - subtitles: burned into the picture, so the picture is re-encoded
- * - hdr: HDR turned into SDR for the player
- * - limit: same codec on both sides, so a bit rate or size limit is what is left
+ * - hdr: HDR turned into SDR for the player, named only when the server itself said so (`tonemapped`)
+ * - limit: same codec on both sides, converted anyway: a bit rate cap is one cause, a 10-bit picture,
+ *   a profile or level, downscaling or tone mapping are others, and the facts cannot tell them apart
  * - container: only repackaged (cheap)
  * - unclear: converted, and the server did not say enough to name why
  */
@@ -95,8 +96,9 @@ export interface Classified {
 /**
  * The reasons a play was converted. The order of the list is the order of
  * action: burned-in subtitles first (it can be switched off per play), then
- * the picture's codec, then HDR, then a limit by exclusion. A reason that
- * rests on a missing fact is not named: the answer is `unclear`.
+ * the picture's codec, then HDR (only when the server said it tone-mapped),
+ * then "same codec, converted anyway" by exclusion. A reason that rests on a
+ * missing fact is not named: the answer is `unclear`, never `hdr`.
  */
 export function classifyDelivery(f: DeliveryFacts): Classified {
   const delivery = deliveryOf(f);
@@ -120,32 +122,62 @@ export function classifyDelivery(f: DeliveryFacts): Classified {
 
 // ----------------------------------------------------------------- the fix
 
-/** What the same player did in the same time range, counted over every play whose method was known. */
+/**
+ * What the same player (an app on a platform) did in the same time range, counted over every play whose
+ * method was known. A player is not one device: the `...Devices` numbers say how many devices the proof
+ * came from.
+ */
 export interface ClientEvidence {
-  /** Plays of the source codec that were not converted for video, and that were. */
+  /** Plays of the source codec (and, with HDR, the same HDR) whose picture was not converted, and that were. */
   sourceDirect: number;
   sourceConverted: number;
-  /** Plays of the codec the server converted to, not converted for video. */
+  /** Plays of the codec the server converted to, whose picture was not converted. */
   targetDirect: number;
-  /** Plays with HDR that were not converted for video. */
+  /** Plays with the same HDR and the same codec whose picture was not converted. */
   hdrDirect: number;
-  /** Plays of the source codec without HDR that were not converted for video. */
+  /** Plays of the source codec without HDR whose picture was not converted. */
   sdrDirect: number;
-  /** Plays with embedded or external subtitles that were not converted. */
+  /** Plays with embedded or external subtitles whose picture was not converted. */
   subtitlesDirect: number;
+  /** Devices of this player seen in the range, and of those the ones behind each counter above. */
+  playerDevices: number;
+  sourceDirectDevices: number;
+  targetDirectDevices: number;
+  hdrDirectDevices: number;
+  sdrDirectDevices: number;
+  subtitlesDirectDevices: number;
 }
+
+export const NO_EVIDENCE: ClientEvidence = {
+  sourceDirect: 0,
+  sourceConverted: 0,
+  targetDirect: 0,
+  hdrDirect: 0,
+  sdrDirect: 0,
+  subtitlesDirect: 0,
+  playerDevices: 0,
+  sourceDirectDevices: 0,
+  targetDirectDevices: 0,
+  hdrDirectDevices: 0,
+  sdrDirectDevices: 0,
+  subtitlesDirectDevices: 0,
+};
 
 export interface FixInput {
   reason: ConvertReason;
+  /** The other reasons some of the cluster's plays also showed. */
+  also?: ConvertReason[];
   sourceVideo: string | null;
   targetVideo: string | null;
   sourceAudio: string | null;
   targetAudio: string | null;
+  /** The HDR format of the cluster's plays, when they have one. */
+  sourceHdr?: string | null;
   /** Evidence for audio uses the same counters, filled with the audio codec's plays. */
   evidence: ClientEvidence;
-  /** Middle values of the cluster's plays, in kbit/s. */
+  /** Middle values of the cluster's plays, in kbit/s: the file's rate, and the rate actually sent while converting. */
   sourceKbps: number | null;
-  peakKbps: number | null;
+  sentKbps: number | null;
 }
 
 export type FixKind =
@@ -154,7 +186,10 @@ export type FixKind =
   /** The player does play it directly elsewhere: look at its settings. */
   | 'checkClient'
   | 'textSubtitles'
+  /** A copy without HDR, when the server itself said it turned HDR into SDR for this player. */
   | 'sdrCopy'
+  /** The player plays this codec without HDR but converted it with HDR: the HDR format is what differs. */
+  | 'hdrFormat'
   /** The same sound codec on both sides: something else about the sound changed (channels, rate). */
   | 'channels'
   /** The same picture codec on both sides: a cap or another property of the picture. */
@@ -172,7 +207,7 @@ export interface Fix {
   facts: Record<string, string | number | null>;
 }
 
-/** A play of 90 % of the file's own rate is "as much as the file has": a cap did not cause it. */
+/** A play of 90 % of the file's own rate is "as much as the file has": a bit rate cap is unlikely. */
 const NEAR_FILE_RATE = 0.9;
 
 const unknownFormat: Fix = { kind: 'none', strength: 'unconfirmed', facts: {} };
@@ -181,10 +216,12 @@ const unknownFormat: Fix = { kind: 'none', strength: 'unconfirmed', facts: {} };
  * What would stop this kind of conversion, and how sure the data makes us.
  * "supported" needs the same player's own plays as proof of the exact format
  * the fix names; without it the answer is the usual remedy, labelled as
- * unconfirmed. A codec the server did not report is never compared.
+ * unconfirmed. A codec the server did not report is never compared. A fix that
+ * turns an HDR picture into another codec says it gives up HDR.
  */
 export function suggestFix(i: FixInput): Fix {
   const e = i.evidence;
+  const hdr = i.sourceHdr ?? null;
   switch (i.reason) {
     case 'video':
     case 'audio': {
@@ -194,38 +231,68 @@ export function suggestFix(i: FixInput): Fix {
       // Same codec out: the server changed something else (for sound, usually the channels).
       if (codec === to && i.reason === 'audio')
         return { kind: 'channels', strength: 'unconfirmed', facts: { codec } };
-      // It plays this very codec directly at other times: the codec is not what blocks it.
+      // It plays this very codec (with this very HDR) directly at other times: the codec is not what blocks it.
       if (e.sourceDirect > 0)
-        return { kind: 'checkClient', strength: 'unconfirmed', facts: { codec, to, n: e.sourceDirect } };
+        return {
+          kind: 'checkClient',
+          strength: 'unconfirmed',
+          facts: { codec, to, n: e.sourceDirect, devices: e.sourceDirectDevices },
+        };
+      // The player plays the codec without HDR: the HDR format is what differs, and an H.264 copy would lose it.
+      if (i.reason === 'video' && hdr !== null && e.sdrDirect > 0)
+        return {
+          kind: 'hdrFormat',
+          strength: 'unconfirmed',
+          facts: { codec, hdr, n: e.sdrDirect, devices: e.sdrDirectDevices },
+        };
       return {
         kind: 'copy',
         strength: e.targetDirect > 0 ? 'supported' : 'unconfirmed',
-        facts: { codec, to, n: e.targetDirect },
+        facts: {
+          codec,
+          to,
+          n: e.targetDirect,
+          devices: e.targetDirectDevices,
+          // A copy in another codec of an HDR picture is an SDR copy.
+          hdrLost: i.reason === 'video' && hdr !== null ? 1 : 0,
+        },
       };
     }
     case 'subtitles':
       // Whether the subtitles are image or styled text is not visible: never more than the usual remedy.
-      return { kind: 'textSubtitles', strength: 'unconfirmed', facts: { n: e.subtitlesDirect } };
+      return {
+        kind: 'textSubtitles',
+        strength: 'unconfirmed',
+        facts: { n: e.subtitlesDirect, alsoVideo: i.also?.includes('video') ? 1 : 0 },
+      };
     case 'hdr':
       if (e.hdrDirect > 0)
         return {
           kind: 'checkClient',
           strength: 'unconfirmed',
-          facts: { codec: 'HDR', to: null, n: e.hdrDirect },
+          facts: { codec: 'HDR', to: null, n: e.hdrDirect, devices: e.hdrDirectDevices },
         };
+      // The server itself said it turned HDR into SDR for this player, so an SDR copy is what it would take.
       return {
         kind: 'sdrCopy',
         strength: i.sourceVideo !== null && e.sdrDirect > 0 ? 'supported' : 'unconfirmed',
-        facts: { codec: i.sourceVideo, n: e.sdrDirect },
+        facts: { codec: i.sourceVideo, n: e.sdrDirect, devices: e.sdrDirectDevices },
       };
     case 'limit': {
-      const { sourceKbps: s, peakKbps: p } = i;
-      // A cap is one of several things that change a picture without changing its codec, and the data
-      // cannot tell them apart: never "supported".
-      if (s !== null && p !== null && p >= s * NEAR_FILE_RATE)
-        // It was sent as much as the file has: a cap does not explain it.
-        return { kind: 'none', strength: 'none', facts: { source: s, sent: p } };
-      return { kind: 'sameCodec', strength: 'unconfirmed', facts: { source: s, sent: p } };
+      const { sourceKbps: s, sentKbps: p } = i;
+      // A bit rate cap is one of several things that change a picture without changing its codec, and the
+      // data cannot tell them apart: never "supported", and never "nothing to suggest".
+      return {
+        kind: 'sameCodec',
+        strength: 'unconfirmed',
+        facts: {
+          source: s,
+          sent: p,
+          // Sent as much as the file has: a cap is unlikely, the other causes are what is left.
+          nearFile: s !== null && p !== null && p >= s * NEAR_FILE_RATE ? 1 : 0,
+          hdr: hdr ? 1 : 0,
+        },
+      };
     }
     default:
       return { kind: 'none', strength: 'none', facts: {} };

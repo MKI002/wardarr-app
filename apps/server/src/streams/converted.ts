@@ -1,11 +1,13 @@
 // Converted streams: which formats and players make a media server convert
-// while people watch, what it costs and what would stop it. Reads indexed
-// ranges only: plays by start time, the hourly roll-up, and the per-minute
-// samples that are not rolled up yet. Nothing here scans a table.
+// while people watch, what it costs and what would stop it. Reads plays by
+// start time (indexed), the hourly roll-up (small: one row per server and
+// hour kept, filtered by hour) and the per-minute samples that are not rolled
+// up yet.
 import {
   classifyDelivery,
   codecKey,
   middleValue,
+  NO_EVIDENCE,
   suggestFix,
   type ClientEvidence,
   type ConvertReason,
@@ -70,8 +72,8 @@ export interface Cause {
   plays: number;
   titleCount: number;
   clusterCount: number;
-  /** Share of all converted minutes found in the plays, 0 to 1. */
-  share: number;
+  /** Share of the converted minutes the plays account for, 0 to 1; null when they account for none. */
+  share: number | null;
   /** Of `minutes`, those that are the whole play time (at most) because the minute record does not cover the play. */
   estimatedMinutes: number;
 }
@@ -99,6 +101,8 @@ export interface ConvertedReport {
   trend: TrendDay[];
   causes: Cause[];
   clusters: Cluster[];
+  /** Plays flagged as converted whose recorded minutes were all direct: they cost nothing and have no card. */
+  zeroMinutePlays: number;
   /** Minutes of the causes that are whole play time (at most), not from the minute-by-minute record. */
   estimatedMinutes: number;
   /** Plays that started before this have no complete minute record; null when there is no record at all. */
@@ -125,7 +129,8 @@ interface PlayRow {
   hdr: string | null;
   tonemapped: number | null;
   sourceKbps: number | null;
-  peakKbps: number | null;
+  /** Average rate of the minutes in which the play was converted; null without those minutes. */
+  sentKbps: number | null;
   app: string | null;
   platform: string | null;
   deviceName: string | null;
@@ -143,6 +148,7 @@ interface CapabilityRow {
   playMethod: string;
   hdr: string | null;
   subtitles: string;
+  deviceRef: number | null;
   n: number;
 }
 
@@ -163,7 +169,7 @@ interface Acc {
   devices: Map<string, { name: string; n: number }>;
   estimatedMinutes: number;
   sourceKbps: Array<number | null>;
-  peakKbps: Array<number | null>;
+  sentKbps: Array<number | null>;
   firstAt: string;
   lastAt: string;
 }
@@ -227,7 +233,8 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
   silent.sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name));
 
   // ---- minutes per day: the roll-up, plus samples of hours it has not folded yet
-  const tzSql = sql.raw(`${Math.round(o.tz) * 60}`);
+  // Seconds east of UTC, one fixed offset for the whole range, bound as a parameter.
+  const tzSql = sql`${Math.round(o.tz) * 60}`;
   const rolled = db.all<{ day: string; d: number; r: number; c: number; last: number }>(sql`
     select strftime('%Y-%m-%d', hour * 3600 + 1800 + ${tzSql}, 'unixepoch') as day,
       sum(direct_play_min) as d, sum(direct_stream_min) as r, sum(transcode_min) as c, max(hour) as last
@@ -261,10 +268,10 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
   const capability = db.all<CapabilityRow>(sql`
     select coalesce(d.client, h.client) as app, d.platform as platform, h.video_codec as videoCodec,
       h.audio_codec as audioCodec, h.play_method as playMethod, lower(h.hdr) as hdr,
-      coalesce(h.subtitles, 'none') as subtitles, count(*) as n
+      coalesce(h.subtitles, 'none') as subtitles, h.device_ref as deviceRef, count(*) as n
     from stream_history h left join stream_devices d on d.id = h.device_ref
     where h.started_at >= ${since} and h.play_method is not null
-    group by 1, 2, 3, 4, 5, 6, 7`);
+    group by 1, 2, 3, 4, 5, 6, 7, 8`);
 
   // ---- the converted plays
   const rows = db.all<PlayRow>(sql`
@@ -272,7 +279,8 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
       h.started_at as startedAt, h.played_ms as playedMs, h.play_method as playMethod, h.transcoding as transcoding,
       h.container as container, h.video_codec as videoCodec, h.audio_codec as audioCodec,
       h.video_codec_out as videoCodecOut, h.audio_codec_out as audioCodecOut, h.subtitles as subtitles,
-      h.hdr as hdr, h.tonemapped as tonemapped, h.source_kbps as sourceKbps, h.peak_kbps as peakKbps,
+      h.hdr as hdr, h.tonemapped as tonemapped, h.source_kbps as sourceKbps,
+      (select avg(s.kbps) from stream_samples s where s.play_id = h.id and s.method >= 2) as sentKbps,
       coalesce(d.client, h.client) as app, d.platform as platform, coalesce(d.name, h.client) as deviceName,
       d.id as deviceId,
       (select count(*) from stream_samples s where s.play_id = h.id and s.method is not null) as known,
@@ -292,6 +300,7 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
   const accs = new Map<string, Acc>();
   const titlesByReason = new Map<ConvertReason, Set<string>>();
   let estimatedMinutes = 0;
+  let zeroMinutePlays = 0;
   for (const p of rows) {
     const { delivery, reasons } = classifyDelivery({
       playMethod: p.playMethod,
@@ -313,25 +322,28 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
     const complete =
       p.known > 0 && oldestSample !== null && Math.floor(Date.parse(p.startedAt) / 60_000) >= oldestSample;
     const minutes = complete ? p.convSamples : Math.max(0, p.playedMs) / 60_000;
+    // Flagged as converted, yet no minute of it was: it cost nothing, so it has no card and no slot.
+    if (minutes <= 0) {
+      zeroMinutePlays += 1;
+      continue;
+    }
     if (!complete) estimatedMinutes += minutes;
 
     const vin = codecKey(p.videoCodec);
     const vout = codecKey(p.videoCodecOut);
     const ain = codecKey(p.audioCodec);
     const aout = codecKey(p.audioCodecOut);
-    const client = `${lower(p.app)}|${lower(p.platform)}`;
     const hdr = lower(p.hdr) || null;
     const signature =
       reason === 'video'
         ? `${vin}>${vout}|${hdr ?? ''}`
         : reason === 'audio'
           ? `${ain}>${aout}`
-          : reason === 'hdr'
-            ? `${vin}|${hdr ?? ''}`
-            : reason === 'subtitles'
-              ? ''
-              : (vin ?? '');
-    const id = `${reason}:${client}:${signature}`;
+          : reason === 'hdr' || reason === 'limit' || reason === 'unclear'
+            ? `${vin ?? ''}|${hdr ?? ''}`
+            : '';
+    // NUL cannot be in a name, so two different players never make one id.
+    const id = [reason, lower(p.app), lower(p.platform), signature].join('\0');
     let a = accs.get(id);
     if (!a) {
       a = {
@@ -345,14 +357,15 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
         videoCodecOut: reason === 'video' ? vout : null,
         audioCodec: reason === 'audio' ? ain : null,
         audioCodecOut: reason === 'audio' ? aout : null,
-        hdr: reason === 'video' || reason === 'hdr' ? hdr : null,
+        hdr:
+          reason === 'video' || reason === 'hdr' || reason === 'limit' || reason === 'unclear' ? hdr : null,
         minutes: 0,
         plays: 0,
         titles: new Map(),
         devices: new Map(),
         estimatedMinutes: 0,
         sourceKbps: [],
-        peakKbps: [],
+        sentKbps: [],
         firstAt: p.startedAt,
         lastAt: p.startedAt,
       };
@@ -374,7 +387,7 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
       a.devices.set(key, d);
     }
     a.sourceKbps.push(p.sourceKbps);
-    a.peakKbps.push(p.peakKbps);
+    a.sentKbps.push(p.sentKbps);
     if (p.startedAt < a.firstAt) a.firstAt = p.startedAt;
     if (p.startedAt > a.lastAt) a.lastAt = p.startedAt;
     const set = titlesByReason.get(reason) ?? new Set<string>();
@@ -383,25 +396,35 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
   }
 
   const evidenceFor = (a: Acc): ClientEvidence => {
-    const e: ClientEvidence = {
-      sourceDirect: 0,
-      sourceConverted: 0,
-      targetDirect: 0,
-      hdrDirect: 0,
-      sdrDirect: 0,
-      subtitlesDirect: 0,
+    // A player that names neither app nor platform is not one player: other plays like it say nothing.
+    if (!lower(a.app) && !lower(a.platform)) return { ...NO_EVIDENCE };
+    const e: ClientEvidence = { ...NO_EVIDENCE };
+    const devices = {
+      player: new Set<number | null>(),
+      source: new Set<number | null>(),
+      target: new Set<number | null>(),
+      hdr: new Set<number | null>(),
+      sdr: new Set<number | null>(),
+      subtitles: new Set<number | null>(),
     };
     const me = `${lower(a.app)}|${lower(a.platform)}`;
     for (const c of capability) {
       if (`${lower(c.app)}|${lower(c.platform)}` !== me) continue;
+      devices.player.add(c.deviceRef);
       if (a.reason === 'audio') {
         // A codec the server did not report is never compared: "unknown" is not the same sound.
         const codec = codecKey(c.audioCodec);
         const kept = c.playMethod === 'directPlay' || c.playMethod === 'directStream';
-        if (a.audioCodec !== null && codec === a.audioCodec && kept) e.sourceDirect += c.n;
+        if (a.audioCodec !== null && codec === a.audioCodec && kept) {
+          e.sourceDirect += c.n;
+          devices.source.add(c.deviceRef);
+        }
         if (a.audioCodec !== null && codec === a.audioCodec && c.playMethod === 'audioTranscode')
           e.sourceConverted += c.n;
-        if (a.audioCodecOut !== null && codec === a.audioCodecOut && kept) e.targetDirect += c.n;
+        if (a.audioCodecOut !== null && codec === a.audioCodecOut && kept) {
+          e.targetDirect += c.n;
+          devices.target.add(c.deviceRef);
+        }
         continue;
       }
       // The picture passed through unchanged unless it was converted for video: a play that only had its
@@ -412,14 +435,35 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
       // An HDR cluster is only answered by plays of the same HDR; an SDR play says nothing about it.
       const sameRange = a.hdr === null || hdr === a.hdr;
       if (a.videoCodec !== null && codec === a.videoCodec && sameRange) {
-        if (passed) e.sourceDirect += c.n;
-        else e.sourceConverted += c.n;
+        if (passed) {
+          e.sourceDirect += c.n;
+          devices.source.add(c.deviceRef);
+        } else e.sourceConverted += c.n;
       }
-      if (a.videoCodecOut !== null && codec === a.videoCodecOut && passed) e.targetDirect += c.n;
-      if (hdr !== null && passed) e.hdrDirect += c.n;
-      if (hdr === null && a.videoCodec !== null && codec === a.videoCodec && passed) e.sdrDirect += c.n;
-      if ((c.subtitles === 'embedded' || c.subtitles === 'external') && passed) e.subtitlesDirect += c.n;
+      if (a.videoCodecOut !== null && codec === a.videoCodecOut && passed) {
+        e.targetDirect += c.n;
+        devices.target.add(c.deviceRef);
+      }
+      // The same HDR format on the same codec: Dolby Vision is not answered by HDR10, nor HEVC by AV1.
+      if (a.hdr !== null && hdr === a.hdr && a.videoCodec !== null && codec === a.videoCodec && passed) {
+        e.hdrDirect += c.n;
+        devices.hdr.add(c.deviceRef);
+      }
+      if (hdr === null && a.videoCodec !== null && codec === a.videoCodec && passed) {
+        e.sdrDirect += c.n;
+        devices.sdr.add(c.deviceRef);
+      }
+      if ((c.subtitles === 'embedded' || c.subtitles === 'external') && passed) {
+        e.subtitlesDirect += c.n;
+        devices.subtitles.add(c.deviceRef);
+      }
     }
+    e.playerDevices = devices.player.size;
+    e.sourceDirectDevices = devices.source.size;
+    e.targetDirectDevices = devices.target.size;
+    e.hdrDirectDevices = devices.hdr.size;
+    e.sdrDirectDevices = devices.sdr.size;
+    e.subtitlesDirectDevices = devices.subtitles.size;
     return e;
   };
 
@@ -456,9 +500,11 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
         targetVideo: a.videoCodecOut,
         sourceAudio: a.audioCodec,
         targetAudio: a.audioCodecOut,
+        also: [...a.also],
+        sourceHdr: a.hdr,
         evidence,
         sourceKbps: middleValue(a.sourceKbps),
-        peakKbps: middleValue(a.peakKbps),
+        sentKbps: middleValue(a.sentKbps),
       }),
     };
   });
@@ -476,7 +522,7 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
       plays: mine.reduce((s, c) => s + c.plays, 0),
       titleCount: titlesByReason.get(reason)?.size ?? 0,
       clusterCount: mine.length,
-      share: total > 0 ? minutes / total : 0,
+      share: total > 0 ? minutes / total : null,
       estimatedMinutes: mine.reduce((x, c) => x + c.estimatedMinutes, 0),
     });
   }
@@ -504,6 +550,7 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
     trend,
     causes,
     clusters: picked,
+    zeroMinutePlays,
     estimatedMinutes: Math.round(estimatedMinutes),
     exactFrom: oldestSample === null ? null : new Date(oldestSample * 60_000).toISOString(),
     repackaged: { plays: plays.repackaged, containers: repackaged },

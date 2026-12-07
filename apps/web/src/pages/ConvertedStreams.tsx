@@ -1,7 +1,8 @@
 // Quality › Converted streams: which formats and players make a media server
 // convert streams while people watch, what that costs, and what would stop it.
-// The answer first (converted time), when it happened, why, then one card per
-// player and format with the evidence behind its suggestion. Admins only.
+// The answer first (converted time, and what to change first), when it
+// happened, why, then one card per player and format with the evidence behind
+// its suggestion. Admins only.
 // (Transcoding is the other page: Tdarr converting files on disk.)
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
@@ -30,7 +31,8 @@ import { formatBitrate, formatDuration } from '../lib/format';
 type Reason = 'video' | 'audio' | 'subtitles' | 'hdr' | 'limit' | 'container' | 'unclear';
 
 interface Fix {
-  kind: 'copy' | 'checkClient' | 'textSubtitles' | 'sdrCopy' | 'channels' | 'sameCodec' | 'none';
+  kind:
+    'copy' | 'checkClient' | 'textSubtitles' | 'sdrCopy' | 'hdrFormat' | 'channels' | 'sameCodec' | 'none';
   strength: 'supported' | 'unconfirmed' | 'none';
   facts: Record<string, string | number | null>;
 }
@@ -42,6 +44,7 @@ interface Evidence {
   hdrDirect: number;
   sdrDirect: number;
   subtitlesDirect: number;
+  playerDevices: number;
 }
 
 interface Cluster {
@@ -80,10 +83,11 @@ interface Report {
     plays: number;
     titleCount: number;
     clusterCount: number;
-    share: number;
+    share: number | null;
     estimatedMinutes: number;
   }>;
   clusters: Cluster[];
+  zeroMinutePlays: number;
   estimatedMinutes: number;
   exactFrom: string | null;
   repackaged: { plays: number; containers: Array<{ container: string | null; plays: number }> };
@@ -99,8 +103,11 @@ const FIXES_ID = 'converted-fixes';
 
 const tz = () => -new Date().getTimezoneOffset();
 
+/** Values stay on one line: "66 h 23 min" is never broken after the "h". */
+const nb = (s: string) => s.replace(/ /g, ' ');
+
 /** Minutes as people read them: 0 is "0 min", not a rounded-up "1 s". */
-const inMinutes = (n: number) => (n < 60 ? `${Math.round(n)} min` : formatDuration(n * 60));
+const inMinutes = (n: number) => nb(n < 60 ? `${Math.round(n)} min` : formatDuration(n * 60));
 
 const CODECS: Record<string, string> = {
   hevc: 'HEVC',
@@ -131,6 +138,10 @@ function playerName(t: TFunction, c: { client: string | null; platform: string |
     ? `${c.client} (${c.platform})`
     : c.client;
 }
+
+/** A play of the browser: the page may suggest another app for the same device. */
+const isBrowser = (c: { client: string | null; platform: string | null }) =>
+  /\b(web|browser|chrome|firefox|safari|edge)\b/i.test(`${c.client ?? ''} ${c.platform ?? ''}`);
 
 export function ConvertedStreamsPage() {
   const { t } = useTranslation();
@@ -272,13 +283,17 @@ function Body({
 
 const SHADES = { direct: 40, repackaged: 68, converted: 100 } as const;
 
-/** Converted time as the answer, and how it sits among direct play and direct stream. */
+/** Converted time as the answer, what to change first, and how it sits among direct play and direct stream. */
 function Hero({ report }: { report: Report }) {
   const { t } = useTranslation();
   const { direct, repackaged, converted } = report.minutes;
   const total = direct + repackaged + converted;
   const percent = total > 0 ? Math.round((converted / total) * 100) : 0;
   const top = report.causes[0];
+  // Only when the plays account for minutes: a share of nothing is not "0 %".
+  const topShare = top?.share ?? null;
+  // What to change first: the biggest conversion of the picture, which is the heavy part; sound only when nothing else is.
+  const first = report.clusters.find((c) => c.reason !== 'audio') ?? report.clusters[0];
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
@@ -291,15 +306,22 @@ function Hero({ report }: { report: Report }) {
                 ? t('converted.hero.none')
                 : t('converted.hero.share', { percent, total: inMinutes(total) })}
             </p>
-            {converted > 0 && top ? (
+            {converted > 0 && top && topShare !== null ? (
               <p className="text-base font-medium text-balance">
-                {t('converted.hero.top', {
+                {t(top.reason === 'audio' ? 'converted.hero.topLight' : 'converted.hero.top', {
                   cause: t(`converted.causes.reason.${top.reason}`),
-                  percent: Math.round(top.share * 100),
+                  percent: Math.round(topShare * 100),
                 })}
               </p>
             ) : null}
-            <p className="max-w-3xl text-xs text-pretty text-muted">{t('converted.hero.define')}</p>
+            {converted > 0 && first ? (
+              <p className="flex flex-wrap items-baseline gap-x-3 text-sm">
+                <span className="min-w-0 text-pretty">
+                  {t('converted.hero.start', { what: heading(t, first) })}
+                </span>
+                <TextButton onClick={goToFixes}>{t('converted.hero.seeWhat')}</TextButton>
+              </p>
+            ) : null}
           </>
         ) : (
           <p className="text-base font-medium text-balance">{t('converted.hero.noMinutes')}</p>
@@ -335,6 +357,15 @@ function Hero({ report }: { report: Report }) {
             },
           ]}
         />
+      ) : null}
+      {total > 0 ? (
+        <Disclosure title={t('converted.hero.what')}>
+          <div className="flex max-w-3xl flex-col gap-2 text-sm text-pretty">
+            <p>{t('converted.hero.def1')}</p>
+            <p>{t('converted.hero.def2')}</p>
+            <p>{t('converted.hero.def3')}</p>
+          </div>
+        </Disclosure>
       ) : null}
     </Card>
   );
@@ -385,10 +416,11 @@ function Trend({ report }: { report: Report }) {
         ]}
         label={t('converted.trend.label')}
         height={200}
+        timeAxis
         format={(n) => inMinutes(n)}
-        axisFormat={(n) => (n === 0 ? '0' : n >= 60 ? `${hours.format(n / 60)} h` : `${n} min`)}
+        axisFormat={(n) => nb(n === 0 ? '0' : n >= 60 ? `${hours.format(n / 60)} h` : `${n} min`)}
         noRecord={t('converted.trend.noRecord')}
-        caption={t('converted.trend.hint')}
+        caption={t(days.length > 120 ? 'converted.trend.hintMonth' : 'converted.trend.hint')}
         startNote={(day) => t('converted.trend.start', { day })}
         dayHeading={t('converted.trend.day')}
       />
@@ -420,12 +452,29 @@ function Causes({
   const { t, i18n } = useTranslation();
   const total = report.causes.reduce((s, c) => s + c.minutes, 0);
   const estimated = total > 0 ? Math.round((report.estimatedMinutes / total) * 100) : 0;
-  const suggestions = report.clusters.filter((c) => c.reason === cause).length;
+  const chosen = report.causes.find((c) => c.reason === cause);
+  const shown = report.clusters.filter((c) => c.reason === cause).length;
   const exactFrom = report.exactFrom
     ? new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short' }).format(
         new Date(report.exactFrom),
       )
     : '';
+  // The finding the chart shows, in a sentence: the biggest cause and how much the first two make.
+  const [c0, c1] = report.causes;
+  const lead =
+    c0 && c0.share !== null
+      ? c1 && c1.share !== null
+        ? t('converted.causes.lead', {
+            cause: t(`converted.causes.reason.${c0.reason}`),
+            percent: Math.round(c0.share * 100),
+            time: inMinutes(c0.minutes),
+            top: Math.round((c0.share + c1.share) * 100),
+          })
+        : t('converted.causes.leadOne', {
+            cause: t(`converted.causes.reason.${c0.reason}`),
+            time: inMinutes(c0.minutes),
+          })
+      : null;
   return (
     <Card className="flex min-w-0 flex-col gap-3">
       <SectionTitle>{t('converted.causes.title')}</SectionTitle>
@@ -433,7 +482,7 @@ function Causes({
         <p className="text-sm text-muted">{t('converted.causes.none')}</p>
       ) : (
         <>
-          <p className="-mt-2 text-sm text-muted">{t('converted.causes.hint')}</p>
+          {lead ? <p className="-mt-2 text-sm text-pretty">{lead}</p> : null}
           <RankedBars
             label={t('converted.causes.label')}
             selected={cause}
@@ -444,24 +493,32 @@ function Causes({
               value: c.minutes,
               display: t('converted.causes.share', {
                 time: inMinutes(c.minutes),
-                percent: Math.round(c.share * 100),
+                percent: Math.round((c.share ?? 0) * 100),
               }),
-              caption: t('converted.causes.counts', {
+              // Sound alone is light work: the bar says so, so a big audio bar is not read as a big cost.
+              caption: t(c.reason === 'audio' ? 'converted.causes.countsLight' : 'converted.causes.counts', {
                 plays: t('converted.plays', { count: c.plays }),
                 titles: t('converted.titles', { count: c.titleCount }),
               }),
             }))}
           />
+          <p className="text-xs text-muted">{t('converted.causes.hint')}</p>
           {/* Always there, so a screen reader hears the filter when it is chosen. */}
           <p
             role="status"
             className={cause ? 'flex flex-wrap items-center gap-x-3 text-sm font-medium' : 'sr-only'}
           >
-            {cause
-              ? t('converted.causes.filtered', {
-                  cause: t(`converted.causes.reason.${cause}`),
-                  suggestions: t('converted.suggestions', { count: suggestions }),
-                })
+            {cause && chosen
+              ? t(
+                  shown < chosen.clusterCount
+                    ? 'converted.causes.filteredPartial'
+                    : 'converted.causes.filtered',
+                  {
+                    cause: t(`converted.causes.reason.${cause}`),
+                    shown,
+                    suggestions: t('converted.suggestions', { count: chosen.clusterCount }),
+                  },
+                )
               : ''}
           </p>
           {cause ? (
@@ -472,7 +529,15 @@ function Causes({
           ) : null}
           {estimated > 0 ? (
             <p className="text-xs text-muted">
-              {t('converted.causes.estimated', { percent: estimated, date: exactFrom })}
+              {t(report.exactFrom ? 'converted.causes.estimated' : 'converted.causes.estimatedNoRecord', {
+                percent: estimated,
+                date: exactFrom,
+              })}
+            </p>
+          ) : null}
+          {report.zeroMinutePlays > 0 ? (
+            <p className="text-xs text-muted">
+              {t('converted.causes.zero', { count: report.zeroMinutePlays })}
             </p>
           ) : null}
           {report.truncated ? (
@@ -528,50 +593,83 @@ function heading(t: TFunction, c: Cluster): string {
   }
 }
 
-/** The suggestion as sentences, quoting the numbers it rests on. */
-function fixText(t: TFunction, c: Cluster): string[] {
+/** The suggestion: a sentence or two on the card, and the longer explanation for its details. */
+function fixText(t: TFunction, c: Cluster): { short: string[]; more: string[] } {
   const { kind, strength, facts } = c.fix;
   const n = Number(facts.n ?? 0);
+  const devices = t('converted.deviceCount', { count: Number(facts.devices ?? 0) });
   const state = strength === 'supported' ? 'supported' : 'unconfirmed';
   const source = facts.source ? formatBitrate(Number(facts.source)) : '';
   const sent = facts.sent ? formatBitrate(Number(facts.sent)) : '';
   switch (kind) {
-    case 'copy':
-      return [
-        t(`converted.fixes.${c.reason === 'audio' ? 'copyAudio' : 'copy'}.${state}`, {
-          to: codec(String(facts.to ?? '')),
-          n,
-        }),
+    case 'copy': {
+      const to = codec(String(facts.to ?? ''));
+      const short = [
+        t(`converted.fixes.${c.reason === 'audio' ? 'copyAudio' : 'copy'}.${state}`, { to, devices, n }),
       ];
-    case 'checkClient':
-      return [
-        t(
-          `converted.fixes.checkClient.${c.reason === 'audio' ? 'audio' : c.reason === 'hdr' ? 'hdr' : 'video'}`,
-          { codec: codec(String(facts.codec ?? '')), n },
-        ),
-      ];
+      if (facts.hdrLost) short.push(t('converted.fixes.hdrLost', { to }));
+      const more =
+        c.reason === 'video' && c.videoCodec?.toLowerCase() === 'hevc' && isBrowser(c)
+          ? [t('converted.fixes.browserHevc')]
+          : [];
+      return { short, more };
+    }
+    case 'checkClient': {
+      const k = c.reason === 'audio' ? 'audio' : c.reason === 'hdr' ? 'hdr' : 'video';
+      return {
+        short: [
+          t(`converted.fixes.checkClient.${k}`, { codec: codec(String(facts.codec ?? '')), devices, n }),
+        ],
+        more: [t(`converted.fixes.checkClient.${k}More`)],
+      };
+    }
+    case 'hdrFormat':
+      return {
+        short: [
+          t('converted.fixes.hdrFormat.short', {
+            codec: codec(String(facts.codec ?? '')),
+            hdr: hdrName(String(facts.hdr ?? '')),
+            devices,
+            n,
+          }),
+        ],
+        more: [t('converted.fixes.hdrFormat.more')],
+      };
     case 'channels':
-      return [t('converted.fixes.channels', { codec: codec(String(facts.codec ?? '')) })];
+      return {
+        short: [t('converted.fixes.channels.short', { codec: codec(String(facts.codec ?? '')) })],
+        more: [t('converted.fixes.channels.more')],
+      };
     case 'textSubtitles':
-      return [t('converted.fixes.textSubtitles.unconfirmed')];
+      return {
+        short: [
+          t('converted.fixes.textSubtitles.short'),
+          ...(facts.alsoVideo ? [t('converted.fixes.textSubtitles.alsoVideo')] : []),
+        ],
+        more: [t('converted.fixes.textSubtitles.more')],
+      };
     case 'sdrCopy':
-      return [t(`converted.fixes.sdrCopy.${state}`, { codec: codec(c.videoCodec), n })];
-    case 'sameCodec':
-      return [
-        t(`converted.fixes.sameCodec.${source && sent ? 'rates' : 'plain'}`, {
-          codec: codec(c.videoCodec),
-          source,
-          sent,
-        }),
-        t('converted.fixes.sameCodec.where'),
-      ];
+      return {
+        short: [t(`converted.fixes.sdrCopy.${state}`, { codec: codec(c.videoCodec), devices, n })],
+        more: [],
+      };
+    case 'sameCodec': {
+      const variant = source && sent ? (facts.nearFile ? 'nearFile' : 'rates') : 'plain';
+      return {
+        short: [
+          t(`converted.fixes.sameCodec.${variant}`, { codec: codec(c.videoCodec), source, sent }),
+          ...(facts.hdr ? [t('converted.fixes.sameCodec.hdr')] : []),
+        ],
+        more: [t('converted.fixes.sameCodec.causes'), t('converted.fixes.sameCodec.where')],
+      };
+    }
     default:
-      return [
-        t(
-          `converted.fixes.none.${c.reason === 'limit' ? 'limit' : c.reason === 'video' || c.reason === 'audio' ? 'unknown' : 'unclear'}`,
-          { source, sent },
-        ),
-      ];
+      return {
+        short: [
+          t(`converted.fixes.none.${c.reason === 'video' || c.reason === 'audio' ? 'unknown' : 'unclear'}`),
+        ],
+        more: [],
+      };
   }
 }
 
@@ -675,6 +773,9 @@ function Fixes({ report, cause }: { report: Report; cause: Reason | null }) {
   );
 }
 
+/** A glyph before the label, so the three levels of confidence differ by more than a word. */
+const GLYPH = { supported: '✓', unconfirmed: '?', none: '–' } as const;
+
 function FixItem({ cluster: c }: { cluster: Cluster }) {
   const { t, i18n } = useTranslation();
   const list = new Intl.ListFormat(i18n.language, { type: 'conjunction' });
@@ -682,6 +783,8 @@ function FixItem({ cluster: c }: { cluster: Cluster }) {
   const rest = c.titleCount - c.titles.length;
   const more = c.deviceCount - c.devices.length;
   const strength = c.fix.kind === 'none' ? 'none' : c.fix.strength;
+  const text = fixText(t, c);
+  const unnamed = !c.client && !c.platform;
   return (
     <li className="flex flex-col gap-2 py-4 first:pt-1 last:pb-1">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -696,13 +799,16 @@ function FixItem({ cluster: c }: { cluster: Cluster }) {
           })}
         </span>
       </div>
-      {fixText(t, c).map((p) => (
+      {text.short.map((p) => (
         <p key={p} className="max-w-3xl text-sm text-pretty">
           {p}
         </p>
       ))}
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone="neutral">{t(`converted.fixes.strength.${strength}`)}</Badge>
+        <Badge tone="neutral">
+          <span aria-hidden>{GLYPH[strength]}</span>
+          {t(`converted.fixes.strength.${strength}`)}
+        </Badge>
         {c.also.length > 0 ? (
           <span className="text-xs text-muted">
             {t('converted.fixes.also', {
@@ -713,10 +819,20 @@ function FixItem({ cluster: c }: { cluster: Cluster }) {
       </div>
       <Disclosure title={t('converted.fixes.evidence')}>
         <div className="flex flex-col gap-2 text-sm">
-          <p className="text-xs text-muted">
-            {t('converted.fixes.basis.player', { player: playerName(t, c) })}
-          </p>
+          {text.more.map((p) => (
+            <p key={p} className="max-w-3xl text-pretty">
+              {p}
+            </p>
+          ))}
           <p>{basis(t, c)}</p>
+          <p className="text-xs text-muted">
+            {unnamed
+              ? t('converted.fixes.basis.unnamed')
+              : t('converted.fixes.basis.player', {
+                  player: playerName(t, c),
+                  devices: t('converted.fixes.basis.devicesSeen', { count: c.evidence.playerDevices }),
+                })}
+          </p>
           {c.estimatedMinutes > 0 ? (
             <p className="text-xs text-muted">
               {t('converted.fixes.estimated', { time: inMinutes(c.estimatedMinutes) })}
@@ -773,8 +889,12 @@ function Repackaged({ report }: { report: Report }): ReactNode {
 // ---------------------------------------------------------------- skeleton
 
 function ConvertedSkeleton() {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-6" aria-busy>
+      <span role="status" className="sr-only">
+        {t('converted.loading')}
+      </span>
       <Skeleton className="h-36 rounded-[var(--radius-card)]" />
       <Skeleton className="h-64 rounded-[var(--radius-card)]" />
       <Skeleton className="h-64 rounded-[var(--radius-card)]" />

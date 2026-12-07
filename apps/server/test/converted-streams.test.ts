@@ -28,6 +28,9 @@ interface Play {
   /** Per-minute samples written for this play (method code for each). */
   samples?: number;
   sampleMethod?: number | null;
+  /** Rate written on each converted minute, and the number of leading direct minutes (at `sourceKbps`). */
+  sampleKbps?: number;
+  directFirst?: number;
   sourceKbps?: number;
   peakKbps?: number;
   device?: string;
@@ -114,10 +117,17 @@ function world() {
       );
     const id = Number(r.lastInsertRowid);
     const samples = p.samples ?? 0;
-    for (let m = 0; m < samples; m++)
+    for (let m = 0; m < samples; m++) {
+      const direct = m < (p.directFirst ?? 0);
       sqlite
-        .prepare('insert into stream_samples (play_id, minute, state, method) values (?, ?, 0, ?)')
-        .run(id, Math.floor(started / 60_000) + m, p.sampleMethod === undefined ? 3 : p.sampleMethod);
+        .prepare('insert into stream_samples (play_id, minute, kbps, state, method) values (?, ?, ?, 0, ?)')
+        .run(
+          id,
+          Math.floor(started / 60_000) + m,
+          direct ? (p.sourceKbps ?? null) : (p.sampleKbps ?? null),
+          direct ? 0 : p.sampleMethod === undefined ? 3 : p.sampleMethod,
+        );
+    }
     return id;
   };
   const hourly = (daysAgo: number, hour: number, direct: number, stream: number, converted: number) =>
@@ -284,7 +294,11 @@ describe('the diagnosis', () => {
       sampleMethod: 0,
     });
     const r = report(w);
-    expect(r.clusters[0]).toMatchObject({ plays: 1, minutes: 0, estimatedMinutes: 0 });
+    // It cost nothing: no card and no slot, and the page can say how many were left out.
+    expect(r.clusters).toEqual([]);
+    expect(r.causes).toEqual([]);
+    expect(r.zeroMinutePlays).toBe(1);
+    expect(r.plays.converted).toBe(1);
     expect(r.estimatedMinutes).toBe(0);
   });
 
@@ -321,8 +335,18 @@ describe('the diagnosis', () => {
     w.add({ video: 'hevc', videoOut: 'h264', hdr: 'hdr10', tonemapped: true, minutes: 20, samples: 20 });
     for (let i = 0; i < 4; i++) w.add({ video: 'hevc', method: 'directPlay', hdr: null, title: `sdr ${i}` });
     const a = report(w).clusters[0]!;
-    expect(a.evidence.sourceDirect).toBe(0);
-    expect(a.fix.kind).toBe('copy');
+    expect(a.evidence).toMatchObject({ sourceDirect: 0, sdrDirect: 4, sdrDirectDevices: 1 });
+    // The codec plays plain: the HDR format is what differs, and no H.264 copy is offered.
+    expect(a.fix).toMatchObject({ kind: 'hdrFormat', strength: 'unconfirmed', facts: { hdr: 'hdr10' } });
+    // With no plain HEVC plays either, a copy in H.264 is offered and says it gives up HDR.
+    const b = world();
+    b.add({ video: 'hevc', videoOut: 'h264', hdr: 'hdr10', minutes: 20, samples: 20 });
+    b.add({ video: 'h264', method: 'directPlay', title: 'h264 direct' });
+    expect(report(b).clusters[0]!.fix).toMatchObject({
+      kind: 'copy',
+      strength: 'supported',
+      facts: { to: 'h264', hdrLost: 1, devices: 1 },
+    });
     // The same player plays HEVC HDR10 directly elsewhere: it is not the codec.
     const v = world();
     v.add({ video: 'hevc', videoOut: 'h264', hdr: 'hdr10', tonemapped: true, minutes: 20, samples: 20 });
@@ -335,6 +359,116 @@ describe('the diagnosis', () => {
     const c = report(x).clusters.find((y) => y.reason === 'video')!;
     expect(c.evidence.sourceDirect).toBe(1);
     expect(c.fix.kind).toBe('checkClient');
+  });
+
+  it('does not call an HDR conversion tone-mapping unless the server said so', () => {
+    const w = world();
+    // HEVC HDR10 to HEVC with nothing said about the range: same codec, converted anyway.
+    w.add({ video: 'hevc', videoOut: 'hevc', hdr: 'hdr10', minutes: 20, samples: 20, title: 'a' });
+    // HEVC HDR10 with an unknown codec out: not reported, not HDR.
+    w.add({ video: 'hevc', hdr: 'hdr10', minutes: 20, samples: 20, app: 'Other App', title: 'b' });
+    const r = report(w);
+    expect(r.causes.map((c) => c.reason).sort()).toEqual(['limit', 'unclear']);
+    const limit = r.clusters.find((c) => c.reason === 'limit')!;
+    expect(limit.hdr).toBe('hdr10');
+    expect(limit.fix).toMatchObject({ kind: 'sameCodec', strength: 'unconfirmed', facts: { hdr: 1 } });
+  });
+
+  it('answers a tone-mapped cluster only with the same HDR format on the same codec', () => {
+    const base = { video: 'hevc', videoOut: 'hevc', hdr: 'dv', tonemapped: true, minutes: 20, samples: 20 };
+    // HDR10 and AV1 plays on the same player are no proof for Dolby Vision on HEVC.
+    const w = world();
+    w.add(base);
+    w.add({ video: 'hevc', method: 'directPlay', hdr: 'hdr10', title: 'x' });
+    w.add({ video: 'av1', method: 'directPlay', hdr: 'dv', title: 'y' });
+    const a = report(w).clusters[0]!;
+    expect(a.evidence).toMatchObject({ hdrDirect: 0 });
+    expect(a.fix.kind).toBe('sdrCopy');
+    // The same format on the same codec is.
+    const v = world();
+    v.add(base);
+    v.add({ video: 'hevc', method: 'directPlay', hdr: 'dv', title: 'z' });
+    expect(report(v).clusters[0]!.fix).toMatchObject({ kind: 'checkClient' });
+  });
+
+  it('says how many devices the evidence covers, and never pools players that name nothing', () => {
+    const w = world();
+    w.add({ videoOut: 'h264', app: 'Pool App', platform: 'Box', device: 'One', title: 'a' });
+    w.add({
+      video: 'h264',
+      method: 'directPlay',
+      app: 'Pool App',
+      platform: 'Box',
+      device: 'One',
+      title: 'b',
+    });
+    w.add({
+      video: 'h264',
+      method: 'directPlay',
+      app: 'Pool App',
+      platform: 'Box',
+      device: 'Two',
+      title: 'c',
+    });
+    const a = report(w).clusters[0]!;
+    expect(a.evidence).toMatchObject({ playerDevices: 2, targetDirect: 2, targetDirectDevices: 2 });
+    // Two players with no app and no platform are not one player.
+    const v = world();
+    v.add({ videoOut: 'h264', app: '', platform: '', device: 'Mystery', title: 'a' });
+    v.add({ video: 'h264', method: 'directPlay', app: '', platform: '', device: 'Other', title: 'b' });
+    const u = report(v).clusters[0]!;
+    expect(u.evidence).toMatchObject({ targetDirect: 0, playerDevices: 0 });
+    expect(u.fix).toMatchObject({ kind: 'copy', strength: 'unconfirmed' });
+  });
+
+  it('keeps players apart whatever their names contain', () => {
+    const w = world();
+    w.add({ videoOut: 'h264', app: 'a|b', platform: 'c', device: 'D1', title: 'x' });
+    w.add({ videoOut: 'h264', app: 'a', platform: 'b|c', device: 'D2', title: 'y' });
+    w.add({ videoOut: 'h264', app: 'a:b', platform: 'c', device: 'D3', title: 'z' });
+    const ids = report(w).clusters.map((c) => c.id);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids.every((id) => id.includes('\0'))).toBe(true);
+  });
+
+  it('judges a bit rate on what was sent while converting, not on the peak of the whole play', () => {
+    const w = world();
+    // The play started direct at the file's rate (peak 8000) and was converted at 2000 for 30 minutes.
+    w.add({
+      video: 'h264',
+      videoOut: 'h264',
+      minutes: 40,
+      samples: 40,
+      directFirst: 10,
+      sourceKbps: 8000,
+      peakKbps: 8000,
+      sampleKbps: 2000,
+    });
+    const c = report(w).clusters[0]!;
+    expect(c.minutes).toBe(30);
+    expect(c.fix).toMatchObject({ kind: 'sameCodec', facts: { source: 8000, sent: 2000, nearFile: 0 } });
+    // A play converted at nearly the file's rate: the cap is unlikely, but the card stays.
+    const v = world();
+    v.add({ video: 'h264', videoOut: 'h264', minutes: 20, samples: 20, sourceKbps: 8000, sampleKbps: 7800 });
+    expect(report(v).clusters[0]!.fix).toMatchObject({ kind: 'sameCodec', facts: { nearFile: 1 } });
+  });
+
+  it('says that subtitles are not the only thing to fix when some of the plays also changed the picture', () => {
+    const w = world();
+    w.add({ video: 'hevc', videoOut: 'h264', subtitles: 'burned', minutes: 20, samples: 20, title: 'a' });
+    w.add({ video: 'h264', videoOut: 'h264', subtitles: 'burned', minutes: 20, samples: 20, title: 'b' });
+    const c = report(w).clusters.find((x) => x.reason === 'subtitles')!;
+    expect(c.also).toContain('video');
+    expect(c.fix.facts).toMatchObject({ alsoVideo: 1 });
+  });
+
+  it('leaves the share of a cause unknown, not zero, when the plays account for no minutes', () => {
+    const w = world();
+    // Under half a minute of converted time: it rounds to no minutes at all.
+    w.add({ videoOut: 'h264', minutes: 0.2 });
+    const r = report(w);
+    expect(r.causes).toHaveLength(1);
+    expect(r.causes[0]).toMatchObject({ minutes: 0, share: null });
   });
 
   it('counts devices by their own row, so two devices with one name are two', () => {

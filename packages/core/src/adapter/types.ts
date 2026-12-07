@@ -389,7 +389,7 @@ export interface StreamSession {
   subtitles?: SubtitleMode;
   /** The file's dynamic range when it is not SDR. */
   hdr?: 'hdr10' | 'hdr10+' | 'dv' | 'hlg';
-  /** HDR converted to SDR for the player (an HDR file in a video transcode). */
+  /** HDR turned into SDR, only where the server says so; absent when it does not say (never guessed). */
   tonemapped?: boolean;
   /** Name of the library on the server. */
   library?: string;

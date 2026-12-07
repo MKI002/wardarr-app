@@ -228,7 +228,8 @@ function plexDetails(s: PlexSession, facts: PlexItemFacts): Partial<StreamSessio
     // Only the session says which subtitle track is chosen; the item's own file list does not.
     subtitles: sent?.Part?.[0]?.Stream ? plexSubtitles(sent.Part[0].Stream) : undefined,
     hdr,
-    tonemapped: hdr ? playMethod === 'videoTranscode' : undefined,
+    // Plex does not say whether HDR was tone-mapped: a conversion of an HDR video is not guessed to be it.
+    tonemapped: hdr && playMethod !== 'videoTranscode' ? false : undefined,
     library: s.librarySectionTitle || undefined,
     item,
   };

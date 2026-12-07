@@ -1142,6 +1142,7 @@ export function StackedArea({
   caption,
   startNote,
   dayHeading,
+  timeAxis = false,
 }: {
   days: AreaDay[];
   series: AreaSeries[];
@@ -1159,6 +1160,8 @@ export function StackedArea({
   startNote?: (dayLabel: string) => string;
   /** Header of the first column of the table for screen readers. */
   dayHeading?: string;
+  /** The values are minutes: the axis ends on whole minutes or hours (8 h, 4 h) instead of 8.3 h. */
+  timeAxis?: boolean;
 }) {
   const calm = useCalm();
   const [ref, width] = useWidth<HTMLDivElement>();
@@ -1176,7 +1179,10 @@ export function StackedArea({
   const totals = days.map((d) =>
     d.values.every((v) => v === null) ? null : d.values.reduce<number>((s, v) => s + (v ?? 0), 0),
   );
-  const max = niceMax(Math.max(1, ...totals.map((t) => t ?? 0)));
+  const top1 = Math.max(1, ...totals.map((t) => t ?? 0));
+  const max = timeAxis ? niceTimeMax(top1) : niceMax(top1);
+  // Page Up and Page Down: a week, or a month for a long range.
+  const page = n > 120 ? 30 : 7;
   const step = n > 1 ? innerW / (n - 1) : 0;
   const x = (i: number) => left + (n > 1 ? i * step : innerW / 2);
   const y = (v: number) => top + plot - (v / max) * plot;
@@ -1216,9 +1222,9 @@ export function StackedArea({
             : e.key === 'End'
               ? n - 1
               : e.key === 'PageUp'
-                ? from - 7
+                ? from - page
                 : e.key === 'PageDown'
-                  ? from + 7
+                  ? from + page
                   : null;
     if (to === null) return;
     e.preventDefault();
@@ -1241,6 +1247,19 @@ export function StackedArea({
   // The first reading after the keyboard arrives also says where it starts.
   const [entered, setEntered] = useState(false);
   const readout = said && startNote && keyboard && !entered && day ? `${startNote(day.label)} ${said}` : said;
+  // Edge of a layer: a thin line along its top, so a faint layer still has a visible limit.
+  const edge = (k: number) =>
+    runs
+      .map(([a, b]) => {
+        if (a === b) {
+          const half = Math.max(2, Math.min(step, 24) * 0.4);
+          return `M ${x(a) - half} ${y(cum(a, k + 1))} H ${x(a) + half}`;
+        }
+        return Array.from({ length: b - a + 1 }, (_, j) => a + j)
+          .map((i, j) => `${j ? 'L' : 'M'} ${x(i)} ${y(cum(i, k + 1))}`)
+          .join(' ');
+      })
+      .join(' ');
   const ticks = [0, 0.5, 1].map((f) => Math.round(max * f));
   const xTicks = n > 2 ? [0, Math.floor((n - 1) / 2), n - 1] : days.map((_, i) => i);
   return (
@@ -1285,7 +1304,14 @@ export function StackedArea({
                 patternUnits="userSpaceOnUse"
                 patternTransform="rotate(45)"
               >
-                <line x1={0} y1={0} x2={0} y2={6} stroke="var(--surface)" strokeWidth={2.5} opacity={0.75} />
+                <line
+                  x1={0}
+                  y1={0}
+                  x2={0}
+                  y2={6}
+                  strokeWidth={2.5}
+                  style={{ stroke: 'color-mix(in srgb, var(--surface) 75%, transparent)' }}
+                />
               </pattern>
               <clipPath id={clip}>
                 <motion.rect
@@ -1298,8 +1324,8 @@ export function StackedArea({
                 />
               </clipPath>
             </defs>
-            {ticks.map((v) => (
-              <g key={v}>
+            {ticks.map((v, ti) => (
+              <g key={ti}>
                 <line
                   x1={left}
                   x2={width - right}
@@ -1324,6 +1350,13 @@ export function StackedArea({
                     strokeLinejoin="round"
                   />
                   {s.hatched ? <path d={layer(k)} fill={`url(#${stripes})`} /> : null}
+                  <path
+                    d={edge(k)}
+                    fill="none"
+                    strokeWidth={1.25}
+                    strokeLinejoin="round"
+                    style={{ stroke: `color-mix(in oklab, ${s.color} 55%, var(--text))` }}
+                  />
                 </g>
               ))}
             </g>
@@ -1412,6 +1445,17 @@ export function StackedArea({
   );
 }
 
+/**
+ * A round upper end for a time axis in minutes: whole minutes under three hours, else whole hours with an
+ * even half, so the middle tick is round too (8 h and 4 h, 30 min and 15 min).
+ */
+function niceTimeMax(minutes: number): number {
+  for (const m of [10, 20, 30, 40, 60, 90, 120, 180]) if (minutes <= m) return m;
+  const hours = minutes / 60;
+  for (const h of [4, 6, 8, 10, 12, 16, 20, 30, 40, 60, 80, 100]) if (hours <= h) return h * 60;
+  return niceMax(hours) * 60;
+}
+
 /** A round upper end for an axis: 1, 2, 5 times a power of ten. */
 function niceMax(v: number): number {
   const p = 10 ** Math.floor(Math.log10(v));
@@ -1458,7 +1502,7 @@ export function RankedBars({
             <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
               <span className="flex min-w-0 items-baseline gap-1.5 font-medium text-pretty">
                 {onSelect && on ? (
-                  <svg viewBox="0 0 12 12" className="size-3 shrink-0 self-center text-accent" aria-hidden>
+                  <svg viewBox="0 0 12 12" className="size-3 shrink-0 self-center text-text" aria-hidden>
                     <path d="M2 6.5 5 9.5 10 3" fill="none" stroke="currentColor" strokeWidth={2} />
                   </svg>
                 ) : null}
@@ -1485,7 +1529,7 @@ export function RankedBars({
                 type="button"
                 aria-pressed={on}
                 onClick={() => onSelect(on ? null : b.key)}
-                className={`flex w-full flex-col gap-1 rounded-lg px-2 py-2 text-left transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11 ${on ? 'bg-surface-2 ring-2 ring-accent' : ''}`}
+                className={`flex w-full flex-col gap-1 rounded-lg border-l-4 px-2 py-2 text-left transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none pointer-coarse:min-h-11 ${on ? 'border-text bg-surface-2' : 'border-transparent'}`}
               >
                 {body}
               </button>
