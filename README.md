@@ -22,8 +22,6 @@
   <img src="docs/assets/hero-dark.webp" alt="Wardarr on a desktop and a phone: the home overview with what needs you and what is streaming, the service map and the live streams." width="100%" />
 </picture>
 
-<sub>Every picture shows the invented demo setup. The films are in the public domain.</sub>
-
 <br />
 <br />
 
@@ -78,6 +76,11 @@
 <h2>Downloads that look after themselves, gently.</h2>
 
 <p>Stuck downloads start in preview, dangerous files stay out, and missing titles are searched at a calm pace.</p>
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/downloads-light.webp" />
+  <img src="docs/assets/downloads-dark.webp" alt="The Downloads page with stuck downloads in preview mode, behind it the blocked files with the indexers that sent them and the auto search that looks for missing titles a few per hour, and the same page on a phone." width="100%" />
+</picture>
 
 <br />
 
