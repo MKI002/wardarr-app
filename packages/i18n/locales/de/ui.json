@@ -554,6 +554,8 @@
     "instances": "Verbindungen",
     "users": "Benutzer",
     "privacy": "Datenschutz",
+    "apiKeys": "API-Schlüssel",
+    "apiReference": "API-Referenz",
     "appearance": "Darstellung",
     "theme": "Farbschema",
     "themeSystem": "Wie mein System",

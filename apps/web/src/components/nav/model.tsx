@@ -198,6 +198,10 @@ const ICONS: Record<string, string> = {
   storage:
     'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
   backups: 'M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4M12 8v4l3 2',
+  // A key: what other programs may read.
+  // A page with lines: what the API answers.
+  apiReference: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5',
+  apiKeys: 'M11.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM11.5 12H21M17 12v3M20 12v2.5',
   // A shield with a keyhole: what is kept of people.
   privacy:
     'M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3zM12 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM12 12v3',

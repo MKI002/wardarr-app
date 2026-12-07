@@ -20,6 +20,7 @@ import {
 import { eq, sql } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { deliverySettings, streamSettings } from '../db/schema.js';
+import type { InstanceRuntime } from '../instances/runtime.js';
 import { KEEP_EPISODE_DAYS, KEEP_EPISODES } from '../playback/service.js';
 import { hourlyFold } from '../streams/history.js';
 
@@ -39,6 +40,14 @@ export interface MediaServer {
   id: string;
   name: string;
   adapter: string;
+}
+
+/** The connections that report sessions: the media servers that are switched on. */
+export function mediaServers(runtime: InstanceRuntime): MediaServer[] {
+  return runtime
+    .snapshots()
+    .filter(({ row, def }) => row.enabled && def.capabilities.includes('sessions'))
+    .map(({ row, def }) => ({ id: row.id, name: row.name, adapter: def.id }));
 }
 
 export function readDeliverySettings(db: Db): DeliverySettings {

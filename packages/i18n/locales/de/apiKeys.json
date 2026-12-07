@@ -1,0 +1,147 @@
+{
+  "title": "API-Schlüssel",
+  "intro": "Mit einem Schlüssel kann ein anderes Programm lesen, was Wardarr über Streams, Personen und Geräte weiß. Er kann nur lesen, und nur das, was du ankreuzt.",
+  "make": "Schlüssel erstellen",
+  "empty": {
+    "title": "Noch keine Schlüssel",
+    "body": "Erstelle einen, sobald ein Skript oder ein Dashboard aus Wardarr lesen soll."
+  },
+  "row": {
+    "never": "Noch nie benutzt",
+    "lastUsed": "Zuletzt benutzt {{when}}",
+    "expires": "Läuft {{when}} ab",
+    "noExpiry": "Läuft nicht ab",
+    "revoked": "Widerrufen",
+    "expired": "Abgelaufen",
+    "limit_one": "{{count}} Anfrage pro Minute",
+    "limit_other": "{{count}} Anfragen pro Minute",
+    "owner": "Erstellt von {{name}}",
+    "actions": "Aktionen für den Schlüssel {{name}}",
+    "personal": "Personenbezogene Daten"
+  },
+  "scope": {
+    "sessions": {
+      "label": "Streams und Wiedergaben, mit Namen",
+      "body": "Wer gerade was schaut, und der Wiedergabeverlauf: Kontonamen und Titel. Personenbezogene Daten."
+    },
+    "usage": {
+      "label": "Nutzung in Summen",
+      "body": "Woher Wiedergaben kamen, was der Upload getragen hat, welche Streams umgewandelt wurden. Nur Zahlen: keine Namen, keine Adressen."
+    },
+    "people": {
+      "label": "Personen und Geräte",
+      "body": "Personen über alle Server, ihre Player und die Datenmenge, die jede bewegt hat."
+    },
+    "addresses": {
+      "label": "Player-Adressen",
+      "body": "Fügt den laufenden Streams die Player-Adresse und den Geräten die Anzahl der Adressen hinzu, so wie deine Datenschutz-Einstellung sie behält: ganz, nur das Netz oder als Fingerabdruck."
+    },
+    "needs": "Braucht „{{name}}“."
+  },
+  "form": {
+    "title": "Schlüssel erstellen",
+    "name": "Name",
+    "nameHelp": "Was ihn benutzen wird, zum Beispiel Heim-Dashboard.",
+    "scopes": "Was er lesen darf",
+    "plain": "Nur Zahlen, keine Namen",
+    "personal": "Personenbezogene Daten",
+    "personalHelp": "Kreuze diese bewusst an: Sie nennen Personen oder zeigen, von wo aus sie schauen.",
+    "rate": "Anfragen pro Minute",
+    "rateHelp": "Von {{min}} bis {{max}}. Ein Schlüssel, der darüber liegt, muss warten.",
+    "expiry": "Läuft ab",
+    "expiry30": "In 30 Tagen",
+    "expiry90": "In 90 Tagen",
+    "expiry365": "In einem Jahr",
+    "expiryNever": "Nie",
+    "advanced": "Limit und Ablauf",
+    "submit": "Schlüssel erstellen",
+    "nameMissing": "Gib dem Schlüssel einen Namen.",
+    "scopesMissing": "Kreuze mindestens etwas an, das er lesen darf.",
+    "summary": "{{count}} pro Minute · {{expiry}}",
+    "expiryHelp": "Ein Schlüssel, der abläuft, richtet weniger Schaden an, wenn er verloren geht. Erstelle rechtzeitig einen neuen."
+  },
+  "made": {
+    "title": "Dein neuer Schlüssel",
+    "body": "Kopiere ihn jetzt. Wardarr zeigt ihn nur einmal und kann ihn nicht noch einmal zeigen.",
+    "label": "Schlüssel für {{name}}",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "copiedLive": "Der Schlüssel wurde kopiert.",
+    "copyByHand": "Das Kopieren hat nicht geklappt. Markiere den Schlüssel und kopiere ihn von Hand.",
+    "closeTitle": "Schließen, ohne den Schlüssel zu kopieren?",
+    "keepOpen": "Offen lassen",
+    "close": "Schließen",
+    "done": "Fertig",
+    "leaveBody": "Der Schlüssel wird nur einmal gezeigt. Wenn du jetzt gehst, kannst du ihn nicht mehr lesen.",
+    "next": "Prüfen, ob er funktioniert",
+    "nextBody": "Lege den Schlüssel zuerst in WARDARR_KEY ab. Der Befehl fragt ihn ab, ohne ihn anzuzeigen oder in deinem Shell-Verlauf zu speichern: Füge den Schlüssel ein und drücke Enter.",
+    "curlLabel": "Befehl zum Prüfen des Schlüssels",
+    "thenBody": "Führe danach diesen Befehl aus. Die Antwort nennt den Namen des Schlüssels und was er lesen darf."
+  },
+  "revoke": {
+    "menu": "Widerrufen",
+    "title": "{{name}} widerrufen?",
+    "body": "Programme, die diesen Schlüssel benutzen, funktionieren sofort nicht mehr. Das lässt sich nicht rückgängig machen; du kannst einen neuen Schlüssel erstellen.",
+    "confirm": "Schlüssel widerrufen"
+  },
+  "remove": {
+    "menu": "Aus der Liste entfernen",
+    "title": "{{name}} aus der Liste entfernen?",
+    "body": "Der Schlüssel ist schon widerrufen. Beim Entfernen verschwindet auch der Eintrag, wann er erstellt und zuletzt benutzt wurde.",
+    "confirm": "Entfernen"
+  },
+  "toast": {
+    "made": "Schlüssel {{name}} erstellt.",
+    "revoked": "Schlüssel {{name}} widerrufen.",
+    "removed": "Schlüssel {{name}} entfernt."
+  },
+  "err": {
+    "load": "Die Schlüssel konnten nicht geladen werden.",
+    "make": "Der Schlüssel konnte nicht erstellt werden.",
+    "revoke": "Der Schlüssel konnte nicht widerrufen werden.",
+    "remove": "Der Schlüssel konnte nicht entfernt werden."
+  },
+  "errors": {
+    "tooManyKeys": "Wardarr hält höchstens 50 Schlüssel. Entferne einen, den du nicht mehr brauchst."
+  },
+  "code": {
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "copiedLive": "Kopiert: {{what}}."
+  },
+  "use": {
+    "body": "Schicke den Schlüssel als „Authorization: Bearer“ oder im Header X-API-Key mit. Jeder Endpunkt, jedes Feld und jedes Limit steht in der Referenz.",
+    "reference": "Referenz",
+    "document": "OpenAPI-Dokument",
+    "guide": "Anleitung"
+  },
+  "ref": {
+    "intro": "Jeder Endpunkt der Version 1, gelesen aus dem Dokument, das der Server ausliefert. Diese Seite zeigt nur an: Sie sendet nichts und hält keinen Schlüssel.",
+    "guide": "Anleitung",
+    "document": "OpenAPI-Dokument",
+    "base": "Basisadresse",
+    "baseLabel": "Basisadresse der API",
+    "keyHelp": "Die Befehle unten lesen den Schlüssel aus WARDARR_KEY. Setze ihn einmal pro Shell, dann landet er nicht in deinem Verlauf:",
+    "keyLabel": "Befehl zum Setzen von WARDARR_KEY",
+    "anyKey": "Jeder Schlüssel",
+    "needs": "Braucht „{{name}}“ ({{id}})",
+    "needsNone": "Jeder gültige Schlüssel",
+    "cost_one": "kostet {{count}} Anfrage des Schlüssel-Limits",
+    "cost_other": "kostet {{count}} Anfragen des Schlüssel-Limits",
+    "deprecated": "läuft aus: siehe Header Sunset",
+    "example": "Beispiel",
+    "exampleLabel": "Befehl für {{path}}",
+    "params": "Parameter",
+    "inPath": "im Pfad",
+    "required": "erforderlich",
+    "default": "Standard {{value}}",
+    "oneOf": "einer von {{values}}",
+    "range": "{{min}} bis {{max}}",
+    "fields": "Felder der Antwort, unter data",
+    "fieldsPaged": "Felder jedes Eintrags, unter data",
+    "errors": "Fehler",
+    "err": "Die Referenz konnte nicht geladen werden.",
+    "errorsShape": "Jeder Fehler ist JSON in derselben Form: ein Fehlercode und, wo es mehr zu sagen gibt, Details. Die Anleitung listet sie auf.",
+    "english": "Beschreibungen und Feldhinweise sind der englische Text des Servers, wie im OpenAPI-Dokument."
+  }
+}

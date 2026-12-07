@@ -8,27 +8,23 @@ import type { PrivacyService } from '../geo/privacy.js';
 import type { GeoService } from '../geo/service.js';
 import { HttpError, parse } from '../http/validate.js';
 import type { PeopleService } from '../people/service.js';
-import { MAX_PLAYS_HERE, ORIGIN_RANGES, originsReport, playsFrom } from './origins.js';
+import { MAX_PLAYS_HERE, ORIGIN_RANGES, originsReport, playsFrom, type OriginsReport } from './origins.js';
 
-export function registerOriginRoutes(
-  app: FastifyInstance,
-  deps: { db: Db; people: PeopleService; geo: GeoService; privacy: PrivacyService; now?: () => Date },
-): void {
-  const admin = { config: { access: 'admin' as const } };
-  // Only the ranges the page offers: each one is a bounded read.
-  const days = z.coerce
-    .number()
-    .int()
-    .refine((n) => (ORIGIN_RANGES as readonly number[]).includes(n))
-    .default(30);
-  const now = () => deps.now?.() ?? new Date();
-  // The year view is half a second of work on a big history, done in the server's only thread. An answer is kept for a
-  // minute and dropped at once when plays were added, removed, played further or purged of their towns, or a setting
-  // changed. A merge of two people is the one change it does not see: that shows within the minute.
-  const memo = new Map<string, { at: number; key: string; answer: unknown }>();
-
-  app.get('/api/streams/origins', admin, async (req) => {
-    const q = parse(z.object({ days }), req.query);
+/**
+ * The places report, as the page and the API both ask for it. The year view is half a second of work on a big
+ * history, done in the server's only thread. An answer is kept for a minute and dropped at once when plays were
+ * added, removed, played further or purged of their towns, or a setting changed. A merge of two people is the one
+ * change it does not see: that shows within the minute.
+ */
+export function originsAnswerer(deps: {
+  db: Db;
+  people: PeopleService;
+  geo: GeoService;
+  privacy: PrivacyService;
+  now?: () => Date;
+}): (days: number) => OriginsReport {
+  const memo = new Map<string, { at: number; key: string; answer: OriginsReport }>();
+  return (days) => {
     // Every account has a person before plays are joined to people.
     deps.people.sync();
     const settings = deps.privacy.settings();
@@ -42,12 +38,34 @@ export function registerOriginRoutes(
         count(lat) as points, count(country) as countries from stream_history`,
     );
     const key = `${JSON.stringify(seen)}|${settings.cityDays}|${geo.city}|${geo.asn}`;
-    const kept = memo.get(String(q.days));
+    const kept = memo.get(String(days));
     if (kept && kept.key === key && Date.now() - kept.at < 60_000) return kept.answer;
-    const answer = originsReport(deps.db, { days: q.days, now: now(), cityDays: settings.cityDays, geo });
-    memo.set(String(q.days), { at: Date.now(), key, answer });
+    const answer = originsReport(deps.db, {
+      days,
+      now: deps.now?.() ?? new Date(),
+      cityDays: settings.cityDays,
+      geo,
+    });
+    memo.set(String(days), { at: Date.now(), key, answer });
     return answer;
-  });
+  };
+}
+
+export function registerOriginRoutes(
+  app: FastifyInstance,
+  deps: { db: Db; people: PeopleService; geo: GeoService; privacy: PrivacyService; now?: () => Date },
+): void {
+  const admin = { config: { access: 'admin' as const } };
+  // Only the ranges the page offers: each one is a bounded read.
+  const days = z.coerce
+    .number()
+    .int()
+    .refine((n) => (ORIGIN_RANGES as readonly number[]).includes(n))
+    .default(30);
+  const now = () => deps.now?.() ?? new Date();
+  const origins = originsAnswerer(deps);
+
+  app.get('/api/streams/origins', admin, async (req) => origins(parse(z.object({ days }), req.query).days));
 
   app.get('/api/streams/origins/plays', admin, async (req) => {
     const q = parse(

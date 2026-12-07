@@ -1,6 +1,7 @@
 // Translation resources. Each JSON file in locales/<lang>/ becomes a top-level
 // key, so `locales/en/issues.json` provides `issues.*`.
 import enAdapters from '../locales/en/adapters.json' with { type: 'json' };
+import enApiKeys from '../locales/en/apiKeys.json' with { type: 'json' };
 import enBackups from '../locales/en/backups.json' with { type: 'json' };
 import enCalendar from '../locales/en/calendar.json' with { type: 'json' };
 import enCleaner from '../locales/en/cleaner.json' with { type: 'json' };
@@ -25,6 +26,7 @@ import enQuality from '../locales/en/quality.json' with { type: 'json' };
 import enTrash from '../locales/en/trash.json' with { type: 'json' };
 import enUi from '../locales/en/ui.json' with { type: 'json' };
 import deAdapters from '../locales/de/adapters.json' with { type: 'json' };
+import deApiKeys from '../locales/de/apiKeys.json' with { type: 'json' };
 import deBackups from '../locales/de/backups.json' with { type: 'json' };
 import deCalendar from '../locales/de/calendar.json' with { type: 'json' };
 import deCleaner from '../locales/de/cleaner.json' with { type: 'json' };
@@ -80,6 +82,7 @@ export const resources = {
       music: enMusic,
       origins: enOrigins,
       privacy: enPrivacy,
+      apiKeys: enApiKeys,
     },
   },
   de: {
@@ -108,6 +111,7 @@ export const resources = {
       music: deMusic,
       origins: deOrigins,
       privacy: dePrivacy,
+      apiKeys: deApiKeys,
     },
   },
 } as const;

@@ -90,6 +90,10 @@ const SYNONYMS: Record<string, string> = {
   backups: 'backup restore retention sicherung wiederherstellen',
   privacy:
     'ip address addresses location geoip geolite mmdb asn vpn retention datenschutz adresse standort ort aufbewahrung',
+  apiKeys:
+    'api keys token tokens key access scripts dashboard integration openapi rest read only schlüssel zugriff skripte schnittstelle',
+  apiReference:
+    'api reference docs documentation endpoints openapi curl fields scopes errors referenz dokumentation schnittstelle endpunkte felder fehler',
   settings: 'preferences options einstellungen',
   instances: 'services connections instances dienste verbindungen instanzen',
   users: 'accounts roles benutzer konten',
@@ -283,7 +287,16 @@ function PaletteBody({
       });
     const sections = (
       isAdmin
-        ? (['instances', 'users', 'notifications', 'backups', 'privacy', 'appearance'] as const)
+        ? ([
+            'instances',
+            'users',
+            'notifications',
+            'backups',
+            'privacy',
+            'apiKeys',
+            'apiReference',
+            'appearance',
+          ] as const)
         : (['appearance'] as const)
     ).map<Entry>((s) => ({
       key: `settings:${s}`,
