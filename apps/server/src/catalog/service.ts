@@ -39,8 +39,8 @@ export const MIN_KEEP_SHARE = 0.5;
 export const SMALL_CATALOG = 20;
 /** A far smaller count is believed when the next one agrees with it to within this share (it is really that small now). */
 export const SHORT_AGREES = 0.2;
-/** Plays are read in windows of this many days, so no single query holds the process for long however long the history. */
-const WINDOW_DAYS = 14;
+/** Plays are read one viewer at a time, and a viewer with more plays than this in several windows of time: no single query holds the process for long. */
+const QUERY_ROWS = 25_000;
 /** How a count ended: taken over whole, cut short, far smaller than before, or failed. */
 export type CountState = 'ok' | 'partial' | 'short' | 'failed';
 /** Lets other work run: a rollup of a big library must not hold the process for seconds. */
@@ -241,7 +241,6 @@ type Raw = Omit<
 interface UserPlays {
   iid: string;
   k: string;
-  u: string;
   n: number;
   last: string;
   /** 1 when one of the plays was finished. */
@@ -249,24 +248,6 @@ interface UserPlays {
   /** Plays left early (more than a glance), and the sum of the positions where they were left. */
   ab: number;
   abp: number;
-}
-
-/** Folds the plays of every viewer into one figure set per server and title key. */
-function fold(users: Map<string, UserPlays>): Map<string, Agg> {
-  const out = new Map<string, Agg>();
-  for (const u of users.values()) {
-    const key = `${u.iid}\u0000${u.k}`;
-    const a = out.get(key) ?? { ...EMPTY_AGG };
-    a.plays += u.n;
-    a.viewers++;
-    if (!a.last || u.last > a.last) a.last = u.last;
-    a.finishedViewers += u.fin;
-    if (u.ab > 0 && u.fin === 0) a.quitViewers++;
-    a.quitPlays += u.ab;
-    a.quitProgress += u.abp;
-    out.set(key, a);
-  }
-  return out;
 }
 
 /** Plays found by title text, as the title is normalized: series are only ever found this way, and so are films a server gave no id. */
@@ -281,6 +262,8 @@ function byName(raw: Map<string, Agg>, kind: string): Map<string, Agg> {
 }
 
 export class CatalogService {
+  /** Servers whose count is running now, so the page can say "checking" until the numbers are in. */
+  private readonly counting = new Set<string>();
   /** A rollup in progress; a second one asked for meanwhile waits for the next. */
   private rolling = false;
   private pending = false;
@@ -361,6 +344,7 @@ export class CatalogService {
    * count that ends well (`finish`), not by one that failed.
    */
   begin(instanceId: string): number {
+    this.counting.add(instanceId);
     const row = this.sqlite
       .prepare(
         `insert into catalog_servers (instance_id, generation) values (?, 1)
@@ -432,13 +416,29 @@ export class CatalogService {
     outcome: { failed?: boolean; truncated?: boolean } = {},
     at: string = this.now().toISOString(),
   ): Promise<CountState> {
+    try {
+      return await this.settle(instanceId, gen, outcome, at);
+    } finally {
+      // Counting ends with the numbers: the page says "checking" until then.
+      this.counting.delete(instanceId);
+    }
+  }
+
+  private async settle(
+    instanceId: string,
+    gen: number,
+    outcome: { failed?: boolean; truncated?: boolean },
+    at: string,
+  ): Promise<CountState> {
     const counted = (
       this.sqlite
         .prepare('select count(*) as n from catalog_titles where instance_id = ? and seen_gen = ?')
         .get(instanceId, gen) as { n: number }
     ).n;
     const srv = this.sqlite
-      .prepare('select last_count as last, short_count as shortCount from catalog_servers where instance_id = ?')
+      .prepare(
+        'select last_count as last, short_count as shortCount from catalog_servers where instance_id = ?',
+      )
       .get(instanceId) as { last: number | null; shortCount: number | null } | undefined;
     const last = srv?.last ?? null;
     const agrees =
@@ -446,12 +446,7 @@ export class CatalogService {
     let state: CountState = 'ok';
     if (outcome.failed) state = 'failed';
     else if (outcome.truncated) state = 'partial';
-    else if (
-      last !== null &&
-      last > SMALL_CATALOG &&
-      counted < last * MIN_KEEP_SHARE &&
-      !agrees
-    )
+    else if (last !== null && last > SMALL_CATALOG && counted < last * MIN_KEEP_SHARE && !agrees)
       state = 'short';
     if (state === 'ok') {
       this.sqlite
@@ -476,6 +471,7 @@ export class CatalogService {
 
   /** A count could not be read at all (the server did not answer): the page says its titles are as of the last good count. */
   failed(instanceId: string): void {
+    this.counting.delete(instanceId);
     this.sqlite
       .prepare(`update catalog_servers set count_state = 'failed', short_count = null where instance_id = ?`)
       .run(instanceId);
@@ -492,89 +488,125 @@ export class CatalogService {
 
   // ----------------------------------------------------------------- rollup
 
-  /**
-   * One window of plays of one kind, a row per server, title key and viewer, as numbers only.
-   * The window bounds the rows the query touches (the started index), so its cost does not grow with the history.
-   */
-  private playsIn(from: string, where: string, key: string, lo: string, hi: string): UserPlays[] {
+  /** One viewer's plays of one kind in a window of time, a row per server and title key, as numbers only. */
+  private playsIn(
+    from: string,
+    where: string,
+    key: string,
+    user: string,
+    lo: string,
+    hi: string,
+  ): UserPlays[] {
     return this.sqlite
       .prepare(
-        `select h.instance_id as iid, ${key} as k, h.user as u, count(*) as n, max(h.started_at) as last,
+        `select h.instance_id as iid, ${key} as k, count(*) as n, max(h.started_at) as last,
            max(case when h.source = 'live' and h.ended_at is not null and h.progress >= ${FINISHED_PERCENT} then 1 else 0 end) as fin,
            sum(case when h.source = 'live' and h.ended_at is not null and h.progress < ${FINISHED_PERCENT} and h.played_ms >= ${GLANCE_MS} then 1 else 0 end) as ab,
            sum(case when h.source = 'live' and h.ended_at is not null and h.progress < ${FINISHED_PERCENT} and h.played_ms >= ${GLANCE_MS} then h.progress else 0 end) as abp
          from stream_history h ${from}
-         where ${where} and h.started_at >= ? and h.started_at < ?
-         group by h.instance_id, k, h.user`,
+         where h.user = ? and h.started_at >= ? and h.started_at < ? and ${where}
+         group by h.instance_id, k`,
       )
-      .all(lo, hi) as UserPlays[];
+      .all(user, lo, hi) as UserPlays[];
   }
 
   /**
-   * Every play of films and episodes, read a window at a time with a turn for other work after each query.
-   * Viewers are told apart across windows (a viewer who watched in two windows is one), so the figures are
-   * exact; only the rows of one kind of title are held at once. Returns how far each server's plays reach and
-   * how many there are, and the plays per title key: films by the server's own id, films and series by name.
+   * Every play of films and episodes, read one viewer at a time (the user index bounds each query), a long
+   * history of one viewer in several windows of time, and with a turn for other work after each query. A
+   * viewer's plays are folded into the figures of each title the moment they are read, so only the titles of
+   * one viewer are held, not every viewer of every title. Returns how far each server's plays reach and how
+   * many there are, and the plays per title key: films by the server's own id, films and series by name.
    */
   private async readPlays() {
-    const bounds = this.sqlite.prepare('select min(started_at) as lo, max(started_at) as hi from stream_history').get() as {
-      lo: string | null;
-      hi: string | null;
-    };
     const seen = new Map<string, { first: string | null; plays: number }>();
     const kinds = {
-      movies: { from: 'join stream_items i on i.id = h.item_ref', where: `h.media_type = 'movie'`, key: 'i.item_key' },
+      movies: {
+        from: 'join stream_items i on i.id = h.item_ref',
+        where: `h.media_type = 'movie'`,
+        key: 'i.item_key',
+      },
       movieNames: { from: '', where: `h.media_type = 'movie' and h.item_ref is null`, key: 'h.title' },
       showNames: { from: '', where: `h.media_type = 'episode'`, key: 'h.title' },
     } as const;
-    const users = {
-      movies: new Map<string, UserPlays>(),
-      movieNames: new Map<string, UserPlays>(),
-      showNames: new Map<string, UserPlays>(),
+    const out = {
+      movies: new Map<string, Agg>(),
+      movieNames: new Map<string, Agg>(),
+      showNames: new Map<string, Agg>(),
     };
-    const lo = bounds.lo ? Date.parse(bounds.lo) : NaN;
-    const end = bounds.hi ? Date.parse(bounds.hi) + 1 : NaN;
-    if (Number.isFinite(lo) && Number.isFinite(end)) {
-      const step = WINDOW_DAYS * 86_400_000;
-      for (let a = lo; a <= end; a += step) {
-        const from = new Date(a).toISOString();
-        const to = new Date(a + step).toISOString();
-        for (const r of this.sqlite
-          .prepare(
-            `select instance_id as iid, min(started_at) as first, count(*) as n from stream_history
-             where started_at >= ? and started_at < ? and media_type in ('movie', 'episode') group by instance_id`,
-          )
-          .all(from, to) as Array<{ iid: string; first: string; n: number }>) {
-          const e = seen.get(r.iid) ?? { first: null, plays: 0 };
-          e.plays += r.n;
-          if (!e.first || r.first < e.first) e.first = r.first;
-          seen.set(r.iid, e);
-        }
-        await tick();
-        for (const kind of Object.keys(kinds) as Array<keyof typeof kinds>) {
-          const k = kinds[kind];
-          const into = users[kind];
-          for (const r of this.playsIn(k.from, k.where, k.key, from, to)) {
-            const id = `${r.iid}\u0000${r.k}\u0000${r.u}`;
-            const e = into.get(id);
-            if (!e) into.set(id, r);
-            else {
-              e.n += r.n;
-              e.fin = Math.max(e.fin, r.fin);
-              e.ab += r.ab;
-              e.abp += r.abp;
-              if (r.last > e.last) e.last = r.last;
-            }
+    const range = this.sqlite.prepare('select min(started_at) as at from stream_history where user = ?');
+    const rangeEnd = this.sqlite.prepare('select max(started_at) as at from stream_history where user = ?');
+    const howMany = this.sqlite.prepare('select count(*) as n from stream_history where user = ?');
+    const nextUser = this.sqlite.prepare(
+      'select user from stream_history where user > ? order by user limit 1',
+    );
+    const reach = this.sqlite.prepare(
+      `select instance_id as iid, min(started_at) as first, count(*) as n from stream_history
+       where user = ? and started_at >= ? and started_at < ? and media_type in ('movie', 'episode') group by instance_id`,
+    );
+    let user = (
+      this.sqlite.prepare('select min(user) as user from stream_history').get() as { user: string | null }
+    ).user;
+    while (user !== null) {
+      const first = (range.get(user) as { at: string | null }).at;
+      const lastAt = (rangeEnd.get(user) as { at: string | null }).at;
+      const lo = first ? Date.parse(first) : NaN;
+      const end = lastAt ? Date.parse(lastAt) + 1 : NaN;
+      if (Number.isFinite(lo) && Number.isFinite(end)) {
+        const windows = Math.max(1, Math.ceil((howMany.get(user) as { n: number }).n / QUERY_ROWS));
+        const step = Math.max(1, Math.ceil((end - lo) / windows));
+        const mine = {
+          movies: new Map<string, UserPlays>(),
+          movieNames: new Map<string, UserPlays>(),
+          showNames: new Map<string, UserPlays>(),
+        };
+        for (let a = lo; a < end; a += step) {
+          const from = new Date(a).toISOString();
+          const to = new Date(a + step).toISOString();
+          for (const r of reach.all(user, from, to) as Array<{ iid: string; first: string; n: number }>) {
+            const e = seen.get(r.iid) ?? { first: null, plays: 0 };
+            e.plays += r.n;
+            if (!e.first || r.first < e.first) e.first = r.first;
+            seen.set(r.iid, e);
           }
           await tick();
+          for (const kind of Object.keys(kinds) as Array<keyof typeof kinds>) {
+            const k = kinds[kind];
+            // The same title may be met in two windows: this viewer's plays of it are added up before they count as a viewer.
+            for (const r of this.playsIn(k.from, k.where, k.key, user, from, to)) {
+              const id = `${r.iid}\u0000${r.k}`;
+              const e = mine[kind].get(id);
+              if (!e) mine[kind].set(id, r);
+              else {
+                e.n += r.n;
+                e.fin = Math.max(e.fin, r.fin);
+                e.ab += r.ab;
+                e.abp += r.abp;
+                if (r.last > e.last) e.last = r.last;
+              }
+            }
+            await tick();
+          }
         }
+        for (const kind of Object.keys(kinds) as Array<keyof typeof kinds>)
+          for (const [id, u] of mine[kind]) {
+            const a = out[kind].get(id) ?? { ...EMPTY_AGG };
+            a.plays += u.n;
+            a.viewers++;
+            if (!a.last || u.last > a.last) a.last = u.last;
+            a.finishedViewers += u.fin;
+            if (u.ab > 0 && u.fin === 0) a.quitViewers++;
+            a.quitPlays += u.ab;
+            a.quitProgress += u.abp;
+            out[kind].set(id, a);
+          }
       }
+      user = (nextUser.get(user) as { user: string } | undefined)?.user ?? null;
     }
     return {
       seen,
-      movies: fold(users.movies),
-      movieNames: byName(fold(users.movieNames), 'movie'),
-      showNames: byName(fold(users.showNames), 'show'),
+      movies: out.movies,
+      movieNames: byName(out.movieNames, 'movie'),
+      showNames: byName(out.showNames, 'show'),
     };
   }
 
@@ -776,7 +808,12 @@ export class CatalogService {
       const all = list.map((c) => own.get(c.id)!);
       const every = all.every((o) => o.judged);
       groupIdle.set(key, {
-        idle: every ? all.map((o) => o.idle!).sort().at(-1)! : null,
+        idle: every
+          ? all
+              .map((o) => o.idle!)
+              .sort()
+              .at(-1)!
+          : null,
         sure: every && all.every((o) => o.sure),
       });
     }
@@ -1107,6 +1144,8 @@ export class CatalogService {
         glanceMinutes: GLANCE_MS / 60_000,
         finishedPercent: FINISHED_PERCENT,
       },
+      /** A count is running on a server now: the numbers below are about to change. */
+      counting: servers.some((s) => this.counting.has(s.id)),
       // The first count of a server has not ended: titles are on their way. A server that was counted and
       // holds nothing (empty, or only music) is not "building".
       building: servers.some((s) => {
@@ -1386,7 +1425,7 @@ export class CatalogService {
             ({ quitViewers: _a, quitPlays: _b, quitAt: _c, idleSure: _d, finishedViewers: _e, ...c }) => ({
               ...c,
               keep: c.id === g.keeperId,
-              /** Keep it, delete it for sure, or the best copy of another library or server (maybe the same files). */
+              /** Keep it, an extra copy in the same library, or the best copy of another library or server (maybe the same files). */
               role: roles.get(c.id) ?? ('extra' as const),
             }),
           ),

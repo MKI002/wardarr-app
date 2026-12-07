@@ -10,11 +10,16 @@ the sizes and picture quality Wardarr already knows, and it puts three reports i
 list. Each report starts with the decision (how much space, how sure Wardarr is), then shows the
 evidence:
 
-1. **Held twice**: titles that exist more than once, on one server or on several, and what
+1. **Extra copies**: titles that exist more than once, on one server or on several, and what
    deleting the extra copies would free.
-2. **Not played**: titles nobody played in 90, 180 or 365 days, biggest first, but only for
-   servers whose play history is long enough to say so.
+2. **Not played**: titles nobody played in 90, 180 or 365 days, as far as Wardarr saw, biggest
+   first, but only for servers whose play history is long enough to say so.
 3. **Started, not finished**: titles that people began and gave up on, counted per title.
+
+The page is short on purpose: one figure and the history strip first, then the extra copies, the
+two lists of titles as two views of one card, and the list of everything. What most visits do not
+need (where the space goes by picture quality, how sure the figures are, what each server tells
+Wardarr) sits one step down in two disclosures.
 
 Wardarr only suggests. There is no delete button, no API that deletes, and no adapter call that
 removes media. The reports are a reading list for a person.
@@ -51,14 +56,25 @@ page says "as of <date>" for that server and why) when
 - **a batch could not be stored** (a busy database, a throwing batch): the sink sets a flag, so
   the hole is never mistaken for titles that left the server;
 - **the adapter ran out of pages** (`MAX_LIBRARY_PAGES`, 200 pages of 500 per library): the
-  library reports `truncated`, the count is partial, nothing is deleted, and the page says so;
+  library reports `truncated`, the count is partial, nothing is deleted, and the page says so. A
+  cut-short library gives its movies (each one is whole) but **no series**: a series is the sum of
+  its episodes, so a tally from a cut-short episode list is smaller than the truth and would
+  replace a good size and episode count with a smaller one. Truncation is permanent for a library
+  that large (100 000 files per library), not a passing state: its series keep the numbers of the
+  last whole read, and series added since do not appear until the library is under the cap;
 - **it found fewer than half the titles of the last accepted count**, unless that count held 20
   titles or fewer. A server that answers 200 with an empty or short list (a scan in progress, a
-  permissions glitch) must not empty the catalog. The same finding on the very next count is
-  believed: a server that really is that small now says so twice. An empty server is therefore
-  taken over after two empty counts in a row.
+  permissions glitch) must not empty the catalog. The short count is remembered, and the next
+  count is believed if it lands within about a fifth of it: a server that really is that small now
+  says so twice, and two unrelated glimpses do not agree by accident. A count that fails or is cut
+  short in between forgets the doubt. An empty server is therefore taken over after two empty
+  counts in a row with nothing failing between them.
 
-A count that fails altogether keeps the old titles and marks the server as failed.
+A count that fails altogether keeps the old titles and marks the server as failed. The day Wardarr
+first read a server (the start of what it can vouch for) is set by the first count that ends well,
+not by one that merely began or failed. A server that was counted and holds nothing (empty, or only
+music) is a counted server: the page is not "building" for it, and the scheduler does not read it
+again at every reload.
 
 ## Matching
 
@@ -102,16 +118,34 @@ A zero is only shown when Wardarr could have seen something. Per server:
   matched by series name, so two series of one name on a server make both unjudged.
 - A server is judged for a period only when it has observed at least that many days, at least
   **50%** of its plays match, and it has plays at all. Below that it is left out of the report
-  and the page says so. A title is "certain" only from **95%** matched plays and with a known date
+  and the page says so. A title is "sure" only from **95%** matched plays and with a known date
   added (one play in twenty unmatched is the most we are willing to leave to chance, and series
-  are matched by name only); otherwise it is "likely". The head of the report prints the actual
-  rate and observed days per server, so the claim can be checked.
+  are matched by name only); otherwise it is "less sure". The match rate is worked out over the
+  server's whole play history, not for the period or for the title being judged, and the page
+  says so. The coverage strip prints the observed days per server, so the claim can be checked.
+- "Sure" is a statement about plays: nobody played it in the history Wardarr saw. It is not a
+  statement that deleting is safe. Children's and seasonal titles, and other apps that use the
+  server, can matter; the card says "check before deleting" in its head.
 - A title added within the period is "too new to judge", not stale.
 - If no server qualifies the headline says there is nothing to judge, not "nothing is stale".
 - A title is judged as a **title**, not as a copy: when another copy in its group (on another
   server) was played later than this one, that play counts. The film played on Plex is not "not
   played" on its Jellyfin mirror. The row says where it was last played and which servers also
   hold it, and links to the group.
+- A title held on several servers is judged only if **every** server that holds it is judged (long
+  enough watched, enough plays matched), and is "sure" only if every one of them reaches the
+  bar. Otherwise a copy on a server watched for 410 days would be "sure" while its mirror sits on
+  a server watched for 37: a play there before that is invisible. Its idle date is the latest of
+  its copies' own, so the stricter server decides.
+- **Totals count a title once.** A film on Plex and on Jellyfin, unplayed on both, is one title in
+  every total, carried by the copy the duplicates report would keep. The bytes of its other copies
+  are shown apart ("another X sits in other copies; that frees space only if they are separate
+  files"), never in the headline. The list shows that one copy and says "also on <server>".
+- **Two titles of one name on one server** cannot be told apart in the play history (it records
+  names). Both lose their name-matched plays, are not judged, and are **not listed as "no play
+  recorded"** either: the row says that two titles share the name.
+- **Sizes that are only partly known** (some files of a series or film without a size) make the
+  title's size a floor. It is shown as "at least", and a group that holds one is not exact.
 
 "Started, not finished" counts a play as given up when it was recorded live, ended, stopped before
 90% and ran for at least two minutes (a shorter one is a glance). A title counts when somebody
@@ -121,14 +155,16 @@ have no trustworthy position and never count. Only the number of distinct viewer
 shown, never who. The headline counts the titles given up on by **two or more** people; one
 abandoned play is one person's taste, and is shown apart as such.
 
-### Certain and likely are never added
+### Sure and less sure are never added
 
-The headline of every report is its certain part. The likely part is named next to it ("plus X to
-check") and never added to it. The three reports overlap (a title can be a duplicate and idle at
-the same time), so their figures are not added up either; the hero shows the larger of the
-two certain figures it can name (the extra copies, or the titles unplayed for the chosen period)
-as "at least", which is a lower bound of the union, and says the figures overlap. The page opens
-on 365 days: children's and seasonal titles may be played once a year.
+The headline of every report is its sure part. The less sure part is named next to it and never
+added to it. The three reports overlap (a title can be a duplicate and idle at the same time), so
+their figures are not added up either. The figure the page opens with is the sure "not played"
+part for the chosen period (a title once), with how many titles it is, and the extra copies have
+their own card with their own wording: they are a different kind of statement (files that are
+surely there twice) from "nobody played it". The runway line ("about N more days on /data") is an
+estimate from how fast the disk filled lately, and says so. The page opens on 365 days:
+children's and seasonal titles may be played once a year.
 
 ## Privacy
 
@@ -149,12 +185,19 @@ and the position where plays stopped.
 - **The rollup is bounded in memory and works in slices.** Titles are read 5 000 at a time and
   written 2 000 at a time, each slice its own transaction, with a turn for the event loop
   (`setImmediate`) between slices. The summary is written last, in one transaction, so the page
-  never shows a half-finished rollup as numbers. The plays are read by three grouped statements;
-  each is one synchronous call that runs over the plays of one kind and keeps the loop for as long
-  as it takes: the index `stream_history_catalog` (media type, server, title, user) lets it read in
-  grouping order, and a play history of hundreds of thousands of rows is a fraction of a second
-  per statement, but it is not "yielding" inside a statement. A rollup that is requested while one
-  runs sets a flag and runs once more afterwards, never two at once.
+  never shows a half-finished rollup as numbers. The plays are read **one viewer at a time**
+  (the existing `(user, started_at)` index bounds each query to that viewer's rows), a viewer with
+  more than 25 000 plays in several windows of time, per kind of title, with a turn for the loop
+  after every query. A viewer's plays are folded into the figures of each title as soon as they are
+  read, so memory holds the titles of one viewer, not every viewer of every title. Measured on a
+  development machine with 1 000 000 plays by 40 viewers over two years and two servers of 20 000
+  titles: the whole rollup takes about 6 s, and the longest stretch it holds the event loop is about
+  0.4 s. (A single grouped statement over the same plays held it for 2.8 s without an index and
+  about 1.5 s with a four-column one, which is why that index is gone: it was not covering, and it
+  cost a write on every play for no gain.) A NAS may be several times slower; the stretches stay
+  short because each query is bounded, not because the machine is fast. The one thing that is not
+  bounded is a single viewer who has hundreds of thousands of plays inside one day. A rollup that
+  is requested while one runs sets a flag and runs once more afterwards, never two at once.
 - **Pages are capped at 100** and offsets at a million. A failed count or a count that was never
   made leaves the catalog as it was.
 - A guard in the tests builds 50 000 titles and 30 000 plays and fails if a query takes more than
@@ -171,20 +214,25 @@ and the position where plays stopped.
 
 So nothing here grows without bound: the titles are as many as the servers hold, the groups and
 the summary are derived and replaced. The plays themselves keep the retention they already have
-(Settings → history); the catalog adds no copy of them. The migration (`0019_catalog`) adds tables
-and indexes, and one index on `stream_history`.
+(Settings → history); the catalog adds no copy of them. The migration (`0019_catalog`) adds the four
+tables and their indexes and touches nothing else (no index on `stream_history`).
 
 ## Interface
 
-One page, hand-built charts, no new dependency. A coverage strip shows each server's reach back
-against the 90, 180 and 365 day marks (with the same facts in a sentence under every bar; a mark
-reached is a filled dot, not a colour), a treemap shows where the space goes by picture quality
-with a text legend under it (every part a button doing what its tile does), and the reports use
-the existing ranked bars and segment bar. Every chart has a text alternative and a keyboard
-equivalent, nothing depends on colour alone, motion respects reduced motion, and the layout holds
-at 360 px. The list filters live in the address, so a link keeps them; a filter no control shows
-gets a removable line of its own. Reports and list share one set of numbers: selecting a segment
-or a tile filters the list below it.
+One page, hand-built charts, no new dependency, about 2 520 px tall at 1 440 px wide (it was
+4 450: the cut is what the second review asked for). A coverage strip shows each server's reach back
+against the 90, 180 and 365 day marks (a mark reached is a filled dot, not a colour; a chosen
+server is marked with a tick and bold, never with the accent ring, which is for keyboard focus), a
+treemap shows where the space goes by picture quality with a text legend under it (every part a
+button doing what its tile does; tile text is always the page's text colour on a tint of 30 to 62%,
+which is at least 4.5:1 in both themes), and the lists use the existing ranked bars. Status colours
+are not used for healthy or decorative things: the bars use the accent for the verdict and neutral
+steps for the rest. Every chart has a text alternative and a keyboard equivalent, nothing depends
+on colour alone, motion respects reduced motion, and the layout holds at 360 px. The list filters
+live in the address, so a link keeps them (the filters open on their own when one is set); a filter
+no control shows gets a removable line of its own. Reports and list share one set of numbers:
+selecting a tile filters the list below it. The server selected in the strip narrows the not played
+list and the list of everything; the figure at the top stays for all servers.
 
 ## What it deliberately does not do
 

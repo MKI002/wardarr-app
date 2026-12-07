@@ -38,12 +38,19 @@ function setup(servers: Srv[] = [{ id: 'a', name: 'Alpha', createdAt: ago(400) }
   const history = new StreamHistoryService(db, runtime, () => new Date(NOW));
   const catalog = new CatalogService(db, runtime, history, { publish() {} } as never, () => new Date(NOW));
   const begun = new Set<string>();
-  /** Opens a count; the first one of a server is dated as the server's `createdAt`. */
+  /** When each opened count is dated: the first one of a server is the day Wardarr first read it (`createdAt`). */
+  const dated = new Map<string, string>();
+  /** Opens a count. */
   const open = (instance: string) => {
     const first = !begun.has(instance);
     begun.add(instance);
-    return catalog.begin(instance, first ? servers.find((s) => s.id === instance)!.createdAt : ago(0));
+    const gen = catalog.begin(instance);
+    dated.set(`${instance}:${gen}`, first ? servers.find((s) => s.id === instance)!.createdAt : ago(0));
+    return gen;
   };
+  /** Ends an opened count at its date. */
+  const finish = (instance: string, gen: number, outcome: { failed?: boolean; truncated?: boolean } = {}) =>
+    catalog.finish(instance, gen, outcome, dated.get(`${instance}:${gen}`) ?? ago(0));
   /** Takes in a complete count of one server (or one that ended the way `outcome` says). */
   const count = async (
     instance: string,
@@ -52,7 +59,7 @@ function setup(servers: Srv[] = [{ id: 'a', name: 'Alpha', createdAt: ago(400) }
   ) => {
     const gen = open(instance);
     catalog.add(instance, gen, titles);
-    return catalog.finish(instance, gen, outcome, ago(0));
+    return finish(instance, gen, outcome);
   };
   const play = (o: {
     instance?: string;
@@ -103,7 +110,17 @@ function setup(servers: Srv[] = [{ id: 'a', name: 'Alpha', createdAt: ago(400) }
         o.source ?? 'live',
       );
   };
-  return { db, sqlite, history, catalog, count, open, play, reload: () => reloads.forEach((l) => l()) };
+  return {
+    db,
+    sqlite,
+    history,
+    catalog,
+    count,
+    open,
+    finish,
+    play,
+    reload: () => reloads.forEach((l) => l()),
+  };
 }
 
 const film = (
@@ -544,7 +561,7 @@ describe('a count that must not empty the catalog', () => {
     catalog.failed('a');
     const s = catalog.overview().servers[0]!;
     expect(s.countState).toBe('failed');
-    expect(s.countedAt).toBe(ago(0));
+    expect(s.countedAt).toBe(ago(400));
   });
 });
 
@@ -611,17 +628,18 @@ describe('judging a title by every copy of it', () => {
     const { catalog } = await mirrored(20);
     const r = catalog.stale({ days: 90, offset: 0, limit: 10 });
     expect(r.titles.map((t) => t.title)).toEqual([]);
-    expect(catalog.overview().stale['90']!.recent.titles).toBe(4);
+    // The mirrored film counts once: three titles, not four.
+    expect(catalog.overview().stale['90']!.recent.titles).toBe(3);
   });
   it('is stale when nobody played it for long, and then says where it was last played and where else it is held', async () => {
     const { catalog } = await mirrored(300);
     const r = catalog.stale({ days: 90, offset: 0, limit: 10 });
+    // One row for the title, on the copy that would be kept; the other copy is named, with what it takes.
     const rows = r.titles.filter((t) => t.title === 'Mirrored Film');
-    expect(rows).toHaveLength(2);
-    const beta = rows.find((t) => t.serverName === 'Beta')!;
-    expect(beta.alsoOn).toEqual(['Alpha']);
-    expect(beta.playedElsewhere).toEqual({ at: ago(300), server: 'Alpha' });
-    expect(rows.find((t) => t.serverName === 'Alpha')!.playedElsewhere).toBeNull();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ serverName: 'Alpha', alsoOn: ['Beta'], alsoBytes: 10 * GB });
+    expect(rows[0]!.lastPlayedAt).toBe(ago(300));
+    expect(rows[0]!.playedElsewhere).toBeNull();
   });
   it('answers "no play recorded" about the records, with or without coverage', async () => {
     const { catalog } = await mirrored(20);
@@ -629,6 +647,207 @@ describe('judging a title by every copy of it', () => {
     const young = setup([{ id: 'a', name: 'Alpha', createdAt: ago(2) }]);
     await young.count('a', many(3));
     expect(list(young.catalog, { played: 'never' }).total).toBe(3);
+  });
+});
+
+describe('what stale totals count', () => {
+  const two: Srv[] = [
+    { id: 'a', name: 'Alpha', createdAt: ago(400) },
+    { id: 'b', name: 'Beta', createdAt: ago(400) },
+  ];
+  /** Both servers have plenty of plays of other titles, so both are judged. */
+  const playOthers = (t: ReturnType<typeof setup>) => {
+    for (let i = 0; i < 40; i++) {
+      t.play({ instance: 'a', key: '2', title: 'Alpha Only', daysAgo: 3 + i });
+      t.play({ instance: 'b', key: '8', title: 'Beta Only', daysAgo: 3 + i });
+    }
+  };
+  it('counts a film on two servers once, and puts the bytes of its other copy apart', async () => {
+    const t = setup(two);
+    await t.count('a', [film('1', 'Mirrored Film', 2001, { tmdb: '5' }), film('2', 'Alpha Only', 2002)]);
+    await t.count('b', [film('9', 'Mirrored Film', 2001, { tmdb: '5' }), film('8', 'Beta Only', 2003)]);
+    playOthers(t);
+    await t.catalog.rollup();
+    const b = t.catalog.overview().stale['365']!;
+    expect(b.sure).toMatchObject({ titles: 1, bytes: 10 * GB, also: 10 * GB });
+    const r = t.catalog.stale({ days: 365, offset: 0, limit: 10 });
+    expect(r.total).toBe(1);
+    expect(r.titles[0]).toMatchObject({ title: 'Mirrored Film', alsoOn: ['Beta'], alsoBytes: 10 * GB });
+    // The list "never played" in the title list shows the same one title the stale report counts.
+    expect(list(t.catalog, { played: 'stale', days: 365 }).total).toBe(1);
+  });
+  it('does not call a film sure on one server while another copy was only watched for a short while', async () => {
+    const t = setup([
+      { id: 'a', name: 'Alpha', createdAt: ago(410) },
+      { id: 'b', name: 'Beta', createdAt: ago(37) },
+    ]);
+    await t.count('a', [film('1', 'Mirrored Film', 2001, { tmdb: '5' }), film('2', 'Alpha Only', 2002)]);
+    await t.count('b', [film('9', 'Mirrored Film', 2001, { tmdb: '5' }), film('8', 'Beta Only', 2003)]);
+    playOthers(t);
+    await t.catalog.rollup();
+    const o = t.catalog.overview().stale['90']!;
+    // Beta has seen 37 days: a copy of this title may well have been played there before that.
+    expect(o.sure.titles).toBe(0);
+    expect(t.catalog.stale({ days: 90, offset: 0, limit: 10 }).titles.map((x) => x.title)).not.toContain(
+      'Mirrored Film',
+    );
+  });
+  it('does not judge a copy while the other server’s plays hardly match its titles', async () => {
+    const t = setup(two);
+    await t.count('a', [film('1', 'Mirrored Film', 2001, { tmdb: '5' }), film('2', 'Alpha Only', 2002)]);
+    await t.count('b', [film('9', 'Mirrored Film', 2001, { tmdb: '5' }), film('8', 'Beta Only', 2003)]);
+    for (let i = 0; i < 40; i++) {
+      t.play({ instance: 'a', key: '2', title: 'Alpha Only', daysAgo: 3 + i });
+      t.play({ instance: 'b', title: 'Something Elsewhere', daysAgo: 3 + i });
+    }
+    await t.catalog.rollup();
+    const o = t.catalog.overview().stale['365']!;
+    expect(o.sure.titles + o.likely.titles).toBe(0);
+    expect(o.unknown.titles).toBeGreaterThan(0);
+  });
+  it('is "sure" only when every copy’s server reaches the bar', async () => {
+    const t = setup(two);
+    await t.count('a', [film('1', 'Mirrored Film', 2001, { tmdb: '5' }), film('2', 'Alpha Only', 2002)]);
+    await t.count('b', [film('9', 'Mirrored Film', 2001, { tmdb: '5' }), film('8', 'Beta Only', 2003)]);
+    // Beta: 30 plays, 25 matched (83 %), above the minimum, below the bar.
+    for (let i = 0; i < 40; i++) t.play({ instance: 'a', key: '2', title: 'Alpha Only', daysAgo: 3 + i });
+    for (let i = 0; i < 25; i++) t.play({ instance: 'b', key: '8', title: 'Beta Only', daysAgo: 3 + i });
+    for (let i = 0; i < 5; i++) t.play({ instance: 'b', title: 'Not In The Library', daysAgo: 3 + i });
+    await t.catalog.rollup();
+    const o = t.catalog.overview().stale['365']!;
+    expect(o.sure.titles).toBe(0);
+    expect(o.likely.titles).toBe(1);
+  });
+});
+
+describe('titles that share a name', () => {
+  it('does not list a title as never played when its plays could not be told apart', async () => {
+    const { catalog, count, play } = setup();
+    await count('a', [
+      series('1', 'Same Name', 2001, { tvdb: '1' }),
+      series('2', 'Same Name', 2010, { tvdb: '2' }),
+      series('3', 'Quiet Show', 2012, { tvdb: '3' }),
+      series('4', 'Busy Show', 2013, { tvdb: '4' }),
+    ]);
+    for (let i = 0; i < 10; i++) play({ title: 'Same Name', type: 'episode', daysAgo: 5 + i });
+    for (let i = 0; i < 30; i++) play({ title: 'Busy Show', type: 'episode', daysAgo: 5 + i });
+    await catalog.rollup();
+    const never = list(catalog, { played: 'never' });
+    expect(never.titles.map((t) => t.title)).toEqual(['Quiet Show']);
+    const both = list(catalog, { q: 'same name' }).titles;
+    expect(both.map((t) => t.ambiguous)).toEqual([true, true]);
+    expect(catalog.stale({ days: 90, offset: 0, limit: 10 }).titles.map((t) => t.title)).toEqual([
+      'Quiet Show',
+    ]);
+  });
+});
+
+describe('sizes that are only partly known', () => {
+  it('marks a title as a floor, and a duplicate group with one as not exact', async () => {
+    const { catalog, count } = setup();
+    await count('a', [
+      series('1', 'Partly Sized', 2001, { tvdb: '1', sizePartial: true, sizeBytes: 10 * GB }),
+      series('2', 'Partly Sized', 2001, {
+        tvdb: '1',
+        sizePartial: false,
+        sizeBytes: 10 * GB,
+        library: 'More',
+      }),
+      film('3', 'Whole Film', 2003),
+    ]);
+    const rows = list(catalog).titles;
+    expect(rows.find((t) => t.title === 'Whole Film')!.sizePartial).toBe(false);
+    expect(
+      rows
+        .filter((t) => t.title === 'Partly Sized')
+        .map((t) => t.sizePartial)
+        .sort(),
+    ).toEqual([false, true]);
+    const o = catalog.overview();
+    expect(o.byKind.show).toMatchObject({ titles: 2, unsized: 1 });
+    expect(catalog.duplicates({ offset: 0, limit: 5 }).groups[0]!.exact).toBe(false);
+  });
+});
+
+describe('when a far smaller count is believed', () => {
+  it('needs the next count to agree with it within a fifth, not just any later count', async () => {
+    const { catalog, count } = setup();
+    await count('a', many(100));
+    expect(await count('a', many(30))).toBe('short');
+    // Not the same finding: 45 is neither near 30 nor above half of 100.
+    expect(await count('a', many(45))).toBe('short');
+    expect(await count('a', many(33))).toBe('short');
+    expect(list(catalog).total).toBe(100);
+    // 35 is within a fifth of 33: the server really is that small now.
+    expect(await count('a', many(35))).toBe('ok');
+    expect(list(catalog).total).toBe(35);
+  });
+  it('forgets the doubt when a count fails or is cut short in between', async () => {
+    const { catalog, count } = setup();
+    await count('a', many(100));
+    expect(await count('a', many(30))).toBe('short');
+    expect(await count('a', many(30), { failed: true })).toBe('failed');
+    expect(await count('a', many(30))).toBe('short');
+    expect(await count('a', many(30), { truncated: true })).toBe('partial');
+    expect(await count('a', many(30))).toBe('short');
+    expect(list(catalog).total).toBe(100);
+    expect(await count('a', many(31))).toBe('ok');
+  });
+});
+
+describe('a server with nothing to count', () => {
+  it('is counted, not "building" for ever, and is not read again at every reload', async () => {
+    const { catalog, count } = setup();
+    expect(catalog.has('a')).toBe(false);
+    expect(catalog.overview().building).toBe(true);
+    expect(await count('a', [])).toBe('ok');
+    expect(catalog.has('a')).toBe(true);
+    expect(catalog.overview().building).toBe(false);
+    expect(catalog.overview().titles).toBe(0);
+  });
+  it('is still "building" while the first count runs, and after a count that failed it is not', async () => {
+    const { catalog, open, finish } = setup();
+    const gen = open('a');
+    expect(catalog.overview().building).toBe(true);
+    expect(await finish('a', gen, { failed: true })).toBe('failed');
+    expect(catalog.overview().building).toBe(false);
+    expect(catalog.has('a')).toBe(true);
+  });
+  it('sets the day Wardarr first read the server only when a count ends well', async () => {
+    const { sqlite, count } = setup();
+    const first = () =>
+      (sqlite.prepare('select first_counted_at as at from catalog_servers').get() as { at: string | null })
+        .at;
+    expect(await count('a', many(10), { failed: true })).toBe('failed');
+    expect(first()).toBeNull();
+    expect(await count('a', many(10), { truncated: true })).toBe('partial');
+    expect(first()).toBeNull();
+    expect(await count('a', many(10))).toBe('ok');
+    expect(first()).not.toBeNull();
+  });
+});
+
+describe('plays read in windows', () => {
+  it('counts a viewer who watched in two windows once, and different viewers apart', async () => {
+    const { catalog, count, play } = setup();
+    await count('a', [film('1', 'Watched Often', 2001)]);
+    play({ key: '1', title: 'Watched Often', user: 'one', daysAgo: 100 });
+    play({ key: '1', title: 'Watched Often', user: 'one', daysAgo: 60, progress: 20 });
+    play({ key: '1', title: 'Watched Often', user: 'one', daysAgo: 20, progress: 20 });
+    play({ key: '1', title: 'Watched Often', user: 'two', daysAgo: 59 });
+    await catalog.rollup();
+    expect(list(catalog).titles[0]).toMatchObject({ plays: 4, viewers: 2, lastPlayedAt: ago(20) });
+    const quit = catalog.unfinished({ offset: 0, limit: 5 });
+    // Viewer one finished it once, so the later glances do not make it "left".
+    expect(quit.total).toBe(0);
+  });
+  it('finds a series by name across windows, and the servers’ reach across them too', async () => {
+    const { catalog, count, play } = setup();
+    await count('a', [series('s1', 'Long Show', 2001, { tvdb: '9' })]);
+    for (const d of [200, 150, 90, 30, 2]) play({ title: 'Long Show', type: 'episode', daysAgo: d });
+    await catalog.rollup();
+    expect(list(catalog).titles[0]).toMatchObject({ plays: 5, viewers: 1, lastPlayedAt: ago(2) });
+    expect(catalog.overview().servers[0]).toMatchObject({ plays: 5 });
   });
 });
 
@@ -690,7 +909,7 @@ describe('what each server reports', () => {
 
 describe('a library of 50 000 titles', () => {
   it('fills, rolls up and answers every list within a bounded time', async () => {
-    const { sqlite, catalog, open, play } = setup([
+    const { sqlite, catalog, open, finish, play } = setup([
       { id: 'a', name: 'Alpha', createdAt: ago(500) },
       { id: 'b', name: 'Beta', createdAt: ago(500) },
     ]);
@@ -732,8 +951,8 @@ describe('a library of 50 000 titles', () => {
     })();
 
     const t1 = Date.now();
-    await catalog.finish('a', gens.a, {}, ago(0));
-    await catalog.finish('b', gens.b, {}, ago(0));
+    await finish('a', gens.a);
+    await finish('b', gens.b);
     const rolled = Date.now() - t1;
 
     const timings: Record<string, number> = {};

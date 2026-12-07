@@ -21,6 +21,7 @@ import { GatekeeperPage } from './pages/Gatekeeper';
 import { StreamPausePage } from './pages/StreamPause';
 import { TrashPage, type TrashTab } from './pages/Trash';
 import { StackMapPage } from './pages/StackMap';
+import { ConvertedStreamsPage } from './pages/ConvertedStreams';
 import { TdarrPage } from './pages/Tdarr';
 import { NotFoundPage } from './pages/NotFound';
 import { RouteError } from './components/RouteError';
@@ -233,6 +234,16 @@ const tdarrRoute = createRoute({
   validateSearch: (s: Record<string, unknown>): { instance?: string } => ({ instance: str(s.instance) }),
   component: TdarrPage,
 });
+const convertedStreamsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/converted-streams',
+  // `range`: days to look back; 30 is the default. `cause`: only one reason's players and formats.
+  validateSearch: (s: Record<string, unknown>): { range?: 7 | 90 | 365; cause?: string } => ({
+    range: [7, 90, 365].includes(Number(s.range)) ? (Number(s.range) as 7 | 90 | 365) : undefined,
+    cause: str(s.cause),
+  }),
+  component: ConvertedStreamsPage,
+});
 const mapRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/map',
@@ -347,6 +358,7 @@ const routeTree = rootRoute.addChildren([
   indexerInsightsRoute,
   trashRoute,
   tdarrRoute,
+  convertedStreamsRoute,
   mapRoute,
   storageRoute,
   gatekeeperRoute,

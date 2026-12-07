@@ -9,6 +9,9 @@ export interface Bucket {
   unsized: number;
 }
 
+/** Where a title stands for a period; one title counts once, and `also` is what its other copies take. */
+export type StaleBucket = Bucket & { also: number };
+
 export type StaleKey = 'recent' | 'tooNew' | 'sure' | 'likely' | 'unknown';
 export const STALE_PERIODS = [90, 180, 365] as const;
 export type Period = (typeof STALE_PERIODS)[number];
@@ -42,14 +45,16 @@ export interface Overview {
   at: string | null;
   /** The numbers the verdicts rest on. */
   rules: { minMatchRate: number; sureMatchRate: number; glanceMinutes: number; finishedPercent: number };
-  /** The first count after an update has not finished. */
+  /** The first count of a server has not ended. */
   building: boolean;
+  /** A count is running now. */
+  counting: boolean;
   servers: ServerOverview[];
   titles: number;
   bytes: number;
   byKind: Record<string, Bucket>;
   byResolution: Array<{ key: string } & Bucket>;
-  stale: Record<string, Record<StaleKey, Bucket>>;
+  stale: Record<string, Record<StaleKey, StaleBucket>>;
   duplicates: { byId: DupBucket; byName: DupBucket; versions: DupBucket; sameServer: number } | null;
   unfinished: { titles: number; severalViewers: number; quitPlays: number } | null;
   runway: { label: string; bytesPerDay: number; daysLeft: number | null } | null;
@@ -69,6 +74,8 @@ export interface TitleRow {
   files: number;
   sizeBytes: number | null;
   extraBytes: number | null;
+  /** Some files had no size: `sizeBytes` is a floor. */
+  sizePartial: boolean;
   resolution: string | null;
   videoCodec: string | null;
   addedAt: string | null;
@@ -76,9 +83,13 @@ export interface TitleRow {
   plays: number;
   viewers: number;
   groupKey: string | null;
+  /** Two titles share this name on its server, so its plays cannot be told apart. */
+  ambiguous: boolean;
   arrScore: number | null;
   /** Other servers that hold the same title. */
   alsoOn: string[];
+  /** What the other copies take. */
+  alsoBytes: number;
   /** A later play of the same title on another server. */
   playedElsewhere: { at: string; server: string } | null;
 }

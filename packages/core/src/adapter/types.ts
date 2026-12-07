@@ -391,7 +391,11 @@ export interface StreamSession {
   subtitles?: SubtitleMode;
   /** The file's dynamic range when it is not SDR. */
   hdr?: 'hdr10' | 'hdr10+' | 'dv' | 'hlg';
-  /** HDR converted to SDR for the player (an HDR file in a video transcode). */
+  /**
+   * The server's reason for converting is that the player does not support this HDR range, only where the
+   * server says so; absent when it does not say (never guessed). It does not say the HDR was tone-mapped: the
+   * server may also have converted Dolby Vision to HDR10, or left the HDR out.
+   */
   tonemapped?: boolean;
   /** Name of the library on the server. */
   library?: string;

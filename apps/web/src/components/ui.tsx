@@ -241,10 +241,28 @@ export function ListCard({ children, className = '' }: { children: ReactNode; cl
 }
 export const listRow = 'px-4 py-3 sm:px-5';
 
-export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+export function SectionTitle({
+  children,
+  action,
+  id,
+  tight,
+}: {
+  children: ReactNode;
+  action?: ReactNode;
+  /** Makes the heading a place to jump to: it takes the keyboard focus when a link moves here. */
+  id?: string;
+  /** No space under it: the card around it spaces its parts itself. */
+  tight?: boolean;
+}) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className="text-base font-semibold">{children}</h2>
+    <div className={`flex items-center justify-between gap-3 ${tight ? '' : 'mb-3'}`}>
+      <h2
+        id={id}
+        tabIndex={id ? -1 : undefined}
+        className={`text-base font-semibold ${id ? 'scroll-mt-24 outline-none' : ''}`}
+      >
+        {children}
+      </h2>
       {action}
     </div>
   );

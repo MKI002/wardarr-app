@@ -10,8 +10,10 @@ import {
   Badge,
   Button,
   Card,
+  Disclosure,
   EmptyState,
   InlineError,
+  SectionTitle,
   Select,
   Skeleton,
   TextField,
@@ -19,7 +21,7 @@ import {
 } from '../ui';
 import { useFormat, useShowMore, type Filters, type Overview, type Period, type TitleRow } from './model';
 
-const PAGE = 15;
+const PAGE = 8;
 const PLAYED: Array<NonNullable<Filters['played']> | ''> = [
   '',
   'never',
@@ -96,94 +98,105 @@ export function BrowseCard({
   )
     hidden.push({ key: 'library', name: t('catalog.browse.library'), value: filters.library });
 
+  // The filters one chooses, apart from the search: they open the panel when they come from elsewhere (a link, a report).
+  const chosen = [filters.server, filters.kind, filters.library, filters.resolution, filters.played].filter(
+    Boolean,
+  ).length;
   return (
     <Card className="flex min-w-0 flex-col gap-4">
-      <h2 id="catalog-list" tabIndex={-1} className="scroll-mt-24 text-base font-semibold outline-none">
+      <SectionTitle id="catalog-list" tight>
         {t('catalog.browse.title')}
-      </h2>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <TextField
-          className="col-span-2"
-          label={t('catalog.browse.search')}
-          type="search"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          autoComplete="off"
-        />
-        {overview.servers.length > 1 ? (
-          <Select
-            label={t('catalog.browse.server')}
-            value={filters.server ?? ''}
-            onChange={(v) => onChange({ server: v || undefined })}
-            options={[['', all], ...overview.servers.map((s): [string, string] => [s.instanceId, s.name])]}
-          />
-        ) : null}
-        <Select
-          label={t('catalog.browse.kind')}
-          value={filters.kind ?? ''}
-          onChange={(v) => onChange({ kind: (v || undefined) as Filters['kind'] })}
-          options={[
-            ['', all],
-            ['movie', t('catalog.kind.movie')],
-            ['show', t('catalog.kind.show')],
-          ]}
-        />
-        <Select
-          label={t('catalog.browse.picture')}
-          value={filters.resolution ?? ''}
-          onChange={(v) => onChange({ resolution: v || undefined })}
-          options={[
-            ['', all],
-            ...overview.facets.resolutions.map((r): [string, string] => [r, r]),
-            ['unknown', t('catalog.picture.unknown')],
-          ]}
-        />
-        {overview.facets.libraries.length > 1 ? (
-          <Select
-            label={t('catalog.browse.library')}
-            value={filters.library ?? ''}
-            onChange={(v) => onChange({ library: v || undefined })}
-            options={[['', all], ...overview.facets.libraries.map((l): [string, string] => [l, l])]}
-          />
-        ) : null}
-        <Select
-          label={t('catalog.browse.played')}
-          value={filters.played ?? ''}
-          onChange={(v) => onChange({ played: (v || undefined) as Filters['played'] })}
-          options={PLAYED.map((p): [string, string] => [
-            p,
-            p ? t(`catalog.played.${p}`, { count: days }) : all,
-          ])}
-        />
-        <div className="col-span-2 flex items-end gap-2 md:col-span-1">
-          <div className="min-w-0 flex-1">
+      </SectionTitle>
+      <TextField
+        label={t('catalog.browse.search')}
+        type="search"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        autoComplete="off"
+      />
+      <Disclosure
+        key={String(chosen > 0)}
+        defaultOpen={chosen > 0}
+        title={
+          chosen > 0 ? t('catalog.browse.filtersActive', { count: chosen }) : t('catalog.browse.filters')
+        }
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {overview.servers.length > 1 ? (
             <Select
-              label={t('catalog.browse.sort')}
-              value={sort}
-              onChange={(v) => onChange({ sort: v as Filters['sort'] })}
-              options={SORTS.map((s): [string, string] => [s, t(`catalog.sort.${s}`)])}
+              label={t('catalog.browse.server')}
+              value={filters.server ?? ''}
+              onChange={(v) => onChange({ server: v || undefined })}
+              options={[['', all], ...overview.servers.map((s): [string, string] => [s.instanceId, s.name])]}
             />
-          </div>
-          <Button
-            variant="secondary"
-            aria-label={t(dir === 'asc' ? 'catalog.browse.ascending' : 'catalog.browse.descending')}
-            onClick={() => onChange({ dir: dir === 'asc' ? 'desc' : 'asc' })}
-            className="min-h-10 w-10 px-0 pointer-coarse:min-h-11 pointer-coarse:w-11"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              className="size-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              aria-hidden
+          ) : null}
+          <Select
+            label={t('catalog.browse.kind')}
+            value={filters.kind ?? ''}
+            onChange={(v) => onChange({ kind: (v || undefined) as Filters['kind'] })}
+            options={[
+              ['', all],
+              ['movie', t('catalog.kind.movie')],
+              ['show', t('catalog.kind.show')],
+            ]}
+          />
+          <Select
+            label={t('catalog.browse.picture')}
+            value={filters.resolution ?? ''}
+            onChange={(v) => onChange({ resolution: v || undefined })}
+            options={[
+              ['', all],
+              ...overview.facets.resolutions.map((r): [string, string] => [r, r]),
+              ['unknown', t('catalog.picture.unknown')],
+            ]}
+          />
+          {overview.facets.libraries.length > 1 ? (
+            <Select
+              label={t('catalog.browse.library')}
+              value={filters.library ?? ''}
+              onChange={(v) => onChange({ library: v || undefined })}
+              options={[['', all], ...overview.facets.libraries.map((l): [string, string] => [l, l])]}
+            />
+          ) : null}
+          <Select
+            label={t('catalog.browse.played')}
+            value={filters.played ?? ''}
+            onChange={(v) => onChange({ played: (v || undefined) as Filters['played'] })}
+            options={PLAYED.map((p): [string, string] => [
+              p,
+              p ? t(`catalog.played.${p}`, { count: days }) : all,
+            ])}
+          />
+          <div className="flex items-end gap-2">
+            <div className="min-w-0 flex-1">
+              <Select
+                label={t('catalog.browse.sort')}
+                value={sort}
+                onChange={(v) => onChange({ sort: v as Filters['sort'] })}
+                options={SORTS.map((s): [string, string] => [s, t(`catalog.sort.${s}`)])}
+              />
+            </div>
+            <Button
+              variant="secondary"
+              aria-label={t(dir === 'asc' ? 'catalog.browse.ascending' : 'catalog.browse.descending')}
+              onClick={() => onChange({ dir: dir === 'asc' ? 'desc' : 'asc' })}
+              className="min-h-10 w-10 px-0 pointer-coarse:min-h-11 pointer-coarse:w-11"
             >
-              <path d={dir === 'asc' ? 'M12 19V5M6 11l6-6 6 6' : 'M12 5v14M6 13l6 6 6-6'} />
-            </svg>
-          </Button>
+              <svg
+                viewBox="0 0 24 24"
+                className="size-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                aria-hidden
+              >
+                <path d={dir === 'asc' ? 'M12 19V5M6 11l6-6 6 6' : 'M12 5v14M6 13l6 6 6-6'} />
+              </svg>
+            </Button>
+          </div>
         </div>
-      </div>
+      </Disclosure>
 
       {hidden.length ? (
         <ul className="flex flex-wrap gap-2" aria-label={t('catalog.browse.active')}>
@@ -277,30 +290,36 @@ export function BrowseCard({
                   <span className="flex flex-wrap items-center gap-1.5">
                     {r.resolution ? <Badge tone="neutral">{r.resolution}</Badge> : null}
                     {r.videoCodec ? <Badge tone="neutral">{r.videoCodec}</Badge> : null}
-                    {r.groupKey ? <Badge tone="info">{t('catalog.browse.heldTwice')}</Badge> : null}
+                    {r.groupKey ? <Badge tone="neutral">{t('catalog.browse.heldTwice')}</Badge> : null}
                     {r.arrScore !== null ? (
                       <Badge tone="neutral">{t('catalog.browse.score', { percent: r.arrScore })}</Badge>
                     ) : null}
                   </span>
+                  {r.ambiguous ? (
+                    <span className="text-xs text-muted">{t('catalog.browse.ambiguous')}</span>
+                  ) : null}
                 </div>
                 <div className="flex flex-col gap-1 sm:items-end sm:text-right">
                   <span className="tabular-nums">
                     {r.sizeBytes === null ? (
                       <span className="text-muted">{t('catalog.sizeUnknown')}</span>
                     ) : (
-                      formatBytes(r.sizeBytes)
+                      `${r.sizePartial ? t('catalog.atLeast') + ' ' : ''}${formatBytes(r.sizeBytes)}`
                     )}
                   </span>
-                  <span className="text-xs text-muted">
-                    {r.lastPlayedAt
-                      ? t('catalog.stale.lastPlayed', { when: formatRelative(r.lastPlayedAt, i18n.language) })
-                      : r.playedElsewhere
-                        ? t('catalog.stale.playedOn', {
-                            server: r.playedElsewhere.server,
-                            when: formatRelative(r.playedElsewhere.at, i18n.language),
+                  {/* Only a play is worth a line: "no play seen" on every row says nothing. */}
+                  {r.lastPlayedAt || r.playedElsewhere ? (
+                    <span className="text-xs text-muted">
+                      {r.lastPlayedAt
+                        ? t('catalog.stale.lastPlayed', {
+                            when: formatRelative(r.lastPlayedAt, i18n.language),
                           })
-                        : t('catalog.browse.noPlaySeen')}
-                  </span>
+                        : t('catalog.stale.playedOn', {
+                            server: r.playedElsewhere!.server,
+                            when: formatRelative(r.playedElsewhere!.at, i18n.language),
+                          })}
+                    </span>
+                  ) : null}
                 </div>
               </li>
             ))}

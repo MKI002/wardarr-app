@@ -14,7 +14,7 @@ point. The move of Calendar and Tdarr is [decision 0013](../decisions/0013-calen
 | 6   | Stream origin map                            | open        | –            | –                  |
 | 7   | Bandwidth and delivery                       | open        | –            | –                  |
 | 8   | Devices and client health                    | open        | –            | –                  |
-| 9   | Media server transcodes                      | open        | –            | –                  |
+| 9   | Media server transcodes (Converted streams)  | in review   | –            | –                  |
 | 10  | Live TV and music                            | open        | –            | –                  |
 | 11  | Catalog and content reports                  | open        | –            | –                  |
 | 12  | Sharing and misuse signals                   | open        | –            | –                  |
@@ -32,7 +32,7 @@ change merges once all three are 7 or above.
 - Session capture (0015): per-minute samples are folded into hourly rows before they are deleted;
   the play row is written on change or once a minute. Instant updates (0016): a webhook is a
   doorbell, never a messenger.
-- Numbers: decision records up to 0018 are taken (0017 geolocation, 0018 live sessions); migrations are at 0016.
+- Numbers: decision records up to 0019 are taken (0017 geolocation, 0018 live sessions, 0019 converted streams); migrations are at 0017 (0016 stream control, 0017 tone mapping not guessed).
 
 - Places: decisions 0013 (the move) and 0014 (where Watching and People go).
 - Live sessions and stream control: [decision 0018](../decisions/0018-live-sessions.md).

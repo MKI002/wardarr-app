@@ -35,6 +35,7 @@ import { NotificationService, type NotificationOptions } from './notifications/s
 import { LibraryService } from './library/service.js';
 import { registerRequestRoutes } from './requests/routes.js';
 import { RequestService } from './requests/service.js';
+import { registerConvertedRoutes } from './streams/convertedRoutes.js';
 import { StreamHistoryService } from './streams/history.js';
 import { LiveService, registerLiveRoutes } from './streams/live.js';
 import { registerAuthRoutes, type CookieOptions } from './auth/routes.js';
@@ -327,6 +328,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   registerRequestRoutes(app, { requests });
   registerLibraryRoutes(app, { library, history });
   registerCatalogRoutes(app, { catalog });
+  registerConvertedRoutes(app, { db: opts.db });
   registerLiveRoutes(app, { live });
   registerIndexerRoutes(app, { indexers });
   registerTopologyRoutes(app, { topology });

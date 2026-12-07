@@ -200,6 +200,12 @@ describe('what to keep and what a copy costs', () => {
     const unknownKeeper = at(1, 'a', { sizeBytes: null });
     expect(groupSavings([unknownKeeper, at(2, 'a')], unknownKeeper).exact).toBe(false);
   });
+  it('says "at least" for a copy whose size is only partly known (some files without a size)', () => {
+    const keep = at(1, 'a', { sizeBytes: 50 });
+    const partial = at(2, 'a', { sizeBytes: 20, sizePartial: true });
+    expect(groupSavings([keep, partial], keep)).toMatchObject({ freed: 20, exact: false });
+    expect(groupSavings([keep, at(2, 'a', { sizeBytes: 20, sizePartial: false })], keep).exact).toBe(true);
+  });
 });
 
 describe('judgeStale', () => {

@@ -460,17 +460,29 @@ describe('series tallies from a library list', () => {
   });
 
   it('gives no series from a list that was cut short, so a smaller tally never replaces a good one', async () => {
-    const { adapter } = make(jellyfin, { apiKey: KEY }, [folders, total, series, episodes(1_000_000, () => true)]);
+    const { adapter } = make(jellyfin, { apiKey: KEY }, [
+      folders,
+      total,
+      series,
+      episodes(1_000_000, () => true),
+    ]);
     const seen: Array<{ kind: string }> = [];
-    const [lib] = (await adapter.libraries!((t) => seen.push(...t))) as Array<{ truncated?: boolean }>;
+    const [lib] = (await adapter.libraries!((t: Array<{ kind: string }>) => seen.push(...t))) as Array<{
+      truncated?: boolean;
+    }>;
     expect(lib!.truncated).toBe(true);
     expect(seen).toEqual([]);
   });
 
   it('marks a series whose episodes have only some sizes as a floor', async () => {
-    const { adapter } = make(jellyfin, { apiKey: KEY }, [folders, total, series, episodes(500, (i) => i < 100)]);
+    const { adapter } = make(jellyfin, { apiKey: KEY }, [
+      folders,
+      total,
+      series,
+      episodes(500, (i) => i < 100),
+    ]);
     const seen: Array<Record<string, unknown>> = [];
-    await adapter.libraries!((t) => seen.push(...(t as unknown as Array<Record<string, unknown>>)));
+    await adapter.libraries!((t: unknown[]) => seen.push(...(t as Array<Record<string, unknown>>)));
     expect(seen).toHaveLength(1);
     expect(seen[0]).toMatchObject({ episodes: 500, sizeBytes: 1000, sizePartial: true });
   });
@@ -478,7 +490,7 @@ describe('series tallies from a library list', () => {
   it('does not mark a series whose episodes all have a size', async () => {
     const { adapter } = make(jellyfin, { apiKey: KEY }, [folders, total, series, episodes(500, () => true)]);
     const seen: Array<Record<string, unknown>> = [];
-    await adapter.libraries!((t) => seen.push(...(t as unknown as Array<Record<string, unknown>>)));
+    await adapter.libraries!((t: unknown[]) => seen.push(...(t as Array<Record<string, unknown>>)));
     expect(seen[0]).toMatchObject({ sizeBytes: 5000, sizePartial: false });
   });
 });

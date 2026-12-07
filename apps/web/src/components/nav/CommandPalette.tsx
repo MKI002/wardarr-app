@@ -64,6 +64,9 @@ const SYNONYMS: Record<string, string> = {
   // Formerly Library › Transcoding.
   tdarr:
     'tdarr transcode transcoding encode convert hevc x265 nodes workers umwandeln konvertieren transkodierung library bibliothek space saved platz speicher gespart',
+  // Which formats and players make a media server convert streams while people watch.
+  convertedStreams:
+    'converted converting transcode transcoding hevc h264 codec client device subtitles burned tone mapping hdr cpu gpu playback umgewandelt umwandlung transkodierung wiedergabe geraet gerät untertitel stream streams',
   gatekeeper:
     'gatekeeper malware virus fake exe blocklist extensions file types torwache dateiendungen sperren schutz',
   trash: 'trash guides profiles custom formats profile',

@@ -1,10 +1,9 @@
-// Catalog: what the media servers hold and what is worth keeping. The page
-// opens with how far Wardarr can see (so nothing is judged on too little
-// history), then three reports that each lead with what could be freed or
-// fixed and how sure Wardarr is, then the whole list. It only suggests.
+// Catalog: what the media servers hold and what is worth looking at. The page
+// opens with one number and how far back Wardarr can see (so nothing is judged on
+// too little history), then what could be freed, and the whole list. It only suggests.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BrowseCard } from '../components/catalog/Browse';
 import {
@@ -16,17 +15,11 @@ import {
   type Period,
   type ServerOverview,
 } from '../components/catalog/model';
-import {
-  DuplicatesCard,
-  SpaceCard,
-  StaleCard,
-  UnfinishedCard,
-  useRunway,
-} from '../components/catalog/Reports';
-import { CoverageStrip, SegmentBar, type CoverageRow } from '../components/charts';
-import { BIG_NUMBER, Odometer, PageHeader } from '../components/dash';
+import { DuplicatesCard, InsightCard, LookCard, useRunway } from '../components/catalog/Reports';
+import { CoverageStrip, type CoverageRow } from '../components/charts';
+import { BIG_NUMBER, Odometer, PageHeader, SectionRule } from '../components/dash';
 import { useToast } from '../components/Toast';
-import { Button, Card, Disclosure, EmptyState, InlineError, Skeleton, useLoadError } from '../components/ui';
+import { Button, Card, EmptyState, InlineError, Skeleton, StableLabel, useLoadError } from '../components/ui';
 import { api } from '../lib/api';
 import { loadError } from '../lib/errors';
 import { formatBytes, formatRelative } from '../lib/format';
@@ -71,16 +64,40 @@ export function CatalogPage() {
   const failed = useLoadError(overview);
   const data = overview.data;
 
-  // Reading the libraries again is what fills the catalog; the same count the statistics page runs.
+  // Reading the libraries again is what fills the catalog; the same count the statistics page runs. It runs on
+  // the server: the button says "Checking…" until the numbers are in, then the toast says "Checked just now.".
+  const asked = useRef(false);
   const count = useMutation({
     mutationFn: async () => {
       await Promise.all(
         (data?.servers ?? []).map((s) => api(`/api/library/${s.instanceId}/refresh`, { method: 'POST' })),
       );
     },
-    onSuccess: () => toast({ text: t('catalog.counting'), tone: 'info' }),
-    onSettled: () => void client.invalidateQueries({ queryKey: ['catalog'] }),
+    onMutate: () => {
+      toast(null);
+      asked.current = true;
+    },
+    onError: () => {
+      asked.current = false;
+    },
+    // Returned, so the mutation is over when the page has the new state (a count already running included).
+    onSettled: () => client.invalidateQueries({ queryKey: ['catalog'] }),
   });
+  const busy = !!data?.counting || count.isPending;
+  const countFailed = count.isError || !!data?.servers.some((s) => s.countState === 'failed');
+  useEffect(() => {
+    if (busy || !asked.current) return;
+    asked.current = false;
+    if (!countFailed) toast({ text: t('ui.common.checkedToast') });
+  }, [busy, countFailed, toast, t]);
+  const checkNow = (
+    <Button busy={busy} onClick={() => count.mutate()}>
+      <StableLabel
+        shown={busy ? t('catalog.checking') : t('catalog.count')}
+        labels={[t('catalog.checking'), t('catalog.count')]}
+      />
+    </Button>
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -90,13 +107,7 @@ export function CatalogPage() {
         eyebrow={
           data?.at ? t('catalog.checked', { when: formatRelative(data.at, i18n.language) }) : undefined
         }
-        actions={
-          data && data.servers.length ? (
-            <Button busy={count.isPending} onClick={() => count.mutate()}>
-              {t('catalog.count')}
-            </Button>
-          ) : undefined
-        }
+        actions={data && data.servers.length ? checkNow : undefined}
       />
 
       {failed.error && !data ? (
@@ -119,11 +130,7 @@ export function CatalogPage() {
           <EmptyState
             title={data.building ? t('catalog.building') : t('catalog.noTitles')}
             body={data.building ? t('catalog.buildingBody') : t('catalog.noTitlesBody')}
-            action={
-              <Button busy={count.isPending} onClick={() => count.mutate()}>
-                {t('catalog.count')}
-              </Button>
-            }
+            action={checkNow}
           />
         </Card>
       ) : (
@@ -136,17 +143,18 @@ export function CatalogPage() {
             />
           ) : null}
           <Hero data={data} days={days} server={filters.server} onServer={(server) => set({ server })} />
+          <SectionRule>{t('catalog.freed.title')}</SectionRule>
           <DuplicatesCard overview={data} />
-          <StaleCard
+          <LookCard
             overview={data}
             days={days}
             server={filters.server}
             onDays={(d) => set({ days: d })}
             onShow={(played) => set({ played })}
           />
-          <UnfinishedCard overview={data} onShow={(played) => set({ played })} />
-          <SpaceCard
+          <InsightCard
             overview={data}
+            days={days}
             resolution={filters.resolution}
             onResolution={(resolution) =>
               set({ resolution: resolution === filters.resolution ? undefined : resolution })
@@ -160,9 +168,9 @@ export function CatalogPage() {
 }
 
 /**
- * What can be freed for sure, and how far back Wardarr can vouch for each server's plays.
- * The figure is the larger of the two certain parts (extra copies in one library; titles
- * certainly unplayed for the chosen period): never the two added, because a title can sit in both.
+ * The one figure the page opens with: what nobody played in the chosen period, as far as Wardarr saw,
+ * and how far back Wardarr can see on each server. The figure is a statement about plays, not a promise
+ * that deleting is safe, and a title held on several servers counts once.
  */
 function Hero({
   data,
@@ -191,49 +199,39 @@ function Hero({
     : data.servers.every((s) => s.plays === 0 || (s.observedDays ?? 0) < marks[0]!)
       ? t('catalog.coverage.none', { count: marks[0] })
       : t('catalog.coverage.partial');
-  const kinds = (['movie', 'show'] as const).filter((k) => data.byKind[k]);
-  const dup = data.duplicates?.byId.bytes ?? 0;
-  const stale = data.stale[String(days)]?.sure.bytes ?? 0;
-  const certain = Math.max(dup, stale);
-  const runway = useRunway(data, certain);
+  const sure = data.stale[String(days)]?.sure;
+  const likely = data.stale[String(days)]?.likely.titles ?? 0;
+  const bytes = sure?.bytes ?? 0;
+  const runway = useRunway(data, bytes);
+  const total = t('catalog.hero.total', {
+    size: formatBytes(data.bytes),
+    count: data.titles,
+    formatted: num(data.titles),
+  });
+  // Only a server that was watched for the whole period can have a title nobody played.
+  const judged = data.servers.some((s) => s.plays > 0 && (s.observedDays ?? 0) >= days);
   // A count that did not go through leaves the earlier titles in place: say so, with their date.
   const states = data.servers.filter((s) => s.countState !== 'ok');
   return (
-    <Card className="grid gap-8 lg:grid-cols-[1fr_1.7fr] lg:items-start">
+    <Card className="grid gap-6 lg:grid-cols-[1fr_1.7fr] lg:items-start lg:gap-8">
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-col gap-1.5">
-          <Odometer text={formatBytes(certain > 0 ? certain : data.bytes)} className={BIG_NUMBER} />
+          <Odometer text={formatBytes(bytes > 0 ? bytes : data.bytes)} className={BIG_NUMBER} />
           <span className="text-sm text-muted">
-            {certain > 0
-              ? `${t(dup >= stale ? 'catalog.hero.certainDup' : 'catalog.hero.certainStale', { count: days })}${runway ? ` ${runway}` : ''}`
-              : t('catalog.hero.certainNone')}
+            {bytes > 0 ? t('catalog.hero.notPlayed', { formatted: num(sure?.titles ?? 0), days }) : total}
           </span>
         </div>
-        <p className="text-sm text-muted">
-          {t('catalog.hero.total', {
-            size: formatBytes(data.bytes),
-            count: data.titles,
-            formatted: num(data.titles),
-          })}
-        </p>
-        {kinds.length > 1 ? (
-          <SegmentBar
-            segments={kinds.map((k) => ({
-              key: k,
-              label: t(`catalog.kind.${k}Plural`),
-              value: data.byKind[k]!.bytes,
-              tone: 'accent' as const,
-              shade: k === 'movie' ? 1 : 0.5,
-            }))}
-            label={t('catalog.hero.kinds')}
-            legend
-            format={(n) => formatBytes(n)}
-          />
+        {bytes > 0 ? <p className="text-sm text-muted">{total}</p> : null}
+        {/* "Nothing found" is only said when something could be judged and nothing, not even less surely, was found. */}
+        {bytes === 0 && judged && likely === 0 ? (
+          <p className="text-sm text-muted">{t('catalog.hero.none', { days })}</p>
         ) : null}
-        <p className="text-xs text-balance text-muted">{t('catalog.hero.overlap')}</p>
+        {bytes > 0 && (sure?.unsized ?? 0) > 0 ? (
+          <p className="text-sm text-muted">{t('catalog.hero.floor')}</p>
+        ) : null}
+        {runway ? <p className="text-sm text-muted">{runway}</p> : null}
       </div>
       <div className="flex min-w-0 flex-col gap-3">
-        <h2 className="text-base font-semibold">{t('catalog.coverage.title')}</h2>
         <p className="text-sm text-muted">{finding}</p>
         <CoverageStrip
           rows={rows}
@@ -243,16 +241,11 @@ function Hero({
           markLabel={(d) => t('catalog.coverage.mark', { count: d })}
           onSelect={(id) => onServer(server === id ? undefined : id)}
         />
-        {server ? (
-          <p className="text-xs text-muted">{t('catalog.coverage.picked')}</p>
-        ) : (
-          <p className="text-xs text-muted">{t('catalog.coverage.pick')}</p>
-        )}
         {states.length ? (
           <ul className="flex flex-col gap-1.5">
             {states.map((s) => (
               <li key={s.instanceId} className="flex items-start gap-2 text-sm text-muted">
-                <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-info" aria-hidden />
+                <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-muted" aria-hidden />
                 {t(`catalog.state.${s.countState as 'partial' | 'short' | 'failed'}`, {
                   name: s.name,
                   when: s.countedAt ? formatRelative(s.countedAt, i18n.language) : t('catalog.unknown'),
@@ -261,16 +254,6 @@ function Hero({
             ))}
           </ul>
         ) : null}
-        <Disclosure title={t('catalog.fields.title')}>
-          <ul className="flex flex-col gap-2 text-sm">
-            {data.servers.map((s) => (
-              <li key={s.instanceId} className="flex flex-col gap-0.5">
-                <span className="font-medium">{s.name}</span>
-                <span className="text-muted">{fieldsText(t, s)}</span>
-              </li>
-            ))}
-          </ul>
-        </Disclosure>
       </div>
     </Card>
   );
@@ -278,45 +261,13 @@ function Hero({
 
 type T = ReturnType<typeof useTranslation>['t'];
 
-/** What a server's reach back allows, and what is wrong when it is not enough. */
+/** What a server's reach back is, in a few words; what is wrong when it cannot be judged. */
 function coverageText(t: T, s: ServerOverview, minRate: number): string {
   if (s.plays === 0)
     return s.observedDays === null
       ? t('catalog.coverage.noPlaysYet')
       : t('catalog.coverage.noPlays', { count: s.observedDays });
-  const days = s.observedDays ?? 0;
-  const rate = s.matchRate;
-  const lead = t('catalog.coverage.reach', { count: days });
-  if (rate !== null && rate < minRate)
-    return `${lead} ${t('catalog.coverage.unmatched', { percent: Math.round(rate * 100) })}`;
-  const next = STALE_PERIODS.find((p) => p > days);
-  if (next === undefined) return `${lead} ${t('catalog.coverage.full')}`;
-  return `${lead} ${t('catalog.coverage.next', { period: next, count: next - days })}`;
-}
-
-/** What a server reports about its titles, in a sentence; a field it never gives is named. */
-function fieldsText(t: T, s: ServerOverview): string {
-  const f = s.fields;
-  if (!f || s.titles === 0) return t('catalog.fields.empty');
-  const parts: string[] = [];
-  const miss: string[] = [];
-  const entries: Array<[keyof NonNullable<ServerOverview['fields']>, string]> = [
-    ['size', 'size'],
-    ['resolution', 'picture'],
-    ['year', 'year'],
-    ['ids', 'ids'],
-    ['added', 'added'],
-  ];
-  for (const [key, name] of entries) {
-    const share = f[key] / s.titles;
-    if (share >= 0.995) parts.push(t(`catalog.fields.${name}`));
-    else
-      miss.push(
-        t('catalog.fields.partial', { field: t(`catalog.fields.${name}`), percent: Math.round(share * 100) }),
-      );
-  }
-  const out = [parts.length ? t('catalog.fields.reports', { list: parts.join(', ') }) : ''];
-  if (miss.length) out.push(t('catalog.fields.lacks', { list: miss.join(', ') }));
-  if (s.unmatchable > 0) out.push(t('catalog.fields.unmatchable', { count: s.unmatchable }));
-  return out.filter(Boolean).join(' ');
+  if (s.matchRate !== null && s.matchRate < minRate)
+    return t('catalog.coverage.unmatched', { percent: Math.round(s.matchRate * 100) });
+  return t('catalog.coverage.reach', { count: s.observedDays ?? 0 });
 }

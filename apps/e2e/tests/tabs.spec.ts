@@ -223,7 +223,7 @@ test('the catalog is a tab of Library, opens, and settles', async () => {
   await tabs.getByRole('link', { name: 'Catalog', exact: true }).click();
   await expect(page).toHaveURL(/\/catalog/);
   await expect(page.getByRole('heading', { name: 'Library', level: 1 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'How far back Wardarr can see', level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What could be freed', level: 2 })).toBeVisible();
   await settled(page);
 });
 
@@ -258,6 +258,26 @@ test('the gatekeeper page offers presets, suggests the download clients and swit
   await expect(page.getByText('Decide which files never get through')).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByText('Downloads with blocked files', { exact: true })).toBeVisible();
+  await settled(page);
+});
+
+// A page of Quality for admins with a media server: it reads plays the earlier stages recorded.
+test('Converted streams is a tab of Quality and answers without a confident zero', async () => {
+  await page.goto('/quality');
+  const pages = page.getByRole('navigation', { name: 'Pages in Quality' });
+  await pages.getByRole('link', { name: 'Converted streams', exact: true }).click();
+  await expect(page).toHaveURL(/\/converted-streams$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Quality' })).toBeVisible();
+  await expect(pages.getByRole('link', { name: 'Converted streams', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  // The mock server plays one stream directly: nothing was converted, and the page says so in words.
+  await expect(page.getByText('Why streams were converted')).toBeVisible();
+  await expect(page.getByText('Nothing was converted for playback in this time.')).toBeVisible();
+  // The range lives in the address.
+  await page.getByRole('radio', { name: '7 days' }).check({ force: true });
+  await expect(page).toHaveURL(/range=7/);
   await settled(page);
 });
 

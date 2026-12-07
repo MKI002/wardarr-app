@@ -131,15 +131,19 @@ test('the library shows statistics of the test setup', async () => {
 // The same count fills the catalog: titles, a film held twice, and a play history too short to judge.
 test('the catalog lists the titles, finds the duplicate and says what it cannot judge', async () => {
   await admin.goto('/catalog');
-  await expect(admin.getByRole('heading', { name: 'Held twice', level: 2 })).toBeVisible();
-  await expect(admin.getByText(/could be freed by deleting the extra copies/)).toBeVisible();
+  await expect(admin.getByRole('heading', { name: 'What could be freed', level: 2 })).toBeVisible();
+  await expect(admin.getByRole('heading', { name: 'Extra copies', level: 2 })).toBeVisible();
+  await expect(admin.getByText(/sit in extra copies of titles held twice in one library/)).toBeVisible();
   await expect(admin.getByRole('button', { name: 'Check now' })).toBeVisible();
+  // The group of extra copies sits one step down.
+  await admin.getByText(/^Show the (\d+ )?titles?$/).click();
   await expect(admin.getByText('Example Harbor (2019)').first()).toBeVisible();
   // Nothing was watched for 90 days, and the page says so instead of reporting a zero.
-  await expect(admin.getByText(/No media server has 90 days of history yet/)).toBeVisible();
+  await expect(admin.getByText(/No server has seen 90 days of history yet/)).toBeVisible();
   await expect(admin.getByText('Example Valley')).toBeVisible();
   await expect(admin.getByText('1 season, 2 episodes')).toBeVisible();
-  // The legend under the treemap names every part and does what its tile does.
+  // The legend under the treemap names every part and does what its tile does; it sits one step down.
+  await admin.getByText('Where the space goes', { exact: true }).click();
   const legend = admin.locator('li > button[aria-pressed]', { hasText: '4K' });
   await legend.click();
   await expect(admin).toHaveURL(/resolution=4K/);

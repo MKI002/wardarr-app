@@ -1,7 +1,8 @@
-// The three reports of the catalog and the picture of where the room goes. Each
-// opens with what could be freed or fixed and how sure Wardarr is, then shows
-// the evidence; none of them can delete anything.
+// The reports of the catalog. Each opens with the sentence a decision rests on and says
+// how far it can be trusted; the evidence sits one step down (a list, a disclosure), and
+// none of it can delete anything.
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
 import { loadError } from '../../lib/errors';
@@ -15,7 +16,10 @@ import {
   Disclosure,
   EmptyState,
   InlineError,
+  SectionTitle,
   Skeleton,
+  Tabs,
+  tabId,
   useLoadError,
 } from '../ui';
 import {
@@ -28,28 +32,15 @@ import {
   type Overview,
   type Period,
   type Played,
+  type ServerOverview,
   type StalePage,
   type UnfinishedTitle,
 } from './model';
 
-/** A report's name, the decision it leads to, and the numbers behind it. */
-function Head({ title, id, children }: { title: string; id?: string; children?: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <h2
-        id={id}
-        tabIndex={id ? -1 : undefined}
-        className="scroll-mt-24 text-base font-semibold outline-none"
-      >
-        {title}
-      </h2>
-      {children}
-    </div>
-  );
-}
-
 /** The sentence a report is about, big enough to be read first. */
 const LEAD = 'text-lg leading-snug font-medium text-balance';
+
+type T = ReturnType<typeof useTranslation>['t'];
 
 function Notes({ items }: { items: string[] }) {
   if (!items.length) return null;
@@ -57,7 +48,7 @@ function Notes({ items }: { items: string[] }) {
     <ul className="flex flex-col gap-1.5">
       {items.map((text) => (
         <li key={text} className="flex items-start gap-2 text-sm text-muted">
-          <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-info" aria-hidden />
+          <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-muted" aria-hidden />
           {text}
         </li>
       ))}
@@ -65,7 +56,7 @@ function Notes({ items }: { items: string[] }) {
   );
 }
 
-/** "About 18 days more room on /data at today's pace", only where a disk is known to fill. */
+/** "About 6 more days of room on /data at today's pace", an estimate, only where a disk is known to fill. */
 export function useRunway(overview: Overview, bytes: number): string | null {
   const { t } = useTranslation();
   const r = overview.runway;
@@ -81,6 +72,7 @@ const DUP_PAGE = 6;
 export function DuplicatesCard({ overview }: { overview: Overview }) {
   const { t } = useTranslation();
   const { num } = useFormat();
+  const list = useList();
   const d = overview.duplicates;
   const pages = useInfiniteQuery({
     queryKey: ['catalog', 'duplicates'],
@@ -107,57 +99,44 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
   const comparable = overview.titles - overview.servers.reduce((n, s) => n + s.unmatchable, 0);
   const shown = (g: DuplicateGroup) => (g.redundantBytes > 0 ? g.redundantBytes : g.elsewhereBytes);
   const max = Math.max(0, ...groups.map(shown));
+  const notCounted = [
+    elsewhere > 0 ? t('catalog.dup.nc.elsewhere', { size: formatBytes(elsewhere) }) : '',
+    toCheck > 0 ? t('catalog.dup.nc.check', { size: formatBytes(toCheck) }) : '',
+  ].filter(Boolean);
   return (
-    <Card className="flex min-w-0 flex-col gap-5">
-      <Head title={t('catalog.dup.title')} id="catalog-duplicates">
-        {!d ? (
-          <Skeleton className="h-14" />
-        ) : total === 0 ? (
+    <Card className="flex min-w-0 flex-col gap-3">
+      <SectionTitle id="catalog-duplicates" tight>
+        {t('catalog.dup.title')}
+      </SectionTitle>
+      {!d ? (
+        <Skeleton className="h-14" />
+      ) : total === 0 ? (
+        <p className={LEAD}>
+          {t('catalog.dup.none', {
+            count: Math.max(0, comparable),
+            formatted: num(Math.max(0, comparable)),
+          })}
+        </p>
+      ) : (
+        <>
           <p className={LEAD}>
-            {t('catalog.dup.none', {
-              count: Math.max(0, comparable),
-              formatted: num(Math.max(0, comparable)),
-            })}
+            {freed > 0
+              ? t(atLeast ? 'catalog.dup.headAtLeast' : 'catalog.dup.head', { size: formatBytes(freed) })
+              : t('catalog.dup.headNone')}
           </p>
-        ) : (
-          <>
-            <p className={LEAD}>
-              {freed > 0
-                ? t(atLeast ? 'catalog.dup.headAtLeast' : 'catalog.dup.head', { size: formatBytes(freed) })
-                : t('catalog.dup.headNone')}
-            </p>
-            <p className="text-sm text-muted">
-              {t('catalog.dup.rests')}
-              {toCheck > 0 ? ` ${t('catalog.dup.plus', { size: formatBytes(toCheck) })}` : ''}
-            </p>
-          </>
-        )}
-      </Head>
-      {overview.servers.some((s) => s.unmatchable > 0) ? (
-        <Notes
-          items={[
-            t('catalog.dup.unmatchable', {
-              count: overview.servers.reduce((n, s) => n + s.unmatchable, 0),
-              formatted: num(overview.servers.reduce((n, s) => n + s.unmatchable, 0)),
-            }),
-          ]}
-        />
-      ) : null}
+          {notCounted.length ? (
+            <p className="text-sm text-muted">{t('catalog.dup.notCounted', { list: list(notCounted) })}</p>
+          ) : null}
+        </>
+      )}
       {failed.error ? (
         <InlineError
           {...loadError(t, 'catalog.err.dup', failed.error)}
           onRetry={() => void pages.refetch()}
           busy={failed.retrying}
         />
-      ) : pages.isPending ? (
-        <Skeleton className="h-32" />
       ) : groups.length ? (
-        <div className="flex flex-col gap-3">
-          {elsewhere > 0 ? (
-            <p className="text-sm text-muted">
-              {t('catalog.dup.elsewhere', { size: formatBytes(elsewhere) })}
-            </p>
-          ) : null}
+        <Disclosure title={t('catalog.dup.show', { count: total, formatted: num(total) })}>
           <ul ref={listRef} className="flex flex-col gap-3">
             {groups.map((g, i) => (
               <li key={g.key} tabIndex={-1} className="outline-none">
@@ -180,7 +159,7 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
                     />
                   }
                 >
-                  <ul className="flex flex-col divide-y divide-border rounded-lg border border-border text-sm">
+                  <ul className="flex flex-col divide-y divide-border rounded-lg bg-surface-2 text-sm">
                     {g.copies.map((c) => (
                       <li
                         key={c.id}
@@ -196,11 +175,11 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
                         </span>
                         <span className="flex items-center gap-2">
                           <span className="tabular-nums">
-                            {c.sizeBytes === null ? '–' : formatBytes(c.sizeBytes)}
+                            {c.sizeBytes === null
+                              ? '–'
+                              : `${c.sizePartial ? t('catalog.atLeast') + ' ' : ''}${formatBytes(c.sizeBytes)}`}
                           </span>
-                          <Badge tone={c.role === 'elsewhere' ? 'info' : 'neutral'}>
-                            {t(`catalog.dup.role.${c.role}`)}
-                          </Badge>
+                          <Badge tone="neutral">{t(`catalog.dup.role.${c.role}`)}</Badge>
                         </span>
                       </li>
                     ))}
@@ -223,7 +202,9 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
               </Button>
             ) : null}
           </div>
-        </div>
+        </Disclosure>
+      ) : pages.isPending ? (
+        <Skeleton className="h-8" />
       ) : null}
     </Card>
   );
@@ -233,7 +214,7 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
 
 /** What a stale title's row says about its last play: here, on another server, or not at all. */
 function lastPlayed(
-  t: ReturnType<typeof useTranslation>['t'],
+  t: T,
   lang: string,
   title: { lastPlayedAt: string | null; playedElsewhere: { at: string; server: string } | null },
   observedDays: number | null,
@@ -245,12 +226,56 @@ function lastPlayed(
       server: title.playedElsewhere.server,
       when: formatRelative(title.playedElsewhere.at, lang),
     });
-  return observedDays === null
-    ? t('catalog.stale.noPlay')
-    : t('catalog.stale.noPlayIn', { count: observedDays });
+  return observedDays === null ? '' : t('catalog.stale.noPlayIn', { count: observedDays });
 }
 
-export function StaleCard({
+type View = 'stale' | 'quit';
+
+/** The two lists of titles worth a look, as two views of one card: not played, and started but not finished. */
+export function LookCard({
+  overview,
+  days,
+  server,
+  onDays,
+  onShow,
+}: {
+  overview: Overview;
+  days: Period;
+  server: string | undefined;
+  onDays: (d: Period) => void;
+  onShow: (played: Played) => void;
+}) {
+  const { t } = useTranslation();
+  const [view, setView] = useState<View>('stale');
+  const b = overview.stale[String(days)];
+  const stale = b ? b.sure.titles + b.likely.titles : 0;
+  const quit = overview.unfinished?.titles ?? 0;
+  return (
+    <Card className="flex min-w-0 flex-col gap-4">
+      <SectionTitle tight>{t('catalog.look.title')}</SectionTitle>
+      <Tabs
+        variant="pills"
+        label={t('catalog.look.label')}
+        panel="catalog-look"
+        value={view}
+        onChange={setView}
+        options={[
+          ['stale', t('catalog.stale.title'), stale > 0 ? stale : undefined],
+          ['quit', t('catalog.quit.title'), quit > 0 ? quit : undefined],
+        ]}
+      />
+      <div role="tabpanel" id="catalog-look" aria-labelledby={tabId('catalog-look', view)}>
+        {view === 'stale' ? (
+          <StaleView overview={overview} days={days} server={server} onDays={onDays} onShow={onShow} />
+        ) : (
+          <UnfinishedView overview={overview} onShow={onShow} />
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function StaleView({
   overview,
   days,
   server,
@@ -277,40 +302,15 @@ export function StaleCard({
   });
   const failed = useLoadError(page);
   const b = overview.stale[String(days)];
-  // The headline is the certain part; the likely part is named apart and never added to it.
-  const sure = b?.sure.bytes ?? 0;
-  const likely = b?.likely.bytes ?? 0;
-  const sureUnsized = (b?.sure.unsized ?? 0) > 0;
+  // The headline is the sure part; the less sure part is named apart and never added to it.
+  const sure = b?.sure.titles ?? 0;
+  const likely = b?.likely.titles ?? 0;
   const notes = page.data?.notes ?? [];
   const judged = overview.servers.filter(
     (s) => (!server || s.instanceId === server) && !notes.some((n) => n.instanceId === s.instanceId),
   );
   const inScope = overview.servers.filter((s) => !server || s.instanceId === server);
   const observed = new Map(overview.servers.map((s) => [s.instanceId, s.observedDays]));
-  const segments: Segment[] = b
-    ? [
-        {
-          key: 'recent',
-          label: t('catalog.stale.seg.recent', { count: days }),
-          value: b.recent.bytes,
-          tone: 'ok',
-        },
-        { key: 'tooNew', label: t('catalog.stale.seg.tooNew'), value: b.tooNew.bytes, tone: 'info' },
-        { key: 'sure', label: t('catalog.stale.seg.sure'), value: b.sure.bytes, tone: 'accent' },
-        {
-          key: 'likely',
-          label: t('catalog.stale.seg.likely'),
-          value: b.likely.bytes,
-          tone: 'accent',
-          shade: 0.5,
-        },
-        { key: 'unknown', label: t('catalog.stale.seg.unknown'), value: b.unknown.bytes, tone: 'neutral' },
-      ]
-    : [];
-  const pick = (key: string) => {
-    onShow(key === 'recent' ? 'recent' : key === 'sure' || key === 'likely' ? 'stale' : 'never');
-    jumpToList(calm);
-  };
   const noteText = (n: StalePage['notes'][number]) =>
     n.reason === 'coverage'
       ? n.observedDays === null
@@ -319,80 +319,56 @@ export function StaleCard({
       : n.reason === 'noPlays'
         ? t('catalog.stale.note.noPlays', { name: n.name })
         : t('catalog.stale.note.unmatched', { name: n.name, rate: Math.round((n.matchRate ?? 0) * 100) });
-  // What "certain" rests on, per server: how long Wardarr watched and how much of what was played it could match.
-  const basis = judged
-    .filter((s) => s.matchRate !== null && s.observedDays !== null)
-    .map((s) =>
-      t('catalog.stale.basisServer', {
-        name: s.name,
-        days: s.observedDays,
-        rate: Math.round((s.matchRate ?? 0) * 100),
-      }),
-    );
   const max = page.data?.titles[0]?.sizeBytes ?? 0;
   const none = inScope.length > 0 && judged.length === 0;
   return (
-    <Card className="flex min-w-0 flex-col gap-5">
-      <Head title={t('catalog.stale.title')}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="w-full min-w-0 text-sm text-muted sm:w-auto sm:flex-1">{t('catalog.stale.intro')}</p>
-          <Choice
-            label={t('catalog.stale.period')}
-            hideLabel
-            value={String(days) as `${Period}`}
-            onChange={(v) => onDays(Number(v) as Period)}
-            options={STALE_PERIODS.map((d) => [
-              String(d) as `${Period}`,
-              t('catalog.stale.days', { count: d }),
-            ])}
-          />
-        </div>
-        {!b || (!page.data && !failed.error) ? (
-          <Skeleton className="h-14" />
-        ) : none ? (
-          <p className={LEAD}>{t('catalog.stale.notYet', { count: days })}</p>
-        ) : b.sure.titles + b.likely.titles === 0 ? (
-          <p className={LEAD}>
-            {t('catalog.stale.nothing', { count: days, servers: list(judged.map((s) => s.name)) })}
-          </p>
-        ) : (
-          <>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1.5 sm:flex-1">
+          {!b || (!page.data && !failed.error) ? (
+            <Skeleton className="h-14" />
+          ) : none ? (
+            <p className={LEAD}>{t('catalog.stale.notYet', { count: days })}</p>
+          ) : sure + likely === 0 ? (
             <p className={LEAD}>
-              {b.sure.titles > 0
-                ? t(sureUnsized ? 'catalog.stale.headAtLeast' : 'catalog.stale.head', {
-                    size: formatBytes(sure),
-                    count: days,
-                    titles: num(b.sure.titles),
-                  })
-                : t('catalog.stale.headNone', { count: days })}
+              {t('catalog.stale.nothing', { count: days, servers: list(judged.map((s) => s.name)) })}
             </p>
-            <p className="text-sm text-muted">
-              {basis.length
-                ? t('catalog.stale.rests', {
-                    list: list(basis),
-                    bar: Math.round(overview.rules.sureMatchRate * 100),
-                  })
-                : ''}
-              {b.likely.titles > 0
-                ? ` ${t('catalog.stale.plus', { size: formatBytes(likely), titles: num(b.likely.titles) })}`
-                : ''}
-            </p>
-          </>
-        )}
-      </Head>
-      <Notes items={notes.map(noteText)} />
-      {segments.some((s) => s.value > 0) ? (
-        <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium text-muted">{t('catalog.stale.where', { count: days })}</span>
-          <SegmentBar
-            segments={segments}
-            label={t('catalog.stale.whereLabel', { count: days })}
-            tall
-            format={(n) => formatBytes(n)}
-            onSelect={pick}
-          />
+          ) : (
+            <>
+              <p className={LEAD}>
+                {sure > 0
+                  ? t('catalog.stale.head', { count: sure, formatted: num(sure), days })
+                  : t('catalog.stale.headNone', { count: days })}
+              </p>
+              <p className="text-sm text-muted">{t('catalog.stale.check')}</p>
+              {likely > 0 ? (
+                <p className="text-sm text-muted">
+                  {t('catalog.stale.plus', {
+                    formatted: num(likely),
+                    size: `${b.likely.unsized > 0 ? t('catalog.atLeast') + ' ' : ''}${formatBytes(b.likely.bytes)}`,
+                  })}
+                </p>
+              ) : null}
+              {(b.sure.also ?? 0) > 0 ? (
+                <p className="text-sm text-muted">
+                  {t('catalog.stale.also', { size: formatBytes(b.sure.also) })}
+                </p>
+              ) : null}
+            </>
+          )}
         </div>
-      ) : null}
+        <Choice
+          label={t('catalog.stale.period')}
+          hideLabel
+          value={String(days) as `${Period}`}
+          onChange={(v) => onDays(Number(v) as Period)}
+          options={STALE_PERIODS.map((d) => [
+            String(d) as `${Period}`,
+            t('catalog.stale.days', { count: d }),
+          ])}
+        />
+      </div>
+      <Notes items={notes.map(noteText)} />
       {failed.error ? (
         <InlineError
           {...loadError(t, 'catalog.err.stale', failed.error)}
@@ -421,7 +397,14 @@ export function StaleCard({
                   tone={x.idleSure ? 'accent' : 'neutral'}
                   display={
                     <>
-                      {`${x.sizeBytes === null ? t('catalog.sizeUnknown') : formatBytes(x.sizeBytes)} · ${lastPlayed(t, i18n.language, x, observed.get(x.instanceId) ?? null)}`}
+                      {[
+                        x.sizeBytes === null
+                          ? t('catalog.sizeUnknown')
+                          : `${x.sizePartial ? t('catalog.atLeast') + ' ' : ''}${formatBytes(x.sizeBytes)}`,
+                        lastPlayed(t, i18n.language, x, observed.get(x.instanceId) ?? null),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                       {x.alsoOn.length ? (
                         <>
                           {' · '}
@@ -431,6 +414,9 @@ export function StaleCard({
                             onClick={() => jumpToList(calm, 'catalog-duplicates')}
                           >
                             {t('catalog.stale.alsoOn', { servers: list(x.alsoOn) })}
+                            {x.alsoBytes > 0
+                              ? ` (${t('catalog.stale.alsoBytes', { size: formatBytes(x.alsoBytes) })})`
+                              : ''}
                           </button>
                         </>
                       ) : null}
@@ -456,13 +442,13 @@ export function StaleCard({
           </div>
         </div>
       ) : null}
-    </Card>
+    </div>
   );
 }
 
 // ----------------------------------------------------------------- unfinished
 
-export function UnfinishedCard({ overview, onShow }: { overview: Overview; onShow: (p: Played) => void }) {
+function UnfinishedView({ overview, onShow }: { overview: Overview; onShow: (p: Played) => void }) {
   const { t } = useTranslation();
   const { num } = useFormat();
   const calm = useCalm();
@@ -478,30 +464,28 @@ export function UnfinishedCard({ overview, onShow }: { overview: Overview; onSho
   const several = u?.severalViewers ?? 0;
   const single = (u?.titles ?? 0) - several;
   return (
-    <Card className="flex min-w-0 flex-col gap-5">
-      <Head title={t('catalog.quit.title')}>
-        {!u ? (
-          <Skeleton className="h-14" />
-        ) : u.titles > 0 ? (
-          <>
-            <p className={LEAD}>
-              {several > 0
-                ? t('catalog.quit.head', { count: several, formatted: num(several) })
-                : t('catalog.quit.headSingle', { count: single, formatted: num(single) })}
-            </p>
-            <p className="text-sm text-muted">
-              {several > 0 && single > 0
-                ? `${t('catalog.quit.rest', { count: single, formatted: num(single) })} `
-                : ''}
-              {t('catalog.quit.advice')}
-            </p>
-          </>
-        ) : plays === 0 ? (
-          <p className={LEAD}>{t('catalog.quit.noPlays')}</p>
-        ) : (
-          <p className={LEAD}>{t('catalog.quit.none', { count: plays, formatted: num(plays) })}</p>
-        )}
-      </Head>
+    <div className="flex flex-col gap-4">
+      {!u ? (
+        <Skeleton className="h-14" />
+      ) : u.titles > 0 ? (
+        <div className="flex flex-col gap-1.5">
+          <p className={LEAD}>
+            {several > 0
+              ? t('catalog.quit.head', { count: several, formatted: num(several) })
+              : t('catalog.quit.headSingle', { count: single, formatted: num(single) })}
+          </p>
+          <p className="text-sm text-muted">
+            {several > 0 && single > 0
+              ? `${t('catalog.quit.rest', { count: single, formatted: num(single) })} `
+              : ''}
+            {t('catalog.quit.advice')}
+          </p>
+        </div>
+      ) : plays === 0 ? (
+        <p className={LEAD}>{t('catalog.quit.noPlays')}</p>
+      ) : (
+        <p className={LEAD}>{t('catalog.quit.none', { count: plays, formatted: num(plays) })}</p>
+      )}
       {failed.error ? (
         <InlineError
           {...loadError(t, 'catalog.err.quit', failed.error)}
@@ -510,29 +494,27 @@ export function UnfinishedCard({ overview, onShow }: { overview: Overview; onSho
         />
       ) : page.data && page.data.titles.length ? (
         <div className="flex flex-col gap-3">
-          <ul className="flex flex-col gap-3">
-            {page.data.titles.map((x, i) => (
-              <li key={x.id}>
-                <BarRow
-                  stack
-                  label={
-                    <span>
-                      {x.title}
-                      {x.year ? <span className="text-muted"> ({x.year})</span> : null}
-                    </span>
-                  }
-                  value={x.quitAt ?? 0}
-                  max={100}
-                  delay={i * 0.05}
-                  tone={x.quitViewers >= 2 ? 'accent' : 'neutral'}
-                  display={t('catalog.quit.row', { count: x.quitViewers, percent: x.quitAt ?? 0 })}
-                />
+          <ul className="flex flex-col divide-y divide-border">
+            {page.data.titles.map((x) => (
+              <li
+                key={x.id}
+                className="flex flex-col gap-0.5 py-2 text-sm sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
+              >
+                <span className="min-w-0 truncate">
+                  {x.title}
+                  {x.year ? <span className="text-muted"> ({x.year})</span> : null}
+                </span>
+                <span className="text-xs text-muted tabular-nums">
+                  {/* A series is not given a position: it is only said that no episode was finished. */}
+                  {x.kind === 'show'
+                    ? t('catalog.quit.rowShow', { count: x.quitViewers })
+                    : t('catalog.quit.row', { count: x.quitViewers, percent: x.quitAt ?? 0 })}
+                </span>
               </li>
             ))}
           </ul>
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
-            <span>{t('catalog.quit.scale')}</span>
-            {page.data.total > page.data.titles.length ? (
+          {page.data.total > page.data.titles.length ? (
+            <div className="flex justify-end">
               <Button
                 variant="ghost"
                 onClick={() => {
@@ -542,24 +524,57 @@ export function UnfinishedCard({ overview, onShow }: { overview: Overview; onSho
               >
                 {t('catalog.showAll', { count: page.data.total, formatted: num(page.data.total) })}
               </Button>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
         </div>
       ) : page.isPending ? (
         <Skeleton className="h-24" />
       ) : null}
-    </Card>
+    </div>
   );
 }
 
-// --------------------------------------------------------------------- space
+// ------------------------------------------------------- space and certainty
 
-export function SpaceCard({
+/** What a server reports about its titles, in a sentence; a field it never gives is named. */
+function fieldsText(t: T, s: ServerOverview): string {
+  const f = s.fields;
+  if (!f || s.titles === 0) return t('catalog.fields.empty');
+  const parts: string[] = [];
+  const miss: string[] = [];
+  const entries: Array<[keyof NonNullable<ServerOverview['fields']>, string]> = [
+    ['size', 'size'],
+    ['resolution', 'picture'],
+    ['year', 'year'],
+    ['ids', 'ids'],
+    ['added', 'added'],
+  ];
+  for (const [key, name] of entries) {
+    const share = f[key] / s.titles;
+    if (share >= 0.995) parts.push(t(`catalog.fields.${name}`));
+    else
+      miss.push(
+        t('catalog.fields.partial', { field: t(`catalog.fields.${name}`), percent: Math.round(share * 100) }),
+      );
+  }
+  const out = [parts.length ? t('catalog.fields.reports', { list: parts.join(', ') }) : ''];
+  if (miss.length) out.push(t('catalog.fields.lacks', { list: miss.join(', ') }));
+  if (s.unmatchable > 0) out.push(t('catalog.fields.unmatchable', { count: s.unmatchable }));
+  return out.filter(Boolean).join(' ');
+}
+
+/**
+ * Two things most visits do not need, kept one step down: where the room goes by picture quality,
+ * and how far the figures above can be trusted (what they rest on, and what every server tells Wardarr).
+ */
+export function InsightCard({
   overview,
+  days,
   resolution,
   onResolution,
 }: {
   overview: Overview;
+  days: Period;
   /** The picture quality the list below is filtered by, if any. */
   resolution: string | undefined;
   onResolution: (r: string) => void;
@@ -578,7 +593,6 @@ export function SpaceCard({
         key: r.key,
         label: name(r.key),
         value: r.bytes,
-        // Inside the tile only the size and share; the legend and the tile's name say all of it.
         short: `${formatBytes(r.bytes)} · ${share}`,
         detail: t('catalog.space.tile', {
           size: formatBytes(r.bytes),
@@ -589,40 +603,106 @@ export function SpaceCard({
       };
     });
   const top = [...items].sort((a, b) => b.value - a.value)[0];
+  const b = overview.stale[String(days)];
+  // Neutral steps for what is not a verdict, the accent for the verdict itself: no colour says "good" or "bad".
+  const segments: Segment[] = b
+    ? [
+        {
+          key: 'recent',
+          label: t('catalog.stale.seg.recent', { count: days }),
+          value: b.recent.bytes,
+          tone: 'neutral',
+          shade: 0.25,
+        },
+        {
+          key: 'tooNew',
+          label: t('catalog.stale.seg.tooNew'),
+          value: b.tooNew.bytes,
+          tone: 'neutral',
+          shade: 0.45,
+        },
+        {
+          key: 'unknown',
+          label: t('catalog.stale.seg.unknown'),
+          value: b.unknown.bytes,
+          tone: 'neutral',
+          shade: 0.7,
+        },
+        {
+          key: 'likely',
+          label: t('catalog.stale.seg.likely'),
+          value: b.likely.bytes,
+          tone: 'accent',
+          shade: 0.5,
+        },
+        { key: 'sure', label: t('catalog.stale.seg.sure'), value: b.sure.bytes, tone: 'accent' },
+      ]
+    : [];
   return (
-    <Card className="flex min-w-0 flex-col gap-4">
-      <Head title={t('catalog.space.title')}>
-        {top ? (
-          <p className={LEAD}>
-            {t('catalog.space.head', {
-              name: top.label,
-              share: pct(top.value / total),
-              size: formatBytes(top.value),
-            })}
-          </p>
-        ) : (
-          <EmptyState title={t('catalog.space.empty')} body={t('catalog.space.emptyBody')} />
-        )}
-      </Head>
-      {top ? (
-        <>
-          <Treemap
-            items={items}
-            label={t('catalog.space.label')}
-            otherLabel={t('catalog.space.other')}
-            pressed={resolution}
-            height={220}
-            onSelect={(key) => {
-              onResolution(key);
-              jumpToList(calm);
-            }}
-          />
-          <p className="text-xs text-muted">
-            {t('catalog.space.hint')}
-            {unsized > 0 ? ` ${t('catalog.space.unsized', { count: unsized, formatted: num(unsized) })}` : ''}
-          </p>
-        </>
-      ) : null}
+    <Card className="flex min-w-0 flex-col divide-y divide-border !py-2">
+      <div className="py-3">
+        <Disclosure title={t('catalog.space.title')}>
+          {top ? (
+            <>
+              <p className="text-sm">
+                {t('catalog.space.head', { name: top.label, share: pct(top.value / total) })}
+              </p>
+              <Treemap
+                items={items}
+                label={t('catalog.space.label')}
+                otherLabel={t('catalog.space.other')}
+                pressed={resolution}
+                height={200}
+                onSelect={(key) => {
+                  onResolution(key);
+                  jumpToList(calm);
+                }}
+              />
+              <p className="text-xs text-muted">
+                {t('catalog.space.hint')}
+                {unsized > 0
+                  ? ` ${t('catalog.space.unsized', { count: unsized, formatted: num(unsized) })}`
+                  : ''}
+              </p>
+            </>
+          ) : (
+            <EmptyState title={t('catalog.space.empty')} body={t('catalog.space.emptyBody')} />
+          )}
+        </Disclosure>
+      </div>
+      <div className="py-3">
+        <Disclosure title={t('catalog.sure.title')}>
+          <div className="flex max-w-prose flex-col gap-3 text-sm text-muted">
+            <p>{t('catalog.sure.what')}</p>
+            <p>{t('catalog.sure.rests', { bar: Math.round(overview.rules.sureMatchRate * 100) })}</p>
+            <p>{t('catalog.sure.dup')}</p>
+            <p>{t('catalog.sure.overlap')}</p>
+            <p>{t('catalog.sure.pick')}</p>
+          </div>
+          {segments.some((s) => s.value > 0) ? (
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium">{t('catalog.sure.where', { count: days })}</span>
+              <SegmentBar
+                segments={segments}
+                label={t('catalog.sure.whereLabel', { count: days })}
+                legend
+                format={(n) => formatBytes(n)}
+              />
+            </div>
+          ) : null}
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium">{t('catalog.sure.fields')}</span>
+            <ul className="flex flex-col gap-2 text-sm">
+              {overview.servers.map((s) => (
+                <li key={s.instanceId} className="flex flex-col gap-0.5">
+                  <span className="font-medium">{s.name}</span>
+                  <span className="text-muted">{fieldsText(t, s)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Disclosure>
+      </div>
     </Card>
   );
 }
