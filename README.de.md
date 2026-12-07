@@ -297,7 +297,7 @@ Die Anleitungen sind auf Englisch:
 - [Backups](docs/guide/backups.md)
 - [Kalender](docs/guide/calendar.md)
 - [Tdarr](docs/guide/tdarr.md)
-- [Pause beim Streamen](docs/guide/stream-pause.md)
+- [Übertragung](docs/guide/delivery.md) (englisch): Upload-Auslastung, Datenmenge pro Person und Pause beim Streamen
 - [Sofort-Meldungen](docs/guide/instant-updates.md)
 - [Was Wardarr über eine Wiedergabe merkt](docs/guide/session-capture.md)
 - [Orte und Adressen](docs/guide/locations.md) (englisch)

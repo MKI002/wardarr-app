@@ -295,7 +295,8 @@ Found a vulnerability? Please read [SECURITY.md](SECURITY.md).
 - [Backups](docs/guide/backups.md): smart retention, restoring and moving to a new server.
 - [Calendar](docs/guide/calendar.md): what the calendar shows and how the iCal link stays private.
 - [Tdarr](docs/guide/tdarr.md): what Wardarr reads from Tdarr and when it raises an issue.
-- [Pause while streaming](docs/guide/stream-pause.md): what Wardarr pauses while people watch,
+- [Delivery](docs/guide/delivery.md): how much of your upload streams use and when it was nearly
+  full, what each person moved, and Pause while streaming: what Wardarr pauses while people watch,
   when, and how it gives back only what it paused itself.
 - [Instant updates](docs/guide/instant-updates.md): how fast Wardarr sees new streams, and the
   webhook that lets Plex, Emby and Jellyfin (with its plugin) tell it at once.

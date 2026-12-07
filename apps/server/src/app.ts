@@ -28,6 +28,7 @@ import { registerIndexerInsightRoutes } from './indexers/insightsRoutes.js';
 import { PriorityWatchdog } from './indexers/insights/priorities.js';
 import { IndexerInsightsService } from './indexers/insights/service.js';
 import { registerLibraryRoutes } from './library/routes.js';
+import { registerDeliveryRoutes } from './delivery/routes.js';
 import { registerPeopleRoutes } from './people/routes.js';
 import { PeopleService } from './people/service.js';
 import { registerNotificationRoutes } from './notifications/routes.js';
@@ -339,6 +340,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   registerLibraryRoutes(app, { library, history });
   registerPeopleRoutes(app, { people });
   registerConvertedRoutes(app, { db: opts.db });
+  registerDeliveryRoutes(app, { db: opts.db, runtime, playback });
   registerDevicesRoutes(app, { db: opts.db, people });
   registerOriginRoutes(app, { db: opts.db, people, geo, privacy });
   registerLiveRoutes(app, { live });

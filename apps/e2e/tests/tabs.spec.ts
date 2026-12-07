@@ -262,6 +262,96 @@ test('Converted streams is a tab of Quality and answers without a confident zero
   await settled(page);
 });
 
+// A page of Watching for admins with a media server, with Pause while streaming as a section of it.
+test('Delivery is a tab of Watching, keeps the old pause address working and saves the upload speed', async () => {
+  await page.goto('/now');
+  const pages = page.getByRole('navigation', { name: 'Pages in Watching' });
+  await pages.getByRole('link', { name: 'Delivery', exact: true }).click();
+  await expect(page).toHaveURL(/\/delivery$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Watching' })).toBeVisible();
+  await expect(pages.getByRole('link', { name: 'Delivery', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  // The three views are one tab stop each, and the range lives in the address.
+  await page.getByRole('radio', { name: '7 days' }).check({ force: true });
+  await expect(page).toHaveURL(/range=7/);
+  // The upload speed is validated and stored: a headline needs it. The fields are open while it is not set.
+  const field = page.getByLabel('Upload speed', { exact: true });
+  if (!(await field.isVisible()))
+    await page
+      .getByText(/Set your upload speed|Change upload speed/)
+      .first()
+      .click();
+  await field.fill('0');
+  await expect(page.getByText('Enter a speed from 1 to 100000 Mbit/s.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save upload speed' })).toBeDisabled();
+  // A decimal is a speed too: 1.5 Mbit/s is kept as 1.5, not rounded to 2.
+  await field.fill('1.5');
+  await page.getByRole('button', { name: 'Save upload speed' }).click();
+  await expect(page.getByText('Upload speed saved.')).toBeVisible();
+  await expect(field).toHaveValue('1.5');
+  await field.fill('50');
+  await page.getByRole('button', { name: 'Save upload speed' }).click();
+  await expect(page.getByText('Upload speed saved.')).toBeVisible();
+  // The form stays open under the person's hands after a save, with focus in it.
+  await expect(field).toHaveValue('50');
+  await expect(field).toBeFocused();
+  // The data moved per person is its own view.
+  await page.getByRole('tab', { name: 'Data moved' }).click();
+  await expect(page).toHaveURL(/view=moved/);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  // Pause while streaming moved in as a section; the old address leads to it.
+  await page.goto('/stream-pause');
+  await expect(page).toHaveURL(/\/delivery\?view=pause$/);
+  await expect(page.getByRole('tab', { name: 'Pause while streaming', selected: true })).toBeVisible();
+  await page.goto('/stream-pause?tab=settings');
+  await expect(page).toHaveURL(/\/delivery\?view=pause&tab=settings$/);
+  await settled(page);
+});
+
+// The rules and the off switch must stay reachable once Pause is on, whatever is held right now.
+test('Pause while streaming keeps its rules one button away, and focus goes there and back', async () => {
+  const csrfToken = ((await (await page.request.get('/api/auth/me')).json()) as { csrfToken: string })
+    .csrfToken;
+  const view = (await (await page.request.get('/api/stream-pause')).json()) as {
+    targets: Array<{ instanceId: string; rule: Record<string, unknown> }>;
+    config: Record<string, unknown>;
+  };
+  const save = (enabled: boolean) =>
+    page.request.put('/api/stream-pause/settings', {
+      headers: { 'x-csrf-token': csrfToken },
+      data: {
+        ...view.config,
+        enabled,
+        targets: Object.fromEntries(view.targets.map((x) => [x.instanceId, { ...x.rule, enabled }])),
+      },
+    });
+  expect((await save(true)).ok()).toBe(true);
+  try {
+    await page.goto('/delivery?view=pause');
+    const open = page.getByRole('button', { name: 'Pause rules', exact: true });
+    await expect(open).toBeVisible();
+    await open.click();
+    await expect(page).toHaveURL(/tab=settings/);
+    const back = page.getByRole('button', { name: 'Back to what is held back' });
+    await expect(back).toBeFocused();
+    await back.click();
+    await expect(page).not.toHaveURL(/tab=settings/);
+    await expect(open).toBeFocused();
+    // Opening the rules is a step in the history: the browser's Back returns to the overview.
+    await open.click();
+    await expect(page).toHaveURL(/tab=settings/);
+    await page.goBack();
+    await expect(page).not.toHaveURL(/tab=settings/);
+    await expect(open).toBeVisible();
+  } finally {
+    // Leave Pause switched off, as the other specs expect it.
+    await save(false);
+  }
+});
+
 // ------------------------------------------------------------- navigation
 
 const sidebar = () => page.getByRole('navigation', { name: 'Main navigation' }).first();
@@ -385,10 +475,15 @@ test('on a phone the bottom bar opens a menu with the other places and their pag
 test('the now page lists the running stream and previews a message before anything is sent', async () => {
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Main navigation' }).first();
-  // Watching has two pages now, so the place is named Watching and Now is its first page.
+  // Watching holds Now, Origins and Delivery, so the place is named Watching and Now is its first page.
   await nav.getByRole('link', { name: 'Watching', exact: true }).click();
   await expect(page).toHaveURL(/\/now/);
   await expect(page.getByRole('heading', { level: 1, name: 'Watching' })).toBeVisible();
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Pages in Watching' })
+      .getByRole('link', { name: 'Now', exact: true }),
+  ).toHaveAttribute('aria-current', 'page');
   const main = page.locator('main#main');
   await expect(main.getByText('Example Harbor', { exact: true })).toBeVisible();
   await expect(main.getByText('Example Viewer', { exact: false }).first()).toBeVisible();

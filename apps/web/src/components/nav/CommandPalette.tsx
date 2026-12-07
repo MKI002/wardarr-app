@@ -73,10 +73,10 @@ const SYNONYMS: Record<string, string> = {
     'gatekeeper malware virus fake exe blocklist extensions file types torwache dateiendungen sperren schutz',
   trash: 'trash guides profiles custom formats profile',
   now: 'now playing live streams sessions watching who viewers converted transcode buffering message end stop kick läuft gerade jetzt zuschauer wiedergabe umgewandelt puffert nachricht beenden',
+  delivery:
+    'delivery bandwidth bitrate upload uplink headroom capacity peak busiest concurrent streams data moved gigabytes home outside lan wan watching jellyfin plex emby bandbreite hochladen kapazität spitze ausgelastet gleichzeitig datenmenge übertragung übertragen zuhause draußen schauen geschwindigkeit',
   origins:
     'origins where from map places location country town city geo ip vpn hosting home network outside two places herkunft woher karte orte standort land stadt ort heimnetz außerhalb zwei orte',
-  streamPause:
-    'pause streaming throttle bandwidth speed limit playback watching jellyfin plex emby sabnzbd tdarr drosseln wiedergabe schauen geschwindigkeit',
   indexers: 'prowlarr jackett indexer',
   indexerInsights: 'indexer analysis analyse insights compare score history verlauf vergleich prowlarr',
   indexerPriorities: 'priority priorities watchdog order prioritäten reihenfolge prowlarr',
@@ -261,6 +261,20 @@ function PaletteBody({
         };
       }),
     );
+    // Pause while streaming is a view of Delivery, and is found by its own name and its words.
+    if (tabs.includes('delivery'))
+      pages.push({
+        key: 'page:delivery:pause',
+        kind: 'pages',
+        label: `${t(hubLabelKey('watching'))} › ${t('delivery.view.pause')}`,
+        group: t(hubLabelKey('watching')),
+        short: t('delivery.view.pause'),
+        icon: { tab: 'delivery' },
+        words:
+          'pause stream streaming throttle speed limit hold downloads playback sabnzbd tdarr drosseln wiedergabe streamen',
+        names: [t('delivery.view.pause'), 'stream pause'],
+        go: go(() => navigate({ to: '/delivery', search: { view: 'pause' } })),
+      });
     const sections = (
       isAdmin
         ? (['instances', 'users', 'notifications', 'backups', 'privacy', 'appearance'] as const)

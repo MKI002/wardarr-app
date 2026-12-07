@@ -12,7 +12,7 @@ import {
   type StreamSession,
   type StreamSettings,
 } from '@wardarr/core';
-import { and, desc, eq, gte, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { streamDevices, streamHistory, streamItems, streamSamples, streamSettings } from '../db/schema.js';
 import type { GeoFields } from '../geo/privacy.js';
@@ -536,24 +536,9 @@ export class StreamHistoryService {
     const currentHour = hourOfMinute(minuteOf(this.now().getTime()));
     this.db.run(sql`
       insert into stream_hourly (instance_id, hour, direct_play_min, direct_stream_min, transcode_min,
-        buffering_min, kbps_sum, kbps_n, peak_kbps, peak_streams)
-      select instance_id, minute / 60,
-        sum(direct_play), sum(direct_stream), sum(transcode), sum(buffering),
-        sum(kbps_sum), sum(kbps_n), max(peak), max(streams)
-      from (
-        select h.instance_id as instance_id, s.minute as minute, count(*) as streams,
-          coalesce(sum(s.method = 0), 0) as direct_play, coalesce(sum(s.method = 1), 0) as direct_stream,
-          coalesce(sum(s.method >= 2), 0) as transcode, coalesce(sum(s.state = 2), 0) as buffering, coalesce(sum(s.kbps), 0) as kbps_sum, count(s.kbps) as kbps_n,
-          coalesce(max(s.kbps), 0) as peak
-        from stream_samples s
-        join stream_history h on h.id = s.play_id
-        where s.minute < ${currentHour * 60}
-        group by h.instance_id, s.minute
-      ) per_minute
-      where not exists (
-        select 1 from stream_hourly r where r.instance_id = per_minute.instance_id and r.hour = per_minute.minute / 60
-      )
-      group by instance_id, minute / 60
+        buffering_min, kbps_sum, kbps_n, peak_kbps, peak_streams, peak_total_kbps, away_peak_kbps, home_kbps_sum,
+        home_kbps_n)
+      ${hourlyFold(sql`s.minute < ${currentHour * 60}`)}
     `);
   }
 
@@ -607,6 +592,47 @@ export class StreamHistoryService {
     }
     if (failure !== undefined) throw failure;
   }
+}
+
+/** A play on a private or loopback address stays at home; its bit rate never reaches the upload. */
+const AT_HOME = sql`coalesce(h.geo_kind, '') in ('private', 'loopback')`;
+
+/**
+ * The select that folds per-minute samples into one row per server and hour, for the hours not folded yet.
+ * `where` limits the samples (an alias `s` for the sample and `h` for its play). The roll-up inserts it;
+ * the delivery report reads it for the hours that are not rolled up yet. Columns: instance, hour, minutes by
+ * delivery, buffering minutes, bit rate sum and count, highest single rate, most streams at once, the highest
+ * total rate in a minute, the highest total of plays not at home, the rate sum of plays at home and
+ * how many minutes of them had a rate. The four last are null when the hour measured no rate at all.
+ */
+export function hourlyFold(where: SQL) {
+  return sql`
+    select instance_id, minute / 60 as hour,
+      sum(direct_play) as direct_play_min, sum(direct_stream) as direct_stream_min,
+      sum(transcode) as transcode_min, sum(buffering) as buffering_min,
+      sum(kbps_sum) as kbps_sum, sum(kbps_n) as kbps_n, max(peak) as peak_kbps, max(streams) as peak_streams,
+      case when sum(kbps_n) > 0 then max(kbps_sum) end as peak_total_kbps,
+      case when sum(kbps_n) > 0 then max(away) end as away_peak_kbps,
+      case when sum(kbps_n) > 0 then sum(home) end as home_kbps_sum,
+      case when sum(kbps_n) > 0 then sum(home_n) end as home_kbps_n
+    from (
+      select h.instance_id as instance_id, s.minute as minute, count(*) as streams,
+        coalesce(sum(s.method = 0), 0) as direct_play, coalesce(sum(s.method = 1), 0) as direct_stream,
+        coalesce(sum(s.method >= 2), 0) as transcode, coalesce(sum(s.state = 2), 0) as buffering,
+        coalesce(sum(s.kbps), 0) as kbps_sum, count(s.kbps) as kbps_n, coalesce(max(s.kbps), 0) as peak,
+        coalesce(sum(case when ${AT_HOME} then 0 else s.kbps end), 0) as away,
+        coalesce(sum(case when ${AT_HOME} then s.kbps end), 0) as home,
+        count(case when ${AT_HOME} then s.kbps end) as home_n
+      from stream_samples s
+      join stream_history h on h.id = s.play_id
+      where ${where}
+      group by h.instance_id, s.minute
+    ) per_minute
+    where not exists (
+      select 1 from stream_hourly r where r.instance_id = per_minute.instance_id and r.hour = per_minute.minute / 60
+    )
+    group by instance_id, minute / 60
+  `;
 }
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];

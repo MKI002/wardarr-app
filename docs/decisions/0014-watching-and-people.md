@@ -45,7 +45,7 @@ Two pages must never sound alike, so:
 
 - **Pause while streaming** (a page of Library today) becomes a section of Watching → Delivery:
   bandwidth headroom and "hold downloads back while someone watches" are one idea. `/stream-pause`
-  then leads there, and its guide follows.
+  then leads there, and its guide follows. (Done in [0023](0023-delivery.md).)
 - **Plays:** Watching → History owns plays; each opens with its full detail. Library → Statistics
   keeps the shared view by title and shows no names. The ranking by person is in People.
 - **Why a stream converts:** the reason for a stream right now is in Now. How a client behaves

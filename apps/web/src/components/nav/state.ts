@@ -35,7 +35,7 @@ export function useStored<T>(key: string, fallback: T): [T, (next: T) => void] {
 export function useCapabilityTabs() {
   return useQuery({
     queryKey: ['capabilities'],
-    queryFn: () => api<{ tabs: string[] }>('/api/capabilities'),
+    queryFn: () => api<{ tabs: string[]; capabilities?: string[] }>('/api/capabilities'),
   });
 }
 

@@ -20,7 +20,7 @@ import { RequestsPage } from './pages/Requests';
 import { QualityPage } from './pages/Quality';
 import { StoragePage } from './pages/Storage';
 import { GatekeeperPage } from './pages/Gatekeeper';
-import { StreamPausePage } from './pages/StreamPause';
+import { DeliveryPage } from './pages/Delivery';
 import { TrashPage, type TrashTab } from './pages/Trash';
 import { StackMapPage } from './pages/StackMap';
 import { ConvertedStreamsPage } from './pages/ConvertedStreams';
@@ -271,14 +271,29 @@ const gatekeeperRoute = createRoute({
   }),
   component: GatekeeperPage,
 });
+const deliveryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/delivery',
+  // `view`: bandwidth is the default; `range`: days to look back, 30 by default; `server`: one media server;
+  // `tab`: the settings of Pause while streaming, a section of this page.
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { view?: 'moved' | 'pause'; range?: 7 | 90 | 365; server?: string; tab?: 'settings' } => ({
+    view: s.view === 'moved' || s.view === 'pause' ? s.view : undefined,
+    range: [7, 90, 365].includes(Number(s.range)) ? (Number(s.range) as 7 | 90 | 365) : undefined,
+    server: str(s.server),
+    tab: s.tab === 'settings' ? 'settings' : undefined,
+  }),
+  component: DeliveryPage,
+});
+/** Pause while streaming was a page of Library: it is a section of Delivery now, and bookmarks still work. */
 const streamPauseRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/stream-pause',
-  // `tab`: the page's settings view; what is held back now is the default view.
-  validateSearch: (s: Record<string, unknown>): { tab?: 'settings' } => ({
-    tab: s.tab === 'settings' ? 'settings' : undefined,
-  }),
-  component: StreamPausePage,
+  beforeLoad: ({ search }) => {
+    const tab = (search as Record<string, unknown>).tab === 'settings' ? ('settings' as const) : undefined;
+    throw redirect({ to: '/delivery', search: { view: 'pause', tab }, replace: true });
+  },
 });
 const storageRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -370,6 +385,7 @@ const routeTree = rootRoute.addChildren([
   mapRoute,
   storageRoute,
   gatekeeperRoute,
+  deliveryRoute,
   streamPauseRoute,
   peopleRoute,
   devicesRoute,

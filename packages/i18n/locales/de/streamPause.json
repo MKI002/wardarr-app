@@ -1,10 +1,9 @@
 {
-  "title": "Pause beim Streamen",
   "intro": "Während jemand schaut, pausiert Wardarr Downloads und Transkodierung und setzt sie fort, wenn die Wiedergabe endet.",
-  "views": "Ansichten von Pause beim Streamen",
-  "view": {
-    "overview": "Jetzt",
-    "settings": "Einstellungen"
+  "back": "Zurück zu dem, was zurückgehalten wird",
+  "nothing": {
+    "title": "Nichts zum Zurückhalten",
+    "body": "Verbinde zuerst einen Download-Client oder Tdarr. Wardarr pausiert sie, während jemand schaut."
   },
   "setup": {
     "title": "Streams laufen flüssig, während jemand schaut",
@@ -31,7 +30,7 @@
   "hoursMinutes": "{{h}} Std. {{m}} Min.",
   "resumeNow": "Jetzt fortsetzen",
   "resumedToast": "Fortgesetzt. Wardarr pausiert erst nach dieser Wiedergabe wieder.",
-  "openSettings": "Einstellungen öffnen",
+  "rules": "Pause-Regeln",
   "onlyOwn": "Wardarr setzt nur fort, was es selbst pausiert hat. Was du von Hand pausierst oder fortsetzt, bleibt so.",
   "held": {
     "pause": "Pausiert",
