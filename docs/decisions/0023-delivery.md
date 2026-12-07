@@ -45,6 +45,11 @@ home, not by an average that a LAN player inflated.
   is named and left out of the bandwidth; its streams still count in "streams at once".
 - Peaks of several servers are added, which is an upper bound (they were not necessarily at the same
   minute). The numbers are flagged `atMost` and the page says "up to".
+- Data moved and the places read `stream_history`, which Wardarr prunes after `historyKeepDays` (a year by
+  default, 0 keeps all). A 90 or 365 day range with a shorter setting is short, and the page says so under the
+  number (`keptDays` in the report).
+- With several upload lines, a spell's `peakKbps` holds the fullest line's share (the hours are compared with
+  1, not with a speed); the page only uses `share` and the hours.
 - Data moved is **measured** from the per-minute rates (scaled by the minutes that had a rate, paused
   minutes excluded) or a clearly **labelled estimate** (the file's own rate for a play passed through,
   else the server's mean rate from the roll-up). A play with neither is counted apart and adds nothing.

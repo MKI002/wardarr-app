@@ -718,6 +718,8 @@ export interface MovedReport {
   /** Plays of the range by where the player was, and servers whose plays say nothing about it. */
   places: { home: number; outside: number; unknown: number };
   placeSilent: string[];
+  /** How many days of plays Wardarr keeps; null when it keeps them all. A longer range is cut short by it. */
+  keptDays: number | null;
 }
 
 interface MovedRow {
@@ -754,6 +756,9 @@ export function movedReport(
     db.get<{ id: number | null }>(
       sql`select min(id) as id from stream_history where started_at >= ${boundary}`,
     )?.id ?? 0;
+  const keptDays = normalizeStreamSettings(
+    db.select().from(streamSettings).where(eq(streamSettings.id, 1)).get()?.config,
+  ).historyKeepDays;
   const only = o.server ? sql`and h.instance_id = ${o.server}` : sql``;
   const onlyHourly = o.server ? sql`and instance_id = ${o.server}` : sql``;
   const rows = db.all<MovedRow>(sql`
@@ -859,5 +864,7 @@ export function movedReport(
     measuredFrom: oldest === null ? null : new Date(oldest * 60_000).toISOString(),
     places: found.places,
     placeSilent: found.silent,
+    // Stream history is pruned after this many days (0 keeps all): a longer range is only that long.
+    keptDays: keptDays === 0 ? null : keptDays,
   };
 }

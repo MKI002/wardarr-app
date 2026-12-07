@@ -50,13 +50,14 @@
     "setUplinkFor": "Say how fast the upload of {{names}} is to see how many more streams it could carry.",
     "nothingLeft_one": "Nothing left your network in the last day.",
     "nothingLeft_other": "Nothing left your network in the last {{count}} days.",
-    "line": "Counted on the connection of {{names}}, the fullest of {{count}}."
+    "line": "Counted on the connection of {{names}}, the fullest of {{count}}.",
+    "silentNone": "No stream here said how fast it was."
   },
   "uplink": {
     "change": "Change upload speed",
     "set": "Set your upload speed",
     "help": "Wardarr compares the streams that leave your network with this speed. Use what your provider promises for upload, or what a speed test shows. Players behind a reverse proxy or VPN on your own network can look like players at home, and then do not count.",
-    "servers": "A server with a speed of its own counts as a connection of its own. The others share the first speed.",
+    "servers": "A server with a speed of its own counts as a connection of its own. The others share the first speed. With separate connections, the answer and \"nearly full\" follow the fullest one; the chart adds them up.",
     "one": "Upload speed",
     "all": "Upload speed of your connection",
     "server": "Upload speed for {{name}}",
@@ -92,7 +93,7 @@
     "title": "Bandwidth over time",
     "finding": "{{percent}} of what was streamed went to players at home and never touched your upload.",
     "findingNone": "Every stream left your network, or Wardarr cannot tell where the players were.",
-    "allHome": "Every play was at home. If your players are really outside, a reverse proxy or VPN may be hiding their address from Wardarr.",
+    "allHome": "Every measured stream was at home. If your players are really outside, a reverse proxy or VPN may be hiding their address from Wardarr.",
     "away": "Outside your network",
     "home": "At home",
     "unplaced": "Older hours, place not kept",
@@ -117,9 +118,9 @@
     "streams_one": "{{formatted}} stream",
     "streams_other": "{{formatted}} streams",
     "noRecord": "Nothing recorded.",
-    "hint": "The chart shows averages over each period, so it stays below the most at once, which is one busiest moment.",
     "gap": "Gaps mean nothing was recorded then. They are not zero.",
-    "why": "See why streams were converted"
+    "why": "See why streams were converted",
+    "line": "Most at once in each period"
   },
   "week": {
     "title": "Busiest hours of the week",
@@ -132,7 +133,8 @@
     "cell": "{{day}}, {{from}} to {{to}}: {{streams}}",
     "less": "Fewer",
     "more": "More",
-    "unseen": "{{day}}, {{from}} to {{to}}: never recorded"
+    "unseen": "{{day}}, {{from}} to {{to}}: never recorded",
+    "unseenLegend": "Never recorded"
   },
   "notes": {
     "title": "How to read these numbers",
@@ -184,6 +186,8 @@
     "howPlace": "Where a player was is a class (at home, outside, not reported). Wardarr never shows the address.",
     "howPeople": "Only the people the media server names are listed. Everyone else is added up in one line.",
     "emptyTitle": "Nothing moved in this range",
-    "emptyBody": "When someone watches, you see here who moved how much, and whether it went to players at home or outside."
+    "emptyBody": "When someone watches, you see here who moved how much, and whether it went to players at home or outside.",
+    "shortHistory_one": "Wardarr keeps {{count}} day of stream history, so this range only reaches back that far.",
+    "shortHistory_other": "Wardarr keeps {{count}} days of stream history, so this range only reaches back that far."
   }
 }

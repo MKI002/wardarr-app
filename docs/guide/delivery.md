@@ -23,7 +23,10 @@ media server there is one field. With several, the first speed is shared by all 
 servers usually leave through the same line. Give a server its own speed when it has a line of its own:
 it then counts as a separate connection, and when you look at all servers the speeds add up (the own
 speeds, plus the shared one once for the servers that have none). If some server has no speed and there
-is no shared one, the page names the server. Without a speed the page still shows the busiest load, and
+is no shared one, the page names the server. When servers have connections of their own, the answer, "N more streams" and "nearly full" are those of the
+fullest connection (each one's load against its own speed), and the answer says which it is. The chart still
+draws the sum of the connections against the sum of their speeds, so a full connection can look roomy there.
+Without a speed the page still shows the busiest load, and
 says what is missing to say more.
 
 ### What the upload carries
@@ -83,12 +86,16 @@ the same numbers. One tab stop enters a chart; the arrow keys, Home and End move
 How much each person moved in the range, and where it went (home or outside). The number for a play is
 **measured** when Wardarr has its per-minute rates: the rate times the minutes it played, with minutes
 the server did not report scaled up and paused minutes left out. Otherwise it is an **estimate**: the
-file's own bit rate for direct play, or the server's average rate for a converted stream. The page says
+file's own bit rate for direct play (the server's average rate when the file's own is not known), or the
+server's average rate for a converted stream. The page says
 how much of the total is an estimate (one line when all of it is), and each person's line says how
 much of theirs is. With several media servers you can look at one. A play with
 neither a measurement nor a rate is counted apart ("plays without a rate") and adds nothing. People are
 the [people Wardarr knows](people.md); accounts it has not joined are listed by account. The biggest 12
 are listed and the rest are added up in one line.
+
+Plays are kept for the number of days set for stream history (a year by default). A range longer than that
+is only that long, and the page says so under the number.
 
 ## Pause while streaming
 
@@ -157,5 +164,5 @@ leave guard. Home shows one line under _Now playing_ while something is held bac
 
 On a database with 100 000 plays and about a million per-minute measurements, the Bandwidth view
 answers in 150 to 250 ms and Data moved in 150 to 400 ms. Each range is a bounded read: the longest
-(365 days) reads at most 8 760 hourly rows per server, and nothing here reads more than the range it
-was asked for.
+(365 days) reads at most 8 760 hourly rows per server. Per-minute measurements are only read for the plays
+that still have them, and plays only for the range asked for.

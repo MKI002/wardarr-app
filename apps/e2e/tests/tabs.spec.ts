@@ -340,6 +340,12 @@ test('Pause while streaming keeps its rules one button away, and focus goes ther
     await back.click();
     await expect(page).not.toHaveURL(/tab=settings/);
     await expect(open).toBeFocused();
+    // Opening the rules is a step in the history: the browser's Back returns to the overview.
+    await open.click();
+    await expect(page).toHaveURL(/tab=settings/);
+    await page.goBack();
+    await expect(page).not.toHaveURL(/tab=settings/);
+    await expect(open).toBeVisible();
   } finally {
     // Leave Pause switched off, as the other specs expect it.
     await save(false);

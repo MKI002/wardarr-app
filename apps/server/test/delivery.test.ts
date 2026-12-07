@@ -807,6 +807,20 @@ describe('what people moved', () => {
   const moved = (w: World, days = 30, server: string | null = null) =>
     movedReport({ db: w.db, now: new Date(NOW), servers: SERVERS }, { days, tz: 0, server });
 
+  it('says how many days of plays are kept, so a longer range is known to be cut short', () => {
+    const w = world();
+    // The default keeps a year; a short setting keeps less; 0 keeps everything.
+    expect(moved(w, 365).keptDays).toBe(365);
+    const keep = (days: number) =>
+      w.sqlite
+        .prepare('insert or replace into stream_settings (id, config) values (1, ?)')
+        .run(JSON.stringify({ historyKeepDays: days, sampleKeepDays: 14 }));
+    keep(30);
+    expect(moved(w, 90).keptDays).toBe(30);
+    keep(0);
+    expect(moved(w, 90).keptDays).toBeNull();
+  });
+
   it('integrates the minutes that are kept, and says so', () => {
     const w = world();
     // 60 minutes at 8 000 kbit/s = 8 000 × 60 × 60 / 8 bytes = 3.6 GB.

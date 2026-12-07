@@ -1096,9 +1096,12 @@ export function Tabs<T extends string>({
   label,
   panel,
   variant = 'line',
+  names,
 }: {
   value: T;
   options: Array<[T, string, number?]>;
+  /** The full name of a tab whose text is shortened to fit, for assistive technology. */
+  names?: Partial<Record<T, string>>;
   onChange: (v: T) => void;
   label: string;
   /** The id of the element that shows the chosen view; each tab names it, and it names the tab. */
@@ -1153,6 +1156,7 @@ export function Tabs<T extends string>({
                 key={id}
                 type="button"
                 role="tab"
+                aria-label={names?.[id]}
                 id={panel ? tabId(panel, id) : undefined}
                 aria-controls={panel && active ? panel : undefined}
                 aria-selected={active}
@@ -1183,6 +1187,7 @@ export function Tabs<T extends string>({
               key={id}
               type="button"
               role="tab"
+              aria-label={names?.[id]}
               id={panel ? tabId(panel, id) : undefined}
               aria-controls={panel && active ? panel : undefined}
               aria-selected={active}

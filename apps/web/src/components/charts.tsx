@@ -689,6 +689,7 @@ export function Heatmap({
   label,
   cellLabel,
   unseen,
+  unseenLegend,
   columnTicks,
   less,
   more,
@@ -705,6 +706,8 @@ export function Heatmap({
   label: string;
   cellLabel: (row: number, col: number, value: number) => string;
   unseen?: (row: number, col: number) => string;
+  /** The legend's name for a cell that was never observed (drawn as a dashed outline with no fill). */
+  unseenLegend?: string;
   /** Tick positions in columns; `columns` itself marks the right edge. */
   columnTicks: Array<[number, string]>;
   less: string;
@@ -782,8 +785,8 @@ export function Heatmap({
                 {name}
               </span>
               {Array.from({ length: columns }, (_, c) => {
-                const v = values[r]?.[c] ?? 0;
-                const s = step(v);
+                const seen = values[r]?.[c] !== null && values[r]?.[c] !== undefined;
+                const s = seen ? step(values[r]![c]!) : -1;
                 const on = hover?.[0] === r && hover[1] === c;
                 return (
                   <motion.span
@@ -801,7 +804,7 @@ export function Heatmap({
                     }}
                     onBlur={() => setHover(null)}
                     // A low, wide cell: the map stays a secondary block on a wide card.
-                    className={`h-3.5 rounded-[3px] outline-none sm:h-4 ${s < 0 ? 'bg-surface-2' : ''} ${
+                    className={`h-3.5 rounded-[3px] outline-none sm:h-4 ${seen ? (s < 0 ? 'bg-surface-2' : '') : 'border border-dashed border-muted'} ${
                       on ? 'ring-2 ring-text ring-offset-1 ring-offset-surface' : ''
                     } focus-visible:ring-2 focus-visible:ring-accent`}
                     style={s < 0 ? undefined : { background: tint('accent', (STEPS[s] ?? 1) * 100) }}
@@ -839,6 +842,12 @@ export function Heatmap({
         >
           {shown ?? <span className="text-muted">{caption}</span>}
         </span>
+        {unseenLegend && values.some((row) => row.some((v) => v === null)) ? (
+          <span className="flex items-center gap-1.5" aria-hidden>
+            <span className="size-2.5 rounded-[3px] border border-dashed border-muted" />
+            {unseenLegend}
+          </span>
+        ) : null}
         <span className="flex items-center gap-1.5" aria-hidden>
           {less}
           {STEPS.map((o) => (

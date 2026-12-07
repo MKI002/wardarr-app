@@ -157,8 +157,17 @@ export function PauseSection({
   const opener = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const moved = useRef(false);
+  // The rules are a step in the browser's history, so Back from them is the overview: when they were opened by
+  // a click here, closing them steps back instead of stacking a second overview.
+  const stepped = useRef(false);
   const setView = (v: View) => {
     moved.current = true;
+    if (v === 'overview' && stepped.current) {
+      stepped.current = false;
+      window.history.back();
+      return;
+    }
+    stepped.current = v === 'settings';
     onTab(v === 'settings' ? 'settings' : undefined);
   };
   const query = useQuery({
@@ -347,7 +356,7 @@ function Answer({
             ref={opener}
             onClick={onSettings}
           >
-            {data.config.enabled ? t('streamPause.rules') : t('streamPause.openSettings')}
+            {t('streamPause.rules')}
           </Button>
         </div>
       </div>

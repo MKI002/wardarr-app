@@ -31,7 +31,6 @@
   "resumeNow": "Resume now",
   "resumedToast": "Resumed. Wardarr pauses again after this playback.",
   "rules": "Pause rules",
-  "openSettings": "Open settings",
   "onlyOwn": "Wardarr only resumes what it paused itself. Anything you pause or resume by hand stays as you left it.",
   "held": {
     "pause": "Paused",

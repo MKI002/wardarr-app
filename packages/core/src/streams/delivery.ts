@@ -76,6 +76,7 @@ export interface LoadHour {
 export interface FullSpell {
   from: number;
   hours: number;
+  /** The busiest minute in kbit/s; with several upload lines the hours are shares of each line's own speed, and this is the share. */
   peakKbps: number;
   /** The peak as a share of the upload, 0 to more than 1. */
   share: number;

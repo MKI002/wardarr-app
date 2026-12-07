@@ -123,6 +123,8 @@ interface Moved {
   measuredFrom: string | null;
   places: { home: number; outside: number; unknown: number };
   placeSilent: string[];
+  /** Days of plays Wardarr keeps; null when it keeps them all. */
+  keptDays: number | null;
 }
 
 interface UplinkSettings {
@@ -165,7 +167,8 @@ export function DeliveryPage() {
         if (patch.tab !== undefined) next.tab = patch.tab ?? undefined;
         return next;
       },
-      replace: true,
+      // Opening or closing the pause rules is a step Back can undo; range, server and view are not.
+      replace: patch.tab === undefined,
     });
   return (
     <div className="flex flex-col gap-6">
@@ -184,6 +187,7 @@ export function DeliveryPage() {
           variant="pills"
           label={t('delivery.views')}
           panel="delivery-view"
+          names={{ pause: t('delivery.view.pause') }}
           value={view}
           onChange={(v) => go({ view: v })}
           options={[
@@ -368,9 +372,13 @@ function Answer({ r, days, go, updating }: { r: Report; days: number; go: Go; up
     sentence = t('delivery.answer.none', { count: days });
     more = t('delivery.answer.noneBody');
   } else if (r.usualKbps === null) {
-    sentence = t(r.silentRate.length > 1 ? 'delivery.answer.silentMany' : 'delivery.answer.silent', {
-      names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(r.silentRate),
-    });
+    // A server that is switched off or gone is not listed, so there may be no name to give.
+    sentence =
+      r.silentRate.length === 0
+        ? t('delivery.answer.silentNone')
+        : t(r.silentRate.length > 1 ? 'delivery.answer.silentMany' : 'delivery.answer.silent', {
+            names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(r.silentRate),
+          });
     more = t('delivery.answer.silentBody');
   } else if (load.peakKbps === null) {
     // Streams with a rate, but only hours folded before the busiest minute was kept.
@@ -809,12 +817,22 @@ function AtOnceCard({ r, hint = false }: { r: Report; hint?: boolean }) {
           },
           { key: 'direct', label: t('delivery.once.direct'), color: tint('neutral', 30) },
         ]}
+        line={{
+          label: t('delivery.once.line'),
+          // The most streams at once in each period: the finding above, where it can be seen. A period with no
+          // record is a gap.
+          values: r.buckets.map((b) =>
+            b.peakStreams > 0 || b.converted !== null || b.repackaged !== null || b.direct !== null
+              ? b.peakStreams
+              : null,
+          ),
+        }}
         label={t('delivery.once.label')}
         height={200}
         format={(n) => t('delivery.once.streams', { count: Math.round(n * 10) / 10, formatted: count(n) })}
         axisFormat={(n) => count(n)}
         noRecord={t('delivery.once.noRecord')}
-        caption={hint ? `${t('delivery.bw.hint')} ${t('delivery.once.hint')}` : t('delivery.once.hint')}
+        caption={hint ? t('delivery.bw.hint') : undefined}
         gapNote={t('delivery.once.gap')}
         startNote={(d) => t('delivery.bw.start', { day: d })}
         dayHeading={t('delivery.bw.time')}
@@ -856,6 +874,7 @@ function WeekCard({ r }: { r: Report }) {
         rows={weekdays}
         columns={24}
         values={r.week}
+        unseenLegend={t('delivery.week.unseenLegend')}
         unseen={(row, col) =>
           t('delivery.week.unseen', { day: longDays[row], from: hour(col), to: hour(col + 1) })
         }
@@ -986,6 +1005,11 @@ function MovedView({ days, server, go }: { days: number; server: string | undefi
             ) : (
               <p className="text-lg font-medium text-balance">{t('delivery.moved.noRate')}</p>
             )}
+            {m.keptDays !== null && days > m.keptDays ? (
+              <p className="text-sm text-pretty text-muted">
+                {t('delivery.moved.shortHistory', { count: m.keptDays })}
+              </p>
+            ) : null}
           </div>
           <div className="flex max-w-full min-w-0 items-center gap-3 sm:shrink-0">
             <span role="status" className="text-sm text-muted empty:hidden">
