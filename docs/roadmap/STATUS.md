@@ -32,7 +32,7 @@ change merges once all three are 7 or above.
 - Session capture (0015): per-minute samples are folded into hourly rows before they are deleted;
   the play row is written on change or once a minute. Instant updates (0016): a webhook is a
   doorbell, never a messenger.
-- Numbers: decision records 0015 and 0016 are taken; migrations are at 0014.
+- Numbers: decision records 0015 to 0017 are taken, 0020 is Identities; its migration is 0018 (0016 and 0017 are the stream-control and tone-mapping ones).
 
 - Places: decisions 0013 (the move) and 0014 (where Watching and People go).
 - The Tdarr page keeps its name, Transcoding; media-server conversions are "Converted streams".

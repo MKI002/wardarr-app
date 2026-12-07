@@ -2,7 +2,7 @@
 
 Status: accepted
 
-The migration is `0017_identities.sql` (create-only).
+The migration is `0018_identities.sql` (create-only).
 
 ## One person, many accounts, and nothing merged by itself
 

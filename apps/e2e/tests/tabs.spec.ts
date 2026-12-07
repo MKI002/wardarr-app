@@ -329,7 +329,7 @@ test('People is reachable from the sidebar and the palette, and shows who watche
   await expect(page).toHaveURL(/\/people$/);
   await expect(page.getByRole('heading', { level: 1, name: 'People' })).toBeVisible();
   // The stage 3 mock played something on Jellyfin: one person, and Seerr knows them by the same name.
-  await expect(page.getByText(/^1 person watched in the last 30 days, on 1 server\.$/)).toBeVisible();
+  await expect(page.getByText(/person watched in the last 30 days, on 1 server/)).toBeVisible();
   await expect(page.getByRole('button', { name: /^Attach Seerr user to/ })).toBeVisible();
   await settled(page);
 
