@@ -18,6 +18,17 @@ describe('places', () => {
     ]);
   });
 
+  it('shows People as a place of its own, named after its one page, behind the busier places', () => {
+    const hubs = hubsFor(['overview', 'discover', 'people', 'library']);
+    expect(hubs.map((h) => h.id)).toEqual(['overview', 'discover', 'people', 'library']);
+    expect(hubLabelKey('people')).toBe('ui.hubs.people');
+    // Nobody connected a media server: no People at all.
+    expect(hubsFor(['overview', 'library']).some((h) => h.id === 'people')).toBe(false);
+    // Over four places, the phone bar keeps the busier ones and People moves into the menu.
+    const many = hubsFor(['overview', 'discover', 'people', 'library', 'quality', 'gatekeeper']);
+    expect(phoneHubs(many, true).primary.map((h) => h.id)).not.toContain('people');
+  });
+
   it('puts the four most used places in the phone bar, in sidebar order', () => {
     const all = hubsFor([
       'overview',

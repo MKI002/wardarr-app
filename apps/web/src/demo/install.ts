@@ -870,6 +870,7 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
     return ok(next.user.preferences);
   }
 
+  if (path.startsWith('/api/people')) return peopleMutation(method, path, input);
   if (path.startsWith('/api/backups')) return backupMutation(method, path, input);
   if (path.startsWith('/api/privacy') || path.startsWith('/api/geo/')) return privacyMutation(path, input);
   if (path.startsWith('/api/notifications')) return notificationMutation(method, path, input);
@@ -1346,6 +1347,264 @@ function banner() {
   link.style.cssText = 'color:inherit;text-decoration:underline;text-underline-offset:2px';
   bar.append(text, link);
   document.body.prepend(bar);
+}
+
+// ------------------------------------------------------------------ people
+
+const peopleLog = new Map<number, Map<string, Answer>>();
+const MARKS = '/api/people/marks';
+const peopleKeys = () =>
+  [...answers.keys()].filter(
+    (k) => k.startsWith('/api/people') && k !== '/api/people/changes' && k !== MARKS,
+  );
+/** The suggestion each "not the same person" hid, and the change that said it, so both can come back. */
+const hiddenSuggestions = new Map<string, Json>();
+const markOf = new Map<number, string>();
+const withoutMark = (pairs: string) => {
+  const rest = list(obj(body(MARKS)).marks).filter((m) => JSON.stringify([obj(m).pair]) !== pairs);
+  answers.set(MARKS, ok({ marks: rest }));
+};
+const isPersonPage = (k: string) => /^\/api\/people\/\d+\?/.test(k);
+
+/**
+ * Merging, "not the same person", renaming, linking a Seerr user and undo,
+ * made to every recorded answer of the People page. Undo puts back what was
+ * there before that change, and drops later changes with it: the demo keeps
+ * no more history than that. Taking an account out needs a real server.
+ */
+function peopleMutation(method: string, path: string, input: Record<string, Json>): Answer {
+  const num = (v: Json | undefined) => Number(v);
+  const changesKey = '/api/people/changes';
+  const changes = list(obj(body(changesKey)).changes).map(obj);
+  const nextId = Math.max(0, ...changes.map((c) => num(c.id))) + 1;
+  const sum = (a: Json | undefined, b: Json | undefined) => num(a) + num(b);
+  const record = (kind: string, names: string[], apply: () => void): Answer => {
+    peopleLog.set(nextId, new Map(peopleKeys().map((k) => [k, answers.get(k)!])));
+    apply();
+    const entry: Json = { id: nextId, at: new Date().toISOString(), kind, names, undoneAt: null };
+    answers.set(changesKey, ok({ changes: [entry, ...changes] }));
+    return ok({ change: { id: nextId } });
+  };
+  const edit = (change: (key: string, b: Record<string, Json>) => unknown) => {
+    for (const k of peopleKeys()) answers.set(k, ok(change(k, obj(body(k))) as Json));
+  };
+
+  const undo = /^\/api\/people\/changes\/(\d+)\/undo$/.exec(path);
+  if (undo) {
+    const id = Number(undo[1]);
+    const before = peopleLog.get(id);
+    const entry = changes.find((c) => num(c.id) === id);
+    if (!before || !entry || entry.undoneAt) return { status: 409, body: { error: 'alreadyUndone' } };
+    for (const k of peopleKeys()) answers.delete(k);
+    for (const [k, v] of before) answers.set(k, v);
+    const earlier = changes.filter((c) => num(c.id) < id);
+    answers.set(changesKey, ok({ changes: [{ ...entry, undoneAt: new Date().toISOString() }, ...earlier] }));
+    for (const later of [...peopleLog.keys()]) if (later >= id) peopleLog.delete(later);
+    const marked = markOf.get(id);
+    if (marked) {
+      withoutMark(marked);
+      hiddenSuggestions.delete(marked);
+      markOf.delete(id);
+    }
+    return ok();
+  }
+
+  // A pair taken off the list of those kept apart is suggested again.
+  if (path === '/api/people/marks/remove') {
+    const pair = JSON.stringify([input.pair]);
+    withoutMark(pair);
+    const back = hiddenSuggestions.get(pair);
+    if (back) {
+      hiddenSuggestions.delete(pair);
+      for (const [id, key] of [...markOf]) if (key === pair) markOf.delete(id);
+      const at = '/api/people/suggestions';
+      answers.set(at, ok({ suggestions: [back, ...list(obj(body(at)).suggestions)] }));
+    }
+    return ok();
+  }
+
+  if (path === '/api/people/merge') {
+    const [into, from] = [num(input.into), num(input.from)];
+    const people = list(obj(body('/api/people?days=30')).people).map(obj);
+    const names = [
+      String(people.find((p) => num(p.id) === into)?.name ?? ''),
+      String(people.find((p) => num(p.id) === from)?.name ?? ''),
+    ];
+    return record('merge', names, () => {
+      const pages = new Map(
+        peopleKeys()
+          .filter(isPersonPage)
+          .map((k) => [k, obj(body(k))]),
+      );
+      edit((key, b) => {
+        if (key === '/api/people/suggestions')
+          return {
+            suggestions: list(b.suggestions).filter((x) => {
+              const [l, r] = [obj(obj(x).left).id, obj(obj(x).right).id];
+              return String(l) !== String(from) && String(r) !== String(from);
+            }),
+          };
+        if (isPersonPage(key)) {
+          const m = /^\/api\/people\/(\d+)\?(.*)$/.exec(key)!;
+          if (num(m[1]) !== into) return b;
+          const other = pages.get(`/api/people/${from}?${m[2]}`);
+          if (!other) return b;
+          const perDay = new Map<string, Record<string, Json>>();
+          for (const d of [...list(b.perDay), ...list(other.perDay)].map(obj)) {
+            const k = `${d.day}|${d.instance}`;
+            perDay.set(k, { ...d, plays: sum(perDay.get(k)?.plays, d.plays) });
+          }
+          return {
+            ...b,
+            accounts: [...list(b.accounts), ...list(other.accounts)],
+            plays: sum(b.plays, other.plays),
+            playedMs: sum(b.playedMs, other.playedMs),
+            perDay: [...perDay.values()].sort((x, y) => String(x.day).localeCompare(String(y.day))),
+            devices: [...list(b.devices), ...list(other.devices)],
+            recent: [...list(b.recent), ...list(other.recent)]
+              .sort((x, y) => String(obj(y).startedAt).localeCompare(String(obj(x).startedAt)))
+              .slice(0, 10),
+          };
+        }
+        const all = list(b.people).map(obj);
+        const a = all.find((p) => num(p.id) === into);
+        const z = all.find((p) => num(p.id) === from);
+        if (!a || !z) return b;
+        const perServer: Record<string, Json> = { ...obj(a.perServer) };
+        for (const [srv, v] of Object.entries(obj(z.perServer))) {
+          const cur = obj(perServer[srv]);
+          perServer[srv] = {
+            plays: sum(cur.plays, obj(v).plays),
+            playedMs: sum(cur.playedMs, obj(v).playedMs),
+          };
+        }
+        const merged = {
+          ...a,
+          accounts: [...list(a.accounts), ...list(z.accounts)],
+          plays: sum(a.plays, z.plays),
+          playedMs: sum(a.playedMs, z.playedMs),
+          lastPlayAt: [a.lastPlayAt, z.lastPlayAt].filter(Boolean).sort().at(-1) ?? null,
+          perServer,
+        };
+        return {
+          ...b,
+          people: all
+            .filter((p) => num(p.id) !== from)
+            .map((p) => (num(p.id) === into ? merged : p))
+            .sort((x, y) => num(y.playedMs) - num(x.playedMs)),
+        };
+      });
+    });
+  }
+
+  if (method === 'DELETE') {
+    // Forgetting is for good: the person leaves every answer, and there is nothing to undo.
+    const id = Number(/^\/api\/people\/(\d+)$/.exec(path)?.[1]);
+    if (!id) return { status: 404, body: { error: 'notFound' } };
+    edit((key, b) => {
+      if (key === '/api/people/suggestions')
+        return {
+          suggestions: list(b.suggestions).filter(
+            (x) => String(obj(obj(x).left).id) !== String(id) && String(obj(obj(x).right).id) !== String(id),
+          ),
+        };
+      if (isPersonPage(key)) return b;
+      return { ...b, people: list(b.people).filter((p) => num(obj(p).id) !== id) };
+    });
+    for (const k of peopleKeys().filter(isPersonPage))
+      if (k.startsWith(`/api/people/${id}?`)) answers.delete(k);
+    return ok();
+  }
+
+  if (path === '/api/people/apart') {
+    const pairs = JSON.stringify(input.pairs);
+    const hit = list(obj(body('/api/people/suggestions')).suggestions)
+      .map(obj)
+      .find((x) => JSON.stringify(x.pairs) === pairs);
+    const given = [String(obj(hit?.left).name ?? ''), String(obj(hit?.right).name ?? '')];
+    const side = (subject: Json | undefined) => {
+      const first = obj(list(obj(subject).accounts)[0]);
+      return {
+        name: String(obj(subject).name ?? ''),
+        account: String(first.label ?? first.account ?? ''),
+        server: (first.instanceName as string | null | undefined) ?? null,
+      };
+    };
+    return record('apart', given, () => {
+      edit((key, b) =>
+        key === '/api/people/suggestions'
+          ? { suggestions: list(b.suggestions).filter((x) => JSON.stringify(obj(x).pairs) !== pairs) }
+          : b,
+      );
+      const pair = list(input.pairs)[0];
+      if (!hit || !pair) return;
+      const entry = { pair, left: side(hit.left), right: side(hit.right) };
+      const key = JSON.stringify([pair]);
+      answers.set(MARKS, ok({ marks: [...list(obj(body(MARKS)).marks), entry] }));
+      hiddenSuggestions.set(key, hit);
+      markOf.set(nextId, key);
+    });
+  }
+
+  const rename = /^\/api\/people\/(\d+)\/name$/.exec(path);
+  if (rename) {
+    const id = Number(rename[1]);
+    const name = String(input.name ?? '');
+    const people = list(obj(body('/api/people?days=30')).people).map(obj);
+    const was = String(people.find((p) => num(p.id) === id)?.name ?? '');
+    if (!name || name === was) return ok({ change: null });
+    return record('rename', [was, name], () =>
+      edit((key, b) => {
+        if (key === '/api/people/suggestions') {
+          const fix = (side: Json | undefined): Json =>
+            num(obj(side).id) === id && obj(side).kind === 'viewer' ? { ...obj(side), name } : (side ?? null);
+          return {
+            suggestions: list(b.suggestions).map((x) => ({
+              ...obj(x),
+              left: fix(obj(x).left),
+              right: fix(obj(x).right),
+            })),
+          };
+        }
+        if (isPersonPage(key))
+          return num(obj(b.person).id) === id ? { ...b, person: { ...obj(b.person), name } } : b;
+        return { ...b, people: list(b.people).map((p) => (num(obj(p).id) === id ? { ...obj(p), name } : p)) };
+      }),
+    );
+  }
+
+  if (path === '/api/people/link-seerr') {
+    const viewer = num(input.viewer);
+    const found = list(obj(body('/api/people/suggestions')).suggestions)
+      .flatMap((x) => [obj(obj(x).left), obj(obj(x).right)])
+      .find(
+        (subject) =>
+          subject.kind === 'seerr' &&
+          String(obj(list(subject.accounts)[0]).account) === String(input.externalId),
+      );
+    if (!found) return { status: 404, body: { error: 'notFound' } };
+    const seerr = obj(list(found.accounts)[0]);
+    const { key: _key, ...rest } = seerr;
+    const account = { ...rest, id: -nextId, lastPlayAt: null };
+    const owner = list(obj(body('/api/people?days=30')).people)
+      .map(obj)
+      .find((p) => num(p.id) === viewer);
+    return record('linkSeerr', [String(owner?.name ?? ''), String(found.name)], () =>
+      edit((key, b) => {
+        if (key === '/api/people/suggestions')
+          return {
+            suggestions: list(b.suggestions).filter(
+              (x) => obj(obj(x).left).id !== found.id && obj(obj(x).right).id !== found.id,
+            ),
+          };
+        const add = (p: Json) => ({ ...obj(p), accounts: [...list(obj(p).accounts), account] });
+        if (isPersonPage(key)) return num(obj(b.person).id) === viewer ? add(b) : b;
+        return { ...b, people: list(b.people).map((p) => (num(obj(p).id) === viewer ? add(p) : p)) };
+      }),
+    );
+  }
+
+  return { status: 409, body: { error: 'demo' } };
 }
 
 export function installDemo(): void {

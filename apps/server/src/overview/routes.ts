@@ -20,6 +20,8 @@ const TABS: Array<{ id: string; needs: Capability | Capability[] | null; role: '
   { id: 'hunting', needs: 'search', role: 'admin' },
   { id: 'library', needs: 'library', role: 'user' },
   { id: 'catalog', needs: 'library', role: 'admin' },
+  // Who watches, across servers: it exists once a media server is connected, and only for admins.
+  { id: 'people', needs: 'sessions', role: 'admin' },
   { id: 'quality', needs: 'qualityScore', role: 'admin' },
   // The indexer pages work with Prowlarr, and with *arr apps alone (their own
   // indexers and grabs).

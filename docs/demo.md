@@ -7,7 +7,8 @@ So the demo looks and behaves like a real install, in both themes and both langu
 ## How it is built
 
 1. `scripts/demo/services.mjs` runs invented services: two Sonarrs, two Radarrs, Lidarr,
-   Prowlarr, qBittorrent, SABnzbd, Jellyfin and Seerr. They hold the demo's titles, queues,
+   Prowlarr, qBittorrent, SABnzbd, Jellyfin, a second media server (Emby) and Seerr, so People has
+   accounts on two servers to compare. They hold the demo's titles, queues,
    streams and requests.
 2. `scripts/demo/capture.mjs` starts the built Wardarr server against these services, sets it
    up the way a person would (admin, users, instances, notifications), adds some play history

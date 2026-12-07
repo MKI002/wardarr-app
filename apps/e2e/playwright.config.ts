@@ -17,6 +17,13 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
+      // The demo build, for specs that run against its recorded answers.
+      command: 'pnpm --filter @wardarr/web dev:demo --port 18585 --strictPort --host 127.0.0.1',
+      url: 'http://127.0.0.1:18585',
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
       command: 'node start-wardarr.mjs',
       url: `${WARDARR}/healthz`,
       reuseExistingServer: false,

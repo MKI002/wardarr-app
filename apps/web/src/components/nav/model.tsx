@@ -2,7 +2,8 @@
 // icons. The server decides which pages a user may see (/api/capabilities);
 // this file only decides where they go.
 
-export type HubId = 'home' | 'discover' | 'watching' | 'library' | 'quality' | 'downloads' | 'indexers';
+export type HubId =
+  'home' | 'discover' | 'watching' | 'people' | 'library' | 'quality' | 'downloads' | 'indexers';
 
 /**
  * The places in the sidebar, in order. Each answers one question and holds
@@ -15,6 +16,8 @@ export const HUBS: Array<{ id: HubId; tabs: string[] }> = [
   { id: 'discover', tabs: ['discover', 'requests', 'calendar'] },
   // Who plays what, and how it reaches them. Origins, Delivery and History join it with their work.
   { id: 'watching', tabs: ['now'] },
+  // Who watches, across servers: admins only, and only with a media server connected.
+  { id: 'people', tabs: ['people'] },
   { id: 'library', tabs: ['library', 'catalog', 'storage', 'streamPause'] },
   // Better files: scores, searches for upgrades, profiles, conversions on disk, and conversions while playing.
   { id: 'quality', tabs: ['quality', 'hunting', 'trash', 'tdarr', 'convertedStreams'] },
@@ -30,6 +33,7 @@ export const TAB_PATHS: Record<string, string> = {
   requests: '/requests',
   library: '/library',
   catalog: '/catalog',
+  people: '/people',
   quality: '/quality',
   calendar: '/calendar',
   now: '/now',
@@ -125,7 +129,15 @@ export const isHubActive = (hub: NavHub, pathname: string) => hub.tabs.some((id)
  * comes before Library: "who is streaming and why does it stutter" is asked
  * on the go too, and decision 0014 puts it in the bar in place of Discover.
  */
-const PHONE_PRIORITY: string[] = ['home', 'watching', 'library', 'downloads', 'discover', 'quality'];
+const PHONE_PRIORITY: string[] = [
+  'home',
+  'watching',
+  'library',
+  'downloads',
+  'discover',
+  'quality',
+  'people',
+];
 
 export function phoneHubs(hubs: NavHub[], settings: boolean): { primary: NavHub[]; rest: boolean } {
   if (hubs.length <= (settings ? 4 : 5)) return { primary: hubs, rest: settings };
@@ -137,6 +149,10 @@ export function phoneHubs(hubs: NavHub[], settings: boolean): { primary: NavHub[
   const chosen = new Set(ranked.slice(0, 4));
   return { primary: hubs.filter((h) => chosen.has(h)), rest: true };
 }
+
+/** Two heads: People in the sidebar and the users in settings are the same picture. */
+const PEOPLE_ICON =
+  'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M18 14a6 6 0 0 1 4 6';
 
 const ICONS: Record<string, string> = {
   home: 'M3 12h7V3H3zm0 9h7v-7H3zm11 0h7v-9h-7zm0-18v7h7V3z',
@@ -185,7 +201,8 @@ const ICONS: Record<string, string> = {
   service: 'M4 6h16v5H4zM4 13h16v5H4zM8 8.5h.01M8 15.5h.01',
   appearance:
     'M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1.5-1.1-1.9-1.1-3 0-.9.7-1.4 1.6-1.4H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8zM7.5 12h.01M9.5 8h.01M14.5 8h.01',
-  users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M18 14a6 6 0 0 1 4 6',
+  people: PEOPLE_ICON,
+  users: PEOPLE_ICON,
   notifications: 'M6 17V11a6 6 0 1 1 12 0v6l2 2H4zM10 21h4',
 };
 

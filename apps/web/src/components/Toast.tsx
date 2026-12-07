@@ -47,6 +47,11 @@ export interface ToastInput {
   /** Shows an Undo button; the toast closes after it runs. */
   undo?: () => void;
   /**
+   * Moves the focus to Undo when the toast appears, so a keyboard can reach it before it goes
+   * (it waits while it has the focus). Meant for actions the person just took with the keys.
+   */
+  focusUndo?: boolean;
+  /**
    * Where the focus goes once the toast's Undo or Close took it with them: the
    * control the toast is about, or its section's heading. Left out, the page
    * itself takes it, never the window's top.
@@ -106,6 +111,7 @@ export function ToastProvider({
   const next = useRef(0);
   const close = useCallback(() => setShown(null), []);
   const box = useRef<HTMLDivElement>(null);
+  const undoButton = useRef<HTMLButtonElement>(null);
   // Where the focus goes when the toast leaves with it, kept until the toast is gone.
   const landing = useRef<ToastInput['focusAfter']>(undefined);
   // A button of the toast has the focus and goes with it: the focus moves to
@@ -139,6 +145,11 @@ export function ToastProvider({
       setShown(input ? { ...input, id: ++next.current, path: here.current } : null),
     [],
   );
+
+  const focusIt = shown?.focusUndo && !held ? shown.id : null;
+  useEffect(() => {
+    if (focusIt !== null) undoButton.current?.focus({ preventScroll: true });
+  }, [focusIt]);
 
   useEffect(() => {
     if (!shown || held) return;
@@ -176,6 +187,9 @@ export function ToastProvider({
               onPointerLeave={resume}
               onFocus={hold}
               onBlur={resume}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') leave(shown);
+              }}
               className="pointer-events-auto flex max-w-md items-center gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm text-text shadow-lg"
             >
               <ToastMark tone={shown.tone} />
@@ -183,6 +197,7 @@ export function ToastProvider({
               {shown.undo ? (
                 <button
                   type="button"
+                  ref={undoButton}
                   onClick={() => leave(shown, shown.undo)}
                   className="-my-1 min-h-9 shrink-0 rounded-lg px-2.5 font-medium text-accent hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
                 >
