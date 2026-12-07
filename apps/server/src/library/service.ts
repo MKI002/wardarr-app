@@ -112,7 +112,7 @@ export class LibraryService {
         const catalog = this.catalog;
         let gen: number | undefined;
         try {
-          gen = catalog?.begin(instanceId, at);
+          gen = catalog?.begin(instanceId);
         } catch (err) {
           this.log.warn({ instance: instanceId, err }, 'catalog could not begin a count');
         }

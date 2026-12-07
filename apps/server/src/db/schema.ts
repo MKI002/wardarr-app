@@ -253,7 +253,6 @@ export const streamHistory = sqliteTable(
     index('stream_history_user').on(t.user, t.startedAt),
     index('stream_history_device').on(t.deviceRef, t.startedAt),
     index('stream_history_item').on(t.itemRef),
-    index('stream_history_catalog').on(t.mediaType, t.instanceId, t.title, t.user),
   ],
 );
 
@@ -741,6 +740,8 @@ export const catalogTitles = sqliteTable(
     sizeBytes: integer('size_bytes'),
     /** Of it, what lies outside the best version. */
     extraBytes: integer('extra_bytes'),
+    /** Some of its files had no size: `sizeBytes` is a floor. */
+    sizePartial: integer('size_partial', { mode: 'boolean' }).notNull().default(false),
     resolution: text('resolution'),
     videoCodec: text('video_codec'),
     addedAt: text('added_at'),
@@ -815,8 +816,8 @@ export const catalogServers = sqliteTable('catalog_servers', {
   countedAt: text('counted_at'),
   /** Titles the last accepted count held; the next count is judged against it. */
   lastCount: integer('last_count'),
-  /** Counts in a row that found far fewer titles than the one before. */
-  shortStreak: integer('short_streak').notNull().default(0),
+  /** How many titles the last count found when that was far fewer than before and not believed yet; the next count within about a fifth of it is. */
+  shortCount: integer('short_count'),
   /** What the latest count was: ok, partial (the list was cut short), short (far fewer titles, not believed yet) or failed. */
   countState: text('count_state').notNull().default('ok'),
 });

@@ -518,7 +518,8 @@ export const plex = defineAdapter({
               }
               if (movies.length) onTitles?.(movies);
             }
-            const all = [...shows.values()].map((x) => x.tally.entry(x.base));
+            // A cut-short list adds up to less than the series hold: no tally is given from it.
+            const all = lib.truncated ? [] : [...shows.values()].map((x) => x.tally.entry(x.base));
             for (let i = 0; i < all.length; i += CATALOG_BATCH) onTitles?.(all.slice(i, i + CATALOG_BATCH));
           }
           out.push(lib);

@@ -25,6 +25,8 @@ export interface CatalogEntry {
   sizeBytes: number | null;
   /** Of it, what lies outside the best version (a movie held in two qualities); null when not known. */
   extraBytes: number | null;
+  /** True when some of its files had no size: `sizeBytes` is then what is known, a floor. */
+  sizePartial?: boolean;
   resolution?: string;
   videoCodec?: string;
   /** When the server added it (ISO), if it says. */
@@ -174,6 +176,8 @@ export interface CopyFacts {
   /** Bytes beyond the title's best version. */
   extraBytes: number | null;
   episodes: number | null;
+  /** Some of its files had no size, so `sizeBytes` is a floor. */
+  sizePartial?: boolean | number;
 }
 
 /** The copy to keep: for a series the most complete one, then the better picture, then the larger file. */
@@ -232,6 +236,7 @@ export function groupSavings<T extends CopyFacts & { place: string }>(copies: T[
       out.exact = false;
       continue;
     }
+    if (c.sizePartial) out.exact = false;
     if (role === 'keep') out.versions += c.extraBytes ?? 0;
     else if (role === 'extra') out.freed += c.sizeBytes;
     else out.elsewhere += c.sizeBytes;

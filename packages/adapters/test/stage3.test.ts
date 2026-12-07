@@ -431,6 +431,58 @@ describe('a library list that is cut short', () => {
   });
 });
 
+describe('series tallies from a library list', () => {
+  const folders = {
+    path: '/Library/VirtualFolders',
+    json: [{ Name: 'Shows', CollectionType: 'tvshows', ItemId: 'lib1' }],
+  };
+  const total = {
+    path: '/Items',
+    query: { ParentId: 'lib1', Limit: '0' },
+    json: { TotalRecordCount: 1 },
+  };
+  const series = {
+    path: '/Items',
+    query: { ParentId: 'lib1', IncludeItemTypes: 'Series' },
+    json: { TotalRecordCount: 1, Items: [{ Id: 's1', Name: 'Show', ProductionYear: 2001 }] },
+  };
+  const episodes = (count: number, sized: (i: number) => boolean) => ({
+    path: '/Items',
+    query: { ParentId: 'lib1', IncludeItemTypes: 'Episode' },
+    json: {
+      TotalRecordCount: count,
+      Items: Array.from({ length: 500 }, (_, i) => ({
+        Id: `e${i}`,
+        SeriesId: 's1',
+        MediaSources: sized(i) ? [{ Size: 10 }] : [{}],
+      })),
+    },
+  });
+
+  it('gives no series from a list that was cut short, so a smaller tally never replaces a good one', async () => {
+    const { adapter } = make(jellyfin, { apiKey: KEY }, [folders, total, series, episodes(1_000_000, () => true)]);
+    const seen: Array<{ kind: string }> = [];
+    const [lib] = (await adapter.libraries!((t) => seen.push(...t))) as Array<{ truncated?: boolean }>;
+    expect(lib!.truncated).toBe(true);
+    expect(seen).toEqual([]);
+  });
+
+  it('marks a series whose episodes have only some sizes as a floor', async () => {
+    const { adapter } = make(jellyfin, { apiKey: KEY }, [folders, total, series, episodes(500, (i) => i < 100)]);
+    const seen: Array<Record<string, unknown>> = [];
+    await adapter.libraries!((t) => seen.push(...(t as unknown as Array<Record<string, unknown>>)));
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ episodes: 500, sizeBytes: 1000, sizePartial: true });
+  });
+
+  it('does not mark a series whose episodes all have a size', async () => {
+    const { adapter } = make(jellyfin, { apiKey: KEY }, [folders, total, series, episodes(500, () => true)]);
+    const seen: Array<Record<string, unknown>> = [];
+    await adapter.libraries!((t) => seen.push(...(t as unknown as Array<Record<string, unknown>>)));
+    expect(seen[0]).toMatchObject({ sizeBytes: 5000, sizePartial: false });
+  });
+});
+
 describe('Prowlarr statistics and apps', () => {
   const H = { 'X-Api-Key': KEY };
   const routes: FixtureRoute[] = [

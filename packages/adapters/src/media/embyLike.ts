@@ -518,7 +518,9 @@ export function createEmbyLike(
             }
             if (movies.length) onTitles?.(movies);
           }
-          const all = [...shows.values()].map((s) => s.tally.entry(s.base));
+          // A cut-short list adds up to less than the series hold: a tally from it is not given, so it
+          // cannot replace a good one (size, episodes) with a smaller one.
+          const all = lib.truncated ? [] : [...shows.values()].map((s) => s.tally.entry(s.base));
           for (let i = 0; i < all.length; i += CATALOG_BATCH) onTitles?.(all.slice(i, i + CATALOG_BATCH));
         }
         out.push(lib);

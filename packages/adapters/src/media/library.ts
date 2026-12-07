@@ -180,6 +180,7 @@ export function movieEntry(base: Base, versions: FileFacts[]): CatalogEntry {
     kind: 'movie',
     files: versions.length,
     sizeBytes: known.length ? total : null,
+    sizePartial: known.length > 0 && known.length < versions.length,
     extraBytes: known.length && best?.sizeBytes != null ? total - best.sizeBytes : known.length ? 0 : null,
     resolution: best?.resolution,
     videoCodec: best?.codec,
@@ -213,6 +214,8 @@ export class ShowTally {
       episodes: this.episodes,
       seasons: this.seasons.size,
       sizeBytes: this.sized ? this.size : null,
+      // Some episodes without a size: what is known is a floor.
+      sizePartial: this.sized > 0 && this.sized < this.episodes,
       extraBytes: this.sized ? 0 : null,
       resolution: most(this.res),
       videoCodec: most(this.codecs),
