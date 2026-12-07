@@ -37,6 +37,7 @@ import { registerRequestRoutes } from './requests/routes.js';
 import { RequestService } from './requests/service.js';
 import { registerConvertedRoutes } from './streams/convertedRoutes.js';
 import { registerDevicesRoutes } from './streams/devicesRoutes.js';
+import { registerOriginRoutes } from './streams/originsRoutes.js';
 import { StreamHistoryService } from './streams/history.js';
 import { LiveService, registerLiveRoutes } from './streams/live.js';
 import { registerAuthRoutes, type CookieOptions } from './auth/routes.js';
@@ -339,6 +340,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   registerPeopleRoutes(app, { people });
   registerConvertedRoutes(app, { db: opts.db });
   registerDevicesRoutes(app, { db: opts.db, people });
+  registerOriginRoutes(app, { db: opts.db, people, geo, privacy });
   registerLiveRoutes(app, { live });
   registerIndexerRoutes(app, { indexers });
   registerTopologyRoutes(app, { topology });

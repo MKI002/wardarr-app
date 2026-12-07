@@ -2458,14 +2458,17 @@ export function RankedBars({
   label,
   selected,
   onSelect,
+  max: scale,
 }: {
   bars: RankedBar[];
   label: string;
   selected?: string | null;
   onSelect?: (key: string | null) => void;
+  /** The value a full bar stands for, so two lists of one thing share a scale. */
+  max?: number;
 }) {
   const calm = useCalm();
-  const max = Math.max(1, ...bars.map((b) => b.value));
+  const max = Math.max(1, scale ?? 0, ...bars.map((b) => b.value));
   return (
     <ul className="flex flex-col gap-1" aria-label={label}>
       {bars.map((b, i) => {
