@@ -6,6 +6,7 @@ import enCalendar from '../locales/en/calendar.json' with { type: 'json' };
 import enCleaner from '../locales/en/cleaner.json' with { type: 'json' };
 import enCommon from '../locales/en/common.json' with { type: 'json' };
 import enConverted from '../locales/en/converted.json' with { type: 'json' };
+import enDelivery from '../locales/en/delivery.json' with { type: 'json' };
 import enGatekeeper from '../locales/en/gatekeeper.json' with { type: 'json' };
 import enStreamPause from '../locales/en/streamPause.json' with { type: 'json' };
 import enHunting from '../locales/en/hunting.json' with { type: 'json' };
@@ -24,6 +25,7 @@ import deCalendar from '../locales/de/calendar.json' with { type: 'json' };
 import deCleaner from '../locales/de/cleaner.json' with { type: 'json' };
 import deCommon from '../locales/de/common.json' with { type: 'json' };
 import deConverted from '../locales/de/converted.json' with { type: 'json' };
+import deDelivery from '../locales/de/delivery.json' with { type: 'json' };
 import deGatekeeper from '../locales/de/gatekeeper.json' with { type: 'json' };
 import deStreamPause from '../locales/de/streamPause.json' with { type: 'json' };
 import deHunting from '../locales/de/hunting.json' with { type: 'json' };
@@ -60,6 +62,7 @@ export const resources = {
       streamPause: enStreamPause,
       people: enPeople,
       converted: enConverted,
+      delivery: enDelivery,
       live: enLive,
       privacy: enPrivacy,
     },
@@ -82,6 +85,7 @@ export const resources = {
       streamPause: deStreamPause,
       people: dePeople,
       converted: deConverted,
+      delivery: deDelivery,
       live: deLive,
       privacy: dePrivacy,
     },

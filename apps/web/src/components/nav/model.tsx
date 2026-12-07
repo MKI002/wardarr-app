@@ -14,11 +14,11 @@ export const HUBS: Array<{ id: HubId; tabs: string[] }> = [
   { id: 'home', tabs: ['overview', 'issues', 'map'] },
   // What to add next, and when it arrives.
   { id: 'discover', tabs: ['discover', 'requests', 'calendar'] },
-  // Who plays what, and how it reaches them. Origins, Delivery and History join it with their work.
-  { id: 'watching', tabs: ['now'] },
+  // Who plays what, and how it reaches them. Origins and History join it with their work.
+  { id: 'watching', tabs: ['now', 'delivery'] },
   // Who watches, across servers: admins only, and only with a media server connected.
   { id: 'people', tabs: ['people'] },
-  { id: 'library', tabs: ['library', 'storage', 'streamPause'] },
+  { id: 'library', tabs: ['library', 'storage'] },
   // Better files: scores, searches for upgrades, profiles, conversions on disk, and conversions while playing.
   { id: 'quality', tabs: ['quality', 'hunting', 'trash', 'tdarr', 'convertedStreams'] },
   { id: 'downloads', tabs: ['cleaner', 'gatekeeper'] },
@@ -36,13 +36,13 @@ export const TAB_PATHS: Record<string, string> = {
   quality: '/quality',
   calendar: '/calendar',
   now: '/now',
+  delivery: '/delivery',
   cleaner: '/cleaner',
   hunting: '/hunting',
   trash: '/trash',
   tdarr: '/tdarr',
   convertedStreams: '/converted-streams',
   gatekeeper: '/gatekeeper',
-  streamPause: '/stream-pause',
   indexers: '/indexers',
   indexerInsights: '/indexer-insights',
   indexerPriorities: '/indexer-priorities',
@@ -175,8 +175,8 @@ const ICONS: Record<string, string> = {
   gatekeeper: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12l4 4M14 12l-4 4',
   // A play triangle with an arrow leaving it: what is changed while it plays.
   convertedStreams: 'M4 6v12l8-6zM14 8h6M17 5l3 3-3 3M14 16h6',
-  // A play triangle beside two pause bars: downloads wait while something plays.
-  streamPause: 'M4 6v12l7-6zM15 6v12M20 6v12',
+  // A gauge: how much of the upload the streams use.
+  delivery: 'M4 17a8 8 0 1 1 16 0M12 17l4-5M3 20.5h18',
   trash: 'M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6zM8.5 12l2.5 2.5 4.5-5',
   indexers:
     'M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8',

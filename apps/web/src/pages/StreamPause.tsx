@@ -1,15 +1,13 @@
-// Pause while streaming: while people watch on a media server, Wardarr pauses
-// download clients and transcode nodes (or limits a client's speed), and lets
-// them go once playback has ended. The first view answers "is anything held
-// back right now, and why?"; the Settings view says when and what.
+// Pause while streaming, a section of Watching > Delivery: while people watch on a
+// media server, Wardarr pauses download clients and transcode nodes (or limits a
+// client's speed), and lets them go once playback has ended. The first view answers
+// "is anything held back right now, and why?"; the settings say when and what.
 import type { TFunction } from 'i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
 import { motion } from 'motion/react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCalm } from '../components/charts';
-import { PageHeader } from '../components/dash';
 import { SaveBar, useSettle } from '../components/SaveBar';
 import { ServiceLogo } from '../components/ServiceLogo';
 import { LeaveGuard } from '../components/settings/LeaveGuard';
@@ -19,16 +17,15 @@ import {
   Card,
   Checkbox,
   Choice,
+  EmptyState,
   Guardian,
   InlineError,
   NumberField,
   RadioCards,
   Skeleton,
   StateLabel,
-  Tabs,
   Toggle,
   spring,
-  tabId,
   useLoadError,
   type Tone,
 } from '../components/ui';
@@ -141,13 +138,20 @@ function minutesText(t: TFunction, minutes: number) {
   return h ? t('streamPause.hoursMinutes', { h, m }) : t('streamPause.minutes', { count: m });
 }
 
-export function StreamPausePage() {
+/**
+ * What is held back while people watch, and the rules for it. The address's tab=settings opens the rules:
+ * they are a view of the section, as they were a view of the page before.
+ */
+export function PauseSection({
+  tab,
+  onTab,
+}: {
+  tab: 'settings' | undefined;
+  onTab: (tab: 'settings' | undefined) => void;
+}) {
   const { t } = useTranslation();
-  const search = useSearch({ from: '/stream-pause' });
-  const navigate = useNavigate({ from: '/stream-pause' });
-  const view: View = search.tab === 'settings' ? 'settings' : 'overview';
-  const setView = (v: View) =>
-    void navigate({ search: v === 'settings' ? { tab: 'settings' } : {}, replace: true });
+  const view: View = tab === 'settings' ? 'settings' : 'overview';
+  const setView = (v: View) => onTab(v === 'settings' ? 'settings' : undefined);
   const query = useQuery({
     queryKey: QUERY,
     queryFn: () => api<StreamPauseData>('/api/stream-pause'),
@@ -158,7 +162,7 @@ export function StreamPausePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={t('streamPause.title')} intro={t('streamPause.intro')} />
+      <p className="max-w-prose text-sm text-muted">{t('streamPause.intro')}</p>
       {failed.error ? (
         <InlineError
           {...loadError(t, 'streamPause.err.load', failed.error)}
@@ -166,36 +170,30 @@ export function StreamPausePage() {
           busy={failed.retrying}
         />
       ) : null}
-      {query.data ? (
+      {query.data && query.data.targets.length === 0 ? (
+        // Nothing to hold back: no download client and no Tdarr is connected.
+        <Card>
+          <EmptyState title={t('streamPause.nothing.title')} body={t('streamPause.nothing.body')} />
+        </Card>
+      ) : query.data ? (
         query.data.configured ? (
           <>
-            <Tabs
-              variant="pills"
-              label={t('streamPause.views')}
-              panel="stream-pause-view"
-              value={view}
-              onChange={setView}
-              options={[
-                ['overview', t('streamPause.view.overview')],
-                ['settings', t('streamPause.view.settings')],
-              ]}
-            />
-            <div
-              role="tabpanel"
-              id="stream-pause-view"
-              aria-labelledby={tabId('stream-pause-view', view)}
-              className="flex flex-col gap-6"
-            >
-              {view === 'overview' ? (
-                <>
-                  <Answer data={query.data} onSettings={() => setView('settings')} />
-                  {query.data.streams.length ? <StreamList data={query.data} /> : null}
-                  <History data={query.data} />
-                </>
-              ) : (
+            {view === 'overview' ? (
+              <>
+                <Answer data={query.data} onSettings={() => setView('settings')} />
+                {query.data.streams.length ? <StreamList data={query.data} /> : null}
+                <History data={query.data} />
+              </>
+            ) : (
+              <>
+                <div>
+                  <Button variant="ghost" className="-ml-3.5" onClick={() => setView('overview')}>
+                    {t('streamPause.back')}
+                  </Button>
+                </div>
                 <Settings data={query.data} />
-              )}
-            </div>
+              </>
+            )}
           </>
         ) : (
           // Before it is switched on, the page explains itself and shows the settings to switch it on with.
@@ -228,7 +226,7 @@ function SetupCard({ servers }: { servers: number }) {
         <Guardian size={72} glance />
       </motion.div>
       <div className="flex flex-col gap-3">
-        <h2 className="text-xl font-semibold">{t('streamPause.setup.title')}</h2>
+        <h2 className="text-base font-semibold">{t('streamPause.setup.title')}</h2>
         <p className="max-w-prose text-sm text-muted">{t('streamPause.setup.body')}</p>
         {servers === 0 ? (
           <p className="max-w-prose text-sm text-warning">{t('streamPause.setup.noServer')}</p>
@@ -693,7 +691,9 @@ function Settings({ data }: { data: StreamPauseData }) {
         when={edited}
         scope={scope}
         stays={(next) =>
-          next.pathname === '/stream-pause' && (!data.configured || next.search.tab === 'settings')
+          next.pathname === '/delivery' &&
+          next.search.view === 'pause' &&
+          (!data.configured || next.search.tab === 'settings')
         }
       />
     </div>

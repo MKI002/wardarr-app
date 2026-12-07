@@ -16,6 +16,8 @@ const TABS: Array<{ id: string; needs: Capability | Capability[] | null; role: '
   { id: 'calendar', needs: 'calendar', role: 'user' },
   // Watching: who plays what right now. Admin only until viewers are tied to logins.
   { id: 'now', needs: 'sessions', role: 'admin' },
+  // How playback reaches people: bandwidth against the upload, what each person moved, and Pause while streaming.
+  { id: 'delivery', needs: 'sessions', role: 'admin' },
   { id: 'cleaner', needs: 'queueActions', role: 'admin' },
   { id: 'hunting', needs: 'search', role: 'admin' },
   { id: 'library', needs: 'library', role: 'user' },
@@ -32,7 +34,6 @@ const TABS: Array<{ id: string; needs: Capability | Capability[] | null; role: '
   // Which formats and players make a media server convert streams; needs one that reports sessions.
   { id: 'convertedStreams', needs: 'sessions', role: 'admin' },
   { id: 'gatekeeper', needs: 'extensionBlock', role: 'admin' },
-  { id: 'streamPause', needs: 'playbackPause', role: 'admin' },
   { id: 'map', needs: null, role: 'admin' },
   { id: 'storage', needs: 'storage', role: 'admin' },
   { id: 'settings', needs: null, role: 'user' },

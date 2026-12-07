@@ -1,10 +1,9 @@
 {
-  "title": "Pause while streaming",
   "intro": "While someone watches, Wardarr pauses downloads and transcoding, and resumes them when playback ends.",
-  "views": "Pause while streaming views",
-  "view": {
-    "overview": "Now",
-    "settings": "Settings"
+  "back": "Back to what is held back",
+  "nothing": {
+    "title": "Nothing to hold back",
+    "body": "Connect a download client or Tdarr first. Wardarr pauses those while someone watches."
   },
   "setup": {
     "title": "Keep streams smooth while people watch",

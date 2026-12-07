@@ -18,8 +18,8 @@ import { DEMO_KEY, FILMS, SERIES } from './titles.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
-const MOCK_PORT = 19300;
-const PORT = 18585;
+const MOCK_PORT = Number(process.env.DEMO_MOCK_PORT ?? 19300);
+const PORT = Number(process.env.DEMO_CAPTURE_PORT ?? 18585);
 const MOCK = `http://127.0.0.1:${MOCK_PORT}`;
 const BASE = `http://127.0.0.1:${PORT}`;
 const OUT = path.join(root, 'apps/web/src/demo/fixtures.json');
@@ -172,9 +172,11 @@ function seedStreamHistory(instanceId) {
   );
   const now = Date.now();
   const rows = [];
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 330; i++) {
     // Most plays in recent weeks, a few going back a year.
-    const daysAgo = 1 + Math.floor(rand() * (rand() < 0.6 ? 40 : 360));
+    // The last three weeks are the busiest, so the evenings overlap now and then.
+    const daysAgo =
+      i >= 150 ? 1 + Math.floor(rand() * 21) : 1 + Math.floor(rand() * (rand() < 0.6 ? 40 : 360));
     // Evenings most, weekend afternoons too, rarely at night.
     const day = new Date(now - daysAgo * 86_400_000);
     const weekend = day.getUTCDay() === 0 || day.getUTCDay() === 6;
@@ -182,7 +184,8 @@ function seedStreamHistory(instanceId) {
       ? [11, 13, 14, 15, 16, 17, 19, 20, 20, 21, 21, 22]
       : [7, 12, 18, 19, 20, 20, 21, 21, 21, 22, 22, 23];
     day.setUTCHours(pick(hours), Math.floor(rand() * 60), 0, 0);
-    const start = Math.min(day.getTime(), now - 3_600_000);
+    // A time later today has not happened yet: the same time yesterday did, and plays do not pile up at "now".
+    const start = day.getTime() > now - 3_600_000 ? day.getTime() - 86_400_000 : day.getTime();
     const [user, client, transcoding, resolution] = pick(users);
     const isFilm = rand() < 0.45;
     let title;
@@ -223,6 +226,8 @@ function seedStreamHistory(instanceId) {
   // Wardarr already saw (the sessions running now) on top.
   rows.sort((a, b) => a[6].localeCompare(b[6]));
   db.prepare('UPDATE stream_history SET id = id + 100000').run();
+  // The minutes the server already measured for those sessions follow their plays.
+  db.prepare('UPDATE stream_samples SET play_id = play_id + 100000').run();
   rows.forEach((row, i) => insert.run(i + 1, ...row));
   // Four invented players, each with its own habits: what its plays are made of decides what the
   // media server has to convert for it (see `scenarioFor`).
@@ -362,7 +367,8 @@ function seedStreamHistory(instanceId) {
   const detailRow = db.prepare(
     `UPDATE stream_history SET play_method = ?, source_kbps = ?, peak_kbps = ?, container = ?, video_codec = ?,
        audio_codec = ?, audio_channels = ?, subtitles = ?, hdr = ?, library = ?, address = ?, transcoding = ?,
-       video_codec_out = ?, audio_codec_out = ?, tonemapped = ?, client = ?, device_ref = ?, item_ref = ? WHERE id = ?`,
+       video_codec_out = ?, audio_codec_out = ?, tonemapped = ?, client = ?, device_ref = ?, item_ref = ?,
+       geo_kind = ? WHERE id = ?`,
   );
   const sample = db.prepare(
     'INSERT INTO stream_samples (play_id, minute, kbps, state, method) VALUES (?, ?, ?, 0, ?)',
@@ -395,6 +401,8 @@ function seedStreamHistory(instanceId) {
       PLAYERS[client].device,
       deviceRef[client],
       item(title, film),
+      // The phone is on mobile data; every other player sits in the home network.
+      client === 'Jellyfin Android' ? 'public' : 'private',
       i + 1,
     );
     // One measurement per minute, as the recorder writes them: a converted play often starts direct
@@ -409,14 +417,20 @@ function seedStreamHistory(instanceId) {
   const currentHour = Math.floor(now / 3_600_000);
   db.exec(`
     INSERT INTO stream_hourly (instance_id, hour, direct_play_min, direct_stream_min, transcode_min,
-      buffering_min, kbps_sum, kbps_n, peak_kbps, peak_streams)
+      buffering_min, kbps_sum, kbps_n, peak_kbps, peak_streams, peak_total_kbps, away_peak_kbps, home_kbps_sum,
+      home_kbps_n)
     SELECT instance_id, minute / 60, SUM(direct_play), SUM(direct_stream), SUM(transcode), 0, SUM(kbps_sum),
-      SUM(kbps_n), MAX(peak), MAX(streams)
+      SUM(kbps_n), MAX(peak), MAX(streams),
+      CASE WHEN SUM(kbps_n) > 0 THEN MAX(kbps_sum) END, CASE WHEN SUM(kbps_n) > 0 THEN MAX(away) END,
+      CASE WHEN SUM(kbps_n) > 0 THEN SUM(home) END, CASE WHEN SUM(kbps_n) > 0 THEN SUM(home_n) END
     FROM (
       SELECT h.instance_id AS instance_id, s.minute AS minute, COUNT(*) AS streams,
         COALESCE(SUM(s.method = 0), 0) AS direct_play, COALESCE(SUM(s.method = 1), 0) AS direct_stream,
         COALESCE(SUM(s.method >= 2), 0) AS transcode, COALESCE(SUM(s.kbps), 0) AS kbps_sum,
-        COUNT(s.kbps) AS kbps_n, COALESCE(MAX(s.kbps), 0) AS peak
+        COUNT(s.kbps) AS kbps_n, COALESCE(MAX(s.kbps), 0) AS peak,
+        COALESCE(SUM(CASE WHEN h.geo_kind IN ('private', 'loopback') THEN 0 ELSE s.kbps END), 0) AS away,
+        COALESCE(SUM(CASE WHEN h.geo_kind IN ('private', 'loopback') THEN s.kbps END), 0) AS home,
+        COUNT(CASE WHEN h.geo_kind IN ('private', 'loopback') THEN s.kbps END) AS home_n
       FROM stream_samples s JOIN stream_history h ON h.id = s.play_id
       WHERE s.minute < ${currentHour * 60}
       GROUP BY h.instance_id, s.minute
@@ -469,7 +483,8 @@ function seedPeople(jellyfinId, embyId) {
   const insert = db.prepare(
     `INSERT INTO stream_history (instance_id, session_id, user, title, subtitle, media_type, started_at,
        last_seen_at, ended_at, played_ms, duration_ms, progress, transcoding, resolution, client, address,
-       device_ref, play_method, library) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'directPlay', ?)`,
+       device_ref, play_method, library, source_kbps, geo_kind)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'directPlay', ?, ?, ?)`,
   );
   const SHOWS = ['Lanternfall', 'The Salt Archive', 'Kestrel Station'];
   // [server, user, plays, device, client, address, weekday hours, weekend hours]
@@ -569,6 +584,10 @@ function seedPeople(jellyfinId, embyId) {
           address,
           ref,
           film ? 'Films' : 'Shows',
+          // The file's own rate, which is all this server says about a play.
+          film ? 7200 : 4800,
+          // Visitors (203.0.113.x) are outside; the family's own addresses are the home network.
+          address.startsWith('203.0.113.') ? 'public' : 'private',
         );
       }
     }
@@ -934,6 +953,8 @@ try {
       [ids.tdarr]: rule({ streams: 'converted' }),
     },
   });
+  // The upload the headroom is measured against: a home line with a modest upload.
+  await must('PUT', '/api/delivery/settings', { uplinkKbps: 18000, servers: {} });
   seedStreamPauseHistory({
     sab: { id: ids.sabnzbd, name: 'SABnzbd', adapter: 'sabnzbd' },
     tdarr: { id: ids.tdarr, name: 'Tdarr', adapter: 'tdarr' },
@@ -1090,7 +1111,11 @@ try {
     await get(`/api/library?days=${days}`);
     await get(`/api/stats?days=${days}`);
     await get(`/api/streams/converted?days=${days}`);
+    await get(`/api/delivery?days=${days}`);
+    await get(`/api/delivery/moved?days=${days}`);
   }
+  await get('/api/delivery/settings');
+  for (const id of [ids.jellyfin, ids.emby]) await get(`/api/delivery?days=30&server=${id}`);
 
   // People: Jonas has two accounts and one person is merged on purpose, so the page shows a
   // merged person and a change that can be undone. The other matches stay open.
@@ -1248,7 +1273,15 @@ try {
   console.log(`wrote ${Object.keys(fixtures).length} answers to ${path.relative(root, OUT)}`);
 } finally {
   stop();
-  rmSync(dataDir, { recursive: true, force: true });
+  // DEMO_KEEP_DATA=1 leaves the database to look at.
+  if (process.env.DEMO_KEEP_DATA) console.log(`kept ${dataDir}`);
+  else
+    try {
+      rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch (err) {
+      // Windows keeps the database locked a moment after the server stops; the folder is in the temp directory.
+      console.warn(`could not remove ${dataDir}: ${err.code}`);
+    }
 }
 
 /**

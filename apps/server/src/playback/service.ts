@@ -146,6 +146,11 @@ export class PlaybackPauseService {
     return normalizePlaybackConfig(this.row()?.config ?? {});
   }
 
+  /** The times downloads were held back, newest first (the last {@link KEEP_EPISODES}), for Delivery's headroom chart. */
+  heldEpisodes(): Episode[] {
+    return this.state().episodes;
+  }
+
   private state(): State {
     const s = (this.row()?.state ?? {}) as Partial<State>;
     return { targets: { ...(s.targets ?? {}) }, episodes: [...(s.episodes ?? [])] };

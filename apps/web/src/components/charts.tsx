@@ -1858,8 +1858,20 @@ export interface AreaDay {
   key: string;
   /** Said in the readout and to screen readers, e.g. "Sat 13 Jun". */
   label: string;
+  /** A shorter name for the time axis, when the label is long ("Sat 20:00"). */
+  tick?: string;
   /** One value per series, bottom first; null when nothing was recorded that day (not a zero). */
   values: Array<number | null>;
+}
+
+/** A line over the areas, such as the busiest moment of each day. */
+export interface AreaLine {
+  label: string;
+  /** One value per day; null where it is not known (a gap, not a zero). */
+  values: Array<number | null>;
+  /** Days to mark with a dot, and what the dot says in the legend. */
+  marks?: boolean[];
+  markLabel?: string;
 }
 
 /**
@@ -1883,6 +1895,10 @@ export function StackedArea({
   timeAxis = false,
   mark,
   gapNote,
+  line,
+  limit,
+  bands,
+  bandsLabel,
 }: {
   days: AreaDay[];
   series: AreaSeries[];
@@ -1906,6 +1922,16 @@ export function StackedArea({
   mark?: { key: string; label: string };
   /** Shown under the chart, in plain text, when some day has no record. */
   gapNote?: string;
+  /** A line over the areas; it counts for the scale and is read out with them. */
+  line?: AreaLine;
+  /**
+   * A level the data is held against (the upload speed): a dashed line. A level far above everything is not
+   * drawn, so it cannot flatten the data; the legend says so with `offScale`.
+   */
+  limit?: { value: number; label: string; offScale: string };
+  /** Runs of days (first and last index) marked under the chart, such as when downloads were held back. */
+  bands?: Array<{ from: number; to: number }>;
+  bandsLabel?: string;
 }) {
   const calm = useCalm();
   const [ref, width] = useWidth<HTMLDivElement>();
@@ -1914,17 +1940,24 @@ export function StackedArea({
   const [at, setAt] = useState<number | null>(null);
   const [keyboard, setKeyboard] = useState(false);
   const n = days.length;
-  const left = 50;
   const right = 6;
   const top = 10;
-  const axis = 22;
+  const axis = bands?.length ? 30 : 22;
   const plot = height - top - axis;
-  const innerW = Math.max(0, width - left - right);
   const totals = days.map((d) =>
     d.values.every((v) => v === null) ? null : d.values.reduce<number>((s, v) => s + (v ?? 0), 0),
   );
-  const top1 = Math.max(1, ...totals.map((t) => t ?? 0));
-  const max = timeAxis ? niceTimeMax(top1) : niceMax(top1);
+  const lineMax = Math.max(0, ...(line?.values ?? []).map((v) => v ?? 0));
+  const top1 = Math.max(1e-9, ...totals.map((t) => t ?? 0), lineMax);
+  // A level more than four times the data would flatten it: it is named in the legend instead.
+  const limitShown = !!limit && limit.value <= top1 * 4;
+  const scaleTo = limitShown ? Math.max(top1, limit.value) : top1;
+  const max = timeAxis ? niceTimeMax(scaleTo) : niceMax(scaleTo);
+  // Whole numbers on a big scale, two decimals on a small one (an average of 0.5 streams).
+  const ticks = [0, 0.5, 1].map((f) => (max >= 4 ? Math.round(max * f) : Math.round(max * f * 100) / 100));
+  // Room for the longest axis label (12px text), at least what a short number needs.
+  const left = Math.max(50, Math.ceil(Math.max(...ticks.map((v) => axisFormat(v).length)) * 6.6) + 12);
+  const innerW = Math.max(0, width - left - right);
   // Page Up and Page Down: a week, or a month for a long range.
   const page = n > 120 ? 30 : 7;
   const step = n > 1 ? innerW / (n - 1) : 0;
@@ -1985,10 +2018,18 @@ export function StackedArea({
   const markAt = mark ? days.findIndex((d) => d.key === mark.key) : -1;
   const hasGap = totals.some((t) => t === null);
   const day = at === null ? null : (days[at] ?? null);
+  const held = (i: number) => !!bands?.some((b) => i >= b.from && i <= b.to);
+  const lineAt = (i: number) => line?.values[i] ?? null;
   const said = day
-    ? day.values.every((v) => v === null)
+    ? day.values.every((v) => v === null) && lineAt(at!) === null
       ? `${day.label}: ${noRecord}`
-      : `${day.label}: ${series.map((s, j) => `${s.label} ${format(day.values[j] ?? 0)}`).join(', ')}`
+      : `${day.label}: ${[
+          ...(day.values.every((v) => v === null)
+            ? [noRecord]
+            : series.map((s, j) => `${s.label} ${format(day.values[j] ?? 0)}`)),
+          ...(line && lineAt(at!) !== null ? [`${line.label} ${format(lineAt(at!)!)}`] : []),
+          ...(bandsLabel && held(at!) ? [bandsLabel] : []),
+        ].join(', ')}`
     : null;
   // The first reading after the keyboard arrives also says where it starts.
   const [entered, setEntered] = useState(false);
@@ -2006,7 +2047,22 @@ export function StackedArea({
           .join(' ');
       })
       .join(' ');
-  const ticks = [0, 0.5, 1].map((f) => Math.round(max * f));
+  // The line, drawn in runs like the areas: an unknown value is a gap.
+  const lineRuns: Array<[number, number]> = [];
+  line?.values.forEach((v, i) => {
+    if (v === null) return;
+    const last = lineRuns[lineRuns.length - 1];
+    if (last && last[1] === i - 1) last[1] = i;
+    else lineRuns.push([i, i]);
+  });
+  const linePath = lineRuns
+    .filter(([a, b]) => a !== b)
+    .map(([a, b]) =>
+      Array.from({ length: b - a + 1 }, (_, j) => a + j)
+        .map((i, j) => `${j ? 'L' : 'M'} ${x(i)} ${y(line!.values[i]!)}`)
+        .join(' '),
+    )
+    .join(' ');
   const xTicks = n > 2 ? [0, Math.floor((n - 1) / 2), n - 1] : days.map((_, i) => i);
   return (
     <div className="flex flex-col gap-1.5">
@@ -2106,6 +2162,76 @@ export function StackedArea({
                 </g>
               ))}
             </g>
+            {bands?.map(({ from, to }, k) => {
+              const half = step ? step / 2 : 4;
+              const x0 = Math.max(left, x(from) - half);
+              const x1 = Math.min(width - right, x(to) + half);
+              return (
+                <g key={k} aria-hidden>
+                  <rect
+                    x={x0}
+                    y={top + plot + 4}
+                    width={Math.max(3, x1 - x0)}
+                    height={6}
+                    rx={2}
+                    fill="var(--muted)"
+                  />
+                  <rect
+                    x={x0}
+                    y={top + plot + 4}
+                    width={Math.max(3, x1 - x0)}
+                    height={6}
+                    rx={2}
+                    fill={`url(#${stripes})`}
+                  />
+                </g>
+              );
+            })}
+            {limit && limitShown ? (
+              <g aria-hidden>
+                <line
+                  x1={left}
+                  x2={width - right}
+                  y1={y(limit.value)}
+                  y2={y(limit.value)}
+                  stroke="var(--text)"
+                  strokeWidth={1.5}
+                  strokeDasharray="6 4"
+                />
+                <text
+                  x={width - right}
+                  y={y(limit.value) - 5}
+                  fontSize={12}
+                  textAnchor="end"
+                  fill="var(--muted)"
+                >
+                  {limit.label}
+                </text>
+              </g>
+            ) : null}
+            {line ? (
+              <g aria-hidden>
+                <path d={linePath} fill="none" stroke="var(--text)" strokeWidth={2} strokeLinejoin="round" />
+                {lineRuns
+                  .filter(([a, b]) => a === b)
+                  .map(([a]) => (
+                    <circle key={a} cx={x(a)} cy={y(line.values[a]!)} r={2.5} fill="var(--text)" />
+                  ))}
+                {line.marks?.map((on, i) =>
+                  on && line.values[i] !== null ? (
+                    <circle
+                      key={i}
+                      cx={x(i)}
+                      cy={y(line.values[i]!)}
+                      r={4.5}
+                      fill="var(--accent)"
+                      stroke="var(--surface)"
+                      strokeWidth={2}
+                    />
+                  ) : null,
+                )}
+              </g>
+            ) : null}
             {markAt >= 0 && totals[markAt] !== null ? (
               <circle
                 cx={x(markAt)}
@@ -2126,7 +2252,7 @@ export function StackedArea({
                 textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}
                 fill="var(--muted)"
               >
-                {days[i]?.label}
+                {days[i]?.tick ?? days[i]?.label}
               </text>
             ))}
             {at !== null ? (
@@ -2169,6 +2295,34 @@ export function StackedArea({
             {s.label}
           </li>
         ))}
+        {line ? (
+          <li className="flex items-center gap-1.5">
+            <span className="h-0.5 w-3 rounded-full bg-text" aria-hidden />
+            {line.label}
+          </li>
+        ) : null}
+        {line?.marks?.some(Boolean) && line.markLabel ? (
+          <li className="flex items-center gap-1.5">
+            <span className="size-3 rounded-full border-2 border-surface bg-accent" aria-hidden />
+            {line.markLabel}
+          </li>
+        ) : null}
+        {limit ? (
+          <li className="flex items-center gap-1.5">
+            <span className="w-3 border-t-2 border-dashed border-text" aria-hidden />
+            {limitShown ? limit.label : `${limit.label} · ${limit.offScale}`}
+          </li>
+        ) : null}
+        {bands?.length && bandsLabel ? (
+          <li className="flex items-center gap-1.5">
+            <span
+              className="h-1.5 w-3 rounded-sm"
+              style={{ background: stripedFill(toneColor('neutral'), true) }}
+              aria-hidden
+            />
+            {bandsLabel}
+          </li>
+        ) : null}
         {mark && markAt >= 0 ? (
           <li className="flex items-center gap-1.5">
             <span className="size-3 rounded-full border-2 border-surface bg-accent" aria-hidden />
@@ -2188,15 +2342,19 @@ export function StackedArea({
                 {s.label}
               </th>
             ))}
+            {line ? <th scope="col">{line.label}</th> : null}
+            {bands?.length && bandsLabel ? <th scope="col">{bandsLabel}</th> : null}
           </tr>
         </thead>
         <tbody>
-          {days.map((d) => (
+          {days.map((d, i) => (
             <tr key={d.key}>
               <th scope="row">{d.label}</th>
               {series.map((s, j) => (
                 <td key={s.key}>{d.values[j] === null ? noRecord : format(d.values[j] ?? 0)}</td>
               ))}
+              {line ? <td>{lineAt(i) === null ? noRecord : format(lineAt(i)!)}</td> : null}
+              {bands?.length && bandsLabel ? <td>{held(i) ? bandsLabel : ''}</td> : null}
             </tr>
           ))}
         </tbody>

@@ -71,8 +71,8 @@ const SYNONYMS: Record<string, string> = {
     'gatekeeper malware virus fake exe blocklist extensions file types torwache dateiendungen sperren schutz',
   trash: 'trash guides profiles custom formats profile',
   now: 'now playing live streams sessions watching who viewers converted transcode buffering message end stop kick läuft gerade jetzt zuschauer wiedergabe umgewandelt puffert nachricht beenden',
-  streamPause:
-    'pause streaming throttle bandwidth speed limit playback watching jellyfin plex emby sabnzbd tdarr drosseln wiedergabe schauen geschwindigkeit',
+  delivery:
+    'delivery bandwidth bitrate upload uplink headroom capacity peak busiest concurrent streams data moved gigabytes home outside lan wan pause while streaming throttle speed limit hold downloads playback watching jellyfin plex emby sabnzbd tdarr bandbreite hochladen kapazität spitze ausgelastet gleichzeitig datenmenge übertragung übertragen zuhause draußen pause beim streamen drosseln wiedergabe schauen geschwindigkeit',
   indexers: 'prowlarr jackett indexer',
   indexerInsights: 'indexer analysis analyse insights compare score history verlauf vergleich prowlarr',
   indexerPriorities: 'priority priorities watchdog order prioritäten reihenfolge prowlarr',

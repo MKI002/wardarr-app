@@ -12,7 +12,7 @@ point. The move of Calendar and Tdarr is [decision 0013](../decisions/0013-calen
 | 4   | Identities across servers                    | in review | –            | –                  |
 | 5   | Live sessions and stream control             | in review | –            | –                  |
 | 6   | Stream origin map                            | open      | –            | –                  |
-| 7   | Bandwidth and delivery                       | open      | –            | –                  |
+| 7   | Bandwidth and delivery                       | in review | –            | –                  |
 | 8   | Devices and client health                    | open      | –            | –                  |
 | 9   | Media server transcodes (Converted streams)  | in review | –            | –                  |
 | 10  | Live TV and music                            | open      | –            | –                  |
@@ -37,4 +37,5 @@ change merges once all three are 7 or above.
 - Places: decisions 0013 (the move) and 0014 (where Watching and People go).
 - Live sessions and stream control: [decision 0018](../decisions/0018-live-sessions.md).
 - The Tdarr page keeps its name, Transcoding; media-server conversions are "Converted streams".
+- Bandwidth and delivery ([0021](../decisions/0021-delivery.md), guide [Delivery](../guide/delivery.md)): the rollup learns the busiest minute of what leaves home, so a LAN stream does not count against the upload; unknown is never zero; data moved is measured or labelled as an estimate; Pause while streaming is a section of Watching → Delivery. Migration 0019.
 - Identities ([0020](../decisions/0020-identities.md), guide [People](../guide/people.md)): People is a place of its own, admin only. One person has one account per server; strong needs two independent kinds of evidence; address evidence needs addresses kept in full; forgetting a person is for good.

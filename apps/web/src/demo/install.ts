@@ -9,8 +9,11 @@
 import {
   classifyAddress,
   cleanMessage,
+  fullSpells,
+  moreStreams,
   planRetention,
   retentionPolicy,
+  uplinkFor,
   type BackupKind,
 } from '@wardarr/core';
 import i18n from '../lib/i18n';
@@ -182,6 +185,102 @@ function calendarRange(url: URL): Answer {
     return t + (i.allDay ? DAY : 0) >= start && t <= end;
   });
   return ok({ sources: calendar.sources, items: items as unknown as Json });
+}
+
+/**
+ * The delivery numbers are counted in whole hours, days and weekdays: they move by whole days only, so the
+ * busiest hour stays the busiest hour and its weekday still matches its date. Hours since 1970 are numbers
+ * the general shift does not know, and the heat map rotates with the weekdays.
+ */
+(() => {
+  const days = Math.floor(shift / DAY);
+  const by = days * DAY;
+  const hours = days * 24;
+  for (const [key, answer] of Object.entries(data.fixtures)) {
+    if (!key.startsWith('/api/delivery')) continue;
+    const moved = shiftTimes(answer as unknown as Json, by, capturedAt) as unknown as Answer;
+    if (key.startsWith('/api/delivery?')) {
+      const r = obj(moved.body);
+      const load = obj(r.load);
+      const at = (v: Json | undefined) => (typeof v === 'number' ? v + hours : v);
+      const week = list(r.week);
+      const busiest = r.busiest ? obj(r.busiest) : null;
+      moved.body = {
+        ...r,
+        buckets: list(r.buckets).map((b) => ({ ...obj(b), loadAt: at(obj(b).loadAt) ?? null })),
+        load: {
+          ...load,
+          peakAt: at(load.peakAt) ?? null,
+          spells: list(load.spells).map((s) => ({ ...obj(s), from: at(obj(s).from) ?? null })),
+        },
+        peakStreams: { ...obj(r.peakStreams), at: at(obj(r.peakStreams).at) ?? null },
+        week: week.map((_, row) => week[(((row - days) % 7) + 7) % 7] ?? []),
+        busiest: busiest ? { ...busiest, weekday: (((Number(busiest.weekday) + days) % 7) + 7) % 7 } : null,
+      };
+    }
+    answers.set(normalize(key), moved);
+  }
+})();
+
+/**
+ * A new upload speed in the demo: the numbers that depend on it are worked out again from the recorded
+ * hours (the nearly-full runs from the buckets of the range), as the server would.
+ */
+function deliverySaved(input: Record<string, Json>): Answer {
+  const saved = {
+    uplinkKbps: typeof input.uplinkKbps === 'number' ? input.uplinkKbps : null,
+    servers: Object.fromEntries(
+      Object.entries(obj(input.servers)).filter(([, v]) => typeof v === 'number'),
+    ) as Record<string, number>,
+  };
+  const rate = (kbps: Json | undefined) => (typeof kbps === 'number' ? kbps : null);
+  if (saved.uplinkKbps !== null && (saved.uplinkKbps < 1_000 || saved.uplinkKbps > 100_000_000))
+    return { status: 400, body: { error: 'validation' } };
+  const settings = answers.get('/api/delivery/settings');
+  if (settings) answers.set('/api/delivery/settings', ok({ ...obj(settings.body), settings: saved }));
+  for (const [key, answer] of answers) {
+    if (!key.startsWith('/api/delivery?')) continue;
+    const r = obj(answer.body);
+    const scope = new URL(key, 'http://demo.invalid').searchParams.get('server');
+    const ids = scope ? [scope] : list(r.servers).map((s) => String(obj(s).id));
+    const uplink = uplinkFor(saved, ids);
+    const load = obj(r.load);
+    const peak = rate(load.peakKbps);
+    const hoursOf = Number(r.bucketHours) || 1;
+    const spells = uplink
+      ? fullSpells(
+          list(r.buckets).map((b) => ({
+            hour: Math.round(Date.parse(String(obj(b).from)) / 3_600_000),
+            kbps: rate(obj(b).load),
+          })),
+          uplink,
+        ).map((s) => ({
+          ...s,
+          hours: s.hours * hoursOf,
+          share: s.peakKbps / uplink,
+          fromAt: new Date(s.from * 3_600_000).toISOString(),
+        }))
+      : [];
+    answers.set(key, {
+      ...answer,
+      body: {
+        ...r,
+        uplink: { kbps: uplink, shared: saved.uplinkKbps },
+        servers: list(r.servers).map((s) => ({
+          ...obj(s),
+          uplinkKbps: saved.servers[String(obj(s).id)] ?? null,
+        })),
+        load: {
+          ...load,
+          share: uplink && peak !== null ? peak / uplink : null,
+          more: moreStreams(uplink, peak, rate(r.usualKbps)),
+          nearFullHours: spells.reduce((n, s) => n + s.hours, 0),
+          spells: spells as unknown as Json,
+        },
+      },
+    });
+  }
+  return ok({ settings: saved as unknown as Json });
 }
 
 // ----------------------------------------------------------------- changes
@@ -873,6 +972,7 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
     });
     return check ? ok({ check }) : notFound();
   }
+  if (path === '/api/delivery/settings') return deliverySaved(input as Record<string, Json>);
   // Pause while streaming: settings change in memory; a connection switched
   // off lets go, "Resume now" gives everything back for this playback.
   if (path === '/api/stream-pause/settings') {

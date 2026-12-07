@@ -1,0 +1,935 @@
+// Watching › Delivery: how playback reaches people. Bandwidth against the upload, streams at once by delivery
+// method, the busiest hours of the week, what each person moved, and Pause while streaming as a section.
+// Admins only. A rate the server does not report is never a zero: it is named, and left out.
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { NEARLY_FULL } from '@wardarr/core';
+import type { TFunction } from 'i18next';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Heatmap, RankedBars, SegmentBar, StackedArea, tint } from '../components/charts';
+import { BIG_NUMBER, InstanceChips, Odometer, PageHeader } from '../components/dash';
+import { useToast } from '../components/Toast';
+import {
+  Button,
+  Card,
+  Choice,
+  Disclosure,
+  EmptyState,
+  InlineError,
+  NumberField,
+  SectionTitle,
+  Skeleton,
+  Tabs,
+  tabId,
+  useLoadError,
+} from '../components/ui';
+import { ApiError, api } from '../lib/api';
+import { loadError } from '../lib/errors';
+import { formatBitrate, formatBytes, formatClock, formatDuration } from '../lib/format';
+import { PauseSection } from './StreamPause';
+
+type View = 'bandwidth' | 'moved' | 'pause';
+
+interface Bucket {
+  from: string;
+  away: number | null;
+  home: number | null;
+  unplaced: number | null;
+  load: number | null;
+  loadAt: number | null;
+  direct: number | null;
+  repackaged: number | null;
+  converted: number | null;
+  peakStreams: number;
+  atMost: boolean;
+}
+
+interface Server {
+  id: string;
+  name: string;
+  adapter: string;
+  reportsRate: boolean;
+  streams: boolean;
+  uplinkKbps: number | null;
+}
+
+interface Report {
+  days: number;
+  since: string;
+  bucketHours: number;
+  server: string | null;
+  servers: Server[];
+  silentRate: string[];
+  uplink: { kbps: number | null; shared: number | null };
+  exactFrom: string | null;
+  buckets: Bucket[];
+  usualKbps: number | null;
+  streamMinutes: number;
+  load: {
+    peakKbps: number | null;
+    peakAt: number | null;
+    peakTotalKbps: number | null;
+    knownFrom: string | null;
+    atMost: boolean;
+    share: number | null;
+    more: number | null;
+    nearFullHours: number;
+    spells: Array<{ from: number; hours: number; peakKbps: number; share: number; fromAt: string }>;
+  };
+  peakStreams: { streams: number; at: number | null; atMost: boolean };
+  week: number[][];
+  busiest: { weekday: number; hour: number; streams: number; times: number } | null;
+  places: { home: number; outside: number; unknown: number };
+  placeSilent: string[];
+  held: Array<{ from: string; to: string | null; names: string[] }>;
+}
+
+interface Person {
+  viewerId: number | null;
+  name: string;
+  plays: number;
+  playedMs: number;
+  bytes: number;
+  measuredBytes: number;
+  estimatedBytes: number;
+  unknownPlays: number;
+}
+
+interface Moved {
+  days: number;
+  people: Person[];
+  others: { people: number; bytes: number; plays: number };
+  total: Omit<Person, 'viewerId' | 'name'>;
+  where: Array<{
+    place: 'home' | 'outside' | 'unknown';
+    plays: number;
+    playedMs: number;
+    bytes: number;
+    estimatedBytes: number;
+    unknownPlays: number;
+  }>;
+  measuredFrom: string | null;
+  places: { home: number; outside: number; unknown: number };
+  placeSilent: string[];
+}
+
+interface UplinkSettings {
+  settings: { uplinkKbps: number | null; servers: Record<string, number> };
+  servers: Array<{ id: string; name: string; adapter: string }>;
+}
+
+const RANGES = [7, 30, 90, 365] as const;
+const tz = () => -new Date().getTimezoneOffset();
+const HOUR_MS = 3_600_000;
+
+type Go = (patch: { view?: View; range?: number; server?: string | null; tab?: 'settings' | null }) => void;
+
+export function DeliveryPage() {
+  const { t } = useTranslation();
+  const search = useSearch({ from: '/delivery' });
+  const navigate = useNavigate({ from: '/delivery' });
+  const view: View = search.view ?? 'bandwidth';
+  const days = search.range ?? 30;
+  const go: Go = (patch) =>
+    void navigate({
+      search: (s) => {
+        const next = { ...s };
+        if (patch.view !== undefined) {
+          next.view = patch.view === 'bandwidth' ? undefined : patch.view;
+          next.tab = undefined;
+        }
+        if (patch.range !== undefined)
+          next.range = patch.range === 30 ? undefined : (patch.range as 7 | 90 | 365);
+        if (patch.server !== undefined) next.server = patch.server ?? undefined;
+        if (patch.tab !== undefined) next.tab = patch.tab ?? undefined;
+        return next;
+      },
+      replace: true,
+    });
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader title={t('ui.tabs.delivery')} intro={t('delivery.intro')} />
+      <Tabs
+        variant="pills"
+        label={t('delivery.views')}
+        panel="delivery-view"
+        value={view}
+        onChange={(v) => go({ view: v })}
+        options={[
+          ['bandwidth', t('delivery.view.bandwidth')],
+          ['moved', t('delivery.view.moved')],
+          ['pause', t('delivery.view.pause')],
+        ]}
+      />
+      <div
+        role="tabpanel"
+        id="delivery-view"
+        aria-labelledby={tabId('delivery-view', view)}
+        className="flex flex-col gap-6"
+      >
+        {view === 'bandwidth' ? (
+          <Bandwidth days={days} server={search.server} go={go} />
+        ) : view === 'moved' ? (
+          <MovedView days={days} go={go} />
+        ) : (
+          <PauseSection tab={search.tab} onTab={(tab) => go({ tab: tab ?? null })} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ shared
+
+/** "Sat 14 Jun" in the viewer's language and clock. */
+const dayName = (d: Date, lang: string) =>
+  new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short' }).format(d);
+
+/** The hour (since 1970) as "Sat 14 Jun, 8:00 PM". */
+const hourName = (hour: number, lang: string) =>
+  `${dayName(new Date(hour * HOUR_MS), lang)}, ${formatClock(hour * HOUR_MS, lang)}`;
+
+const percent = (share: number, lang: string) =>
+  new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 }).format(share);
+
+const number = (n: number, lang: string, digits = 1) =>
+  new Intl.NumberFormat(lang, { maximumFractionDigits: digits }).format(n);
+
+function RangeChoice({ days, go }: { days: number; go: Go }) {
+  const { t } = useTranslation();
+  return (
+    <Choice
+      hideLabel
+      label={t('delivery.range.label')}
+      value={String(days)}
+      onChange={(v) => go({ range: Number(v) })}
+      options={RANGES.map((d) => [String(d), t('delivery.range.days', { count: d })])}
+    />
+  );
+}
+
+/** A quiet link to another page about the same streams. */
+function PageLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link
+      to={to}
+      className="-mx-1 inline-flex min-h-8 items-center rounded px-1 text-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
+    >
+      {children}
+    </Link>
+  );
+}
+
+function ViewSkeleton() {
+  return (
+    <div className="flex flex-col gap-6" aria-busy>
+      <Skeleton className="h-48 rounded-[var(--radius-card)]" />
+      <Skeleton className="h-72 rounded-[var(--radius-card)]" />
+      <Skeleton className="h-72 rounded-[var(--radius-card)]" />
+    </div>
+  );
+}
+
+// --------------------------------------------------------------- bandwidth
+
+function Bandwidth({ days, server, go }: { days: number; server: string | undefined; go: Go }) {
+  const { t } = useTranslation();
+  const q = useQuery({
+    queryKey: ['delivery', days, server ?? null, tz()],
+    queryFn: () =>
+      api<Report>(
+        `/api/delivery?days=${days}&tz=${tz()}${server ? `&server=${encodeURIComponent(server)}` : ''}`,
+      ),
+    // A new range keeps the old numbers on screen until the new ones are in.
+    placeholderData: (prev) => prev,
+    staleTime: 60_000,
+    // The hour in progress is the one that moves.
+    refetchInterval: 300_000,
+  });
+  const failed = useLoadError(q);
+  // A server that is no longer connected: show all of them instead of an error.
+  const gone = q.error instanceof ApiError && q.error.status === 404 && !!server;
+  useEffect(() => {
+    if (gone) go({ server: null });
+  }, [gone, go]);
+  const r = q.data;
+  if (!r)
+    return failed.error && !gone ? (
+      <InlineError
+        {...loadError(t, 'delivery.errors.load', failed.error)}
+        onRetry={() => void q.refetch()}
+        busy={failed.retrying}
+      />
+    ) : (
+      <ViewSkeleton />
+    );
+  return (
+    <div className="flex flex-col gap-6" aria-busy={q.isPlaceholderData || undefined}>
+      {q.isError && !gone ? (
+        <InlineError
+          message={t('delivery.errors.range', { count: days })}
+          onRetry={() => void q.refetch()}
+          busy={q.isFetching}
+        />
+      ) : null}
+      <Answer r={r} days={days} go={go} updating={q.isPlaceholderData} />
+      {r.streamMinutes > 0 ? (
+        <>
+          {r.usualKbps !== null ? (
+            <>
+              <UploadCard r={r} />
+              <BandwidthCard r={r} />
+            </>
+          ) : null}
+          <AtOnceCard r={r} />
+          <WeekCard r={r} />
+          <Caveats r={r} />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ answer
+
+function Answer({ r, days, go, updating }: { r: Report; days: number; go: Go; updating: boolean }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const load = r.load;
+  const uplink = r.uplink.kbps;
+  const upTo = (v: string, atMost: boolean) => (atMost ? t('delivery.upTo', { value: v }) : v);
+  const peak = load.peakKbps !== null ? upTo(formatBitrate(load.peakKbps, lang), load.atMost) : null;
+  const when = load.peakAt !== null ? hourName(load.peakAt, lang) : '';
+  const last = load.spells[0];
+
+  let big: string | null = null;
+  let caption: string | null = null;
+  let sentence: string;
+  let more: string | null = null;
+  if (r.streamMinutes === 0) {
+    sentence = t('delivery.answer.none', { count: days });
+    more = t('delivery.answer.noneBody');
+  } else if (r.usualKbps === null) {
+    sentence = t(r.silentRate.length > 1 ? 'delivery.answer.silentMany' : 'delivery.answer.silent', {
+      names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(r.silentRate),
+    });
+    more = t('delivery.answer.silentBody');
+  } else if (load.peakKbps === null) {
+    // Streams with a rate, but only hours folded before the busiest minute was kept.
+    sentence = t('delivery.answer.noPeak');
+    more = t('delivery.answer.noPeakBody', { usual: formatBitrate(r.usualKbps, lang) });
+  } else if (uplink !== null && load.more !== null && load.share !== null) {
+    big = String(load.more);
+    caption = t('delivery.answer.more', { count: load.more, usual: formatBitrate(r.usualKbps, lang) });
+    sentence = t('delivery.answer.busiest', {
+      when,
+      peak,
+      percent: percent(load.share, lang),
+      uplink: formatBitrate(uplink, lang),
+    });
+    more = last
+      ? t('delivery.answer.nearly', {
+          count: load.spells.length,
+          when: hourName(last.from, lang),
+          percent: percent(last.share, lang),
+        })
+      : t('delivery.answer.never', { count: days });
+  } else {
+    big = formatBitrate(load.peakKbps, lang);
+    caption = t('delivery.answer.peak', { when });
+    sentence = t('delivery.answer.setUplink');
+  }
+  return (
+    <Card className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 max-w-3xl flex-col gap-1.5">
+          {big !== null ? (
+            <>
+              <Odometer text={big} className={BIG_NUMBER} />
+              <span className="text-sm text-muted">{caption}</span>
+            </>
+          ) : null}
+          <p
+            className={
+              big !== null ? 'text-base font-medium text-balance' : 'text-lg font-medium text-balance'
+            }
+          >
+            {sentence}
+          </p>
+          {more ? <p className="text-sm text-pretty text-muted">{more}</p> : null}
+        </div>
+        <div className="flex max-w-full min-w-0 items-center gap-3 sm:shrink-0">
+          <span role="status" className="text-sm text-muted empty:hidden">
+            {updating ? t('delivery.range.updating') : ''}
+          </span>
+          <RangeChoice days={days} go={go} />
+        </div>
+      </div>
+      {r.servers.length > 1 ? (
+        <InstanceChips
+          label={t('delivery.servers')}
+          current={r.server ?? 'all'}
+          onPick={(id) => go({ server: id === 'all' ? null : id })}
+          items={[
+            { id: 'all', name: t('delivery.allServers'), tone: 'neutral' },
+            ...r.servers.map((s) => ({
+              id: s.id,
+              name: s.name,
+              adapter: s.adapter,
+              tone: 'neutral' as const,
+            })),
+          ]}
+        />
+      ) : null}
+      <UplinkSetting r={r} />
+    </Card>
+  );
+}
+
+/** The upload speed, which the headroom is measured against. Open while it is not set. */
+function UplinkSetting({ r }: { r: Report }) {
+  const { t, i18n } = useTranslation();
+  const set =
+    r.uplink.kbps !== null || r.uplink.shared !== null || r.servers.some((s) => s.uplinkKbps !== null);
+  const title = set
+    ? r.uplink.kbps !== null
+      ? t('delivery.uplink.current', { value: formatBitrate(r.uplink.kbps, i18n.language) })
+      : t('delivery.uplink.change')
+    : t('delivery.uplink.set');
+  return (
+    <Disclosure title={title} defaultOpen={!set}>
+      <UplinkForm servers={r.servers} />
+    </Disclosure>
+  );
+}
+
+const mbit = (kbps: number | null | undefined) => (kbps ? Math.round(kbps / 1000) : NaN);
+
+function UplinkForm({ servers }: { servers: Server[] }) {
+  const stored = useQuery({
+    queryKey: ['deliverySettings'],
+    queryFn: () => api<UplinkSettings>('/api/delivery/settings'),
+  });
+  const settings = stored.data?.settings;
+  if (!settings) return <Skeleton className="mt-3 h-24 rounded-lg" />;
+  return <UplinkFields servers={servers} settings={settings} />;
+}
+
+function UplinkFields({ servers, settings }: { servers: Server[]; settings: UplinkSettings['settings'] }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const toast = useToast();
+  const [draft, setDraft] = useState<{ all: number; servers: Record<string, number> } | null>(null);
+  const value = draft ?? {
+    all: mbit(settings.uplinkKbps),
+    servers: Object.fromEntries(servers.map((s) => [s.id, mbit(settings.servers[s.id])])),
+  };
+  const valid = (v: number) => Number.isNaN(v) || (Number.isInteger(v) && v >= 1 && v <= 100_000);
+  const ok = valid(value.all) && Object.values(value.servers).every(valid);
+  const body = {
+    uplinkKbps: Number.isNaN(value.all) ? null : value.all * 1000,
+    servers: Object.fromEntries(
+      Object.entries(value.servers)
+        .filter(([, v]) => !Number.isNaN(v))
+        .map(([id, v]) => [id, v * 1000]),
+    ),
+  };
+  const save = useMutation({
+    mutationFn: (b: typeof body) => api('/api/delivery/settings', { method: 'PUT', body: b }),
+    onMutate: () => toast(null),
+    onSuccess: async () => {
+      setDraft(null);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['delivery'] }),
+        client.invalidateQueries({ queryKey: ['deliverySettings'] }),
+      ]);
+      toast({ text: t('delivery.uplink.saved') });
+    },
+  });
+  const dirty = draft !== null;
+  const invalid = t('delivery.uplink.invalid');
+  return (
+    <form
+      className="mt-3 flex flex-col gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ok) save.mutate(body);
+      }}
+    >
+      <p className="max-w-prose text-sm text-muted">{t('delivery.uplink.help')}</p>
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
+        <NumberField
+          label={t(servers.length > 1 ? 'delivery.uplink.all' : 'delivery.uplink.one')}
+          value={value.all}
+          min={1}
+          max={100_000}
+          unit="Mbit/s"
+          invalid={valid(value.all) ? false : invalid}
+          onChange={(all) => setDraft({ ...value, all })}
+        />
+        {servers.length > 1
+          ? servers.map((s) => (
+              <NumberField
+                key={s.id}
+                label={t('delivery.uplink.server', { name: s.name })}
+                value={value.servers[s.id] ?? NaN}
+                min={1}
+                max={100_000}
+                unit="Mbit/s"
+                placeholder={t('delivery.uplink.same')}
+                invalid={valid(value.servers[s.id] ?? NaN) ? false : invalid}
+                onChange={(v) => setDraft({ ...value, servers: { ...value.servers, [s.id]: v } })}
+              />
+            ))
+          : null}
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" variant="primary" busy={save.isPending} disabled={!dirty || !ok}>
+          {t('delivery.uplink.save')}
+        </Button>
+        {dirty ? (
+          <Button type="button" variant="ghost" onClick={() => setDraft(null)}>
+            {t('delivery.uplink.discard')}
+          </Button>
+        ) : null}
+      </div>
+      {save.isError ? (
+        <InlineError
+          {...loadError(t, 'delivery.uplink.error', save.error)}
+          onRetry={() => save.mutate(body)}
+        />
+      ) : null}
+    </form>
+  );
+}
+
+// ------------------------------------------------------------------ charts
+
+/** The name of a bucket for the readout, and a short one for the time axis. */
+function bucketNames(b: Bucket, hours: number, lang: string): { label: string; tick: string } {
+  const start = new Date(b.from);
+  if (hours >= 24) {
+    const day = dayName(start, lang);
+    return {
+      label: day,
+      tick: new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(start),
+    };
+  }
+  const end = new Date(start.getTime() + hours * HOUR_MS);
+  return {
+    label: `${dayName(start, lang)}, ${formatClock(start, lang)}–${formatClock(end, lang)}`,
+    tick: `${new Intl.DateTimeFormat(lang, { weekday: 'short' }).format(start)} ${formatClock(start, lang)}`,
+  };
+}
+
+function BandwidthCard({ r }: { r: Report }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const days = r.buckets.map((b) => ({
+    key: b.from,
+    ...bucketNames(b, r.bucketHours, lang),
+    values: [b.away, b.home, b.unplaced],
+  }));
+  // The share of what was sent that never touched the upload.
+  let home = 0;
+  let away = 0;
+  for (const b of r.buckets) {
+    home += b.home ?? 0;
+    away += b.away ?? 0;
+  }
+  const stays = home + away > 0 ? home / (home + away) : null;
+  return (
+    <Card className="flex min-w-0 flex-col gap-3">
+      <SectionTitle>{t('delivery.bw.title')}</SectionTitle>
+      <p className="-mt-2 text-sm text-pretty">
+        {stays !== null && stays > 0
+          ? t('delivery.bw.finding', { percent: percent(stays, lang) })
+          : t('delivery.bw.findingNone')}
+      </p>
+      <StackedArea
+        days={days}
+        series={[
+          { key: 'away', label: t('delivery.bw.away'), color: tint('accent', 100) },
+          { key: 'home', label: t('delivery.bw.home'), color: tint('neutral', 30) },
+          { key: 'unplaced', label: t('delivery.bw.unplaced'), color: tint('neutral', 55), hatched: true },
+        ]}
+        label={t('delivery.bw.label')}
+        height={220}
+        format={(n) => formatBitrate(n, lang)}
+        axisFormat={(n) => bitrateAxis(n, lang)}
+        noRecord={t('delivery.bw.noRecord')}
+        caption={t('delivery.bw.hint')}
+        gapNote={t('delivery.bw.gap')}
+        startNote={(d) => t('delivery.bw.start', { day: d })}
+        dayHeading={t('delivery.bw.time')}
+      />
+    </Card>
+  );
+}
+
+/** What the upload carried: the streams that leave the network, against the upload speed. */
+function UploadCard({ r }: { r: Report }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const uplink = r.uplink.kbps;
+  const days = r.buckets.map((b) => ({
+    key: b.from,
+    ...bucketNames(b, r.bucketHours, lang),
+    // What leaves the network: places that are not known count as leaving, as in the answer above.
+    values: [b.away === null && b.unplaced === null ? null : (b.away ?? 0) + (b.unplaced ?? 0)],
+  }));
+  const near = (v: number | null) => v !== null && uplink !== null && v >= uplink * NEARLY_FULL;
+  // Dots on the line where it was nearly full; held-back runs as bucket ranges.
+  const marks = r.buckets.map((b) => near(b.load));
+  const width = r.bucketHours * HOUR_MS;
+  const bands = r.held
+    .map((h) => {
+      const from = Date.parse(h.from);
+      // A pause that is still on runs to the end of the range.
+      const to = h.to ? Date.parse(h.to) : Number.POSITIVE_INFINITY;
+      const first = r.buckets.findIndex((b) => Date.parse(b.from) + width > from);
+      let lastIndex = -1;
+      r.buckets.forEach((b, i) => {
+        if (Date.parse(b.from) <= to) lastIndex = i;
+      });
+      return { from: first, to: lastIndex };
+    })
+    .filter((b) => b.from >= 0 && b.to >= b.from);
+  const unit = r.bucketHours === 1 ? 'hour' : r.bucketHours === 24 ? 'day' : 'six';
+  return (
+    <Card className="flex min-w-0 flex-col gap-3">
+      <SectionTitle>{t('delivery.up.title')}</SectionTitle>
+      <p className="-mt-2 text-sm text-pretty">
+        {uplink === null ? t('delivery.up.noUplink') : t('delivery.up.intro')}
+      </p>
+      <StackedArea
+        days={days}
+        series={[{ key: 'load', label: t('delivery.up.average'), color: tint('accent', 100) }]}
+        line={{
+          label: t(`delivery.up.line.${unit}`),
+          values: r.buckets.map((b) => b.load),
+          marks: uplink === null ? undefined : marks,
+          markLabel: t('delivery.up.nearly'),
+        }}
+        limit={
+          uplink === null
+            ? undefined
+            : {
+                value: uplink,
+                label: t('delivery.up.uplink', { value: formatBitrate(uplink, lang) }),
+                offScale: t('delivery.up.offScale'),
+              }
+        }
+        bands={bands}
+        bandsLabel={t('delivery.up.held')}
+        label={t('delivery.up.label')}
+        height={240}
+        format={(n) => formatBitrate(n, lang)}
+        axisFormat={(n) => bitrateAxis(n, lang)}
+        noRecord={t('delivery.bw.noRecord')}
+        caption={t('delivery.bw.hint')}
+        gapNote={t('delivery.bw.gap')}
+        startNote={(d) => t('delivery.bw.start', { day: d })}
+        dayHeading={t('delivery.bw.time')}
+      />
+    </Card>
+  );
+}
+
+/** A bit rate on the axis: a bare zero, not "0 kbit/s". */
+const bitrateAxis = (n: number, lang: string) => (n === 0 ? '0' : formatBitrate(n, lang));
+function AtOnceCard({ r }: { r: Report }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const days = r.buckets.map((b) => ({
+    key: b.from,
+    ...bucketNames(b, r.bucketHours, lang),
+    values: [b.converted, b.repackaged, b.direct],
+  }));
+  const count = (n: number) => number(n, lang, n < 10 ? 1 : 0);
+  const peak = r.peakStreams;
+  return (
+    <Card className="flex min-w-0 flex-col gap-3">
+      <SectionTitle>{t('delivery.once.title')}</SectionTitle>
+      <p className="-mt-2 text-sm text-pretty">
+        {peak.at !== null
+          ? t(peak.atMost ? 'delivery.once.findingAtMost' : 'delivery.once.finding', {
+              count: peak.streams,
+              when: hourName(peak.at, lang),
+            })
+          : t('delivery.once.none')}
+      </p>
+      <StackedArea
+        days={days}
+        series={[
+          { key: 'converted', label: t('delivery.once.converted'), color: tint('accent', 100) },
+          {
+            key: 'repackaged',
+            label: t('delivery.once.repackaged'),
+            color: tint('neutral', 55),
+            hatched: true,
+          },
+          { key: 'direct', label: t('delivery.once.direct'), color: tint('neutral', 30) },
+        ]}
+        label={t('delivery.once.label')}
+        height={200}
+        format={(n) => t('delivery.once.streams', { count: Math.round(n * 10) / 10, formatted: count(n) })}
+        axisFormat={(n) => count(n)}
+        noRecord={t('delivery.once.noRecord')}
+        caption={t('delivery.once.hint')}
+        gapNote={t('delivery.once.gap')}
+        startNote={(d) => t('delivery.bw.start', { day: d })}
+        dayHeading={t('delivery.bw.time')}
+      />
+      <div>
+        <PageLink to="/converted-streams">{t('delivery.once.why')}</PageLink>
+      </div>
+    </Card>
+  );
+}
+
+function WeekCard({ r }: { r: Report }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const b = r.busiest;
+  if (!b) return null;
+  // 2024-01-01 was a Monday.
+  const weekdays = Array.from({ length: 7 }, (_, i) =>
+    new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'short' }),
+  );
+  const longDays = Array.from({ length: 7 }, (_, i) =>
+    new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'long' }),
+  );
+  const hour = (h: number) => formatClock(new Date(2024, 0, 1, h % 24), lang);
+  const streams = (n: number) => t('delivery.week.streams', { count: n, formatted: number(n, lang) });
+  return (
+    <Card className="flex min-w-0 flex-col gap-3">
+      <SectionTitle>{t('delivery.week.title')}</SectionTitle>
+      <Heatmap
+        summary={t(r.peakStreams.atMost ? 'delivery.week.summaryAtMost' : 'delivery.week.summary', {
+          day: longDays[b.weekday],
+          from: hour(b.hour),
+          to: hour(b.hour + 1),
+          streams: streams(b.streams),
+          count: b.times,
+        })}
+        rows={weekdays}
+        columns={24}
+        values={r.week}
+        label={t('delivery.week.label')}
+        caption={t('delivery.week.hourOfDay')}
+        cellLabel={(row, col, value) =>
+          t('delivery.week.cell', {
+            day: longDays[row],
+            from: hour(col),
+            to: hour(col + 1),
+            streams: streams(value),
+          })
+        }
+        columnTicks={[
+          [0, hour(0)],
+          [6, hour(6)],
+          [12, hour(12)],
+          [18, hour(18)],
+          [24, hour(24)],
+        ]}
+        less={t('delivery.week.less')}
+        more={t('delivery.week.more')}
+      />
+    </Card>
+  );
+}
+
+/** Everything the numbers do not say by themselves, folded once. */
+function Caveats({ r }: { r: Report }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const names = new Intl.ListFormat(lang, { type: 'conjunction' });
+  const date = (iso: string) => new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(iso));
+  const notes: string[] = [
+    t('delivery.notes.rate'),
+    t('delivery.notes.home'),
+    t('delivery.notes.nearly'),
+    t('delivery.notes.peak'),
+  ];
+  if (r.servers.length > 1) notes.push(t('delivery.notes.several'));
+  if (r.silentRate.length)
+    notes.push(t('delivery.notes.silent', { names: names.format(r.silentRate), count: r.silentRate.length }));
+  if (r.load.knownFrom && Date.parse(r.load.knownFrom) > Date.parse(r.since) + HOUR_MS)
+    notes.push(t('delivery.notes.before', { date: date(r.load.knownFrom) }));
+  notes.push(t('delivery.notes.idle'));
+  return (
+    <Disclosure title={t('delivery.notes.title')}>
+      <ul className="mt-2 flex max-w-prose list-disc flex-col gap-1.5 pl-5 text-sm text-pretty text-muted">
+        {notes.map((n) => (
+          <li key={n}>{n}</li>
+        ))}
+      </ul>
+    </Disclosure>
+  );
+}
+
+// ------------------------------------------------------------- data moved
+
+function MovedView({ days, go }: { days: number; go: Go }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const q = useQuery({
+    queryKey: ['deliveryMoved', days, tz()],
+    queryFn: () => api<Moved>(`/api/delivery/moved?days=${days}&tz=${tz()}`),
+    placeholderData: (prev) => prev,
+    staleTime: 60_000,
+  });
+  const failed = useLoadError(q);
+  const m = q.data;
+  if (!m)
+    return failed.error ? (
+      <InlineError
+        {...loadError(t, 'delivery.errors.moved', failed.error)}
+        onRetry={() => void q.refetch()}
+        busy={failed.retrying}
+      />
+    ) : (
+      <ViewSkeleton />
+    );
+  const total = m.total;
+  const names = new Intl.ListFormat(lang, { type: 'conjunction' });
+  const shareOf = (bytes: number) => (total.bytes > 0 ? percent(bytes / total.bytes, lang) : '');
+  const known = m.where.filter((w) => w.place !== 'unknown');
+  const placeLabel: Record<string, string> = {
+    home: t('delivery.moved.home'),
+    outside: t('delivery.moved.outside'),
+    unknown: t('delivery.moved.unknown'),
+  };
+  return (
+    <div className="flex flex-col gap-6" aria-busy={q.isPlaceholderData || undefined}>
+      {q.isError ? (
+        <InlineError
+          message={t('delivery.errors.range', { count: days })}
+          onRetry={() => void q.refetch()}
+          busy={q.isFetching}
+        />
+      ) : null}
+      <Card className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex min-w-0 max-w-3xl flex-col gap-1.5">
+            {total.plays === 0 ? (
+              <p className="text-lg font-medium text-balance">{t('delivery.moved.none', { count: days })}</p>
+            ) : total.bytes > 0 ? (
+              <>
+                <Odometer text={formatBytes(total.bytes, lang)} className={BIG_NUMBER} />
+                <span className="text-sm text-muted">
+                  {t('delivery.moved.caption', { count: days, plays: total.plays })}
+                </span>
+                <p className="text-base font-medium text-balance">
+                  {total.estimatedBytes > 0
+                    ? t('delivery.moved.estimate', { percent: shareOf(total.estimatedBytes) })
+                    : t('delivery.moved.measured')}
+                </p>
+              </>
+            ) : (
+              <p className="text-lg font-medium text-balance">{t('delivery.moved.noRate')}</p>
+            )}
+          </div>
+          <div className="flex max-w-full min-w-0 items-center gap-3 sm:shrink-0">
+            <span role="status" className="text-sm text-muted empty:hidden">
+              {q.isPlaceholderData ? t('delivery.range.updating') : ''}
+            </span>
+            <RangeChoice days={days} go={go} />
+          </div>
+        </div>
+        {total.plays > 0 ? (
+          <div className="flex flex-col gap-2 border-t border-border pt-4">
+            <p className="text-sm font-medium">
+              {known.length === 0
+                ? t('delivery.moved.noPlace')
+                : t('delivery.moved.where', {
+                    home: shareOf(m.where.find((w) => w.place === 'home')?.bytes ?? 0),
+                    outside: shareOf(m.where.find((w) => w.place === 'outside')?.bytes ?? 0),
+                  })}
+            </p>
+            {total.bytes > 0 ? (
+              <SegmentBar
+                label={t('delivery.moved.whereLabel')}
+                tall
+                format={(n) => formatBytes(n, lang)}
+                segments={m.where.map((w) => ({
+                  key: w.place,
+                  label: placeLabel[w.place]!,
+                  value: w.bytes,
+                  tone: w.place === 'outside' ? 'accent' : 'neutral',
+                  shade: w.place === 'outside' ? 1 : w.place === 'home' ? 0.3 : 0.55,
+                  hatched: w.place === 'unknown',
+                }))}
+              />
+            ) : null}
+            {m.placeSilent.length > 0 ? (
+              <p className="text-xs text-pretty text-muted">
+                {t(m.placeSilent.length > 1 ? 'delivery.moved.silentMany' : 'delivery.moved.silent', {
+                  names: names.format(m.placeSilent),
+                })}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </Card>
+      {total.plays > 0 ? (
+        <Card className="flex min-w-0 flex-col gap-3">
+          <SectionTitle>{t('delivery.moved.peopleTitle')}</SectionTitle>
+          {total.bytes > 0 ? (
+            <RankedBars
+              label={t('delivery.moved.peopleLabel')}
+              bars={m.people.map((p, i) => ({
+                key: `${p.viewerId ?? 'a'}-${i}`,
+                label: p.name,
+                value: p.bytes,
+                display: p.bytes > 0 ? formatBytes(p.bytes, lang) : t('delivery.moved.noData'),
+                caption: personCaption(t, p, lang),
+              }))}
+            />
+          ) : (
+            <EmptyState title={t('delivery.moved.noRate')} body={t('delivery.moved.noRateBody')} />
+          )}
+          {m.others.people > 0 ? (
+            <p className="text-sm text-muted">
+              {t('delivery.moved.others', {
+                count: m.others.people,
+                size: formatBytes(m.others.bytes, lang),
+                plays: m.others.plays,
+              })}
+            </p>
+          ) : null}
+          <Disclosure title={t('delivery.moved.how')}>
+            <ul className="mt-2 flex max-w-prose list-disc flex-col gap-1.5 pl-5 text-sm text-pretty text-muted">
+              <li>
+                {m.measuredFrom
+                  ? t('delivery.moved.howMeasured', {
+                      date: new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(
+                        new Date(m.measuredFrom),
+                      ),
+                    })
+                  : t('delivery.moved.howNoMinutes')}
+              </li>
+              <li>{t('delivery.moved.howEstimated')}</li>
+              <li>{t('delivery.moved.howPlace')}</li>
+              <li>{t('delivery.moved.howPeople')}</li>
+            </ul>
+          </Disclosure>
+        </Card>
+      ) : (
+        <Card>
+          <EmptyState title={t('delivery.moved.emptyTitle')} body={t('delivery.moved.emptyBody')} />
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function personCaption(t: TFunction, p: Person, lang: string): string {
+  const parts = [t('delivery.moved.plays', { count: p.plays }), formatDuration(p.playedMs / 1000)];
+  if (p.bytes > 0 && p.estimatedBytes > 0)
+    parts.push(t('delivery.moved.estimated', { percent: percent(p.estimatedBytes / p.bytes, lang) }));
+  if (p.unknownPlays > 0) parts.push(t('delivery.moved.unknownPlays', { count: p.unknownPlays }));
+  return parts.join(' · ');
+}
