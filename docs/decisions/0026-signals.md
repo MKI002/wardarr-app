@@ -49,11 +49,14 @@ Mine is a **store, a registry and a bounded pass**:
   teach a place the evidence never showed: the server offers only what it saw (`offers`). Everything
   taught is listed per person with a Remove on each line, may be given an end (`expires_at`), and holiday
   mode can be set ahead of a trip without any signal. "Expected" is not forever: a pattern marked
-  expected is opened again (with the reason, `reopened_why`) when the finding gets stronger than it
-  was, or comes back after 30 days without a sighting.
+  expected is opened again (with the reason, `reopened_why`: `worse`, `returned` or `expired`) when
+  the finding gets stronger than it was when it was decided (the row keeps that confidence, so a dip and a
+  rise back is not "worse"), comes back after 30 days without a sighting, or is seen after everything
+  that was taught for it has ended (`expires_at`, the end of a holiday). An ended teaching is kept
+  past the month for as long as a decision rests on it, so that question can still be asked.
 - The false-alarm rate can be measured instead of guessed: every detection can be **tried on the last
   90 days** with the settings in the form before they are saved ("would have raised 3 signals for 2 of
-  41 people", next to how many are open now), with examples as sentences, by week; and each detection
+  41 people", next to what the saved settings would have raised over the same days, and how many are open now), with examples as sentences, by week; and each detection
   shows how many of the signals decided so far were marked as expected. Both are measured on the
   history Wardarr kept, so a short record gives a rough answer, and the page says when it looked at
   fewer people than it could. The pass sets aside, and counts, what it did not raise
@@ -151,9 +154,15 @@ stays in the person's list for a month, so nothing vanishes unseen, and is then 
 end is never deleted except by an admin. **Towns follow the privacy setting**: evidence copies the town
 and region of a play, so a signal last seen more than `cityDays` ago (90 by default) loses them, confirmed
 ones included (it keeps the country, the times, the distance and what its sentence is made of), and its
-key, which named the places, is replaced. Evidence also keeps the session titles for as long as the
+key, which named the places, is replaced. The strip waits until a signal is older than the look-back
+(30 days, up to 60 for new devices), whatever `cityDays` says, so a short setting cannot make a moment
+that is still in view raised a second time under a country key. A place that was **taught** names a town
+and is kept until an admin removes it or it ends: it is a decision, not evidence, and generalising it would
+change what it means. Evidence also keeps the session titles for as long as the
 signal is kept (`keepDays`, and for good when confirmed), independently of how long plays are kept.
-Detecting anything needs the plays
+A signal of an unused account that comes back
+to the same state keeps what was decided: confirmed stays confirmed, any other decision is taken back with
+its note kept and the reason shown. Detecting anything needs the plays
 it is about: a rule that looks for absence says `cannotJudge` when plays are kept for fewer days
 than its limit.
 
@@ -165,6 +174,8 @@ listen with `onRaised` and `onStatus`. Free text (the note) is cleaned and cappe
 
 ## Honest limits
 
+- Hosting networks and AS numbers in a list need the network database; the detection says it cannot
+  judge them when the database is missing, instead of finding nothing.
 - A VPN and a hotel look like travel, and a mobile network can put a phone far from where it is. The
   caveats say so for hosting networks and for places only known as a country, and confidence stays
   below high for hosting networks; Wardarr does not know which networks are mobile.

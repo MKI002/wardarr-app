@@ -152,7 +152,7 @@
     "next": "Next signal",
     "undo": "Undo",
     "decisionHelp": {
-      "expected": "Mark as expected: a false alarm. It leaves the list, and you can teach Wardarr what is normal.",
+      "expected": "Mark as expected: this is fine. It leaves the list, and you can teach Wardarr what is normal.",
       "acknowledge": "Acknowledge: you have seen it. It stays in the list and in the count.",
       "confirm": "Confirm: it is real. It is kept for good, however old."
     },
@@ -163,7 +163,8 @@
       "acknowledged": "Acknowledged. It stays in the list and in the count.",
       "new": "Reopened. What it taught is taken back."
     },
-    "lanesCaption": "Each bar is one session. Point at a bar, or use the arrow keys, to read it."
+    "lanesCaption": "Each bar is one session. Point at a bar, or use the arrow keys, to read it.",
+    "reopenedExpired": "Wardarr opened this again {{when}}: what you taught for it had ended, and it kept happening."
   },
   "lane": {
     "unknown": "Unknown place"
@@ -194,15 +195,16 @@
     "expire": "Forget what is taught after (days)",
     "expireHelp": "Leave empty to keep it until you remove it.",
     "awayDate": "Last day away",
-    "expireInvalid": "Enter a whole number of days from 1 to 730, or leave it empty."
+    "expireInvalid": "Enter a whole number of days from 1 to 730, or leave it empty.",
+    "awayNeeded": "Choose the last day away, or untick this."
   },
   "toast": {
     "saved": "Saved. Wardarr looks again: signals nobody decided about that these settings no longer raise are taken back."
   },
   "detections": {
     "intro": "Choose what Wardarr looks for. You can try a detection on the last {{days}} days of plays before you save it, to see how often it would have raised a signal.",
-    "enabled": "On",
-    "counts": "{{open}} to look at, {{expected}} expected, {{confirmed}} confirmed",
+    "enabled": "Look for this",
+    "counts": "{{open}} to look at, {{expected}} expected, {{confirmed}} confirmed.",
     "needs": {
       "places": "Needs a location database.",
       "networks": "Needs a network database."
@@ -222,10 +224,10 @@
       "towns": "Towns are kept for {{count}} days, so older plays are judged by their country only.",
       "some_one": "Over the last {{days}} days this would have raised {{count}} signal, for {{flagged}} of {{people}} people.",
       "some_other": "Over the last {{days}} days this would have raised {{count}} signals, for {{flagged}} of {{people}} people.",
-      "openNow": "Open now with the saved settings: {{count}}.",
       "weeks": "Signals by week, oldest first: {{weeks}}",
       "example": "{{name}}: {{what}} ({{confidence}} confidence, {{when}})",
-      "examples": "Examples"
+      "examples": "Examples",
+      "saved": "The saved settings over the same days: {{saved}}. Open right now: {{open}}."
     },
     "geography": {
       "flagHosting": "Flag plays from hosting networks",
@@ -248,7 +250,9 @@
     "saveHint": "Saving makes Wardarr look again. Signals nobody decided about that these settings no longer raise are taken back; the others stay as they are.",
     "off": "Off",
     "tidying": "Tidying up",
-    "tidyingHelp": "Not about misuse: accounts you may want to clean up."
+    "tidyingHelp": "Not about misuse: accounts you may want to clean up.",
+    "on": "On",
+    "toLook": "{{count}} to look at"
   },
   "fields": {
     "minApartKm": "Least distance apart",
@@ -284,7 +288,7 @@
     "none": "Nothing yet. When you mark a signal as expected and tick what is normal, it shows up here.",
     "remove": "Remove",
     "removeFor": "Remove: {{what}}",
-    "removed": "Removed. Wardarr looks again.",
+    "removed": "Removed. What it kept quiet can be raised again on the next look.",
     "ended": "ended {{when}}",
     "expires": "applies until {{when}}",
     "by": "taught by {{name}} {{when}}",
@@ -310,7 +314,12 @@
       "until": "Last day away",
       "add": "Set holiday mode",
       "invalid": "Choose days within the next year, and a last day that is not before the first.",
-      "added": "Holiday mode set."
+      "added": "Holiday mode set.",
+      "needed": "Choose the last day away first."
     }
+  },
+  "rate": {
+    "line": "Of {{total}} decided so far, {{expected}} were marked as expected.",
+    "few": "Too few to say how often a detection is wrong."
   }
 }

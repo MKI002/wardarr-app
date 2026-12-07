@@ -42,12 +42,14 @@ The drawer says what each decision does before you click.
   they are away until a day. It will not raise the same thing again, and says how many other open
   signals of theirs that also explains before you save. Everything taught comes only from what the
   evidence showed. Ticking nothing only marks this one signal. A teaching can end after a number of days.
-  "Expected" is not forever: if the finding gets stronger than it was, or comes back after a month,
-  it is opened again and says why.
+  "Expected" is not forever: if the finding gets stronger than it was when you decided, comes back
+  after a month, or goes on after what you taught for it ended (a day count, a holiday), it is opened
+  again and says why. A place you taught names a town and is kept until you remove it or it ends.
 - **Reopen**: takes it back, including what it taught and what it covered.
 
-After each decision the drawer shows what was done with an **Undo**, and moves on to the next
-signal. Pick a person under Expected to see **what Wardarr has learned about them**, one line per
+After each decision the drawer stays on that signal and shows what was done, with an **Undo**;
+**Next signal** goes on to the one after it in the list. Removing a line of what Wardarr learned cannot
+be undone from the toast: it says that what it kept quiet can be raised again on the next look. Pick a person under Expected to see **what Wardarr has learned about them**, one line per
 teaching with a Remove on each. There you can also set **holiday mode ahead of a trip**, without
 waiting for a signal.
 
@@ -55,16 +57,20 @@ waiting for a signal.
 
 The Detections view holds every detection's settings. You can **try on the last 90 days** before
 saving: it says how many signals the settings would have raised and for how many people, by week,
-with examples, and says when it could not look at everyone in the time allowed. It also says how many are open now, so you can compare, and how many of the signals
-you decided so far you marked as expected. Saving makes Wardarr look again: an undecided signal the new settings
+with examples, and says when it could not look at everyone in the time allowed. Each detection is a row (its name, on or off, how many it has found) that opens to its settings. The
+test reads the tried settings against the **saved settings over the same days**, and says how many are open
+right now. The Open page says, in a line of its own, how many of the signals you decided so far you marked
+as expected, and when that is too few to mean anything. A detection that needs the network database
+(hosting networks, an AS number in a list) says so when it is not there. Saving makes Wardarr look again: an undecided signal the new settings
 would not raise is taken back (it is not deleted), and new findings appear on the next pass. Decided ones stay.
 
 ## What is kept
 
 Signals are kept 365 days after they were last seen (30 to 1095, under Detections → General);
 confirmed ones are kept. They hold no player address, only the sessions, the place, the network and
-the numbers the sentence is made of. Towns follow Settings → Privacy: after the days you keep towns, a
-signal keeps its country but loses its towns, confirmed ones too. Merging two people moves their signals to the one who remains;
+the numbers the sentence is made of. Towns follow Settings → Privacy: after the days you keep towns (and
+never sooner than the look-back, so the same moment is not raised twice), a signal keeps its country
+but loses its towns, confirmed ones too. Merging two people moves their signals to the one who remains;
 forgetting a person deletes theirs.
 
 ## For developers

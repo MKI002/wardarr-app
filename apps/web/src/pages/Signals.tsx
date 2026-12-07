@@ -89,7 +89,7 @@ interface Signal {
   statusBy: string | null;
   note: string | null;
   via: number | null;
-  reopened: { at: string; why: 'worse' | 'returned' } | null;
+  reopened: { at: string; why: 'worse' | 'returned' | 'expired' } | null;
   resolvedAt: string | null;
   offers: Offer[];
 }
@@ -120,6 +120,8 @@ interface ListData {
   counts: { open: number; expected: number; confirmed: number };
   people: Array<{ id: number; name: string; rules: Partial<Record<RuleId, number>> }>;
   rules: Array<{ id: RuleId; enabled: boolean; missing: string[] }>;
+  /** Of the signals decided about, in the detections that are on: how many were marked as expected. */
+  decided?: { total: number; expected: number };
   run: { lastRunAt: string | null; partial: boolean; people: number; held: Partial<Record<RuleId, Held>> };
   available: { places: boolean; networks: boolean };
   hasPlays: boolean;
@@ -162,6 +164,7 @@ interface Preview {
   signals: number;
   perWeek: number[] | null;
   openNow: number;
+  saved: { signals: number; flagged: number };
   samples: Array<{
     person: { id: number; name: string };
     confidence: Confidence;
@@ -223,7 +226,8 @@ function useWords() {
       return p.city ? `${p.city}, ${c}` : p.region ? `${p.region}, ${c}` : c;
     };
     const stamp = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
-    const dayOnly = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' });
+    // A day the server stored as the end of a day in UTC is that day for everyone: not a day further east of UTC.
+    const dayOnly = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeZone: 'UTC' });
     const short = new Intl.DateTimeFormat(i18n.language, {
       day: 'numeric',
       month: 'short',
@@ -621,10 +625,13 @@ function HolidayForm({ person }: { person: { id: number; name: string } }) {
           error={until !== '' && bad ? t('signals.learned.holiday.invalid') : undefined}
         />
       </div>
-      <div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button type="submit" busy={add.isPending} disabled={bad}>
           {t('signals.learned.holiday.add')}
         </Button>
+        {until === '' ? (
+          <span className="text-sm text-muted">{t('signals.learned.holiday.needed')}</span>
+        ) : null}
       </div>
     </form>
   );
@@ -636,7 +643,7 @@ function LearnedCard({ person }: { person: { id: number; name?: string } }) {
   const name = person.name ?? people.data?.people.find((p) => p.id === person.id)?.name ?? `#${person.id}`;
   return (
     <Card className="flex min-w-0 flex-col gap-3">
-      <SectionTitle>{t('signals.learned.title', { name })}</SectionTitle>
+      <SectionTitle tight>{t('signals.learned.title', { name })}</SectionTitle>
       <p className="max-w-3xl text-sm text-muted text-pretty">{t('signals.learned.intro', { name })}</p>
       <LearnedList person={{ id: person.id, name }} />
       <Disclosure title={t('signals.learned.holiday.title')}>
@@ -708,6 +715,16 @@ function Lead({ data, onPerson }: { data: ListData; onPerson: (id: number) => vo
                 count: open,
                 people: t('signals.lead.people', { count: people.length }),
               });
+  const decided = data.decided;
+  const rate =
+    decided && decided.total > 0
+      ? [
+          t('signals.rate.line', { expected: decided.expected, total: decided.total }),
+          decided.total < 5 ? t('signals.rate.few') : null,
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : null;
   const notes = [
     open === 0 && usable > 0 && data.hasPlays && run.lastRunAt !== null
       ? t('signals.lead.noneNote', { count: usable })
@@ -752,6 +769,7 @@ function Lead({ data, onPerson }: { data: ListData; onPerson: (id: number) => vo
       <div className="flex max-w-3xl flex-col gap-1">
         <p className="text-base font-semibold text-pretty">{headline}</p>
         {notes.length > 0 ? <p className="text-sm text-muted text-pretty">{notes.join(' ')}</p> : null}
+        {rate ? <p className="text-xs text-muted text-pretty">{rate}</p> : null}
       </div>
       {rows.length > 0 ? (
         <>
@@ -806,6 +824,7 @@ function SignalList({
   return (
     <Card className="flex min-w-0 flex-col gap-3">
       <SectionTitle
+        tight
         action={
           person ? (
             <Button variant="ghost" onClick={() => onPerson(null)}>
@@ -950,7 +969,7 @@ function Taught({ s }: { s: Signal }) {
   if (!q.data?.exceptions.some((e) => e.signal === s.id)) return null;
   return (
     <section className="flex flex-col gap-2">
-      <SectionTitle>{t('signals.drawer.taught')}</SectionTitle>
+      <SectionTitle tight>{t('signals.drawer.taught')}</SectionTitle>
       <LearnedList person={s.person} only={s.id} />
     </section>
   );
@@ -1011,7 +1030,7 @@ function Evidence({
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-col gap-2">
-        <SectionTitle>{t('signals.drawer.saw')}</SectionTitle>
+        <SectionTitle tight>{t('signals.drawer.saw')}</SectionTitle>
         <p className="text-sm text-pretty">{summaryOf(t, s, w)}</p>
         <p className="text-xs text-muted">
           {confidenceText(t, s.confidence)}. {t('signals.confidence.help')}
@@ -1024,16 +1043,18 @@ function Evidence({
         {s.reopened ? (
           <p className="text-sm text-pretty">
             {t(
-              s.reopened.why === 'worse' ? 'signals.drawer.reopenedWorse' : 'signals.drawer.reopenedReturned',
-              {
-                when: formatRelative(s.reopened.at, i18n.language),
-              },
+              s.reopened.why === 'worse'
+                ? 'signals.drawer.reopenedWorse'
+                : s.reopened.why === 'expired'
+                  ? 'signals.drawer.reopenedExpired'
+                  : 'signals.drawer.reopenedReturned',
+              { when: formatRelative(s.reopened.at, i18n.language) },
             )}
           </p>
         ) : null}
       </section>
       <section className="flex flex-col gap-2">
-        <SectionTitle>{t('signals.drawer.sessions')}</SectionTitle>
+        <SectionTitle tight>{t('signals.drawer.sessions')}</SectionTitle>
         {plays.length === 0 ? (
           <p className="text-sm text-muted">{t('signals.drawer.noSessions')}</p>
         ) : (
@@ -1057,7 +1078,7 @@ function Evidence({
       </section>
       {s.evidence.caveats.length > 0 ? (
         <section className="flex flex-col gap-2">
-          <SectionTitle>{t('signals.drawer.caveats')}</SectionTitle>
+          <SectionTitle tight>{t('signals.drawer.caveats')}</SectionTitle>
           <ul className="flex flex-col gap-1 pl-4 text-sm text-pretty" style={{ listStyle: 'disc' }}>
             {s.evidence.caveats.map((c) => (
               <li key={c}>{t(`signals.caveats.${c}`)}</li>
@@ -1066,12 +1087,15 @@ function Evidence({
         </section>
       ) : null}
       <section className="flex flex-col gap-3">
-        <SectionTitle>{t('signals.drawer.decision')}</SectionTitle>
+        <SectionTitle tight>{t('signals.drawer.decision')}</SectionTitle>
         <p className="text-sm">
-          {t(`signals.status.${s.status}`)}
           {s.statusBy && s.statusAt
-            ? `. ${t('signals.list.by', { status: t(`signals.status.${s.status}`), name: s.statusBy, when: formatRelative(s.statusAt, i18n.language) })}`
-            : ''}
+            ? t('signals.list.by', {
+                status: t(`signals.status.${s.status}`),
+                name: s.statusBy,
+                when: formatRelative(s.statusAt, i18n.language),
+              })
+            : t(`signals.status.${s.status}`)}
         </p>
         {s.note ? <p className="text-sm text-muted">{t('signals.drawer.note', { note: s.note })}</p> : null}
         {s.via ? <p className="text-sm text-muted">{t('signals.list.covered')}</p> : null}
@@ -1114,7 +1138,7 @@ function Evidence({
                   {t('signals.drawer.confirm')}
                 </Button>
               ) : null}
-              {s.status !== 'new' ? (
+              {s.status !== 'new' && !done ? (
                 <Button
                   variant="ghost"
                   busy={decide.isPending}
@@ -1130,7 +1154,7 @@ function Evidence({
                 <li>{t('signals.drawer.decisionHelp.acknowledge')}</li>
               ) : null}
               {s.status !== 'confirmed' ? <li>{t('signals.drawer.decisionHelp.confirm')}</li> : null}
-              {s.status !== 'new' ? <li>{t('signals.drawer.reopenHelp')}</li> : null}
+              {s.status !== 'new' && !done ? <li>{t('signals.drawer.reopenHelp')}</li> : null}
             </ul>
           </>
         )}
@@ -1282,6 +1306,9 @@ function MarkForm({
                 : t('signals.dialog.coversNone')
               : ''}
       </p>
+      {awayOn && until === '' ? (
+        <p className="text-sm text-muted text-pretty">{t('signals.dialog.awayNeeded')}</p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" busy={busy} disabled={awayBad || expireBad}>
           {t('signals.dialog.submit')}
@@ -1324,7 +1351,7 @@ function Detections() {
   return (
     <div className="flex flex-col gap-6">
       <p className="max-w-3xl text-sm text-muted text-pretty">
-        {t('signals.detections.intro', { days: PREVIEW_DAYS })}
+        {t('signals.detections.intro', { days: PREVIEW_DAYS })} {t('signals.detections.saveHint')}
       </p>
       {RULE_ORDER.filter((id) => id !== 'dormancy').map((id) => {
         const rule = q.data.rules.find((r) => r.id === id);
@@ -1332,7 +1359,7 @@ function Detections() {
       })}
       {/* Tidying, not misuse: apart from the rest, under its own title. */}
       <div className="flex flex-col gap-3 pt-2">
-        <SectionTitle>{t('signals.detections.tidying')}</SectionTitle>
+        <SectionTitle tight>{t('signals.detections.tidying')}</SectionTitle>
         <p className="max-w-3xl text-sm text-muted text-pretty">{t('signals.detections.tidyingHelp')}</p>
         {q.data.rules
           .filter((r) => r.id === 'dormancy')
@@ -1398,18 +1425,20 @@ function RuleCard({ rule }: { rule: RuleInfo }) {
   const unit = (u: FieldDef['unit']) => (u === 'count' ? undefined : t(`signals.units.${u}`));
   const r = test.data;
   const missing = rule.missing.length > 0;
-  // A rule that is off and untouched is one line: the page is for the rules in use.
-  const folded = !rule.enabled && !dirty;
   const body = (
     <>
       <p className="max-w-3xl text-sm text-muted text-pretty">{t(`signals.rules.${rule.id}.what`)}</p>
-      <p className="text-sm text-muted">
-        {t('signals.detections.counts', rule.counts)}
-        {rule.decided.total > 0
-          ? ` ${t('signals.detections.rate', { expected: rule.decided.expected, total: rule.decided.total })}`
-          : ''}
-        {missing ? ` ${rule.missing.map((n) => t(`signals.detections.needs.${n}`)).join(' ')}` : ''}
-      </p>
+      <p className="text-sm text-muted">{t('signals.detections.counts', rule.counts)}</p>
+      {rule.decided.total > 0 ? (
+        <p className="text-sm text-muted">
+          {t('signals.detections.rate', { expected: rule.decided.expected, total: rule.decided.total })}
+        </p>
+      ) : null}
+      {missing ? (
+        <p className="max-w-3xl text-sm text-pretty">
+          {rule.missing.map((n) => t(`signals.detections.needs.${n}`)).join(' ')}
+        </p>
+      ) : null}
       <div className="max-w-56">
         <Toggle
           label={t('signals.detections.enabled')}
@@ -1490,30 +1519,27 @@ function RuleCard({ rule }: { rule: RuleInfo }) {
         </Button>
         {dirty ? <span className="text-sm text-muted">{t('signals.detections.unsaved')}</span> : null}
       </div>
-      <p className="max-w-3xl text-xs text-muted text-pretty">{t('signals.detections.saveHint')}</p>
       {r ? <PreviewText r={r} w={w} /> : null}
     </>
   );
   return (
     <Card className="flex min-w-0 flex-col gap-4">
-      {folded ? (
-        <Disclosure
-          row
-          title={
-            <span className="flex flex-wrap items-baseline gap-x-3">
-              <span className="text-sm font-semibold">{ruleName(t, rule.id)}</span>
-              <span className="text-sm text-muted">{t('signals.detections.off')}</span>
+      {/* A row: its name, whether it is on, how many it has found. It opens to its fields, its test and its save. */}
+      <Disclosure
+        row
+        title={
+          <span className="flex flex-wrap items-baseline gap-x-3">
+            <span className="text-sm font-semibold">{ruleName(t, rule.id)}</span>
+            <span className="text-sm text-muted">
+              {rule.enabled ? t('signals.detections.on') : t('signals.detections.off')}
+              {rule.enabled ? `. ${t('signals.detections.toLook', { count: rule.counts.open })}` : ''}
+              {dirty ? `. ${t('signals.detections.unsaved')}` : ''}
             </span>
-          }
-        >
-          {body}
-        </Disclosure>
-      ) : (
-        <>
-          <SectionTitle>{ruleName(t, rule.id)}</SectionTitle>
-          {body}
-        </>
-      )}
+          </span>
+        }
+      >
+        {body}
+      </Disclosure>
     </Card>
   );
 }
@@ -1531,8 +1557,8 @@ function PreviewText({ r, w }: { r: Preview; w: Words }) {
             flagged: r.flagged,
             people: r.people,
           }),
-    // Read against what is open now, so a number that looks big or small has something to be measured by.
-    t('signals.detections.result.openNow', { count: r.openNow }),
+    // Read against the saved settings over the same days, and against what is open now.
+    t('signals.detections.result.saved', { saved: r.saved.signals, open: r.openNow }),
     r.partial ? t('signals.detections.result.partial') : null,
     r.cityDays < r.days ? t('signals.detections.result.towns', { count: r.cityDays }) : null,
   ].filter(Boolean);

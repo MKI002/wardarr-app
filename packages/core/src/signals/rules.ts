@@ -647,6 +647,11 @@ export const geography: RuleDef<GeographySettings> = {
   id: 'geography',
   kind: 'event',
   needs: ['places'],
+  // Hosting networks and an AS number in a list both come from the network database.
+  needsFor: (s) =>
+    s.flagHosting || [...s.deny, ...s.allow].some((e) => parseEntry(e)?.kind === 'asn')
+      ? ['places', 'networks']
+      : ['places'],
   defaults: GEO_DEFAULTS,
   fields: [],
   facts: ['reason', 'subject', 'plays', 'days', 'country', 'asn', 'network'],

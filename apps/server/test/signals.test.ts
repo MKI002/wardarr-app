@@ -1080,6 +1080,12 @@ describe('what Wardarr has been taught', () => {
     inner().prune();
     expect((await exceptions()).some((e) => e.ended)).toBe(true);
     set(new Date(NOW - 40 * DAY).toISOString());
+    // It is kept while the "expected" it rests on stands, so a pattern that goes on can be asked about again.
+    inner().prune();
+    expect(
+      t.db.select().from(signalExceptions).where(eq(signalExceptions.id, places[0]!.id)).get(),
+    ).toBeDefined();
+    t.db.update(signals).set({ status: 'new' }).where(eq(signals.id, s.id)).run();
     inner().prune();
     expect(
       t.db.select().from(signalExceptions).where(eq(signalExceptions.id, places[0]!.id)).get(),
@@ -1107,5 +1113,164 @@ describe('what was decided about the rules', () => {
     for (const r of rules) expect(r.decided.expected).toBeLessThanOrEqual(r.decided.total);
     const pv = await send(admin, 'POST', '/api/signals/rules/impossibleTravel/preview', { settings: {} });
     expect(pv.json()).toMatchObject({ openNow: expect.any(Number) });
+  });
+});
+
+describe('what an expiry means for an "expected" decision', () => {
+  it('asks again once what was taught has ended and the pattern goes on', async () => {
+    for (let i = 0; i < 4; i++) play('xp', {}, 2 * HOUR + i * MIN, 30);
+    await run(true);
+    const s = rows('xp', 'concurrentStreams')[0]!;
+    const offer = (await list()).signals.find((x) => x.id === s.id)!.offers.find((o) => o.kind === 'limit')!;
+    const done = await status(s.id, {
+      status: 'expected',
+      expireDays: 30,
+      teach: [{ kind: 'limit', rule: 'concurrentStreams', value: offer.value }],
+    });
+    expect(done.statusCode).toBe(200);
+    await run(true);
+    // Still taught: quiet, and still decided.
+    expect(rows('xp', 'concurrentStreams')[0]).toMatchObject({ status: 'expected', reopenedAt: null });
+    // It ran out, and the same thing is still happening: opened again, with the reason.
+    t.db
+      .update(signalExceptions)
+      .set({ expiresAt: new Date(NOW - DAY).toISOString() })
+      .where(eq(signalExceptions.signalId, s.id))
+      .run();
+    await run(true);
+    const back = rows('xp', 'concurrentStreams').find((r) => r.id === s.id)!;
+    expect(back).toMatchObject({ status: 'new', reopenedWhy: 'expired' });
+    expect(back.reopenedAt).not.toBeNull();
+  });
+
+  it('asks again when holiday mode taught from a signal has ended and the pattern goes on past it', async () => {
+    for (let d = 12; d >= 7; d--) play('hm', PLACES.lisbon!, d * DAY);
+    play('hm', PLACES.lisbon!, 3 * DAY, 60);
+    play('hm', PLACES.berlin!, 3 * DAY - 90 * MIN, 30);
+    await run(true);
+    const s = rows('hm', 'impossibleTravel')[0]!;
+    const until = new Date(NOW + 2 * DAY).toISOString().slice(0, 10);
+    expect((await status(s.id, { status: 'expected', teach: [{ kind: 'away', until }] })).statusCode).toBe(
+      200,
+    );
+    await run(true);
+    expect(rows('hm', 'impossibleTravel')[0]).toMatchObject({ status: 'expected', reopenedAt: null });
+    // The holiday ended two days ago, and the same pair of places comes up again after it.
+    t.db
+      .update(signalExceptions)
+      .set({ until: new Date(NOW - 2 * DAY).toISOString() })
+      .where(eq(signalExceptions.signalId, s.id))
+      .run();
+    play('hm', PLACES.lisbon!, 6 * HOUR, 60);
+    play('hm', PLACES.berlin!, 6 * HOUR - 90 * MIN, 30);
+    await run(true);
+    expect(rows('hm', 'impossibleTravel').find((r) => r.id === s.id)).toMatchObject({
+      status: 'new',
+      reopenedWhy: 'expired',
+    });
+  });
+
+  it('keeps the confidence it was decided at, so a rise back to it is not "worse"', async () => {
+    for (let i = 0; i < 4; i++) play('bl', {}, 2 * HOUR + i * MIN, 30);
+    await run(true);
+    const s = rows('bl', 'concurrentStreams')[0]!;
+    await status(s.id, { status: 'expected' });
+    t.db.update(signals).set({ confidence: 'high' }).where(eq(signals.id, s.id)).run();
+    await run(true);
+    expect(rows('bl', 'concurrentStreams')[0]).toMatchObject({ status: 'expected', confidence: 'high' });
+  });
+});
+
+describe('a detection that needs the network database says so', () => {
+  it('reports networks as missing when hosting or an AS number is asked for and the database is not there', async () => {
+    const env = inner().env as unknown as { available: () => unknown };
+    const was = env.available;
+    env.available = () => ({ places: true, networks: false });
+    try {
+      const missing = async () =>
+        (
+          (await get(admin, '/api/signals/rules')).json().rules as Array<{ id: string; missing: string[] }>
+        ).find((r) => r.id === 'geography')!.missing;
+      await send(admin, 'PUT', '/api/signals/rules/geography', {
+        settings: { enabled: true, flagHosting: true, allow: [], deny: [] },
+      });
+      expect(await missing()).toEqual(['networks']);
+      await send(admin, 'PUT', '/api/signals/rules/geography', {
+        settings: { enabled: true, flagHosting: false, allow: [], deny: ['AS64496'] },
+      });
+      expect(await missing()).toEqual(['networks']);
+      // Countries only: places are enough.
+      await send(admin, 'PUT', '/api/signals/rules/geography', {
+        settings: { enabled: true, flagHosting: false, allow: ['PT'], deny: [] },
+      });
+      expect(await missing()).toEqual([]);
+    } finally {
+      env.available = was;
+      await send(admin, 'PUT', '/api/signals/rules/geography', {
+        settings: { enabled: true, flagHosting: true, allow: ['PT'], deny: [] },
+      });
+    }
+  });
+});
+
+describe('an account that comes back to the same state', () => {
+  it('keeps what was decided about an unused account: confirmed stays, anything else is asked about again with its note', async () => {
+    for (const d of [150, 160]) play('dm', PLACES.lisbon!, d * DAY, 40);
+    await run(true);
+    const s = rows('dm', 'dormancy')[0]!;
+    await status(s.id, { status: 'confirmed', note: 'closed it' });
+    const back = play('dm', PLACES.lisbon!, HOUR, 20);
+    await run(true);
+    expect(rows('dm', 'dormancy')[0]!.resolvedAt).not.toBeNull();
+    t.db.delete(streamHistory).where(eq(streamHistory.id, back)).run();
+    await run(true);
+    expect(rows('dm', 'dormancy')[0]).toMatchObject({
+      status: 'confirmed',
+      note: 'closed it',
+      resolvedAt: null,
+    });
+    await status(s.id, { status: 'acknowledged', note: 'seen it' });
+    const again = play('dm', PLACES.lisbon!, HOUR, 20);
+    await run(true);
+    t.db.delete(streamHistory).where(eq(streamHistory.id, again)).run();
+    await run(true);
+    expect(rows('dm', 'dormancy')[0]).toMatchObject({
+      status: 'new',
+      note: 'seen it',
+      reopenedWhy: 'returned',
+      resolvedAt: null,
+    });
+  });
+});
+
+describe('what a settings test compares with', () => {
+  it('runs the saved settings over the same days, so tried and saved are the same kind of number', async () => {
+    const body = async (settings: unknown) =>
+      (await send(admin, 'POST', '/api/signals/rules/concurrentStreams/preview', { settings })).json() as {
+        signals: number;
+        saved: { signals: number; flagged: number };
+      };
+    const same = await body({});
+    expect(same.saved.signals).toBe(same.signals);
+    // A limit nobody reaches finds nothing; the saved settings still find what they find.
+    const strict = await body({ limit: 30 });
+    expect(strict.signals).toBe(0);
+    expect(strict.saved.signals).toBe(same.saved.signals);
+  });
+});
+
+describe('towns and a short privacy setting', () => {
+  it('keeps the towns of a signal that is still inside the look-back, so it is not raised twice', async () => {
+    for (let i = 0; i < 4; i++) play('tw', PLACES.lisbon!, 4 * DAY + i * MIN, 30);
+    await run(true);
+    const s = rows('tw', 'concurrentStreams')[0]!;
+    const was = inner().env.cityDays;
+    inner().env.cityDays = () => 3;
+    try {
+      inner().prune();
+    } finally {
+      inner().env.cityDays = was;
+    }
+    expect(rows('tw', 'concurrentStreams').find((r) => r.id === s.id)!.key).not.toMatch(/^gone:/);
   });
 });

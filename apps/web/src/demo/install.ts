@@ -1911,6 +1911,11 @@ function signalsList(url: URL): Answer {
       expected: all.filter((s) => s.status === 'expected').length,
       confirmed: all.filter((s) => s.status === 'confirmed').length,
     },
+    // What was decided by hand (not covered by another decision), and how much of it was "expected".
+    decided: {
+      total: all.filter((s) => s.status !== 'new' && s.via === null).length,
+      expected: all.filter((s) => s.status === 'expected' && s.via === null).length,
+    },
     people: [...people.values()].sort((a, b) => total(b) - total(a) || a.name.localeCompare(b.name)),
     rules: rules.map((r) => ({ id: r.id ?? null, enabled: r.enabled ?? false, missing: r.missing ?? [] })),
   });

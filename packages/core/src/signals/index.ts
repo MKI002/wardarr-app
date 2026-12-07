@@ -22,6 +22,7 @@ import {
   RULE_IDS,
   type Detection,
   type GeneralSettings,
+  type Need,
   type PersonInput,
   type RuleDef,
   type RuleId,
@@ -77,6 +78,12 @@ export function defaultsOf(id: RuleId): AnySettings {
 export function detectRule(id: RuleId, input: PersonInput, settings: AnySettings): Detection {
   const rule = RULES[id] as unknown as RuleDef<AnySettings>;
   return rule.detect(input, settings);
+}
+
+/** What a rule needs with the settings it has now. */
+export function needsOf(id: RuleId, settings: AnySettings): readonly Need[] {
+  const rule = RULES[id] as unknown as RuleDef<AnySettings>;
+  return rule.needsFor ? rule.needsFor(settings) : rule.needs;
 }
 
 /** Days of plays the given rules need to judge one moment: the most any of them asks for, at least the look-back. */

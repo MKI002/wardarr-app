@@ -152,7 +152,7 @@
     "next": "Nächste Auffälligkeit",
     "undo": "Rückgängig",
     "decisionHelp": {
-      "expected": "Als erwartet markieren: ein Fehlalarm. Sie verschwindet aus der Liste, und du kannst Wardarr beibringen, was normal ist.",
+      "expected": "Als erwartet markieren: das ist in Ordnung. Es verschwindet aus der Liste, und du kannst Wardarr beibringen, was normal ist.",
       "acknowledge": "Zur Kenntnis nehmen: Du hast sie gesehen. Sie bleibt in der Liste und in der Zahl.",
       "confirm": "Bestätigen: Sie stimmt. Sie wird dauerhaft aufbewahrt, egal wie alt."
     },
@@ -163,7 +163,8 @@
       "acknowledged": "Zur Kenntnis genommen. Sie bleibt in der Liste und in der Zahl.",
       "new": "Wieder geöffnet. Was sie beigebracht hat, ist zurückgenommen."
     },
-    "lanesCaption": "Jeder Balken ist eine Sitzung. Zeige auf einen Balken oder nimm die Pfeiltasten, um sie zu lesen."
+    "lanesCaption": "Jeder Balken ist eine Sitzung. Zeige auf einen Balken oder nimm die Pfeiltasten, um sie zu lesen.",
+    "reopenedExpired": "Wardarr hat das {{when}} wieder geöffnet: Was du dafür beigebracht hattest, war abgelaufen, und es passierte weiter."
   },
   "lane": {
     "unknown": "Unbekannter Ort"
@@ -194,15 +195,16 @@
     "expire": "Beigebrachtes vergessen nach (Tagen)",
     "expireHelp": "Leer lassen, dann gilt es, bis du es entfernst.",
     "awayDate": "Letzter Tag weg",
-    "expireInvalid": "Gib eine ganze Zahl von 1 bis 730 Tagen ein oder lass das Feld leer."
+    "expireInvalid": "Gib eine ganze Zahl von 1 bis 730 Tagen ein oder lass das Feld leer.",
+    "awayNeeded": "Wähle den letzten Tag der Abwesenheit oder nimm den Haken weg."
   },
   "toast": {
     "saved": "Gespeichert. Wardarr sieht neu nach: Auffälligkeiten, über die niemand entschieden hat und die diese Einstellungen nicht mehr melden, werden zurückgenommen."
   },
   "detections": {
     "intro": "Lege fest, wonach Wardarr sucht. Du kannst eine Erkennung vor dem Speichern an den Wiedergaben der letzten {{days}} Tage ausprobieren und siehst, wie oft sie angeschlagen hätte.",
-    "enabled": "An",
-    "counts": "{{open}} zum Ansehen, {{expected}} erwartet, {{confirmed}} bestätigt",
+    "enabled": "Danach suchen",
+    "counts": "{{open}} zu prüfen, {{expected}} erwartet, {{confirmed}} bestätigt.",
     "needs": {
       "places": "Braucht eine Standortdatenbank.",
       "networks": "Braucht eine Netzwerkdatenbank."
@@ -222,10 +224,10 @@
       "towns": "Orte werden {{count}} Tage aufbewahrt, ältere Wiedergaben werden deshalb nur nach dem Land beurteilt.",
       "some_one": "In den letzten {{days}} Tagen hätte das {{count}} Auffälligkeit gemeldet, bei {{flagged}} von {{people}} Personen.",
       "some_other": "In den letzten {{days}} Tagen hätte das {{count}} Auffälligkeiten gemeldet, bei {{flagged}} von {{people}} Personen.",
-      "openNow": "Jetzt offen mit den gespeicherten Einstellungen: {{count}}.",
       "weeks": "Auffälligkeiten pro Woche, älteste zuerst: {{weeks}}",
       "example": "{{name}}: {{what}} (Zuverlässigkeit {{confidence}}, {{when}})",
-      "examples": "Beispiele"
+      "examples": "Beispiele",
+      "saved": "Die gespeicherten Einstellungen über dieselben Tage: {{saved}}. Jetzt offen: {{open}}."
     },
     "geography": {
       "flagHosting": "Wiedergaben aus Hosting-Netzwerken melden",
@@ -248,7 +250,9 @@
     "saveHint": "Beim Speichern sieht Wardarr neu nach. Auffälligkeiten, über die niemand entschieden hat und die diese Einstellungen nicht mehr melden, werden zurückgenommen; die übrigen bleiben, wie sie sind.",
     "off": "Aus",
     "tidying": "Aufräumen",
-    "tidyingHelp": "Hier geht es nicht um Missbrauch: Konten, die du vielleicht aufräumen möchtest."
+    "tidyingHelp": "Hier geht es nicht um Missbrauch: Konten, die du vielleicht aufräumen möchtest.",
+    "on": "An",
+    "toLook": "{{count}} zu prüfen"
   },
   "fields": {
     "minApartKm": "Mindestabstand",
@@ -284,7 +288,7 @@
     "none": "Noch nichts. Wenn du eine Auffälligkeit als erwartet markierst und ankreuzt, was normal ist, erscheint es hier.",
     "remove": "Entfernen",
     "removeFor": "Entfernen: {{what}}",
-    "removed": "Entfernt. Wardarr sieht neu nach.",
+    "removed": "Entfernt. Was es ruhig gehalten hat, kann beim nächsten Blick wieder gemeldet werden.",
     "ended": "beendet {{when}}",
     "expires": "gilt bis {{when}}",
     "by": "beigebracht von {{name}} {{when}}",
@@ -310,7 +314,12 @@
       "until": "Letzter Tag weg",
       "add": "Urlaubsmodus einstellen",
       "invalid": "Wähle Tage innerhalb des nächsten Jahres, der letzte Tag nicht vor dem ersten.",
-      "added": "Urlaubsmodus eingestellt."
+      "added": "Urlaubsmodus eingestellt.",
+      "needed": "Wähle zuerst den letzten Tag."
     }
+  },
+  "rate": {
+    "line": "Von {{total}} bisher entschiedenen wurden {{expected}} als erwartet markiert.",
+    "few": "Zu wenige, um zu sagen, wie oft eine Erkennung danebenliegt."
   }
 }

@@ -14,6 +14,10 @@ test('Signals leads with who has something open, and shows the evidence behind a
 
   // The first screen is the finding in a sentence, then who it is about.
   await expect(page.getByText(/^\d+ signals? to look at, for \d+ people\.$/)).toBeVisible();
+  // How often a decision was "expected", quietly, with a note when that is too few to mean anything.
+  await expect(
+    page.getByText(/^Of \d+ decided so far, \d+ were marked as expected\. Too few to say/),
+  ).toBeVisible();
   const chart = page.getByRole('list', { name: 'Open signals by person and kind' });
   const rows = chart.getByRole('button');
   expect(await rows.count()).toBeGreaterThan(1);
@@ -89,6 +93,24 @@ test('Marking a signal as expected teaches what is normal, and can be taken back
   ).toBeVisible();
 });
 
+// East of UTC the day of a holiday must still be the day that was picked: the server keeps the end of that day in UTC.
+test.describe('in New Zealand', () => {
+  test.use({ timezoneId: 'Pacific/Auckland' });
+  test('holiday mode shows the last day that was picked, not the next one', async ({ page }) => {
+    await page.goto('/signals?view=expected');
+    await page.getByLabel('See what Wardarr has learned about').selectOption({ label: 'Mira' });
+    const card = page.locator('section', { has: page.getByText('What Wardarr has learned about Mira') });
+    await card.getByText('Set holiday mode ahead of a trip').click();
+    const last = new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10);
+    await card.getByLabel('Last day away').fill(last);
+    await card.getByRole('button', { name: 'Set holiday mode' }).click();
+    const shown = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(
+      new Date(`${last}T12:00:00Z`),
+    );
+    await expect(card.getByText(new RegExp(`^Away until ${shown}`))).toBeVisible();
+  });
+});
+
 test('What Wardarr has learned about a person is listed, can be removed, and holiday mode can be set ahead', async ({
   page,
 }) => {
@@ -99,6 +121,9 @@ test('What Wardarr has learned about a person is listed, can be removed, and hol
   await expect(card.getByText(/is a place they use/)).toBeVisible();
   // Holiday mode needs no signal: set before the trip.
   await card.getByText('Set holiday mode ahead of a trip').click();
+  // Without a last day the button waits, and says why.
+  await expect(card.getByRole('button', { name: 'Set holiday mode' })).toBeDisabled();
+  await expect(card.getByText('Choose the last day away first.')).toBeVisible();
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
   await card.getByLabel('First day away').fill(day(3));
   await card.getByLabel('Last day away').fill(day(9));
@@ -114,28 +139,37 @@ test('What Wardarr has learned about a person is listed, can be removed, and hol
 
 test('Detections can be tried on the last days before they are saved', async ({ page }) => {
   await page.goto('/signals?view=detections');
+  // Each detection is a row: its name, whether it is on, how many it has found. It opens to its fields.
   const card = page.locator('section', { has: page.getByText('Many streams at once', { exact: true }) });
-  await expect(card.getByText(/\d+ to look at, \d+ expected, \d+ confirmed/)).toBeVisible();
+  await expect(card.getByText(/^On\. \d+ to look at/)).toBeVisible();
+  await expect(card.getByLabel('Streams at once')).toBeHidden();
+  await card.getByText('Many streams at once', { exact: true }).click();
+  await expect(card.getByText(/\d+ to look at, \d+ expected, \d+ confirmed\./)).toBeVisible();
+  // What saving does is said once, for the page.
+  await expect(page.getByText(/Saving makes Wardarr look again/)).toHaveCount(1);
   const save = card.getByRole('button', { name: 'Save' });
   await expect(save).toBeDisabled();
   await card.getByLabel('Streams at once').fill('2');
-  await expect(card.getByText('Not saved yet')).toBeVisible();
+  await expect(card.getByText('Not saved yet', { exact: true })).toBeVisible();
   await expect(save).toBeEnabled();
   await card.getByRole('button', { name: /^Try on the last 90 days/ }).click();
   await expect(
     card.getByText(/^Over the last 90 days this would (have raised|not have raised)/),
+  ).toBeVisible();
+  // The tried settings are read against the saved ones over the same days, and against what is open now.
+  await expect(
+    card.getByText(/The saved settings over the same days: \d+\. Open right now: \d+\./),
   ).toBeVisible();
   // A value out of range stops both buttons and says the range.
   await card.getByLabel('Streams at once').fill('99');
   await expect(save).toBeDisabled();
   await expect(card.getByRole('button', { name: /^Try on the last 90 days/ })).toBeDisabled();
   await card.getByLabel('Streams at once').fill('4');
-  // What saving does is said before it is clicked.
-  await expect(card.getByText(/^Saving makes Wardarr look again/)).toBeVisible();
   await save.click();
   await expect(page.getByText(/^Saved\./)).toBeVisible();
   // A list that cannot be read is said, not dropped.
   const geo = page.locator('section', { has: page.getByText('Countries and networks', { exact: true }) });
+  await geo.getByText('Countries and networks', { exact: true }).click();
   await geo.getByLabel('Only allowed').fill('DE, nonsense!');
   await expect(geo.getByText(/Wardarr could not read “nonsense!”/)).toBeVisible();
 });

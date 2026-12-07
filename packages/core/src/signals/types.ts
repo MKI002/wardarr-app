@@ -184,6 +184,8 @@ export interface RuleDef<S extends { enabled: boolean }> {
   /** An `event` is seen in plays and stays seen; a `state` is true or not now and ends when it stops being true. */
   kind: 'event' | 'state';
   needs: readonly Need[];
+  /** What the rule needs with these settings, when that depends on them (a network list needs the network database). Defaults to `needs`. */
+  needsFor?(settings: S): readonly Need[];
   defaults: S;
   fields: readonly NumberField[];
   /** The keys of `SignalEvidence.facts` this rule writes. */

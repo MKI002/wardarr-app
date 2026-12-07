@@ -1067,7 +1067,7 @@ export const signals = sqliteTable(
     resolvedAt: text('resolved_at'),
     /** When Wardarr took an "expected" back on its own, and why: the finding got stronger, or came back after a quiet month. */
     reopenedAt: text('reopened_at'),
-    reopenedWhy: text('reopened_why', { enum: ['worse', 'returned'] }),
+    reopenedWhy: text('reopened_why', { enum: ['worse', 'returned', 'expired'] }),
   },
   (t) => [
     uniqueIndex('signals_pattern').on(t.rule, t.viewerId, t.key),

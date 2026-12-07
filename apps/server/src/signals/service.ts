@@ -17,6 +17,7 @@ import {
   MAX_PLAYS_PER_PERSON,
   normalizeGeneral,
   needDaysOf,
+  needsOf,
   normalizeRule,
   originOf,
   parseOriginKey,
@@ -87,7 +88,7 @@ export interface SignalView {
   /** Another signal whose decision covered this one. */
   via: number | null;
   /** Set when Wardarr took an "expected" back on its own: it got worse, or it came back after a quiet month. */
-  reopened: { at: string; why: 'worse' | 'returned' } | null;
+  reopened: { at: string; why: 'worse' | 'returned' | 'expired' } | null;
   detectedAt: string;
   resolvedAt: string | null;
   /** What an admin may teach when marking it as expected. */
@@ -162,8 +163,10 @@ export interface PreviewResult {
   signals: number;
   /** Signals by week of last sighting, oldest first; null for a rule that is true or not now. */
   perWeek: number[] | null;
-  /** Signals of this rule open right now, to read the preview against. */
+  /** Signals of this rule open right now. Not comparable with `signals`: that one counts a whole range. */
   openNow: number;
+  /** What the saved settings would have raised over the same days and people, to read `signals` against. */
+  saved: { signals: number; flagged: number };
   samples: Array<{
     person: { id: number; name: string };
     confidence: Confidence;
@@ -367,8 +370,8 @@ export class SignalsService {
         settings,
         defaults: defaultsOf(id),
         fields: rule.fields,
-        needs: rule.needs,
-        missing: rule.needs.filter((n) => !avail[n]),
+        needs: needsOf(id, settings),
+        missing: needsOf(id, settings).filter((n) => !avail[n]),
         counts: counts.get(id) ?? { open: 0, expected: 0, confirmed: 0 },
         decided: decided.get(id) ?? { total: 0, expected: 0 },
         held: state.held[id] ?? {},
@@ -908,74 +911,97 @@ export class SignalsService {
     }
     const again = had.resolvedAt !== null;
     const stronger = f.score >= had.score;
-    // "Expected" is not forever: it is taken back when the finding gets stronger than it was, or comes back
-    // after a quiet month, so a pattern that turns out to be abuse is not hidden by an old decision.
-    const reopenWhy =
-      !again && had.status === 'expected'
-        ? rank(f.confidence) > rank(had.confidence)
-          ? 'worse'
-          : f.lastAt - Date.parse(had.lastAt) >= QUIET_DAYS * DAY
-            ? 'returned'
-            : null
-        : null;
-    const set: Partial<typeof signals.$inferInsert> = reopenWhy
-      ? {
-          firstAt: reopenWhy === 'returned' ? first : had.firstAt < first ? had.firstAt : first,
-          lastAt: had.lastAt > last ? had.lastAt : last,
-          count: f.count,
-          confidence: f.confidence,
-          score: f.score,
-          evidence,
-          status: 'new',
-          statusAt: null,
-          statusBy: null,
-          statusById: null,
-          viaSignalId: null,
-          reopenedAt: nowIso,
-          reopenedWhy: reopenWhy,
-          updatedAt: nowIso,
-        }
-      : again
+    const decidedExpected = !again && had.status === 'expected';
+    // "Expected" is not forever: it is taken back when the finding gets stronger than it was when it was
+    // decided (an expected row keeps that confidence), comes back after a quiet month, or goes on after what
+    // was taught ran out (an end date, a holiday), so a pattern that turns out to be abuse is not hidden.
+    const taughtUntil = decidedExpected ? this.taughtUntil(had) : null;
+    const reopenWhy = !decidedExpected
+      ? null
+      : rank(f.confidence) > rank(had.confidence)
+        ? 'worse'
+        : f.lastAt - Date.parse(had.lastAt) >= QUIET_DAYS * DAY
+          ? 'returned'
+          : taughtUntil !== null && f.lastAt > taughtUntil
+            ? 'expired'
+            : null;
+    const set: Partial<typeof signals.$inferInsert> =
+      decidedExpected && !reopenWhy
         ? {
-            // It stopped being true and is true again: a new episode, undecided.
-            firstAt: first,
-            lastAt: last,
-            count: f.count,
-            confidence: f.confidence,
-            score: f.score,
-            evidence,
-            status: 'new',
-            statusAt: null,
-            statusBy: null,
-            statusById: null,
-            note: null,
-            viaSignalId: null,
-            detectedAt: nowIso,
-            resolvedAt: null,
-            updatedAt: nowIso,
-          }
-        : {
+            // Still expected: the sighting is counted, but the confidence stays what it was at the decision,
+            // so a dip and a rise back is not read as "worse".
             firstAt: had.firstAt < first ? had.firstAt : first,
             lastAt: had.lastAt > last ? had.lastAt : last,
             count: Math.max(had.count, f.count),
-            // The strongest example is the one kept; a weaker sighting never shrinks the confidence.
-            confidence: stronger
-              ? f.confidence
-              : rank(f.confidence) > rank(had.confidence)
-                ? f.confidence
-                : had.confidence,
             score: stronger ? f.score : had.score,
             evidence: stronger ? evidence : had.evidence,
             updatedAt: nowIso,
-          };
+          }
+        : reopenWhy
+          ? {
+              firstAt: reopenWhy === 'returned' ? first : had.firstAt < first ? had.firstAt : first,
+              lastAt: had.lastAt > last ? had.lastAt : last,
+              count: f.count,
+              confidence: f.confidence,
+              score: f.score,
+              evidence,
+              status: 'new',
+              statusAt: null,
+              statusBy: null,
+              statusById: null,
+              viaSignalId: null,
+              reopenedAt: nowIso,
+              reopenedWhy: reopenWhy,
+              updatedAt: nowIso,
+            }
+          : again
+            ? {
+                // It stopped being true and is true again: a new episode. A confirmed one stays confirmed (it is the
+                // record an admin acts on); any other decision is taken back, with the note kept and the reason shown.
+                firstAt: first,
+                lastAt: last,
+                count: f.count,
+                confidence: f.confidence,
+                score: f.score,
+                evidence,
+                ...(had.status === 'confirmed'
+                  ? {}
+                  : {
+                      status: 'new' as const,
+                      statusAt: null,
+                      statusBy: null,
+                      statusById: null,
+                      viaSignalId: null,
+                      ...(had.status === 'new'
+                        ? { note: null }
+                        : { reopenedAt: nowIso, reopenedWhy: 'returned' as const }),
+                    }),
+                detectedAt: nowIso,
+                resolvedAt: null,
+                updatedAt: nowIso,
+              }
+            : {
+                firstAt: had.firstAt < first ? had.firstAt : first,
+                lastAt: had.lastAt > last ? had.lastAt : last,
+                count: Math.max(had.count, f.count),
+                // The strongest example is the one kept; a weaker sighting never shrinks the confidence.
+                confidence: stronger
+                  ? f.confidence
+                  : rank(f.confidence) > rank(had.confidence)
+                    ? f.confidence
+                    : had.confidence,
+                score: stronger ? f.score : had.score,
+                evidence: stronger ? evidence : had.evidence,
+                updatedAt: nowIso,
+              };
     const unchanged =
       !again &&
       !reopenWhy &&
       set.lastAt === had.lastAt &&
       set.firstAt === had.firstAt &&
       set.count === had.count &&
-      set.confidence === had.confidence &&
-      set.score === had.score;
+      (set.confidence ?? had.confidence) === had.confidence &&
+      (set.score ?? had.score) === had.score;
     if (unchanged) return false;
     const row = this.db.update(signals).set(set).where(eq(signals.id, had.id)).returning().get();
     if (again || reopenWhy) {
@@ -983,6 +1009,27 @@ export class SignalsService {
       return true;
     }
     return false;
+  }
+
+  /**
+   * When what an "expected" decision taught ran out (ms), or null when it still applies, was never limited
+   * (a taught thing without an end, nothing taught) or this row was covered by a decision with such a teaching.
+   */
+  private taughtUntil(row: SignalRow): number | null {
+    const nowIso = this.now().toISOString();
+    const taught = this.db
+      .select()
+      .from(signalExceptions)
+      .where(eq(signalExceptions.signalId, row.viaSignalId ?? row.id))
+      .all();
+    if (taught.length === 0) return null;
+    let latest = 0;
+    for (const e of taught) {
+      const end = e.expiresAt ?? e.until;
+      if (!end || end > nowIso) return null;
+      latest = Math.max(latest, Date.parse(end));
+    }
+    return latest;
   }
 
   /** A signal of a rule that is true or not now ends when it stops being true. */
@@ -1092,6 +1139,16 @@ export class SignalsService {
         .sort((a, b) => total(b) - total(a) || a.name.localeCompare(b.name))
         .slice(0, 30),
       rules: ruleViews.map((r) => ({ id: r.id, enabled: r.enabled, missing: r.missing })),
+      // Of what somebody decided about (in the rules that are on), how much was "expected": one line for the Open page.
+      decided: ruleViews
+        .filter((r) => r.enabled)
+        .reduce(
+          (sum, r) => ({
+            total: sum.total + r.decided.total,
+            expected: sum.expected + r.decided.expected,
+          }),
+          { total: 0, expected: 0 },
+        ),
       run: {
         lastRunAt: state.lastRunAt,
         partial: state.partial,
@@ -1274,7 +1331,6 @@ export class SignalsService {
           eq(signals.status, 'new'),
           sql`${signals.resolvedAt} is null`,
           sql`${signals.id} <> ${except}`,
-          sql`${signals.lastAt} >= ${new Date(this.now().getTime() - LOOKBACK_DAYS * DAY).toISOString()}`,
         ),
       )
       .all()
@@ -1285,18 +1341,39 @@ export class SignalsService {
     const accounts = this.accounts().get(viewerId) ?? [];
     const rules = [...new Set(open.map((s) => s.rule as RuleId))];
     const settings = new Map(RULE_IDS.map((r) => [r, this.ruleSettings(r)] as const));
-    const { input } = this.personInput(
+    const sinceMs = this.now().getTime() - needDaysOf(rules, settings) * DAY;
+    const { input, truncated } = this.personInput(
       accounts,
-      this.now().getTime() - needDaysOf(rules, settings) * DAY,
+      sinceMs,
       this.known(viewerId, teach, awayFrom),
       this.general(),
       this.env.serverNames(),
       rules.includes('deviceChurn'),
     );
+    // Plays that were left out are not "no longer raised": what is not seen is not covered.
+    if (truncated) return [];
     const still = new Set<string>();
     for (const id of rules)
       for (const f of detectRule(id, input, settings.get(id)!).findings) still.add(`${id}\0${f.key}`);
-    return open.filter((s) => !still.has(`${s.rule}\0${s.key}`)).map((s) => s.id);
+    // The same judgement a pass makes (`withdraw`): a signal that reaches back to the edge of what was read has
+    // plays out of view and is left alone, and one that only ages out is judged as it stood when last seen.
+    return open
+      .filter((s) => {
+        const rule = RULES[s.rule as RuleId] as unknown as RuleDef<AnySettings>;
+        if (rule.slides) {
+          const t = Date.parse(s.lastAt);
+          if (t < sinceMs + (rule.needDays?.(settings.get(s.rule as RuleId)!) ?? LOOKBACK_DAYS) * DAY)
+            return false;
+          const then = detectRule(
+            s.rule as RuleId,
+            { ...input, now: t, plays: input.plays.filter((p) => p.start <= t) },
+            settings.get(s.rule as RuleId)!,
+          );
+          return !then.findings.some((f) => f.key === s.key);
+        }
+        return Date.parse(s.lastAt) >= sinceMs + EDGE_DAYS * DAY && !still.has(`${s.rule}\0${s.key}`);
+      })
+      .map((s) => s.id);
   }
 
   // ----------------------------------------------------------------- exceptions
@@ -1412,13 +1489,18 @@ export class SignalsService {
     // A pass judges each person over the look-back that ends now. To see what it would have raised over
     // the range, the rule is judged the same way as of each week's end (the plays up to then, the look-back
     // before them), with the same code a pass runs, and what it finds in any of them is counted once.
-    const need = needDaysOf([id], new Map([[id, settings]])) * DAY;
+    const saved = { ...this.ruleSettings(id), enabled: true };
+    const needOf = (set: AnySettings) => needDaysOf([id], new Map([[id, set]])) * DAY;
+    const sameSettings = JSON.stringify(saved) === JSON.stringify(settings);
+    const need = Math.max(needOf(settings), needOf(saved));
     const nows =
       rule.kind === 'event' ? Array.from({ length: weeks }, (_, k) => nowMs - k * 7 * DAY) : [nowMs];
     const held: Held = {};
     const samples: PreviewResult['samples'] = [];
     let flagged = 0;
     let total = 0;
+    let savedFlagged = 0;
+    let savedTotal = 0;
     let looked = 0;
     let partial = ids.length > PREVIEW_LIMITS.people;
     for (const viewer of ids.slice(0, PREVIEW_LIMITS.people)) {
@@ -1436,32 +1518,43 @@ export class SignalsService {
         id === 'deviceChurn',
       );
       if (truncated) partial = true;
-      const byKey = new Map<string, Finding>();
-      for (const t of nows) {
-        const found = detectRule(
-          id,
-          t === nowMs && rule.kind === 'state'
-            ? input
-            : { ...input, now: t, plays: input.plays.filter((p) => p.start <= t && p.start > t - need) },
-          settings,
-        );
-        if (t === nowMs) addHeld(held, found.held);
-        for (const f of found.findings) {
-          if (rule.kind === 'event' && f.lastAt < sinceMs) continue;
-          const had = byKey.get(f.key);
-          if (!had || f.score > had.score)
-            byKey.set(
-              f.key,
-              had
-                ? {
-                    ...f,
-                    count: Math.max(f.count, had.count),
-                    firstAt: Math.min(f.firstAt, had.firstAt),
-                    lastAt: Math.max(f.lastAt, had.lastAt),
-                  }
-                : f,
-            );
+      // What a set of settings finds in any of the weeks, each pattern counted once.
+      const judge = (set: AnySettings, tried: boolean) => {
+        const byKey = new Map<string, Finding>();
+        const window = needOf(set);
+        for (const t of nows) {
+          const found = detectRule(
+            id,
+            t === nowMs && rule.kind === 'state'
+              ? input
+              : { ...input, now: t, plays: input.plays.filter((p) => p.start <= t && p.start > t - window) },
+            set,
+          );
+          if (tried && t === nowMs) addHeld(held, found.held);
+          for (const f of found.findings) {
+            if (rule.kind === 'event' && f.lastAt < sinceMs) continue;
+            const had = byKey.get(f.key);
+            if (!had || f.score > had.score)
+              byKey.set(
+                f.key,
+                had
+                  ? {
+                      ...f,
+                      count: Math.max(f.count, had.count),
+                      firstAt: Math.min(f.firstAt, had.firstAt),
+                      lastAt: Math.max(f.lastAt, had.lastAt),
+                    }
+                  : f,
+              );
+          }
         }
+        return byKey;
+      };
+      const byKey = judge(settings, true);
+      const savedKeys = sameSettings ? byKey : judge(saved, false);
+      if (savedKeys.size > 0) {
+        savedFlagged++;
+        savedTotal += savedKeys.size;
       }
       looked++;
       if (byKey.size === 0) continue;
@@ -1490,6 +1583,8 @@ export class SignalsService {
       signals: total,
       perWeek,
       openNow: this.ruleViews().find((r) => r.id === id)?.counts.open ?? 0,
+      // The saved settings run over the same days, so "tried" and "now" are the same kind of number.
+      saved: { signals: savedTotal, flagged: savedFlagged },
       samples: samples.slice(0, 5),
       held,
       cityDays: this.env.cityDays(),
@@ -1514,10 +1609,12 @@ export class SignalsService {
     this.db.run(sql`delete from signals where viewer_id not in (select id from viewers)`);
     this.db.run(sql`delete from signal_exceptions where viewer_id not in (select id from viewers)`);
     // A teaching or holiday that ended stays in the person's list for a month, so it never vanishes unseen; an
-    // open-ended one is never pruned: only an admin takes it back.
+    // open-ended one is never pruned: only an admin takes it back. One that an "expected" decision still rests on
+    // stays too: it is how a pattern that goes on after it ended is asked about again.
     const month = new Date(now - 30 * DAY).toISOString();
     this.db.run(
-      sql`delete from signal_exceptions where (expires_at is not null and expires_at < ${month}) or (kind = 'away' and until < ${month})`,
+      sql`delete from signal_exceptions where ((expires_at is not null and expires_at < ${month}) or (kind = 'away' and until < ${month}))
+        and (signal_id is null or signal_id not in (select id from signals where status = 'expected'))`,
     );
     this.stripTowns(now);
     this.writeConfig('state', { ...this.state(), pruneAt: new Date(now).toISOString() });
@@ -1530,7 +1627,10 @@ export class SignalsService {
    * which names the places, goes with them; a signal that old is never matched against a new finding.
    */
   private stripTowns(now: number): void {
-    const cutoff = new Date(now - this.env.cityDays() * DAY).toISOString();
+    // Never sooner than a pass can still see the sessions: a signal inside the look-back is found again, and a
+    // stripped (`gone:`) key would let the same moment be raised a second time under a country key.
+    const reach = needDaysOf(RULE_IDS, new Map(RULE_IDS.map((r) => [r, this.ruleSettings(r)] as const)));
+    const cutoff = new Date(now - Math.max(this.env.cityDays(), reach + EDGE_DAYS) * DAY).toISOString();
     for (;;) {
       const rows = this.db
         .select()
