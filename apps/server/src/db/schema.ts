@@ -703,3 +703,32 @@ export const playbackPause = sqliteTable('playback_pause', {
   state: text('state', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
   updatedAt: text('updated_at').notNull().default(now),
 });
+
+/**
+ * What an admin did to a running stream: a message, or ending it. One row per
+ * action, written whether it worked or not, with the viewer and title as they
+ * were at that moment. No player address is kept here. Kept for a year.
+ */
+export const streamActions = sqliteTable(
+  'stream_actions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    at: text('at').notNull(),
+    /** The admin's user id, and name as it was then (the user may be removed later). */
+    actorId: text('actor_id'),
+    actorName: text('actor_name').notNull(),
+    instanceId: text('instance_id').notNull(),
+    instanceName: text('instance_name').notNull(),
+    /** `message` or `end`. */
+    action: text('action').notNull(),
+    viewer: text('viewer').notNull(),
+    title: text('title').notNull(),
+    /** The message, or the reason shown before the stream ended. */
+    text: text('text'),
+    /** `sent` or `failed`. */
+    result: text('result').notNull(),
+    /** What went wrong, as a short kind (`unauthorized`, `unreachable`, ...). */
+    error: text('error'),
+  },
+  (t) => [index('stream_actions_at').on(t.at)],
+);

@@ -1,6 +1,8 @@
 // Jellyfin and Emby share the session API inherited from Emby.
 import {
   AdapterError,
+  cleanMessage,
+  convertReasonsOf,
   isLocalAddress,
   normalizeAddress,
   type AdapterContext,
@@ -12,7 +14,7 @@ import {
   type StreamSession,
 } from '@wardarr/core';
 import { folder } from '../shared/topology.js';
-import { ARTWORK_HEIGHT, imageOf, jsonOf } from '../shared/http.js';
+import { ARTWORK_HEIGHT, ensureOk, imageOf, jsonOf } from '../shared/http.js';
 import {
   ItemCache,
   MAX_LIBRARY_PAGES,
@@ -25,6 +27,7 @@ import {
   hdrOf,
   lower,
   normalizeCodec,
+  sessionPath,
 } from './library.js';
 
 const TICKS_PER_MS = 10_000;
@@ -86,6 +89,10 @@ interface SessionInfo {
     VideoCodec?: string;
     AudioCodec?: string;
     TranscodeReasons?: string[] | string;
+    /** "vaapi", "nvenc" and so on; "none" or empty for the processor. */
+    HardwareAccelerationType?: string;
+    /** Emby says it per encoder. */
+    VideoEncoderIsHardware?: boolean;
   } | null;
   /** Older Emby versions report the play method here instead of in PlayState. */
   PlayMethod?: string;
@@ -230,7 +237,24 @@ function embyDetails(
     tonemapped: hdr ? playMethod === 'videoTranscode' : undefined,
     library,
     item: sessionItem,
+    ...embyConversion(t, playMethod),
   };
+}
+
+/** Why the server converts and what it converts with, from the conversion's own report. */
+function embyConversion(
+  t: NonNullable<SessionInfo['TranscodingInfo']> | undefined,
+  method: PlayMethod | undefined,
+): Partial<StreamSession> {
+  if (!t || (method !== 'videoTranscode' && method !== 'audioTranscode')) return {};
+  const hw = t.HardwareAccelerationType;
+  const hardware =
+    typeof hw === 'string'
+      ? hw.trim() !== '' && hw.trim().toLowerCase() !== 'none'
+      : typeof t.VideoEncoderIsHardware === 'boolean'
+        ? t.VideoEncoderIsHardware
+        : undefined;
+  return { reasons: convertReasonsOf(t.TranscodeReasons), hardware };
 }
 
 interface VirtualFolder {
@@ -280,7 +304,32 @@ export function createEmbyLike(
     }
   };
 
+  const post = async (id: string, tail: string, json?: unknown) =>
+    ensureOk(
+      await ctx.http.request({
+        method: 'POST',
+        path: sessionPath(opts.prefix, id, tail),
+        headers: opts.headers,
+        json,
+      }),
+    );
+  const message = async (id: string, raw: string) => {
+    const text = cleanMessage(raw);
+    if (text === null) throw new AdapterError('badResponse', 'invalid message');
+    // Shown for ten seconds, then it goes by itself.
+    await post(id, 'Message', { Header: 'Wardarr', Text: text, TimeoutMs: 10_000 });
+  };
+
   return {
+    // Both servers show a message on the player and stop playback on request.
+    control: {
+      message,
+      async end(id, reason) {
+        // The viewer reads the reason first. If it cannot be sent, nothing is stopped.
+        if (reason !== undefined) await message(id, reason);
+        await post(id, 'Playing/Stop');
+      },
+    },
     async testConnection() {
       const info = await get<Record<string, unknown>>('/System/Info');
       if (typeof info.Version !== 'string' || !opts.productCheck(info))

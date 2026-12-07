@@ -1090,3 +1090,321 @@ export function DotStrip({
     </div>
   );
 }
+
+// --------------------------------------------------------- session timeline
+
+export interface TimelineSample {
+  /** Whole minutes since 1970. */
+  minute: number;
+  /** Bit rate sent in that minute; null when paused or the server did not say. */
+  kbps: number | null;
+  /** 0 playing, 1 paused, 2 buffering. */
+  state: 0 | 1 | 2;
+  /** 0 direct play, 1 direct stream, 2 audio converted, 3 video converted; null when not said. */
+  method: number | null;
+}
+
+export interface TimelineMark {
+  minute: number;
+  kind: 'switch' | 'buffering' | 'paused';
+  /** Read out with the marker, and listed for screen readers. */
+  label: string;
+}
+
+/** Direct ways are quiet accent steps; a conversion costs the server something, so it is warm. */
+const METHOD_FILL = [
+  () => tint('accent', 28),
+  () => tint('accent', 58),
+  () => tint('warning', 55),
+  () => toneColor('warning'),
+];
+
+/**
+ * The minutes of one play: the bit rate sent as a line, a lane of paused and
+ * buffering minutes under it, and a lane of how the stream was delivered, with
+ * a marker where that changed. A gap means Wardarr did not read that minute
+ * (never a zero), and a missing bit rate leaves the line broken.
+ *
+ * One tab stop; the arrow keys step through the minutes (Page Up and Down take
+ * ten, Home and End the ends, Escape lets go), and the line under the strip
+ * reads out the minute pointed at, focused or tapped. The markers are also
+ * listed for screen readers, so nothing is only in the picture.
+ */
+export function SessionTimeline({
+  samples,
+  endMinute,
+  label,
+  describe,
+  marks,
+  note,
+  startText,
+  endText,
+  noRateText,
+  format,
+}: {
+  samples: TimelineSample[];
+  /** The current minute, so a play that just started is not stretched over the width. */
+  endMinute: number;
+  /** The finding about this play; it names the chart for assistive technology. */
+  label: string;
+  /** What one minute says, for the readout and screen readers. */
+  describe: (s: TimelineSample) => string;
+  marks: TimelineMark[];
+  /** Shown under the strip until a minute is pointed at. */
+  note?: string;
+  startText: string;
+  endText: string;
+  /** Said inside the strip when no minute has a bit rate. */
+  noRateText: string;
+  format: (kbps: number) => string;
+}) {
+  const calm = useCalm();
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const [active, setActive] = useState<number | null>(null);
+  const n = samples.length;
+  const H = 84;
+  const PAD = 6;
+  const LINE_BOTTOM = 50;
+  const STATE_Y = 57;
+  const METHOD_Y = 67;
+  const LANE = 7;
+  const first = samples[0]?.minute ?? endMinute;
+  // At least ten minutes wide: a stream that just started starts at the left and fills in.
+  const span = Math.max(endMinute - first + 1, 10);
+  const inner = Math.max(1, width - PAD * 2);
+  const step = inner / span;
+  const x = (minute: number) => PAD + (minute - first + 0.5) * step;
+  const peak = Math.max(0, ...samples.map((s) => s.kbps ?? 0));
+  const y = (kbps: number) => 10 + (1 - kbps / peak) * (LINE_BOTTOM - 10);
+
+  // Runs of the line: consecutive minutes that said a rate.
+  const runs: TimelineSample[][] = [];
+  for (const s of samples) {
+    const run = runs.at(-1);
+    const prev = run?.at(-1);
+    if (s.kbps === null || s.kbps <= 0 || s.state === 1) continue;
+    if (run && prev && s.minute - prev.minute === 1) run.push(s);
+    else runs.push([s]);
+  }
+  const line = (run: TimelineSample[]) =>
+    run.map((s, i) => `${i ? 'L' : 'M'} ${x(s.minute).toFixed(1)} ${y(s.kbps!).toFixed(1)}`).join(' ');
+  const area = (run: TimelineSample[]) =>
+    run.length > 1
+      ? `${line(run)} L ${x(run.at(-1)!.minute).toFixed(1)} ${LINE_BOTTOM} L ${x(run[0]!.minute).toFixed(1)} ${LINE_BOTTOM} Z`
+      : '';
+
+  // Lanes in runs, so a long play is a few rectangles and not hundreds.
+  const lane = (pick: (s: TimelineSample) => string | null) => {
+    const out: Array<{ from: number; to: number; fill: string }> = [];
+    for (const s of samples) {
+      const fill = pick(s);
+      const last = out.at(-1);
+      if (!fill) continue;
+      if (last && last.fill === fill && s.minute - last.to <= 1) last.to = s.minute;
+      else out.push({ from: s.minute, to: s.minute, fill });
+    }
+    return out;
+  };
+  const stateLane = lane((s) => (s.state === 2 ? 'var(--critical)' : s.state === 1 ? 'var(--muted)' : null));
+  const methodLane = lane((s) => (s.method === null ? null : (METHOD_FILL[s.method]?.() ?? null)));
+
+  const cursor = active !== null ? samples[active] : undefined;
+  const pick = (clientX: number, left: number) => {
+    if (n === 0 || width === 0) return;
+    const minute = first + (clientX - left - PAD) / step - 0.5;
+    let best = 0;
+    for (let i = 1; i < n; i++)
+      if (Math.abs(samples[i]!.minute - minute) < Math.abs(samples[best]!.minute - minute)) best = i;
+    setActive(best);
+  };
+  const onKey = (e: ReactKeyboardEvent) => {
+    if (n === 0) return;
+    const at = active ?? n - 1;
+    const to =
+      e.key === 'ArrowRight'
+        ? at + 1
+        : e.key === 'ArrowLeft'
+          ? at - 1
+          : e.key === 'PageUp'
+            ? at + 10
+            : e.key === 'PageDown'
+              ? at - 10
+              : e.key === 'Home'
+                ? 0
+                : e.key === 'End'
+                  ? n - 1
+                  : null;
+    if (e.key === 'Escape') {
+      setActive(null);
+      return;
+    }
+    if (to === null) return;
+    e.preventDefault();
+    setActive(Math.max(0, Math.min(n - 1, to)));
+  };
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div
+        ref={ref}
+        role="group"
+        aria-label={label}
+        tabIndex={n > 0 ? 0 : -1}
+        className="relative w-full rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        style={{ height: H }}
+        onKeyDown={onKey}
+        onFocus={() => setActive((a) => a ?? (n ? n - 1 : null))}
+        onBlur={() => setActive(null)}
+        onPointerMove={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect().left)}
+        onPointerDown={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect().left)}
+        // A tap's readout stays until the next tap: touch "leaves" right after it.
+        onPointerLeave={(e) => {
+          if (e.pointerType !== 'touch') setActive(null);
+        }}
+      >
+        {width > 0 ? (
+          <svg width={width} height={H} aria-hidden className="absolute top-0 left-0 overflow-visible">
+            {/* The top of the scale and the floor, so the line has something to be measured against. */}
+            <line x1={PAD} x2={width - PAD} y1={LINE_BOTTOM} y2={LINE_BOTTOM} stroke="var(--border)" />
+            {peak > 0 ? (
+              <>
+                <line
+                  x1={PAD}
+                  x2={width - PAD}
+                  y1={10}
+                  y2={10}
+                  stroke="var(--border)"
+                  strokeDasharray="2 4"
+                />
+                <text x={PAD} y={8} fontSize={10} fill="var(--muted)">
+                  {format(peak)}
+                </text>
+              </>
+            ) : (
+              <text x={width / 2} y={32} fontSize={11} textAnchor="middle" fill="var(--muted)">
+                {noRateText}
+              </text>
+            )}
+            {runs.map((run, i) => (
+              <g key={i}>
+                {area(run) ? <path d={area(run)} fill="var(--accent)" fillOpacity={0.12} /> : null}
+                {run.length > 1 ? (
+                  <motion.path
+                    d={line(run)}
+                    fill="none"
+                    stroke="var(--accent)"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    initial={calm ? false : { opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.4 }}
+                  />
+                ) : (
+                  <circle cx={x(run[0]!.minute)} cy={y(run[0]!.kbps!)} r={2.5} fill="var(--accent)" />
+                )}
+              </g>
+            ))}
+            {/* Buffering on the line itself: where the viewer waited. */}
+            {samples
+              .filter((s) => s.state === 2)
+              .map((s) => (
+                <line
+                  key={`b${s.minute}`}
+                  x1={x(s.minute)}
+                  x2={x(s.minute)}
+                  y1={10}
+                  y2={LINE_BOTTOM}
+                  stroke="var(--critical)"
+                  strokeWidth={Math.max(1.5, step)}
+                  strokeOpacity={0.35}
+                />
+              ))}
+            {stateLane.map((r, i) => (
+              <rect
+                key={`s${i}`}
+                x={x(r.from) - step / 2}
+                y={STATE_Y}
+                width={Math.max(2, (r.to - r.from + 1) * step)}
+                height={LANE}
+                rx={1.5}
+                fill={r.fill}
+                fillOpacity={r.fill === 'var(--muted)' ? 0.55 : 0.9}
+              />
+            ))}
+            {methodLane.map((r, i) => (
+              <rect
+                key={`m${i}`}
+                x={x(r.from) - step / 2}
+                y={METHOD_Y}
+                width={Math.max(2, (r.to - r.from + 1) * step)}
+                height={LANE}
+                rx={1.5}
+                fill={r.fill}
+              />
+            ))}
+            {/* A change of delivery: a tick through the strip and a diamond in its lane. */}
+            {marks
+              .filter((m) => m.kind === 'switch')
+              .map((m) => (
+                <g key={`w${m.minute}`}>
+                  <line
+                    x1={x(m.minute) - step / 2}
+                    x2={x(m.minute) - step / 2}
+                    y1={10}
+                    y2={METHOD_Y + LANE}
+                    stroke="var(--text)"
+                    strokeOpacity={0.45}
+                    strokeDasharray="2 2"
+                  />
+                  <path
+                    d={`M ${x(m.minute) - step / 2} ${METHOD_Y - 1} l 4 4.5 l -4 4.5 l -4 -4.5 Z`}
+                    fill="var(--surface)"
+                    stroke="var(--text)"
+                    strokeWidth={1.5}
+                  />
+                </g>
+              ))}
+            {cursor ? (
+              <>
+                <line
+                  x1={x(cursor.minute)}
+                  x2={x(cursor.minute)}
+                  y1={4}
+                  y2={METHOD_Y + LANE + 2}
+                  stroke="var(--text)"
+                  strokeWidth={1}
+                />
+                {cursor.kbps !== null && cursor.state !== 1 && peak > 0 ? (
+                  <circle
+                    cx={x(cursor.minute)}
+                    cy={y(cursor.kbps)}
+                    r={4}
+                    fill="var(--accent)"
+                    stroke="var(--surface)"
+                    strokeWidth={2}
+                  />
+                ) : null}
+              </>
+            ) : null}
+          </svg>
+        ) : null}
+      </div>
+      <div className="flex justify-between text-xs text-muted tabular-nums" aria-hidden>
+        <span>{startText}</span>
+        <span>{endText}</span>
+      </div>
+      {/* The readout: screen readers hear it while the strip has the focus. */}
+      <p className="min-h-5 text-xs" aria-live={cursor ? 'polite' : 'off'}>
+        {cursor ? describe(cursor) : note ? <span className="text-muted">{note}</span> : null}
+      </p>
+      {marks.length ? (
+        <ul className="sr-only">
+          {marks.map((m, i) => (
+            <li key={i}>{m.label}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}

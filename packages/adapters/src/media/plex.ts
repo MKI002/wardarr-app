@@ -1,7 +1,9 @@
 // Plex Media Server. Uses an X-Plex-Token instead of an API key.
 import {
   AdapterError,
+  cleanMessage,
   defineAdapter,
+  isSessionId,
   normalizeAddress,
   type LibraryStats,
   type PlayMethod,
@@ -10,7 +12,7 @@ import {
   type SubtitleMode,
 } from '@wardarr/core';
 import { z } from 'zod';
-import { ARTWORK_HEIGHT, imageOf, jsonOf } from '../shared/http.js';
+import { ARTWORK_HEIGHT, ensureOk, imageOf, jsonOf } from '../shared/http.js';
 import { folder } from '../shared/topology.js';
 import {
   ItemCache,
@@ -24,6 +26,7 @@ import {
   hdrOf,
   lower,
   normalizeCodec,
+  ratio,
 } from './library.js';
 
 interface PlexStream {
@@ -93,6 +96,14 @@ interface PlexSession {
     audioCodec?: string;
     sourceVideoCodec?: string;
     sourceAudioCodec?: string;
+    /** "burn" when the subtitles are drawn into the picture. */
+    subtitleDecision?: string;
+    /** Times real time; below 1 the player starves. */
+    speed?: number;
+    transcodeHwRequested?: boolean | number | string;
+    transcodeHwFullPipeline?: boolean | number | string;
+    transcodeHwEncoding?: string;
+    transcodeHwDecoding?: string;
   };
   Media?: PlexMedia[];
 }
@@ -105,6 +116,26 @@ function plexPlayMethod(t: PlexSession['TranscodeSession']): PlayMethod {
   if (t.videoDecision === 'transcode') return 'videoTranscode';
   if (t.audioDecision === 'transcode') return 'audioTranscode';
   return 'directStream';
+}
+
+/**
+ * Plex says what it converts (video, audio, burned subtitles) but not why, so
+ * the only reason that can be told is the burned subtitle. For the rest the
+ * session simply has no reasons, and the page says Plex does not tell.
+ */
+function plexConversion(t: PlexSession['TranscodeSession']): Partial<StreamSession> {
+  if (!t) return {};
+  const encoder = typeof t.transcodeHwEncoding === 'string' && t.transcodeHwEncoding !== '';
+  const decoder = typeof t.transcodeHwDecoding === 'string' && t.transcodeHwDecoding !== '';
+  const said =
+    t.transcodeHwRequested !== undefined || encoder || decoder || t.transcodeHwFullPipeline !== undefined;
+  return {
+    reasons: t.subtitleDecision === 'burn' ? ['subtitle'] : undefined,
+    hardware: said
+      ? yes(t.transcodeHwRequested) || yes(t.transcodeHwFullPipeline) || encoder || decoder
+      : undefined,
+    speed: ratio(t.speed),
+  };
 }
 
 /** Plex leaves `selected` off the streams that are not chosen, so only a stream marked selected counts. */
@@ -231,6 +262,7 @@ function plexDetails(s: PlexSession, facts: PlexItemFacts): Partial<StreamSessio
     tonemapped: hdr ? playMethod === 'videoTranscode' : undefined,
     library: s.librarySectionTitle || undefined,
     item,
+    ...plexConversion(t),
   };
 }
 
@@ -269,7 +301,7 @@ export const plex = defineAdapter({
     },
   ],
   credentials: z.object({ token: z.string().trim().min(1).max(256) }),
-  capabilities: ['sessions', 'library'],
+  capabilities: ['sessions', 'library', 'sessionControl'],
   create(ctx) {
     const headers = { 'X-Plex-Token': ctx.credentials.token, accept: 'application/json' };
     const get = async <T>(
@@ -331,6 +363,22 @@ export const plex = defineAdapter({
             ),
           )
           .filter((s): s is StreamSession => s !== undefined);
+      },
+      // Plex has no command that shows a message on a player, so only ending a stream is offered.
+      // The reason is shown by the player when Plex stops the stream (needs Plex Pass on the server).
+      control: {
+        async end(id, reason) {
+          if (!isSessionId(id)) throw new AdapterError('badResponse', 'not a session id');
+          const text = reason === undefined ? undefined : cleanMessage(reason);
+          if (text === null) throw new AdapterError('badResponse', 'invalid reason');
+          await ctx.http
+            .request({
+              path: '/status/sessions/terminate',
+              query: { sessionId: id, reason: text },
+              headers,
+            })
+            .then(ensureOk);
+        },
       },
       async artwork(ref) {
         if (!PLEX_ART.test(ref)) throw new AdapterError('notFound', 'unknown artwork');

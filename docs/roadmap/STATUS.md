@@ -10,7 +10,7 @@ point. The move of Calendar and Tdarr is [decision 0013](../decisions/0013-calen
 | 2   | Faster, cheaper detection                    | open        | –            | –                  |
 | 3   | Offline geolocation                          | open        | –            | –                  |
 | 4   | Identities across servers                    | open        | –            | –                  |
-| 5   | Live sessions and stream control             | open        | –            | –                  |
+| 5   | Live sessions and stream control             | in review   | –            | –                  |
 | 6   | Stream origin map                            | open        | –            | –                  |
 | 7   | Bandwidth and delivery                       | open        | –            | –                  |
 | 8   | Devices and client health                    | open        | –            | –                  |
@@ -30,4 +30,5 @@ change merges once all three are 7 or above.
 ## Decisions along the way
 
 - Places: decisions 0013 (the move) and 0014 (where Watching and People go).
+- Live sessions and stream control: [decision 0017](../decisions/0017-live-sessions.md).
 - The Tdarr page keeps its name, Transcoding; media-server conversions are "Converted streams".

@@ -92,11 +92,13 @@
     "storage": "Speicher",
     "tdarr": "Transkodierung",
     "gatekeeper": "Gesperrte Dateien",
-    "streamPause": "Pause beim Streamen"
+    "streamPause": "Pause beim Streamen",
+    "now": "Jetzt"
   },
   "hubs": {
     "home": "Start",
     "discover": "Entdecken",
+    "watching": "Wiedergabe",
     "library": "Bibliothek",
     "quality": "Qualität",
     "downloads": "Downloads",
