@@ -22,7 +22,7 @@ point. The move of Calendar and Tdarr is [decision 0013](../decisions/0013-calen
 | 14  | Signals and evidence log                     | open      | –            | –                   |
 | 15  | Rules and automations                        | open      | –            | –                   |
 | 16  | History import                               | open      | –            | –                   |
-| 17  | Read API                                     | in review | (this PR)    | –                   |
+| 17  | Read API                                     | in review | (this PR)    | 7.5 / 7.5 / 7       |
 
 Scores: D design, U ease of use, V value, each from a reviewer who did not write the change. A
 change merges once all three are 7 or above.
