@@ -133,7 +133,12 @@ export function nameSaysNothing(normalized: string): Ignored | null {
 
 export function normalizeEmail(raw: string | null | undefined): string | null {
   const v = raw?.normalize('NFKC').trim().toLowerCase();
-  return v && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? v : null;
+  if (!v || v.length > 254 || /\s/.test(v)) return null;
+  // Checked by position, not by a pattern that backtracks on dots: linear time on any input.
+  const at = v.indexOf('@');
+  if (at < 1 || at !== v.lastIndexOf('@')) return null;
+  const dot = v.lastIndexOf('.');
+  return dot > at + 1 && dot < v.length - 1 ? v : null;
 }
 
 /** What an account is on: a media server or a Seerr, per connection. One person has one account per server. */

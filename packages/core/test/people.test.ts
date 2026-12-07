@@ -55,6 +55,13 @@ describe('names', () => {
     expect(normalizeEmail('anna')).toBeNull();
     expect(normalizeEmail('a b@example.com')).toBeNull();
     expect(normalizeEmail(null)).toBeNull();
+    for (const bad of ['bob@', '@x.y', 'a@b', 'a@@b.c', 'a@b.', 'a@.b'])
+      expect(normalizeEmail(bad)).toBeNull();
+  });
+  it('takes linear time on a string full of dots', () => {
+    const started = Date.now();
+    normalizeEmail(`!@!.${'!.'.repeat(50000)}`);
+    expect(Date.now() - started).toBeLessThan(200);
   });
 });
 
