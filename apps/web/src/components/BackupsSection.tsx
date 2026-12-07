@@ -15,7 +15,7 @@ import {
 import { motion } from 'motion/react';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, apiBinary, ApiError } from '../lib/api';
+import { api, apiBinary, ApiError, saveBlob } from '../lib/api';
 import { loadError } from '../lib/errors';
 import { formatBytes, formatRelative } from '../lib/format';
 import { ActionMenu } from './ActionMenu';
@@ -105,17 +105,6 @@ async function fetchFile(path: string): Promise<{ blob: Blob; filename: string |
   }
   const filename = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? null;
   return { blob: await res.blob(), filename };
-}
-
-function saveBlob(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // ---------------------------------------------------------------- timeline

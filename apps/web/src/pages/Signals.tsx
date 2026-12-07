@@ -6,17 +6,10 @@
 import { parseEntry, type RuleId } from '@wardarr/core';
 import type { TFunction } from 'i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Lanes,
-  LoadBars,
-  Sparkline,
-  type LaneBar,
-  type LoadKey,
-  type LoadPattern,
-} from '../components/charts';
+import { LoadBars, Sparkline, type LoadKey, type LoadPattern } from '../components/charts';
 import { PageHeader } from '../components/dash';
 import { Drawer } from '../components/Drawer';
 import { SignalStandingNote, StandingSettingsCard } from '../components/standing/Standing';
@@ -28,7 +21,6 @@ import {
   Checkbox,
   Choice,
   Disclosure,
-  EmptyState,
   InlineError,
   NumberField,
   SectionTitle,
@@ -41,29 +33,22 @@ import {
 import { api } from '../lib/api';
 import { errorText, loadError } from '../lib/errors';
 import { formatRelative } from '../lib/format';
+import {
+  confidenceText,
+  ruleName,
+  Sessions,
+  summaryOf,
+  useWords,
+  type Confidence,
+  type EvidencePlay,
+  type Words,
+} from './signalWords';
+import { LogSettingsCard, ViolationsLog, type LogSearch } from './Violations';
 
 // ------------------------------------------------------------------- shapes
 
-type Confidence = 'low' | 'medium' | 'high';
 type Status = 'new' | 'acknowledged' | 'confirmed' | 'expected';
-type View = 'open' | 'expected' | 'confirmed' | 'detections';
-
-interface EvidencePlay {
-  id: number;
-  start: string;
-  end: string;
-  title: string;
-  server: string | null;
-  device: string | null;
-  deviceId: number | null;
-  asn: number | null;
-  place: string;
-  level: string;
-  country: string | null;
-  region: string | null;
-  city: string | null;
-  network: string | null;
-}
+type View = 'open' | 'expected' | 'log' | 'detections';
 
 interface Offer {
   kind: 'place' | 'network' | 'country' | 'device' | 'limit' | 'away';
@@ -196,114 +181,20 @@ const KEY_STYLE: Record<RuleId, { shade: number; pattern: LoadPattern }> = {
   dormancy: { shade: 0.7, pattern: 'cross' },
 };
 const CHART_PEOPLE = 8;
-const CLASSES = ['home', 'cgnat', 'hosting', 'outside', 'unrecorded'];
 
-const queryOf = (view: View, person?: number, rule?: string) =>
+/** What only the log keeps in the address. */
+const NO_LOG = {
+  group: undefined,
+  q: undefined,
+  range: undefined,
+  from: undefined,
+  to: undefined,
+  event: undefined,
+  rule: undefined,
+};
+
+const queryOf = (view: 'open' | 'expected' | 'confirmed' | 'all', person?: number, rule?: string) =>
   `view=${view}${person ? `&person=${person}` : ''}${rule ? `&rule=${rule}` : ''}`;
-
-// -------------------------------------------------------------------- words
-
-/** Names of places and countries in the reader's language; the database's own names for towns are English. */
-function useWords() {
-  const { t, i18n } = useTranslation();
-  return useMemo(() => {
-    let regions: Intl.DisplayNames | null = null;
-    try {
-      regions = new Intl.DisplayNames([i18n.language], { type: 'region' });
-    } catch {
-      regions = null;
-    }
-    const country = (code: string | null): string => {
-      if (!code) return t('signals.lane.unknown');
-      try {
-        return regions?.of(code) ?? code;
-      } catch {
-        return code;
-      }
-    };
-    const place = (p: Pick<EvidencePlay, 'place' | 'city' | 'region' | 'country'>): string => {
-      if (CLASSES.includes(p.place)) return t(`origins.classes.${p.place}.label`);
-      const c = country(p.country);
-      return p.city ? `${p.city}, ${c}` : p.region ? `${p.region}, ${c}` : c;
-    };
-    const stamp = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
-    // A day the server stored as the end of a day in UTC is that day for everyone: not a day further east of UTC.
-    const dayOnly = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeZone: 'UTC' });
-    const short = new Intl.DateTimeFormat(i18n.language, {
-      day: 'numeric',
-      month: 'short',
-      hour: 'numeric',
-      minute: '2-digit',
-    });
-    return {
-      country,
-      place,
-      stamp: (iso: string) => stamp.format(new Date(iso)),
-      day: (iso: string) => dayOnly.format(new Date(iso)),
-      short: (iso: string) => short.format(new Date(iso)),
-    };
-  }, [t, i18n.language]);
-}
-
-type Words = ReturnType<typeof useWords>;
-
-const ruleName = (t: TFunction, id: string) => t(`signals.rules.${id}.name`);
-const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
-
-/** The sentence a signal is: made of its own facts, in words, with the numbers a person would check. */
-function summaryOf(t: TFunction, s: Signal, w: Words): string {
-  const f = s.evidence.facts;
-  const plays = s.evidence.plays;
-  const first = plays[0];
-  const last = plays[plays.length - 1];
-  const a = first ? w.place(first) : '';
-  const b = last ? w.place(last) : '';
-  switch (s.rule) {
-    case 'impossibleTravel':
-      return t('signals.summary.impossibleTravel', {
-        a,
-        b,
-        minutes: num(f.gapMinutes),
-        km: num(f.apartKm),
-        speed: num(f.speedKmh),
-        max: num(f.maxSpeedKmh),
-      });
-    case 'concurrentPlaces':
-      return t('signals.summary.concurrentPlaces', {
-        a,
-        b,
-        km: num(f.apartKm),
-        minutes: num(f.overlapMinutes),
-      });
-    case 'concurrentStreams':
-      return t('signals.summary.concurrentStreams', {
-        peak: num(f.peak),
-        minutes: num(f.minutes),
-        limit: num(f.limit),
-      });
-    case 'deviceChurn':
-      return t('signals.summary.deviceChurn', {
-        count: num(f.newDevices),
-        days: num(f.windowDays),
-        limit: num(f.threshold),
-      });
-    case 'geography': {
-      const reason = String(f.reason ?? 'deny');
-      const subject =
-        reason === 'allow'
-          ? w.country(String(f.subject ?? ''))
-          : reason === 'hosting' && typeof f.network === 'string' && f.network
-            ? `${f.network}, ${String(f.subject ?? '')}`
-            : String(f.subject ?? '');
-      return t(`signals.summary.geography.${reason}`, { subject, plays: num(f.plays), days: num(f.days) });
-    }
-    case 'dormancy':
-      return t('signals.summary.dormancy', { days: num(f.daysSince), limit: num(f.threshold) });
-  }
-}
-
-const confidenceText = (t: TFunction, c: Confidence) =>
-  t('signals.confidence.label', { level: t(`signals.confidence.${c}`) });
 
 /** New devices are raised from the limit up, so what is allowed is one fewer; streams are raised above it. */
 const shownLimit = (rule: RuleId | null | undefined, value: string | number | undefined): number =>
@@ -352,17 +243,27 @@ export function SignalsPage() {
       search: (s) => ({
         ...s,
         ...(next.view !== undefined
-          ? { view: next.view === 'open' || next.view === null ? undefined : next.view }
+          ? {
+              view: next.view === 'open' || next.view === null ? undefined : next.view,
+              // Another view starts from its own defaults: what the log was narrowed to does not follow.
+              ...NO_LOG,
+            }
           : {}),
         ...(next.person !== undefined ? { person: next.person ?? undefined } : {}),
         ...(next.signal !== undefined ? { signal: next.signal ?? undefined } : {}),
       }),
       replace: next.signal === undefined,
     });
+  // The log narrows and opens through the address too; a change replaces the entry, opening one adds it.
+  const patch = (next: Partial<Record<keyof LogSearch, unknown>>, opts?: { push?: boolean }) =>
+    void navigate({
+      search: (s) => ({ ...s, ...next }) as typeof s,
+      replace: !opts?.push,
+    });
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t('ui.tabs.signals')} intro={t('signals.intro')} />
-      {/* A row of its own, so the four labels have the whole width on a phone. */}
+      {/* A row of its own, so the labels have the whole width on a phone. */}
       <div className="max-w-full min-w-0">
         <Choice
           label={t('signals.views.label')}
@@ -373,13 +274,15 @@ export function SignalsPage() {
           options={[
             ['open', t('signals.views.open')],
             ['expected', t('signals.views.expected')],
-            ['confirmed', t('signals.views.confirmed')],
+            ['log', t('signals.views.log')],
             ['detections', t('signals.views.detections')],
           ]}
         />
       </div>
       {view === 'detections' ? (
         <Detections />
+      ) : view === 'log' ? (
+        <ViolationsLog search={search} patch={patch} />
       ) : (
         <Lists
           view={view}
@@ -415,7 +318,7 @@ function Lists({
   onPerson,
   onOpen,
 }: {
-  view: Exclude<View, 'detections'>;
+  view: 'open' | 'expected';
   person?: number;
   onPerson: (id: number | null) => void;
   onOpen: (id: number) => void;
@@ -807,7 +710,7 @@ function SignalList({
   onOpen,
 }: {
   data: ListData;
-  view: Exclude<View, 'detections'>;
+  view: 'open' | 'expected';
   person?: number;
   onPerson: (id: number | null) => void;
   onOpen: (id: number) => void;
@@ -817,12 +720,7 @@ function SignalList({
   const who = person
     ? (data.signals[0]?.person.name ?? data.people.find((p) => p.id === person)?.name ?? '')
     : '';
-  const title =
-    view === 'open'
-      ? t('signals.list.title')
-      : view === 'expected'
-        ? t('signals.list.titleExpected')
-        : t('signals.list.titleConfirmed');
+  const title = view === 'open' ? t('signals.list.title') : t('signals.list.titleExpected');
   return (
     <Card className="flex min-w-0 flex-col gap-3">
       <SectionTitle
@@ -842,15 +740,11 @@ function SignalList({
       ) : null}
       {data.signals.length > 1 ? <p className="text-xs text-muted">{t('signals.list.order')}</p> : null}
       {data.signals.length === 0 ? (
-        view === 'confirmed' && !person ? (
-          <EmptyState title={t('signals.list.nothing')} body={t('signals.list.emptyConfirmed')} />
-        ) : (
-          <p className="text-sm text-muted">
-            {person
-              ? t('signals.list.nothingFiltered', { name: who || `#${person}` })
-              : t('signals.list.nothing')}
-          </p>
-        )
+        <p className="text-sm text-muted">
+          {person
+            ? t('signals.list.nothingFiltered', { name: who || `#${person}` })
+            : t('signals.list.nothing')}
+        </p>
       ) : (
         <ul className="flex flex-col">
           {data.signals.map((s) => (
@@ -996,34 +890,12 @@ function Evidence({
   /** What was just decided here: said in the drawer, with its Undo, because a toast waits behind an open drawer. */
   const [done, setDone] = useState<Status | null>(null);
   const plays = s.evidence.plays;
-  const byDevice = s.rule === 'concurrentStreams' || s.rule === 'deviceChurn';
-  const laneOf = (p: EvidencePlay) => (byDevice ? (p.device ?? w.place(p)) : p.place);
-  const laneLabel = (p: EvidencePlay) => (byDevice ? (p.device ?? w.place(p)) : w.place(p));
-  const lanes = [...new Map(plays.map((p) => [laneOf(p), laneLabel(p)])).entries()].map(([key, label]) => ({
-    key,
-    label,
-  }));
-  const sessionText = (p: EvidencePlay) =>
-    t('signals.drawer.session', {
-      title: p.title,
-      where: [w.place(p), p.device ? t('signals.drawer.on', { device: p.device }) : null]
-        .filter(Boolean)
-        .join(' '),
-      from: w.short(p.start),
-      to: w.short(p.end),
-    });
-  const bars: LaneBar[] = plays.map((p) => ({
-    key: String(p.id),
-    lane: laneOf(p),
-    start: Date.parse(p.start),
-    end: Date.parse(p.end),
-    readout: sessionText(p),
-  }));
   const decide = useMutation({
     mutationFn: (v: { status: Status; note?: string; teach?: unknown[]; expireDays?: number }) =>
       api(`/api/signals/${s.id}/status`, { method: 'POST', body: v }),
     onSuccess: (_r, v) => {
       void client.invalidateQueries({ queryKey: ['signals'] });
+      void client.invalidateQueries({ queryKey: ['violations'] });
       setDone(v.status);
       setMarking(false);
       // Confirming (or taking a confirmation back) moves the person's standing.
@@ -1059,26 +931,7 @@ function Evidence({
       </section>
       <section className="flex flex-col gap-2">
         <SectionTitle tight>{t('signals.drawer.sessions')}</SectionTitle>
-        {plays.length === 0 ? (
-          <p className="text-sm text-muted">{t('signals.drawer.noSessions')}</p>
-        ) : (
-          <>
-            <Lanes
-              bars={bars}
-              lanes={lanes}
-              locale={i18n.language}
-              caption={t('signals.drawer.lanesCaption')}
-              label={`${t('signals.drawer.lanes', { by: byDevice ? t('signals.drawer.lanesDevice') : t('signals.drawer.lanesPlace') })}. ${t('signals.drawer.lanesHelp')}`}
-            />
-            <ul className="flex flex-col gap-1.5">
-              {plays.map((p) => (
-                <li key={p.id} className="text-sm text-pretty">
-                  {sessionText(p)}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+        <Sessions rule={s.rule} plays={plays} />
       </section>
       {s.evidence.caveats.length > 0 ? (
         <section className="flex flex-col gap-2">
@@ -1102,6 +955,13 @@ function Evidence({
             : t(`signals.status.${s.status}`)}
         </p>
         {s.note ? <p className="text-sm text-muted">{t('signals.drawer.note', { note: s.note })}</p> : null}
+        <Link
+          to="/signals"
+          search={{ view: 'log', person: s.person.id }}
+          className="inline-flex min-h-9 w-fit items-center rounded-md text-sm font-medium text-accent underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
+        >
+          {t('signals.drawer.history', { name: s.person.name })}
+        </Link>
         {s.via ? <p className="text-sm text-muted">{t('signals.list.covered')}</p> : null}
         <div role="status" className="flex flex-wrap items-center gap-x-3 text-sm">
           {done ? (
@@ -1375,6 +1235,7 @@ function Detections() {
       </div>
       <StandingSettingsCard />
       <GeneralCard general={q.data.general} />
+      <LogSettingsCard />
     </div>
   );
 }
@@ -1413,6 +1274,7 @@ function RuleCard({ rule }: { rule: RuleInfo }) {
     mutationFn: () => api(`/api/signals/rules/${rule.id}`, { method: 'PUT', body: { settings } }),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ['signals'] });
+      void client.invalidateQueries({ queryKey: ['violations'] });
       toast({ text: t('signals.toast.saved') });
     },
     onError: (e) => toast({ text: errorText(t, e).message, tone: 'critical' }),

@@ -1245,3 +1245,62 @@ export const automationSettings = sqliteTable('automation_settings', {
   config: text('config', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
   updatedAt: text('updated_at').notNull().default(now),
 });
+// ------------------------------------------------------------ violations log
+
+/**
+ * What happened to a signal, one row per thing, never rewritten: it was raised, an admin decided,
+ * wrote a note, it ended. `signalId` and `viewerId` are plain numbers, not references: a signal is
+ * pruned after a year and a person can be forgotten, and the record must not depend on a row that
+ * is gone (forgetting a person deletes their events, a merge moves them).
+ *
+ * `brief` is what the sentence of the signal is made of (no session, no title, no address) and is on
+ * every detection and decision. `snapshot` is a full copy of the evidence, only on the decision to
+ * confirm: it is the record somebody acts on, and it stays readable when the plays and the signal
+ * are gone.
+ */
+export const violationEvents = sqliteTable(
+  'violation_events',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    at: text('at').notNull(),
+    /** `EVENT_KINDS` in core. */
+    kind: text('kind').notNull(),
+    viewerId: integer('viewer_id'),
+    signalId: integer('signal_id'),
+    rule: text('rule'),
+    fromStatus: text('from_status'),
+    toStatus: text('to_status'),
+    /** The decision of another signal that covered this one. */
+    viaSignalId: integer('via_signal_id'),
+    /** Who did it, as they were called then; null for what Wardarr itself saw. */
+    actorId: text('actor_id'),
+    actorName: text('actor_name'),
+    note: text('note'),
+    brief: text('brief', { mode: 'json' }).$type<Record<string, unknown>>(),
+    /** What the event says besides that: what a decision taught and covered, a setting, an export. */
+    detail: text('detail', { mode: 'json' }).$type<Record<string, unknown>>(),
+    snapshot: text('snapshot', { mode: 'json' }).$type<Record<string, unknown>>(),
+  },
+  (t) => [
+    index('violation_events_viewer').on(t.viewerId, t.at),
+    index('violation_events_signal').on(t.signalId),
+    index('violation_events_at').on(t.at),
+    index('violation_events_kind').on(t.kind, t.toStatus, t.at),
+  ],
+);
+
+/**
+ * Events older than the keep time, folded into counts per month, person, detection and kind of mark,
+ * so the year chart still shows them. Nothing else about them is kept.
+ */
+export const violationRollup = sqliteTable(
+  'violation_rollup',
+  {
+    month: text('month').notNull(),
+    viewerId: integer('viewer_id').notNull(),
+    rule: text('rule').notNull(),
+    mark: text('mark').notNull(),
+    n: integer('n').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.month, t.viewerId, t.rule, t.mark] })],
+);

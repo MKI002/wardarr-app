@@ -126,7 +126,8 @@
     "oneAccount": "This person has one account. Merge another account into them from the suggestions, and it can be taken out again.",
     "takeOutSeerrLabel": "Take out Seerr user {{account}}",
     "takeOutHelp": "Take out makes an account a person of its own again.",
-    "dontSuggest": "Do not suggest it with this person again"
+    "dontSuggest": "Do not suggest it with this person again",
+    "history": "Signal history"
   },
   "rename": {
     "button": "Rename",

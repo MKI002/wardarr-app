@@ -4,8 +4,8 @@
     "label": "Anzeigen",
     "open": "Offen",
     "expected": "Erwartet",
-    "confirmed": "Bestätigt",
-    "detections": "Erkennung"
+    "detections": "Erkennung",
+    "log": "Verlauf"
   },
   "loading": "Auffälligkeiten werden geladen …",
   "errors": {
@@ -54,7 +54,6 @@
   "list": {
     "title": "Zum Ansehen",
     "titleExpected": "Als erwartet markiert",
-    "titleConfirmed": "Bestätigt",
     "showing": "Du siehst {{name}}",
     "clear": "Alle zeigen",
     "nothing": "Hier ist nichts.",
@@ -66,7 +65,6 @@
     "open": "Belege öffnen",
     "by": "{{status}} von {{name}} {{when}}",
     "covered": "Mit erfasst, als eine andere Auffälligkeit als erwartet markiert wurde.",
-    "emptyConfirmed": "Es wurde nichts bestätigt. Bestätige eine Auffälligkeit, wenn du sie geprüft hast und sie stimmt: Sie wird dann aufbewahrt, egal wie alt.",
     "order": "Höchste Zuverlässigkeit zuerst, dann die neueste.",
     "reopened": "Wieder geöffnet"
   },
@@ -117,7 +115,10 @@
     "geography": {
       "deny": "Wiedergabe aus {{subject}}, das du nicht erlaubst. {{plays}} Wiedergaben an {{days}} Tagen.",
       "allow": "Wiedergabe aus {{subject}}, außerhalb der erlaubten Länder. {{plays}} Wiedergaben an {{days}} Tagen.",
-      "hosting": "Wiedergabe aus einem Hosting-Netzwerk ({{subject}}). {{plays}} Wiedergaben an {{days}} Tagen."
+      "hosting": "Wiedergabe aus einem Hosting-Netzwerk ({{subject}}). {{plays}} Wiedergaben an {{days}} Tagen.",
+      "denyBare": "Wiedergabe von einem Ort, den du nicht erlaubst. {{plays}} Wiedergaben an {{days}} Tagen.",
+      "allowBare": "Wiedergabe von außerhalb der erlaubten Länder. {{plays}} Wiedergaben an {{days}} Tagen.",
+      "hostingBare": "Wiedergabe aus einem Hosting-Netzwerk. {{plays}} Wiedergaben an {{days}} Tagen."
     },
     "dormancy": "Seit {{days}} Tagen nichts abgespielt. Die Grenze liegt bei {{limit}}."
   },
@@ -164,7 +165,8 @@
       "new": "Wieder geöffnet. Was sie beigebracht hat, ist zurückgenommen."
     },
     "lanesCaption": "Jeder Balken ist eine Sitzung. Zeige auf einen Balken oder nimm die Pfeiltasten, um sie zu lesen.",
-    "reopenedExpired": "Wardarr hat das {{when}} wieder geöffnet: Was du dafür beigebracht hattest, war abgelaufen, und es passierte weiter."
+    "reopenedExpired": "Wardarr hat das {{when}} wieder geöffnet: Was du dafür beigebracht hattest, war abgelaufen, und es passierte weiter.",
+    "history": "Verlauf von {{name}}"
   },
   "lane": {
     "unknown": "Unbekannter Ort"
@@ -321,5 +323,203 @@
   "rate": {
     "line": "Von {{total}} bisher entschiedenen wurden {{expected}} als erwartet markiert.",
     "few": "Zu wenige, um zu sagen, wie oft eine Erkennung danebenliegt."
+  },
+  "log": {
+    "loading": "Der Verlauf wird geladen …",
+    "errors": {
+      "load": "Der Verlauf konnte nicht geladen werden.",
+      "case": "Dieser Eintrag konnte nicht geladen werden.",
+      "note": "Die Notiz konnte nicht gespeichert werden.",
+      "save": "Die Einstellungen konnten nicht gespeichert werden.",
+      "export": "Der Export hat nicht geklappt."
+    },
+    "range": {
+      "30": "30 Tage",
+      "90": "90 Tage",
+      "365": "Ein Jahr",
+      "label": "Zeitraum"
+    },
+    "person": {
+      "label": "Person",
+      "everyone": "Alle"
+    },
+    "lead": {
+      "found_one": "Wardarr hat in den letzten {{days}} Tagen {{count}} Auffälligkeit gefunden.",
+      "found_other": "Wardarr hat in den letzten {{days}} Tagen {{count}} Auffälligkeiten gefunden.",
+      "foundPerson_one": "Bei {{name}} hat Wardarr in den letzten {{days}} Tagen {{count}} Auffälligkeit gefunden.",
+      "foundPerson_other": "Bei {{name}} hat Wardarr in den letzten {{days}} Tagen {{count}} Auffälligkeiten gefunden.",
+      "foundYear_one": "Wardarr hat in den letzten zwölf Monaten {{count}} Auffälligkeit gefunden.",
+      "foundYear_other": "Wardarr hat in den letzten zwölf Monaten {{count}} Auffälligkeiten gefunden.",
+      "foundYearPerson_one": "Bei {{name}} hat Wardarr in den letzten zwölf Monaten {{count}} Auffälligkeit gefunden.",
+      "foundYearPerson_other": "Bei {{name}} hat Wardarr in den letzten zwölf Monaten {{count}} Auffälligkeiten gefunden.",
+      "decided": "Admins haben {{parts}}.",
+      "confirmed": "{{count}} bestätigt",
+      "expected": "{{count}} als erwartet markiert",
+      "acknowledged": "{{count}} zur Kenntnis genommen",
+      "reopened": "{{count}} wieder geöffnet",
+      "empty": "Noch ist nichts aufgezeichnet. Jede gefundene Auffälligkeit und jede Entscheidung dazu wird hier festgehalten, mit Namen und Zeit.",
+      "quiet": "In dieser Zeit wurde nichts gefunden oder entschieden.",
+      "none": "In den letzten {{days}} Tagen wurde nichts Neues gefunden.",
+      "nonePerson": "Für {{name}} wurde in den letzten {{days}} Tagen nichts Neues gefunden.",
+      "noneYear": "In den letzten zwölf Monaten wurde nichts Neues gefunden.",
+      "noneYearPerson": "Für {{name}} wurde in den letzten zwölf Monaten nichts Neues gefunden."
+    },
+    "chart": {
+      "byPerson": "Wann Auffälligkeiten gefunden und entschieden wurden, nach Person",
+      "byRule": "Wann Auffälligkeiten gefunden und entschieden wurden, nach Erkennung",
+      "hint": "Wähle eine Markierung, um zu sehen, was damals geschah.",
+      "help": "Ein Tabstopp. Links und Rechts wechseln zwischen den Markierungen einer Zeile, Hoch und Runter zwischen den Zeilen, Pos1 und Ende springen zur ersten und letzten. Enter zeigt, was geschah.",
+      "cell": "{{name}} in {{period}}: {{parts}}",
+      "week": "Woche ab {{date}}",
+      "now": "jetzt",
+      "more_one": "{{count}} weitere Person hat Einträge. Wähle sie in der Liste aus, um sie zu sehen.",
+      "more_other": "{{count}} weitere Personen haben Einträge. Wähle sie in der Liste aus, um sie zu sehen.",
+      "older": "Monate vor {{date}} sind nur noch Zahlen: Die Einträge selbst wurden zu Monatssummen zusammengefasst.",
+      "laneEntries_one": "{{count}} Eintrag",
+      "laneEntries_other": "{{count}} Einträge",
+      "scope": "Die Grafik ignoriert Art und Suche: sie grenzen die Liste darunter ein."
+    },
+    "marks": {
+      "raised": "Gefunden",
+      "reopened": "Wieder geöffnet",
+      "acknowledged": "Zur Kenntnis genommen",
+      "expected": "Erwartet",
+      "confirmed": "Bestätigt"
+    },
+    "list": {
+      "title": "Verlauf",
+      "group": "Anzeigen",
+      "search": "Suchen",
+      "searchHint": "Notizen, Namen, wer entschieden hat",
+      "showing": "Du siehst {{what}}",
+      "window": "{{from}} bis {{to}}",
+      "clear": "Alles zeigen",
+      "more": "Mehr zeigen",
+      "loadingMore": "Wird geladen …",
+      "open": "Diesen Eintrag öffnen",
+      "empty": "Im Verlauf ist noch nichts",
+      "emptyBody": "Jede gefundene Auffälligkeit und jede Entscheidung dazu steht hier.",
+      "nothing": "Keine Einträge passen zu diesen Filtern",
+      "rolled": "Einträge vor dem {{date}} gibt es nur noch als Zahlen pro Monat.",
+      "since": "Seitdem: {{status}}",
+      "gone": "Die Auffälligkeit selbst wurde entfernt. Dieser Eintrag bleibt.",
+      "stillEnded": "Das traf seitdem nicht mehr zu.",
+      "showingAll": "Alle Einträge",
+      "count_one": "{{count}} Eintrag",
+      "count_other": "{{count}} Einträge",
+      "nothingBody": "Einträge, die dazu passen, erscheinen hier, sobald sie entstehen.",
+      "rolledTitle": "Für diese Zeit gibt es nur noch Zählungen",
+      "rule": "Erkennung",
+      "anyRule": "Alle Erkennungen"
+    },
+    "groups": {
+      "all": "Alles",
+      "decisions": "Entscheidungen",
+      "confirmed": "Bestätigt",
+      "expected": "Erwartet",
+      "detections": "Gefunden und beendet",
+      "notes": "Notizen",
+      "changes": "Änderungen und Exporte"
+    },
+    "event": {
+      "system": "Wardarr",
+      "raised": "Gefunden",
+      "again": "Wieder gefunden, nachdem es aufgehört hatte",
+      "ended": "Traf nicht mehr zu",
+      "note": "{{name}} hat eine Notiz hinzugefügt",
+      "status": {
+        "acknowledged": "Zur Kenntnis genommen von {{name}}",
+        "confirmed": "Bestätigt von {{name}}",
+        "expected": "Als erwartet markiert von {{name}}",
+        "new": "Wieder geöffnet von {{name}}"
+      },
+      "via": {
+        "expected": "Als erwartet markiert, durch eine andere Entscheidung von {{name}}",
+        "new": "Wieder geöffnet, weil {{name}} diese Entscheidung zurückgenommen hat"
+      },
+      "taught": "Beigebracht: {{what}}.",
+      "covered_one": "Damit wurde {{count}} weitere Auffälligkeit erfasst.",
+      "covered_other": "Damit wurden {{count}} weitere Auffälligkeiten erfasst.",
+      "away": {
+        "add": "{{name}} hat den Urlaubsmodus bis {{until}} gesetzt",
+        "remove": "{{name}} hat den Urlaubsmodus beendet"
+      },
+      "exceptionRemove": "{{name}} hat zurückgenommen, was beigebracht war: {{what}}",
+      "settings": "{{name}} hat die Einstellungen von „{{rule}}“ geändert",
+      "settingsLog": "{{name}} hat geändert, wie lange der Verlauf aufbewahrt wird",
+      "export": "{{name}} hat {{rows}} Einträge als {{format}} exportiert",
+      "exportFilters": "Die Liste war vorher eingegrenzt.",
+      "exportTruncated": "Die Datei endete an ihrer Grenze.",
+      "action": "{{name}}: {{action}}",
+      "actionOk": "Es hat geklappt.",
+      "actionFailed": "Es hat nicht geklappt.",
+      "reopenedBy": {
+        "worse": "Von Wardarr wieder geöffnet: stärker als bei der Markierung als erwartet",
+        "returned": "Von Wardarr wieder geöffnet: nach einem ruhigen Monat zurückgekehrt",
+        "expired": "Von Wardarr wieder geöffnet: Was dafür gelernt wurde, war abgelaufen, und es ging weiter"
+      }
+    },
+    "teach": {
+      "place": "ein Ort ({{value}})",
+      "network": "ein Netzwerk",
+      "country": "ein Land ({{value}})",
+      "device": "ein Gerät",
+      "limit": "ein eigenes Limit ({{value}})",
+      "away": "der Urlaubsmodus"
+    },
+    "case": {
+      "saw": "Was Wardarr gesehen hat",
+      "history": "Was geschah",
+      "sessions": "Die Sitzungen",
+      "frozen": "Aufbewahrt, als am {{date}} bestätigt wurde. Sie bleiben, auch wenn die Wiedergaben und die Auffälligkeit nicht mehr da sind.",
+      "live": "So zeigt sie die Auffälligkeit jetzt. Für immer aufbewahrt werden sie erst, wenn du bestätigst.",
+      "none": "Die Sitzungen sind nicht aufbewahrt: Die Auffälligkeit gibt es nicht mehr, und sie wurde nie bestätigt.",
+      "brief": "Die Auffälligkeit gibt es nicht mehr, übrig sind nur ihre Zahlen.",
+      "note": "Notiz hinzufügen",
+      "noteHelp": "Notizen werden dem Verlauf hinzugefügt. Sie lassen sich nicht ändern oder löschen: Eine weitere Notiz korrigiert. Strg+Enter fügt sie hinzu.",
+      "noteSubmit": "Notiz hinzufügen",
+      "noteSaving": "Wird hinzugefügt …",
+      "noteAdded": "Notiz hinzugefügt.",
+      "open": "Auffälligkeit öffnen",
+      "openHelp": "Zum Bestätigen, als erwartet Markieren oder Wiederöffnen.",
+      "copy": "Als Text kopieren",
+      "copied": "Kopiert.",
+      "copyFailed": "Das Kopieren hat nicht geklappt.",
+      "gone": "Diesen Eintrag gibt es nicht mehr.",
+      "textTitle": "{{rule}}, {{person}}",
+      "textStatus": "Jetzt: {{status}}",
+      "textEvidenceFrozen": "Sitzungen, aufbewahrt beim Bestätigen am {{date}}:",
+      "textEvidenceLive": "Sitzungen, so wie die Auffälligkeit sie jetzt zeigt:",
+      "noteLeft_one": "Noch {{count}} Zeichen",
+      "noteLeft_other": "Noch {{count}} Zeichen",
+      "noNote": "Notizen sind nur möglich, solange das Signal existiert."
+    },
+    "export": {
+      "csv": "Als CSV exportieren",
+      "json": "Als JSON exportieren",
+      "busy": "Wird exportiert …",
+      "done": "{{count}} Einträge exportiert. Der Export steht im Verlauf.",
+      "truncated": "Die Datei enthält die neuesten {{count}} Einträge. Grenze die Liste ein, um den Rest zu exportieren.",
+      "scope_one": "Exportiert den {{count}} Eintrag, der zu den Filtern oben passt, von allen Seiten.",
+      "scope_other": "Exportiert die {{count}} Einträge, die zu den Filtern oben passen, von allen Seiten.",
+      "scopeMore": "Exportiert die neuesten {{count}} der Einträge, die zu den Filtern oben passen, von allen Seiten."
+    },
+    "kept": {
+      "title": "Was aufbewahrt wird",
+      "body": "Einträge werden {{days}} Tage aufbewahrt, danach nur noch pro Monat gezählt. Ein Eintrag nennt ein Land oder eine Art von Ort, nie eine Stadt, ein Netz (Name oder Nummer) oder eine Player-Adresse. Was du Wardarr in einer Entscheidung beigebracht hast, bleibt nur als Art und bei einem Ort als Land erhalten, nicht Stadt, Netz oder Gerät. Ein bestätigtes Signal ist die Ausnahme: Alle seine Einträge bleiben erhalten, {{confirmed}}, und seine Sitzungen behalten ihre Städte und Netze. Wer vergessen wird, verliert alle Einträge. Notizen lassen sich nicht ändern. Jeder Export wird hier vermerkt (wer, wann, wie viele), nicht wonach gesucht wurde.",
+      "confirmedForever": "bis die Person vergessen wird",
+      "confirmedDays": "{{count}} Tage lang"
+    },
+    "settings": {
+      "title": "Verlauf",
+      "intro": "Ältere Einträge werden zu Zahlen pro Monat zusammengefasst und gelöscht. Der Verlauf einer bestätigten Auffälligkeit nicht, es sei denn, du setzt dafür eine Grenze.",
+      "keep": "Einträge aufbewahren",
+      "keepHelp": "Tage. Mindestens 90, höchstens 3650.",
+      "confirmed": "Bestätigte Auffälligkeiten aufbewahren",
+      "confirmedHelp": "Tage. 0 behält sie, bis die Person vergessen wird. Ein Wert unter den Tagen für Einträge wird darauf angehoben.",
+      "save": "Speichern",
+      "saving": "Wird gespeichert …",
+      "saved": "Gespeichert."
+    }
   }
 }

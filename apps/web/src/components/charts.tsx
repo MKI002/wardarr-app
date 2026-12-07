@@ -7,6 +7,7 @@
 // reduced-motion setting (system or Wardarr's own) turns all of it off.
 import { motion, useReducedMotionConfig } from 'motion/react';
 import {
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -15,7 +16,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import type { Tone } from './ui';
+import { useEdgeFade, type Tone } from './ui';
 
 export type ChartTone = Tone | 'accent';
 
@@ -4037,6 +4038,287 @@ export function StandingChart({
           </tr>
         </tbody>
       </table>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ case timeline
+
+/** What happened to a signal, from the weakest to the strongest: the strongest in a cell is the one drawn. */
+export type CaseMark = 'raised' | 'reopened' | 'acknowledged' | 'expected' | 'confirmed';
+const CASE_ORDER: CaseMark[] = ['raised', 'reopened', 'acknowledged', 'expected', 'confirmed'];
+
+export interface CaseLane {
+  key: string;
+  name: string;
+  /** A quieter line after the name: how many things happened in all. */
+  sub?: string;
+}
+
+export interface CaseCell {
+  lane: string;
+  bucket: number;
+  counts: Partial<Record<CaseMark, number>>;
+  /** What a screen reader hears, and the line under the chart while the cell is under the pointer or has the focus. */
+  label: string;
+}
+
+/**
+ * One mark: each kind of event has its own shape, so no two look alike in either theme, or in grey:
+ * an open ring (found), a cross (reopened), a dot (acknowledged), a square (expected), a diamond
+ * (confirmed). The size grows with how often it happened, from 8 to 16 px.
+ */
+export function CaseGlyph({ mark, size = 12 }: { mark: CaseMark; size?: number }) {
+  const ink = mark === 'confirmed' ? 'var(--accent)' : 'var(--text)';
+  return (
+    <svg viewBox="0 0 16 16" width={size} height={size} aria-hidden className="shrink-0">
+      {mark === 'raised' ? (
+        <circle cx="8" cy="8" r="5.5" fill="none" stroke={ink} strokeWidth="2" />
+      ) : mark === 'reopened' ? (
+        <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke={ink} strokeWidth="2.2" strokeLinecap="round" />
+      ) : mark === 'acknowledged' ? (
+        <circle cx="8" cy="8" r="5" fill={ink} />
+      ) : mark === 'expected' ? (
+        <rect x="3" y="3" width="10" height="10" rx="1.5" fill={ink} />
+      ) : (
+        <path d="M8 1.5L14.5 8L8 14.5L1.5 8z" fill={ink} />
+      )}
+    </svg>
+  );
+}
+
+/**
+ * When things happened to signals, one lane per person (or per detection for one person), one cell per
+ * week or month. A cell shows the strongest thing that happened in it, as large as how often. A cell is a
+ * button (it shows that person's log for that time). One tab stop: Left and Right move between the
+ * cells that have something in the lane, Up and Down to the nearest in the next lane, Home and End to the
+ * first and last; the line under the chart says what the cell under the pointer, or else the one with the
+ * focus, holds. The marks come in unless motion is reduced. A lane's name is a pointer shortcut for what
+ * the person picker does.
+ */
+export function CaseTimeline({
+  lanes,
+  count,
+  cells,
+  marks,
+  axis,
+  label,
+  hint,
+  help,
+  picked,
+  onPick,
+  onLane,
+}: {
+  lanes: CaseLane[];
+  /** Cells per lane. */
+  count: number;
+  cells: CaseCell[];
+  /** The legend: the words for each kind that is drawn. */
+  marks: Record<CaseMark, string>;
+  /** The first and the last period, under the chart. */
+  axis: [string, string];
+  label: string;
+  /** What the line under the chart says while no cell is under the pointer or has the focus. */
+  hint: string;
+  /** The keys, for a screen reader only. */
+  help: string;
+  /** The cell the list below is showing, if it is one of these. */
+  picked?: { lane?: string; bucket: number } | null;
+  onPick: (lane: string, bucket: number) => void;
+  onLane?: (lane: string) => void;
+}) {
+  const calm = useCalm();
+  const helpId = useId();
+  const byLane = new Map<string, Map<number, CaseCell>>();
+  for (const c of cells) (byLane.get(c.lane) ?? byLane.set(c.lane, new Map()).get(c.lane)!).set(c.bucket, c);
+  const filled = lanes.map((l) => [...(byLane.get(l.key)?.keys() ?? [])].sort((a, b) => a - b));
+  const first = (() => {
+    for (let r = 0; r < lanes.length; r++) if (filled[r]!.length) return { r, b: filled[r]![0]! };
+    return null;
+  })();
+  const [stop, setStop] = useState<{ r: number; b: number } | null>(null);
+  const [hover, setHover] = useState<CaseCell | null>(null);
+  const [focus, setFocus] = useState<CaseCell | null>(null);
+  const refs = useRef(new Map<string, HTMLButtonElement>());
+  const at = stop && filled[stop.r]?.includes(stop.b) ? stop : first;
+  const go = (r: number, b: number) => {
+    setStop({ r, b });
+    refs.current.get(`${r}:${b}`)?.focus();
+  };
+  const onKey = (e: ReactKeyboardEvent, r: number, b: number) => {
+    const row = filled[r]!;
+    const i = row.indexOf(b);
+    if (e.key === 'ArrowRight' && i < row.length - 1) go(r, row[i + 1]!);
+    else if (e.key === 'ArrowLeft' && i > 0) go(r, row[i - 1]!);
+    else if (e.key === 'Home') go(r, row[0]!);
+    else if (e.key === 'End') go(r, row[row.length - 1]!);
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      for (let n = r + step; n >= 0 && n < lanes.length; n += step) {
+        if (!filled[n]!.length) continue;
+        const near = filled[n]!.reduce((best, x) => (Math.abs(x - b) < Math.abs(best - b) ? x : best));
+        go(n, near);
+        break;
+      }
+    } else return;
+    e.preventDefault();
+  };
+  // Choosing a mark replaces the chart's lanes (the people become the person's detections), and the mark
+  // that had the focus goes with them: the focus moves to the cell that replaces it, never to the page.
+  const wanted = useRef<number | null>(null);
+  const laneKeys = lanes.map((l) => l.key).join('|');
+  // On a phone the chart is wider than the card: it opens at its right end (now), fading where there is more.
+  const [scroller, fade] = useEdgeFade<HTMLDivElement>(`${count}:${laneKeys}`, '[data-chart-end]');
+  useEffect(() => {
+    const b = wanted.current;
+    if (b === null) return;
+    wanted.current = null;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    let best: { r: number; b: number; d: number } | null = null;
+    filled.forEach((row, r) => {
+      for (const x of row) if (!best || Math.abs(x - b) < best.d) best = { r, b: x, d: Math.abs(x - b) };
+    });
+    if (best) go((best as { r: number }).r, (best as { b: number }).b);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the lanes were replaced
+  }, [laneKeys]);
+  const active = hover ?? focus;
+  // The legend names what is drawn: a mark hidden by a stronger one in its cell is in the cell's words, not here.
+  const strongestOf = (c: CaseCell) => [...CASE_ORDER].reverse().find((m) => (c.counts[m] ?? 0) > 0);
+  const used = CASE_ORDER.filter((m) => cells.some((c) => strongestOf(c) === m));
+  const biggest = Math.max(1, ...cells.map((c) => CASE_ORDER.reduce((s, m) => s + (c.counts[m] ?? 0), 0)));
+  return (
+    <div className="flex flex-col gap-2">
+      <p id={helpId} className="sr-only">
+        {help}
+      </p>
+      {/* A cell is never narrower than 28 px: on a phone the chart scrolls sideways inside the card, as a whole. */}
+      <div ref={scroller} style={fade} className="-mx-1 overflow-x-auto px-1 py-0.5">
+        <div style={{ minWidth: count * 28 }}>
+          <ul
+            className="flex flex-col"
+            aria-label={label}
+            aria-describedby={helpId}
+            onPointerLeave={() => setHover(null)}
+          >
+            {lanes.map((lane, r) => (
+              <li
+                key={lane.key}
+                className="grid grid-cols-1 items-center gap-x-4 gap-y-0.5 sm:grid-cols-[minmax(7rem,12rem)_minmax(0,1fr)]"
+              >
+                {onLane ? (
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={() => onLane(lane.key)}
+                    className="flex min-h-7 min-w-0 items-baseline gap-2 rounded-lg px-2 text-left outline-none hover:bg-surface-2 max-sm:sticky max-sm:left-0 max-sm:justify-self-start"
+                  >
+                    <span className="truncate text-sm font-medium">{lane.name}</span>
+                    {lane.sub ? (
+                      <span className="shrink-0 text-xs text-muted tabular-nums">{lane.sub}</span>
+                    ) : null}
+                  </button>
+                ) : (
+                  <span className="flex min-w-0 items-baseline gap-2 px-2 max-sm:sticky max-sm:left-0 max-sm:justify-self-start">
+                    <span className="truncate text-sm font-medium">{lane.name}</span>
+                    {lane.sub ? (
+                      <span className="shrink-0 text-xs text-muted tabular-nums">{lane.sub}</span>
+                    ) : null}
+                  </span>
+                )}
+                <span
+                  className="grid h-9 rounded-lg bg-surface-2 pointer-coarse:h-11"
+                  style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+                >
+                  {Array.from({ length: count }, (_, b) => {
+                    const cell = byLane.get(lane.key)?.get(b);
+                    if (!cell) return <span key={b} aria-hidden />;
+                    const strongest = [...CASE_ORDER].reverse().find((m) => (cell.counts[m] ?? 0) > 0)!;
+                    const total = CASE_ORDER.reduce((s, m) => s + (cell.counts[m] ?? 0), 0);
+                    const size = 8 + Math.round(8 * Math.sqrt(Math.min(1, total / Math.min(biggest, 6))));
+                    const on =
+                      !!picked &&
+                      picked.bucket === b &&
+                      (picked.lane === undefined || picked.lane === lane.key);
+                    return (
+                      <button
+                        key={b}
+                        ref={(el) => {
+                          if (el) refs.current.set(`${r}:${b}`, el);
+                          else refs.current.delete(`${r}:${b}`);
+                        }}
+                        type="button"
+                        data-case-cell={`${lane.key}:${b}`}
+                        aria-label={cell.label}
+                        aria-pressed={on}
+                        tabIndex={at && at.r === r && at.b === b ? 0 : -1}
+                        onClick={() => {
+                          wanted.current = b;
+                          onPick(lane.key, b);
+                        }}
+                        onKeyDown={(e) => onKey(e, r, b)}
+                        onFocus={() => {
+                          setStop({ r, b });
+                          setFocus(cell);
+                        }}
+                        onBlur={(e) => {
+                          if (!(e.relatedTarget as HTMLElement | null)?.closest('[data-case-cell]'))
+                            setFocus(null);
+                        }}
+                        onPointerEnter={() => setHover(cell)}
+                        className={`relative grid min-w-0 place-items-center rounded-lg outline-none hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent ${
+                          on ? 'bg-surface' : ''
+                        }`}
+                      >
+                        <motion.span
+                          className="grid place-items-center"
+                          initial={calm ? false : { scale: 0 }}
+                          animate={{ scale: 1 }}
+                          transition={{
+                            duration: 0.2,
+                            delay: Math.min(b, 8) * 0.03,
+                            ease: [0.2, 0.8, 0.2, 1],
+                          }}
+                        >
+                          <CaseGlyph mark={strongest} size={size} />
+                        </motion.span>
+                        {on ? (
+                          <span
+                            aria-hidden
+                            className="absolute inset-x-1 bottom-0.5 h-0.5 rounded-full bg-text"
+                          />
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div
+            className="mt-1 grid grid-cols-1 gap-x-4 sm:grid-cols-[minmax(7rem,12rem)_minmax(0,1fr)]"
+            aria-hidden
+          >
+            <span className="hidden sm:block" />
+            <p className="flex justify-between gap-3 text-xs text-muted tabular-nums">
+              <span>{axis[0]}</span>
+              <span data-chart-end>{axis[1]}</span>
+            </p>
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-col gap-1">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-hidden>
+          {used.map((m) => (
+            <li key={m} className="flex items-center gap-1.5">
+              <CaseGlyph mark={m} size={14} />
+              {marks[m]}
+            </li>
+          ))}
+        </ul>
+        <p className="min-h-5 text-xs text-muted" aria-hidden>
+          {active ? <span className="text-text">{active.label}</span> : hint}
+        </p>
+      </div>
     </div>
   );
 }

@@ -1002,6 +1002,14 @@ function Header({ d }: { d: PersonData }) {
           <Button variant="secondary" onClick={() => setForgetting(true)}>
             {t('people.forget.button')}
           </Button>
+          {/* What happened to this person's signals: the log, narrowed to them. */}
+          <Link
+            to="/signals"
+            search={{ view: 'log', person: d.person.id }}
+            className="inline-flex min-h-9 items-center justify-center rounded-lg border border-border px-3.5 text-sm font-medium transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
+          >
+            {t('people.person.history')}
+          </Link>
         </div>
       </div>
       <div>

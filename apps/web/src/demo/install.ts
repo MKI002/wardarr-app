@@ -8,6 +8,13 @@
 // visitor makes live in memory and are gone after a reload.
 import {
   classifyAddress,
+  briefOf,
+  csvRow,
+  eventLabel,
+  RULE_LABEL,
+  summarize,
+  GROUP_KINDS,
+  type Group,
   cleanMessage,
   fullSpells,
   moreStreams,
@@ -131,6 +138,11 @@ function get(path: string, url: URL): Answer {
   if (path.startsWith('/api/standing')) return standingGet(path, url);
   if (path === '/api/automations') return ok(automationStore());
   if (path === '/api/automations/runs') return automationRuns(url);
+  // The log is recorded whole and cut the same way: by group, person, detection, words and time.
+  if (path === '/api/violations') return logList(url);
+  if (path === '/api/violations/timeline') return logTimeline(url);
+  const entry = /^\/api\/violations\/(\d+)$/.exec(path);
+  if (entry) return logCase(Number(entry[1]));
   const one = /^\/api\/signals\/(\d+)$/.exec(path);
   if (one) {
     const found = signalStore().find((s) => Number(s.id) === Number(one[1]));
@@ -1098,6 +1110,7 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
   if (path.startsWith('/api/signals')) return signalsMutation(method, path, input);
   if (path.startsWith('/api/standing')) return standingMutation(method, path, input);
   if (path.startsWith('/api/automations')) return automationsMutation(method, path, input);
+  if (path.startsWith('/api/violations')) return logMutation(method, path, input);
   if (path.startsWith('/api/backups')) return backupMutation(method, path, input);
   if (path.startsWith('/api/api-keys')) return apiKeyMutation(method, path, input);
   if (path.startsWith('/api/privacy') || path.startsWith('/api/geo/')) return privacyMutation(path, input);
@@ -1970,23 +1983,40 @@ function signalsMutation(method: string, path: string, input: Record<string, Jso
     const covered = status === 'expected' ? signalsCovered(s, teach) : [];
     if (input.dryRun === true) return ok({ signal: s, covered: covered.map((c) => c.id as Json) });
     const at = new Date().toISOString();
+    const from = String(s.status);
+    const reopened: Item[] = [];
     // Taking an "expected" back also takes back what it taught and reopens what it covered.
     if (s.status === 'expected' && status !== 'expected') {
       exceptionItems = exceptionStore().filter((e) => e.signal !== s.id);
       for (const o of signalStore())
-        if (o.via === s.id)
+        if (o.via === s.id) {
           Object.assign(o, { status: 'new', statusAt: null, statusBy: null, note: null, via: null });
+          reopened.push(o);
+        }
     }
     for (const t of teach) exceptionStore().push(taughtFrom(s, t, at));
     Object.assign(s, {
       status,
       statusAt: status === 'new' ? null : at,
-      statusBy: status === 'new' ? null : 'Demo',
+      statusBy: status === 'new' ? null : 'Demo Admin',
       note: status === 'new' || typeof input.note !== 'string' || input.note === '' ? null : input.note,
       via: null,
     });
+    // The log writes what happened, with the decider and the reason.
+    logDecision(s, from, status, s.note ?? null, teach, covered);
+    for (const o of reopened)
+      logAdd({
+        kind: 'status',
+        person: o.person ?? null,
+        signal: o.id ?? null,
+        rule: o.rule ?? null,
+        from: 'expected',
+        to: 'new',
+        via: s.id ?? null,
+        brief: briefOfSignal(o),
+      });
     for (const o of covered)
-      Object.assign(o, { status: 'expected', statusAt: at, statusBy: 'Demo', via: s.id });
+      Object.assign(o, { status: 'expected', statusAt: at, statusBy: 'Demo Admin', via: s.id });
     // A confirmation moves the person's standing; any other decision takes that movement back.
     standingOnSignal(s);
     return ok({ signal: s, covered: covered.map((c) => c.id as Json) });
@@ -2269,6 +2299,221 @@ function standingMutation(method: string, path: string, input: Record<string, Js
   return { status: 409, body: { error: 'demo' } };
 }
 
+// -------------------------------------------------------------- violations
+
+const LOG_ALL = '/api/violations?limit=100';
+const LOG_SETTINGS = '/api/violations/settings';
+let logItems: Item[] | null = null;
+const frozenCopies = new Map<number, Json>();
+/** Every recorded log entry, kept in memory so a decision made in the demo shows up in the list at once. */
+const logStore = (): Item[] => (logItems ??= list(obj(body(LOG_ALL)).events).map(obj));
+const byNewest = (a: Item, b: Item) =>
+  String(b.at).localeCompare(String(a.at)) || Number(b.id) - Number(a.id);
+const nextLogId = () => logStore().reduce((n, e) => Math.max(n, Number(e.id)), 0) + 1;
+
+/** The signal as the log keeps it of a detection: numbers and the two ends, no titles, no addresses. */
+function briefOfSignal(s: Item): Json {
+  const ev = obj(s.evidence);
+  return briefOf({
+    confidence: (s.confidence ?? 'low') as 'low',
+    count: Number(s.count ?? 1),
+    firstAt: String(s.firstAt ?? ''),
+    lastAt: String(s.lastAt ?? ''),
+    evidence: { plays: list(ev.plays), facts: obj(ev.facts), caveats: list(ev.caveats) } as never,
+  }) as unknown as Json;
+}
+
+function logAdd(e: Item): Item {
+  const row: Item = {
+    id: nextLogId(),
+    at: new Date().toISOString(),
+    kind: 'status',
+    person: null,
+    signal: null,
+    now: null,
+    rule: null,
+    from: null,
+    to: null,
+    via: null,
+    by: 'Demo Admin',
+    note: null,
+    brief: null,
+    detail: null,
+    frozen: false,
+    ...e,
+  };
+  logStore().push(row);
+  return row;
+}
+
+/** What the log writes when a signal is decided: the decision, and the ones it covered. */
+function logDecision(s: Item, from: string, to: string, note: Json, teach: Item[], covered: Item[]) {
+  const row = logAdd({
+    kind: 'status',
+    person: s.person ?? null,
+    signal: s.id ?? null,
+    rule: s.rule ?? null,
+    from,
+    to,
+    note,
+    brief: briefOfSignal(s),
+    detail: {
+      taught: teach.map((t) => ({ kind: t.kind ?? null, value: t.value ?? null })),
+      covered: covered.map((c) => c.id as Json),
+    },
+    frozen: to === 'confirmed',
+  });
+  if (to === 'confirmed')
+    frozenCopies.set(Number(row.id), {
+      rule: s.rule ?? null,
+      key: s.key ?? '',
+      person: obj(s.person).name ?? '',
+      firstAt: s.firstAt ?? null,
+      lastAt: s.lastAt ?? null,
+      count: s.count ?? 1,
+      confidence: s.confidence ?? 'low',
+      evidence: s.evidence ?? { plays: [], facts: {}, caveats: [] },
+    });
+  for (const c of covered)
+    logAdd({
+      kind: 'status',
+      person: c.person ?? null,
+      signal: c.id ?? null,
+      rule: c.rule ?? null,
+      from: 'new',
+      to: 'expected',
+      via: s.id ?? null,
+      brief: briefOfSignal(c),
+    });
+}
+
+/** The entries as they read now: what became of their signal is the signal's own state. */
+function logView(e: Item): Item {
+  const s = e.signal ? signalStore().find((x) => x.id === e.signal) : undefined;
+  return s
+    ? {
+        ...e,
+        now: { status: s.status ?? 'new', resolved: s.resolvedAt !== null && s.resolvedAt !== undefined },
+      }
+    : e;
+}
+
+function logFilter(p: URLSearchParams): Item[] {
+  const g = GROUP_KINDS[(p.get('group') ?? 'all') as Group] ?? GROUP_KINDS.all;
+  const person = Number(p.get('person')) || null;
+  const rule = p.get('rule');
+  const q = (p.get('q') ?? '').trim().toLowerCase();
+  const from = p.get('from');
+  const to = p.get('to');
+  return logStore()
+    .filter(
+      (e) =>
+        (!g.kinds || g.kinds.includes(e.kind as 'status')) &&
+        (!g.to || e.to === g.to) &&
+        (!person || obj(e.person).id === person) &&
+        (!rule || e.rule === rule) &&
+        (!from || String(e.at) >= from) &&
+        (!to || String(e.at) < to) &&
+        (!q ||
+          [obj(e.person).name, e.by, e.note].some(
+            (x) => typeof x === 'string' && x.toLowerCase().includes(q),
+          )),
+    )
+    .sort(byNewest);
+}
+
+function logList(url: URL): Answer {
+  const p = url.searchParams;
+  const limit = Math.min(100, Math.max(1, Number(p.get('limit')) || 50));
+  const rows = logFilter(p);
+  const before = Number(p.get('before')) || 0;
+  const start = before ? rows.findIndex((e) => Number(e.id) === before) + 1 : 0;
+  const page = rows.slice(start, start + limit);
+  const more = start + limit < rows.length;
+  const oldest = logStore().reduce<string | null>(
+    (o, e) => (o === null || String(e.at) < o ? String(e.at) : o),
+    null,
+  );
+  return ok({
+    events: page.map(logView),
+    more,
+    next: more ? ((page.at(-1)?.id as Json) ?? null) : null,
+    oldest,
+    total: before ? null : Math.min(rows.length, 20_001),
+  });
+}
+
+function logCase(id: number): Answer {
+  const e = logStore().find((x) => Number(x.id) === id);
+  if (!e) return notFound();
+  const history = (e.signal ? logStore().filter((x) => x.signal === e.signal) : [e])
+    .sort((a, b) => String(a.at).localeCompare(String(b.at)) || Number(a.id) - Number(b.id))
+    .map(logView);
+  const live = e.signal ? signalStore().find((x) => x.id === e.signal) : undefined;
+  // Evidence: the copy kept at the latest confirmation (recorded, or made in this visit), else the signal's own.
+  let evidence: Json = null;
+  for (const h of [...history].reverse()) {
+    const kept = frozenCopies.get(Number(h.id));
+    const recorded = obj(body(`/api/violations/${h.id}`)).evidence;
+    const frozen: Json | undefined = kept ? { source: 'frozen', at: h.at ?? null, snapshot: kept } : recorded;
+    if (frozen && obj(frozen).source === 'frozen') {
+      evidence = frozen;
+      break;
+    }
+  }
+  if (!evidence && live)
+    evidence = {
+      source: 'live',
+      at: live.lastAt ?? null,
+      snapshot: {
+        rule: live.rule ?? null,
+        key: live.key ?? '',
+        person: obj(live.person).name ?? '',
+        firstAt: live.firstAt ?? null,
+        lastAt: live.lastAt ?? null,
+        count: live.count ?? 1,
+        confidence: live.confidence ?? 'low',
+        evidence: live.evidence ?? { plays: [], facts: {}, caveats: [] },
+      },
+    };
+  return ok({ event: logView(e), history, evidence, open: live !== undefined });
+}
+
+function logTimeline(url: URL): Answer {
+  const exact = answers.get(normalize(`${url.pathname}${url.search}`));
+  if (exact) return exact;
+  const range = [30, 365].includes(Number(url.searchParams.get('range')))
+    ? url.searchParams.get('range')
+    : '90';
+  return answers.get(`/api/violations/timeline?range=${range}`) ?? notFound();
+}
+
+function logMutation(method: string, path: string, input: Record<string, Json>): Answer {
+  if (method === 'PUT' && path === LOG_SETTINGS) {
+    const settings = {
+      keepDays: Math.min(3650, Math.max(90, Number(input.keepDays) || 90)),
+      confirmedDays: Math.min(7300, Math.max(0, Number(input.confirmedDays) || 0)),
+    };
+    answers.set(LOG_SETTINGS, ok({ settings }));
+    logAdd({ kind: 'settings', detail: { log: true } });
+    return ok({ settings });
+  }
+  if (path === '/api/violations/notes') {
+    const s = signalStore().find((x) => Number(x.id) === Number(input.signal));
+    const text = typeof input.note === 'string' ? input.note.trim().slice(0, 500) : '';
+    if (!s || !text) return { status: 400, body: { error: 'invalid' } };
+    logAdd({
+      kind: 'note',
+      person: s.person ?? null,
+      signal: s.id ?? null,
+      rule: s.rule ?? null,
+      note: text,
+    });
+    return ok({ ok: true });
+  }
+  return { status: 409, body: { error: 'demo' } };
+}
+
 // ------------------------------------------------------------- automations
 
 const AUTOMATIONS = '/api/automations';
@@ -2382,6 +2627,54 @@ function automationsMutation(method: string, path: string, input: Record<string,
   return ok(rule);
 }
 
+/** The file of an export: what the list shows, as the columns the real one starts with. */
+function logExport(input: Record<string, Json>): Response {
+  const p = new URLSearchParams();
+  for (const k of ['person', 'rule', 'group', 'q', 'from', 'to'])
+    if (input[k] !== undefined && input[k] !== null && input[k] !== '') p.set(k, String(input[k]));
+  const rows = logFilter(p);
+  const format = input.format === 'json' ? 'json' : 'csv';
+  logAdd({ kind: 'export', detail: { format, rows: rows.length, truncated: false } });
+  const word = (e: Item) => {
+    const to = (e.to ?? null) as 'confirmed' | null;
+    return {
+      event: eventLabel(e.kind as 'status', to),
+      detection: e.rule ? RULE_LABEL[e.rule as keyof typeof RULE_LABEL] : '',
+      summary:
+        e.rule && e.brief && e.kind !== 'export' && e.kind !== 'settings'
+          ? summarize(e.rule as 'dormancy', e.brief as never)
+          : '',
+    };
+  };
+  const text =
+    format === 'json'
+      ? JSON.stringify({ events: rows.map((e) => ({ ...logView(e), ...word(e) })) }, null, 2)
+      : [
+          csvRow(['time', 'person', 'detection', 'event', 'summary', 'by', 'note', 'signal']),
+          ...rows.map((e) =>
+            csvRow([
+              e.at,
+              obj(e.person).name,
+              word(e).detection,
+              word(e).event,
+              word(e).summary,
+              e.by,
+              e.note,
+              e.signal,
+            ] as never),
+          ),
+        ].join('');
+  return new Response(text, {
+    status: 200,
+    headers: {
+      'content-type': format === 'json' ? 'application/json' : 'text/csv',
+      'content-disposition': `attachment; filename="wardarr-log.${format}"`,
+      'x-wardarr-rows': String(rows.length),
+      'x-wardarr-truncated': '0',
+    },
+  });
+}
+
 export function installDemo(): void {
   const posters: Record<string, string> = {};
   for (const [file, url] of Object.entries(posterFiles)) {
@@ -2396,6 +2689,12 @@ export function installDemo(): void {
     if (url.origin !== window.location.origin || !url.pathname.startsWith('/api/'))
       return realFetch(input, init);
     const method = (init?.method ?? 'GET').toUpperCase();
+    // A file, not JSON: the log's export.
+    if (method === 'POST' && url.pathname === '/api/violations/export') {
+      await new Promise((r) => setTimeout(r, 250));
+      const sent = typeof init?.body === 'string' ? (JSON.parse(init.body) as Json) : null;
+      return logExport(obj(sent));
+    }
     const answer = method === 'GET' ? get(url.pathname, url) : await mutate(method, url.pathname, init);
     // A short pause, so loading states look like they do against a server.
     await new Promise((r) => setTimeout(r, method === 'GET' ? 120 : 250));

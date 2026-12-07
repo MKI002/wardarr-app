@@ -126,7 +126,8 @@
     "oneAccount": "Diese Person hat ein Konto. Führe ein weiteres Konto aus den Vorschlägen zusammen, dann lässt es sich wieder herausnehmen.",
     "takeOutSeerrLabel": "Seerr-Benutzer {{account}} herausnehmen",
     "takeOutHelp": "Herausnehmen macht aus einem Konto wieder eine eigene Person.",
-    "dontSuggest": "Nicht wieder mit dieser Person vorschlagen"
+    "dontSuggest": "Nicht wieder mit dieser Person vorschlagen",
+    "history": "Signalverlauf"
   },
   "rename": {
     "button": "Umbenennen",
