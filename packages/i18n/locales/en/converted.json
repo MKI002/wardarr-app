@@ -1,0 +1,148 @@
+{
+  "intro": "Which titles, formats and players make your media servers convert streams while people watch, what that costs, and what would stop it.",
+  "range": {
+    "label": "Time range",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days"
+  },
+  "plays_one": "{{count}} play",
+  "plays_other": "{{count}} plays",
+  "titles_one": "{{count}} title",
+  "titles_other": "{{count}} titles",
+  "titlesIn_one": "{{count}} title",
+  "titlesIn_other": "{{count}} titles",
+  "unknownPlayer": "an unknown player",
+  "errors": {
+    "load": "Converted streams could not be loaded.",
+    "range": "The last {{count}} days could not be loaded. The numbers shown are from the range before."
+  },
+  "empty": {
+    "title": "Nothing watched in this time",
+    "body": "Wardarr records plays while it is running. Once a stream is converted for playback, this page shows which titles, formats and players caused it, what it cost and what would stop it."
+  },
+  "silent": {
+    "oneTitle": "{{name}} does not report how streams are delivered",
+    "manyTitle": "{{names}} do not report how streams are delivered",
+    "allBody": "Wardarr cannot tell converted streams from direct ones there, so it shows no numbers rather than zeros. It looks again with every play.",
+    "some_one": "{{names}} does not report how streams are delivered. Its {{count}} play is left out of this page.",
+    "some_other": "{{names}} does not report how streams are delivered. Its {{count}} plays are left out of this page.",
+    "someMany_one": "{{names}} do not report how streams are delivered. Their {{count}} play is left out of this page.",
+    "someMany_other": "{{names}} do not report how streams are delivered. Their {{count}} plays are left out of this page."
+  },
+  "hero": {
+    "of": "of stream time was converted for playback in the last {{count}} days",
+    "share": "That is {{percent}}% of the {{total}} of stream time with a known delivery.",
+    "none": "No stream was converted in this time. Everything reached the player as it is, or only repackaged.",
+    "noMinutes": "No minute-by-minute record exists for this time yet, so the page cannot say how much time was converted.",
+    "segments": "Stream time by delivery",
+    "direct": "Direct play",
+    "repackaged": "Direct stream",
+    "converted": "Converted"
+  },
+  "trend": {
+    "title": "Converted and direct streams per day",
+    "label": "Stream time per day by delivery: direct play, direct stream and converted",
+    "peak": "Conversions peaked on {{day}}: {{converted}} of {{total}}, {{percent}}% of that day's stream time.",
+    "calm": "Nothing was converted on any day in this time.",
+    "noRecord": "nothing recorded, or the server did not say how it was delivered",
+    "hint": "Point at the chart or use the arrow keys to read a day."
+  },
+  "causes": {
+    "title": "Why streams were converted",
+    "label": "Converted time by cause, largest first",
+    "hint": "Choose a cause to see only its players and formats below. Press it again to see all.",
+    "share": "{{time}} · {{percent}}%",
+    "estimated": "{{percent}}% of these minutes are the whole play, because the minute-by-minute record only reaches back a few days.",
+    "truncated": "This time holds more converted plays than Wardarr reads at once. The newest {{count}} are used, so the causes are a floor, not a total.",
+    "none": "Nothing was converted for playback in this time.",
+    "reason": {
+      "video": "Video format",
+      "audio": "Audio format",
+      "subtitles": "Subtitles burned in",
+      "hdr": "HDR turned into SDR",
+      "limit": "Bit rate or size limit",
+      "unclear": "Reason not reported"
+    },
+    "finding": {
+      "video": "{{plays}} of {{titles}}, mostly {{format}} for {{client}}.",
+      "audio": "{{plays}} of {{titles}}, mostly {{format}} for {{client}}.",
+      "subtitles": "{{plays}} of {{titles}} had subtitles drawn into the picture, most of them on {{client}}.",
+      "hdr": "{{plays}} of {{titles}} had {{format}} turned into SDR, most of them for {{client}}.",
+      "limit": "{{plays}} of {{titles}}: same codec on both sides, converted anyway. That points to a limit on bit rate or size, mostly for {{client}}.",
+      "unclear": "{{plays}} of {{titles}}: converted, and the server did not say why."
+    },
+    "format": {
+      "convert": "{{from}} converted to {{to}}",
+      "convertHdr": "{{from}} {{hdr}} converted to {{to}}",
+      "convertFrom": "{{from}} converted",
+      "audio": "{{from}} sound converted to {{to}}",
+      "audioFrom": "{{from}} sound converted",
+      "hdr": "{{hdr}}"
+    }
+  },
+  "fixes": {
+    "title": "What would stop it",
+    "label": "Players and formats that cause conversions, with what would stop each",
+    "only": "Showing only: {{cause}}",
+    "showAll": "Show all causes",
+    "more": "Show {{count}} more",
+    "fewer": "Show fewer",
+    "also": "Also: {{list}}",
+    "meta": "{{plays}} · {{titles}} · {{time}}",
+    "heading": {
+      "video": "{{client}}: {{from}} to {{to}}",
+      "audio": "{{client}}: {{from}} sound to {{to}}",
+      "subtitles": "{{client}}: subtitles burned in",
+      "hdr": "{{client}}: {{from}} {{hdr}} to SDR",
+      "limit": "{{client}}: {{from}} at a lower rate",
+      "unclear": "{{client}}: reason not reported"
+    },
+    "strength": {
+      "supported": "Backed by this player's own plays",
+      "unconfirmed": "The usual remedy, not shown by the data",
+      "none": "Nothing to suggest"
+    },
+    "copy": {
+      "supported": "A copy in {{to}} would play directly. This player played {{to}} directly {{n}} times in this time.",
+      "unconfirmed": "A copy in {{to}} is the usual way to stop this. This player has not played {{to}} directly in this time, so check that it can."
+    },
+    "copyAudio": {
+      "supported": "A copy with {{to}} sound would play directly. This player played {{to}} sound directly {{n}} times in this time.",
+      "unconfirmed": "A copy with {{to}} sound is the usual way to stop this. This player has not played {{to}} sound directly in this time, so check that it can."
+    },
+    "checkClient": {
+      "video": "This player plays {{codec}} directly {{n}} times in this time, so the codec is not what stops it. Something in the settings of these plays makes the server convert, for example a quality limit.",
+      "audio": "This player plays {{codec}} sound directly {{n}} times in this time, so the format is not what stops it. Check the audio settings of these plays.",
+      "hdr": "This player shows HDR directly {{n}} times in this time, so it can. Check its display mode and the quality limit used for these plays."
+    },
+    "textSubtitles": {
+      "supported": "Subtitles drawn into the picture make the server re-encode it. This player shows other subtitles itself in {{n}} plays, so text subtitles (such as SRT) for these titles would stop it, if the ones used now are image subtitles.",
+      "unconfirmed": "Subtitles drawn into the picture make the server re-encode it. Text subtitles (such as SRT) are usually shown by the player itself. Wardarr cannot see the subtitle format, so check whether these are image subtitles."
+    },
+    "sdrCopy": {
+      "supported": "A copy in SDR would play directly. This player played {{codec}} without HDR directly {{n}} times in this time.",
+      "unconfirmed": "A copy in SDR is the usual way to stop this. This player has not played {{codec}} without HDR directly in this time, so check that it can."
+    },
+    "raiseLimit": {
+      "supported": "The file is about {{source}} and the player was sent about {{sent}}. A higher quality limit in the player, or a copy with a lower bit rate, would play directly.",
+      "unconfirmed": "With the same codec on both sides a limit on bit rate or size is what is left. The server did not report both rates, so this is the usual cause, not a shown one."
+    },
+    "none": {
+      "limit": "The player was sent about as much as the file has ({{sent}} of {{source}}), so a limit does not explain this. The server did not say why.",
+      "unclear": "The server reported that it converted these streams, but not to what. Nothing can be said about the cause."
+    },
+    "evidence": "Evidence",
+    "titles": "Titles",
+    "moreTitles_one": "and {{count}} more title",
+    "moreTitles_other": "and {{count}} more titles",
+    "devices": "Devices: {{list}}",
+    "devicesMore": "Devices: {{list}} and {{count}} more",
+    "period": "From {{from}} to {{to}}",
+    "transcodingLead": "Copies in another format are made for files on disk, under"
+  },
+  "repackaged": {
+    "note_one": "{{count}} play was only repackaged (direct stream), mostly from {{containers}}. That costs the server little and is not counted as converted.",
+    "note_other": "{{count}} plays were only repackaged (direct stream), mostly from {{containers}}. That costs the server little and is not counted as converted.",
+    "unknownContainer": "an unnamed container"
+  }
+}

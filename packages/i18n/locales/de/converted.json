@@ -1,0 +1,148 @@
+{
+  "intro": "Welche Titel, Formate und Abspielgeräte deine Medienserver dazu bringen, Streams umzuwandeln, während jemand schaut, was das kostet und was es beenden würde.",
+  "range": {
+    "label": "Zeitraum",
+    "days_one": "{{count}} Tag",
+    "days_other": "{{count}} Tage"
+  },
+  "plays_one": "{{count}} Wiedergabe",
+  "plays_other": "{{count}} Wiedergaben",
+  "titles_one": "{{count}} Titel",
+  "titles_other": "{{count}} Titel",
+  "titlesIn_one": "{{count}} Titel",
+  "titlesIn_other": "{{count}} Titeln",
+  "unknownPlayer": "einem unbekannten Gerät",
+  "errors": {
+    "load": "Die umgewandelten Streams ließen sich nicht laden.",
+    "range": "Die letzten {{count}} Tage ließen sich nicht laden. Angezeigt werden die Zahlen des vorigen Zeitraums."
+  },
+  "empty": {
+    "title": "In diesem Zeitraum wurde nichts geschaut",
+    "body": "Wardarr hält Wiedergaben fest, solange es läuft. Sobald ein Stream für die Wiedergabe umgewandelt wird, zeigt diese Seite, welche Titel, Formate und Geräte der Grund waren, was es gekostet hat und was es beenden würde."
+  },
+  "silent": {
+    "oneTitle": "{{name}} meldet nicht, wie Streams ausgeliefert werden",
+    "manyTitle": "{{names}} melden nicht, wie Streams ausgeliefert werden",
+    "allBody": "Wardarr kann dort umgewandelte nicht von direkten Streams unterscheiden und zeigt deshalb lieber keine Zahlen als Nullen. Mit jeder neuen Wiedergabe schaut es wieder nach.",
+    "some_one": "{{names}} meldet nicht, wie Streams ausgeliefert werden. Die {{count}} Wiedergabe von dort bleibt auf dieser Seite außen vor.",
+    "some_other": "{{names}} meldet nicht, wie Streams ausgeliefert werden. Die {{count}} Wiedergaben von dort bleiben auf dieser Seite außen vor.",
+    "someMany_one": "{{names}} melden nicht, wie Streams ausgeliefert werden. Die {{count}} Wiedergabe von dort bleibt auf dieser Seite außen vor.",
+    "someMany_other": "{{names}} melden nicht, wie Streams ausgeliefert werden. Die {{count}} Wiedergaben von dort bleiben auf dieser Seite außen vor."
+  },
+  "hero": {
+    "of": "Streamzeit wurde in den letzten {{count}} Tagen für die Wiedergabe umgewandelt",
+    "share": "Das sind {{percent}} % der {{total}} Streamzeit, bei der die Auslieferung bekannt ist.",
+    "none": "In diesem Zeitraum wurde kein Stream umgewandelt. Alles kam unverändert oder nur neu verpackt beim Gerät an.",
+    "noMinutes": "Für diesen Zeitraum gibt es noch keine Minutenaufzeichnung, deshalb kann die Seite nicht sagen, wie viel Zeit umgewandelt wurde.",
+    "segments": "Streamzeit nach Auslieferung",
+    "direct": "Direkt abgespielt",
+    "repackaged": "Direkt gestreamt",
+    "converted": "Umgewandelt"
+  },
+  "trend": {
+    "title": "Umgewandelte und direkte Streams pro Tag",
+    "label": "Streamzeit pro Tag nach Auslieferung: direkt abgespielt, direkt gestreamt und umgewandelt",
+    "peak": "Am meisten wurde am {{day}} umgewandelt: {{converted}} von {{total}}, {{percent}} % der Streamzeit dieses Tages.",
+    "calm": "An keinem Tag in diesem Zeitraum wurde etwas umgewandelt.",
+    "noRecord": "nichts aufgezeichnet, oder der Server hat die Auslieferung nicht gemeldet",
+    "hint": "Fahre mit dem Zeiger über das Diagramm oder nutze die Pfeiltasten, um einen Tag zu lesen."
+  },
+  "causes": {
+    "title": "Warum Streams umgewandelt wurden",
+    "label": "Umgewandelte Zeit nach Ursache, die größte zuerst",
+    "hint": "Wähle eine Ursache, um unten nur ihre Geräte und Formate zu sehen. Noch einmal wählen zeigt wieder alle.",
+    "share": "{{time}} · {{percent}} %",
+    "estimated": "{{percent}} % dieser Minuten sind die ganze Wiedergabe, weil die Minutenaufzeichnung nur wenige Tage zurückreicht.",
+    "truncated": "In diesem Zeitraum gibt es mehr umgewandelte Wiedergaben, als Wardarr auf einmal liest. Die neuesten {{count}} werden verwendet, die Ursachen sind also eine Untergrenze, keine Summe.",
+    "none": "In diesem Zeitraum wurde nichts für die Wiedergabe umgewandelt.",
+    "reason": {
+      "video": "Videoformat",
+      "audio": "Tonformat",
+      "subtitles": "Eingebrannte Untertitel",
+      "hdr": "HDR zu SDR umgerechnet",
+      "limit": "Datenraten- oder Größenlimit",
+      "unclear": "Grund nicht gemeldet"
+    },
+    "finding": {
+      "video": "{{plays}} aus {{titles}}, meist {{format}} für {{client}}.",
+      "audio": "{{plays}} aus {{titles}}, meist {{format}} für {{client}}.",
+      "subtitles": "{{plays}} aus {{titles}}: Untertitel ins Bild eingebrannt, meist auf {{client}}.",
+      "hdr": "{{plays}} aus {{titles}}: {{format}} zu SDR umgerechnet, meist für {{client}}.",
+      "limit": "{{plays}} aus {{titles}}: gleicher Codec auf beiden Seiten und trotzdem umgewandelt. Das deutet auf ein Limit bei Datenrate oder Größe hin, meist für {{client}}.",
+      "unclear": "{{plays}} aus {{titles}}: umgewandelt, und der Server hat nicht gesagt, warum."
+    },
+    "format": {
+      "convert": "{{from}} in {{to}} umgewandelt",
+      "convertHdr": "{{from}} {{hdr}} in {{to}} umgewandelt",
+      "convertFrom": "{{from}} umgewandelt",
+      "audio": "{{from}}-Ton in {{to}} umgewandelt",
+      "audioFrom": "{{from}}-Ton umgewandelt",
+      "hdr": "{{hdr}}"
+    }
+  },
+  "fixes": {
+    "title": "Was es beenden würde",
+    "label": "Geräte und Formate, die Umwandlungen auslösen, mit dem, was sie jeweils beenden würde",
+    "only": "Nur gezeigt: {{cause}}",
+    "showAll": "Alle Ursachen zeigen",
+    "more": "{{count}} weitere zeigen",
+    "fewer": "Weniger zeigen",
+    "also": "Außerdem: {{list}}",
+    "meta": "{{plays}} · {{titles}} · zusammen {{time}}",
+    "heading": {
+      "video": "{{client}}: {{from}} zu {{to}}",
+      "audio": "{{client}}: {{from}}-Ton zu {{to}}",
+      "subtitles": "{{client}}: eingebrannte Untertitel",
+      "hdr": "{{client}}: {{from}} {{hdr}} zu SDR",
+      "limit": "{{client}}: {{from}} mit geringerer Rate",
+      "unclear": "{{client}}: Grund nicht gemeldet"
+    },
+    "strength": {
+      "supported": "Durch die eigenen Wiedergaben des Geräts belegt",
+      "unconfirmed": "Das übliche Mittel, aber nicht durch die Daten belegt",
+      "none": "Nichts vorzuschlagen"
+    },
+    "copy": {
+      "supported": "Eine Kopie in {{to}} würde direkt abgespielt. Dieses Gerät hat in diesem Zeitraum {{n}}-mal direkt {{to}} abgespielt.",
+      "unconfirmed": "Eine Kopie in {{to}} ist das übliche Mittel dagegen. Dieses Gerät hat in diesem Zeitraum noch nie direkt {{to}} abgespielt, prüfe also, ob es das kann."
+    },
+    "copyAudio": {
+      "supported": "Eine Kopie mit {{to}}-Ton würde direkt abgespielt. Dieses Gerät hat in diesem Zeitraum {{n}}-mal {{to}}-Ton direkt abgespielt.",
+      "unconfirmed": "Eine Kopie mit {{to}}-Ton ist das übliche Mittel dagegen. Dieses Gerät hat in diesem Zeitraum noch nie {{to}}-Ton direkt abgespielt, prüfe also, ob es das kann."
+    },
+    "checkClient": {
+      "video": "Dieses Gerät spielt {{codec}} in diesem Zeitraum {{n}}-mal direkt ab, am Codec liegt es also nicht. Etwas in den Einstellungen dieser Wiedergaben bringt den Server zum Umwandeln, zum Beispiel ein Qualitätslimit.",
+      "audio": "Dieses Gerät spielt {{codec}}-Ton in diesem Zeitraum {{n}}-mal direkt ab, am Format liegt es also nicht. Prüfe die Toneinstellungen dieser Wiedergaben.",
+      "hdr": "Dieses Gerät zeigt HDR in diesem Zeitraum {{n}}-mal direkt, es kann es also. Prüfe seinen Anzeigemodus und das Qualitätslimit dieser Wiedergaben."
+    },
+    "textSubtitles": {
+      "supported": "Ins Bild eingebrannte Untertitel zwingen den Server, das Bild neu zu kodieren. Dieses Gerät zeigt in {{n}} Wiedergaben andere Untertitel selbst an. Textuntertitel (etwa SRT) für diese Titel würden es also beenden, falls die bisherigen Bilduntertitel sind.",
+      "unconfirmed": "Ins Bild eingebrannte Untertitel zwingen den Server, das Bild neu zu kodieren. Textuntertitel (etwa SRT) zeigt das Gerät meist selbst an. Wardarr sieht das Untertitelformat nicht, prüfe also, ob es Bilduntertitel sind."
+    },
+    "sdrCopy": {
+      "supported": "Eine Kopie in SDR würde direkt abgespielt. Dieses Gerät hat in diesem Zeitraum {{n}}-mal {{codec}} ohne HDR direkt abgespielt.",
+      "unconfirmed": "Eine Kopie in SDR ist das übliche Mittel dagegen. Dieses Gerät hat in diesem Zeitraum noch nie {{codec}} ohne HDR direkt abgespielt, prüfe also, ob es das kann."
+    },
+    "raiseLimit": {
+      "supported": "Die Datei hat etwa {{source}}, an das Gerät gingen etwa {{sent}}. Ein höheres Qualitätslimit im Gerät oder eine Kopie mit niedrigerer Datenrate würde direkt abgespielt.",
+      "unconfirmed": "Bei gleichem Codec auf beiden Seiten bleibt ein Limit bei Datenrate oder Größe übrig. Der Server hat nicht beide Raten gemeldet, das ist also die übliche Ursache, keine belegte."
+    },
+    "none": {
+      "limit": "An das Gerät ging etwa so viel, wie die Datei hat ({{sent}} von {{source}}), ein Limit erklärt das also nicht. Der Server hat nicht gesagt, warum.",
+      "unclear": "Der Server hat gemeldet, dass er diese Streams umwandelt, aber nicht, in was. Zur Ursache lässt sich nichts sagen."
+    },
+    "evidence": "Belege",
+    "titles": "Titel",
+    "moreTitles_one": "und {{count}} weiterer Titel",
+    "moreTitles_other": "und {{count}} weitere Titel",
+    "devices": "Geräte: {{list}}",
+    "devicesMore": "Geräte: {{list}} und {{count}} weitere",
+    "period": "Von {{from}} bis {{to}}",
+    "transcodingLead": "Kopien in einem anderen Format entstehen für Dateien auf dem Datenträger unter"
+  },
+  "repackaged": {
+    "note_one": "{{count}} Wiedergabe wurde nur neu verpackt (direkt gestreamt), meist aus {{containers}}. Das kostet den Server wenig und zählt nicht als umgewandelt.",
+    "note_other": "{{count}} Wiedergaben wurden nur neu verpackt (direkt gestreamt), meist aus {{containers}}. Das kostet den Server wenig und zählt nicht als umgewandelt.",
+    "unknownContainer": "einem unbenannten Container"
+  }
+}

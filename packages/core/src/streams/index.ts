@@ -58,3 +58,5 @@ export const deviceKeyOf = (s: Pick<StreamSession, 'deviceId' | 'device' | 'clie
   if (!s.device && !s.client) return null;
   return `name:${s.device ?? ''}|${s.client ?? ''}`.toLowerCase();
 };
+
+export * from './conversion.js';

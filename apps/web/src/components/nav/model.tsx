@@ -14,8 +14,8 @@ export const HUBS: Array<{ id: HubId; tabs: string[] }> = [
   // What to add next, and when it arrives.
   { id: 'discover', tabs: ['discover', 'requests', 'calendar'] },
   { id: 'library', tabs: ['library', 'storage', 'streamPause'] },
-  // Better files: scores, searches for upgrades, profiles, and conversions.
-  { id: 'quality', tabs: ['quality', 'hunting', 'trash', 'tdarr'] },
+  // Better files: scores, searches for upgrades, profiles, conversions on disk, and conversions while playing.
+  { id: 'quality', tabs: ['quality', 'hunting', 'trash', 'tdarr', 'convertedStreams'] },
   { id: 'downloads', tabs: ['cleaner', 'gatekeeper'] },
   { id: 'indexers', tabs: ['indexers', 'indexerInsights', 'indexerPriorities'] },
 ];
@@ -33,6 +33,7 @@ export const TAB_PATHS: Record<string, string> = {
   hunting: '/hunting',
   trash: '/trash',
   tdarr: '/tdarr',
+  convertedStreams: '/converted-streams',
   gatekeeper: '/gatekeeper',
   streamPause: '/stream-pause',
   indexers: '/indexers',
@@ -148,6 +149,8 @@ const ICONS: Record<string, string> = {
   hunting: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4-4M11 8v6M8 11h6',
   tdarr: 'M4 9a8 8 0 0 1 14.5-3.5M20 4v4h-4M20 15a8 8 0 0 1-14.5 3.5M4 20v-4h4M10 9.5v5l4-2.5z',
   gatekeeper: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12l4 4M14 12l-4 4',
+  // A play triangle with an arrow leaving it: what is changed while it plays.
+  convertedStreams: 'M4 6v12l8-6zM14 8h6M17 5l3 3-3 3M14 16h6',
   // A play triangle beside two pause bars: downloads wait while something plays.
   streamPause: 'M4 6v12l7-6zM15 6v12M20 6v12',
   trash: 'M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6zM8.5 12l2.5 2.5 4.5-5',

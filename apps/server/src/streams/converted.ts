@@ -1,0 +1,483 @@
+// Converted streams: which formats and players make a media server convert
+// while people watch, what it costs and what would stop it. Reads indexed
+// ranges only: plays by start time, the hourly roll-up, and the per-minute
+// samples that are not rolled up yet. Nothing here scans a table.
+import {
+  classifyDelivery,
+  codecKey,
+  middleValue,
+  suggestFix,
+  type ClientEvidence,
+  type ConvertReason,
+  type Fix,
+} from '@wardarr/core';
+import { sql } from 'drizzle-orm';
+import type { Db } from '../db/index.js';
+
+export const CONVERTED_RANGES = [7, 30, 90, 365] as const;
+
+const DAY_MS = 86_400_000;
+/** More converted plays than this in a range are cut (newest kept) and the answer says so. */
+export const MAX_PLAYS = 20_000;
+/** Clusters returned; the ones beyond are in the cause totals only. */
+const MAX_CLUSTERS = 20;
+const MAX_TITLES = 8;
+const MAX_DEVICES = 5;
+
+/** A play was converted: the server said so by method, or only by its flag when it named no method. */
+const CONVERTED = sql`(h.play_method in ('videoTranscode','audioTranscode') or
+  (coalesce(h.play_method,'') not in ('directPlay','directStream','videoTranscode','audioTranscode') and h.transcoding = 1))`;
+
+export interface ClusterTitle {
+  title: string;
+  plays: number;
+  minutes: number;
+}
+
+export interface Cluster {
+  /** Stable for the same data, so a link or a selection survives a reload. */
+  id: string;
+  reason: ConvertReason;
+  /** Other reasons some of these plays also showed (never the leading one). */
+  also: ConvertReason[];
+  client: string | null;
+  platform: string | null;
+  videoCodec: string | null;
+  videoCodecOut: string | null;
+  audioCodec: string | null;
+  audioCodecOut: string | null;
+  hdr: string | null;
+  minutes: number;
+  plays: number;
+  titleCount: number;
+  titles: ClusterTitle[];
+  devices: string[];
+  deviceCount: number;
+  firstAt: string;
+  lastAt: string;
+  fix: Fix;
+}
+
+export interface Cause {
+  reason: ConvertReason;
+  minutes: number;
+  plays: number;
+  titleCount: number;
+  clusterCount: number;
+  /** Share of all converted minutes found in the plays, 0 to 1. */
+  share: number;
+  /** The biggest cluster of this reason, for the one-line finding. */
+  lead: Pick<
+    Cluster,
+    | 'id'
+    | 'client'
+    | 'platform'
+    | 'videoCodec'
+    | 'videoCodecOut'
+    | 'audioCodec'
+    | 'audioCodecOut'
+    | 'hdr'
+    | 'minutes'
+    | 'plays'
+  >;
+}
+
+export interface TrendDay {
+  day: string;
+  /** Stream minutes by how they reached the player; null when nothing was recorded that day. */
+  direct: number | null;
+  repackaged: number | null;
+  converted: number | null;
+}
+
+export interface ConvertedReport {
+  days: number;
+  /** Start of the range, in the viewer's local days, as UTC. */
+  since: string;
+  plays: { total: number; direct: number; repackaged: number; converted: number; unknown: number };
+  /** Servers that told nothing about how streams are delivered (no live play with a method). */
+  silent: Array<{ instanceId: string; name: string; plays: number }>;
+  /** Stream minutes in the range from the hourly roll-up (and the samples after it). */
+  minutes: { direct: number; repackaged: number; converted: number };
+  trend: TrendDay[];
+  causes: Cause[];
+  clusters: Cluster[];
+  /** Minutes of the causes that come from whole plays, not from the minute-by-minute record. */
+  estimatedMinutes: number;
+  repackaged: { plays: number; containers: Array<{ container: string | null; plays: number }> };
+  /** More converted plays than were read: the newest are in the answer. */
+  truncated: boolean;
+}
+
+interface PlayRow {
+  id: number;
+  instanceId: string;
+  show: string;
+  startedAt: string;
+  playedMs: number;
+  playMethod: string | null;
+  transcoding: number;
+  container: string | null;
+  videoCodec: string | null;
+  audioCodec: string | null;
+  videoCodecOut: string | null;
+  audioCodecOut: string | null;
+  subtitles: string | null;
+  hdr: string | null;
+  tonemapped: number | null;
+  sourceKbps: number | null;
+  peakKbps: number | null;
+  app: string | null;
+  platform: string | null;
+  deviceName: string | null;
+  samples: number;
+  convSamples: number;
+}
+
+interface CapabilityRow {
+  app: string | null;
+  platform: string | null;
+  videoCodec: string | null;
+  audioCodec: string | null;
+  playMethod: string;
+  hasHdr: number;
+  subtitles: string;
+  n: number;
+}
+
+interface Acc {
+  id: string;
+  reason: ConvertReason;
+  also: Set<ConvertReason>;
+  app: string | null;
+  platform: string | null;
+  videoCodec: string | null;
+  videoCodecOut: string | null;
+  audioCodec: string | null;
+  audioCodecOut: string | null;
+  hdr: string | null;
+  minutes: number;
+  plays: number;
+  titles: Map<string, ClusterTitle>;
+  devices: Map<string, number>;
+  sourceKbps: Array<number | null>;
+  peakKbps: Array<number | null>;
+  firstAt: string;
+  lastAt: string;
+}
+
+const lower = (v: string | null) => (v ? v.trim().toLowerCase() : '');
+
+/** Local midnight of the first day of the range, as a UTC time in ms. */
+function rangeStart(now: number, days: number, tzMinutes: number): number {
+  const local = now + tzMinutes * 60_000;
+  return Math.floor(local / DAY_MS) * DAY_MS - tzMinutes * 60_000 - (days - 1) * DAY_MS;
+}
+
+/** Local days of the range, oldest first, as YYYY-MM-DD. */
+function dayList(now: number, days: number, tzMinutes: number): string[] {
+  const last = Math.floor((now + tzMinutes * 60_000) / DAY_MS) * DAY_MS;
+  return Array.from({ length: days }, (_, i) =>
+    new Date(last - (days - 1 - i) * DAY_MS).toISOString().slice(0, 10),
+  );
+}
+
+export function convertedReport(db: Db, o: { days: number; tz: number; now: Date }): ConvertedReport {
+  const now = o.now.getTime();
+  const start = rangeStart(now, o.days, o.tz);
+  const since = new Date(start).toISOString();
+  const startMinute = Math.floor(start / 60_000);
+  const startHour = Math.floor(startMinute / 60);
+
+  // ---- plays by delivery, per server
+  const perServer = db.all<{
+    instanceId: string;
+    name: string | null;
+    plays: number;
+    livePlays: number;
+    liveWithMethod: number;
+    direct: number;
+    repackaged: number;
+    converted: number;
+  }>(sql`
+    select h.instance_id as instanceId, i.name as name, count(*) as plays,
+      coalesce(sum(h.source = 'live'), 0) as livePlays,
+      coalesce(sum(h.source = 'live' and h.play_method is not null), 0) as liveWithMethod,
+      coalesce(sum(h.play_method = 'directPlay'), 0) as direct,
+      coalesce(sum(h.play_method = 'directStream'), 0) as repackaged,
+      coalesce(sum(${CONVERTED}), 0) as converted
+    from stream_history h left join instances i on i.id = h.instance_id
+    where h.started_at >= ${since}
+    group by h.instance_id`);
+  const plays = { total: 0, direct: 0, repackaged: 0, converted: 0, unknown: 0 };
+  const silent: ConvertedReport['silent'] = [];
+  for (const s of perServer) {
+    plays.total += s.plays;
+    plays.direct += s.direct;
+    plays.repackaged += s.repackaged;
+    plays.converted += s.converted;
+    if (s.livePlays > 0 && s.liveWithMethod === 0)
+      silent.push({ instanceId: s.instanceId, name: s.name ?? s.instanceId, plays: s.livePlays });
+  }
+  plays.unknown = plays.total - plays.direct - plays.repackaged - plays.converted;
+  silent.sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name));
+
+  // ---- minutes per day: the roll-up, plus samples of hours it has not folded yet
+  const tzSql = sql.raw(`${Math.round(o.tz) * 60}`);
+  const rolled = db.all<{ day: string; d: number; r: number; c: number; last: number }>(sql`
+    select strftime('%Y-%m-%d', hour * 3600 + ${tzSql}, 'unixepoch') as day,
+      sum(direct_play_min) as d, sum(direct_stream_min) as r, sum(transcode_min) as c, max(hour) as last
+    from stream_hourly where hour >= ${startHour} group by day`);
+  const lastRolled = rolled.reduce((m, r) => Math.max(m, r.last), startHour - 1);
+  const tailFrom = Math.max(startMinute, (lastRolled + 1) * 60);
+  const tail = db.all<{ day: string; d: number; r: number; c: number }>(sql`
+    select strftime('%Y-%m-%d', minute * 60 + ${tzSql}, 'unixepoch') as day,
+      coalesce(sum(method = 0), 0) as d, coalesce(sum(method = 1), 0) as r, coalesce(sum(method >= 2), 0) as c
+    from stream_samples where minute >= ${tailFrom} group by day`);
+  const byDay = new Map<string, { d: number; r: number; c: number }>();
+  for (const row of [...rolled, ...tail]) {
+    const x = byDay.get(row.day) ?? { d: 0, r: 0, c: 0 };
+    x.d += row.d;
+    x.r += row.r;
+    x.c += row.c;
+    byDay.set(row.day, x);
+  }
+  const minutes = { direct: 0, repackaged: 0, converted: 0 };
+  const trend: TrendDay[] = dayList(now, o.days, o.tz).map((day) => {
+    const x = byDay.get(day);
+    // Streams whose delivery the server did not tell make a day of zeros: that is "not known", not "none".
+    if (!x || x.d + x.r + x.c === 0) return { day, direct: null, repackaged: null, converted: null };
+    minutes.direct += x.d;
+    minutes.repackaged += x.r;
+    minutes.converted += x.c;
+    return { day, direct: x.d, repackaged: x.r, converted: x.c };
+  });
+
+  // ---- what each player did, to say what is shown and what is only usual
+  const capability = db.all<CapabilityRow>(sql`
+    select coalesce(d.client, h.client) as app, d.platform as platform, h.video_codec as videoCodec,
+      h.audio_codec as audioCodec, h.play_method as playMethod, h.hdr is not null as hasHdr,
+      coalesce(h.subtitles, 'none') as subtitles, count(*) as n
+    from stream_history h left join stream_devices d on d.id = h.device_ref
+    where h.started_at >= ${since} and h.play_method is not null
+    group by 1, 2, 3, 4, 5, 6, 7`);
+
+  // ---- the converted plays
+  const rows = db.all<PlayRow>(sql`
+    select h.id as id, h.instance_id as instanceId, coalesce(it.grandparent_title, it.title, h.title) as show,
+      h.started_at as startedAt, h.played_ms as playedMs, h.play_method as playMethod, h.transcoding as transcoding,
+      h.container as container, h.video_codec as videoCodec, h.audio_codec as audioCodec,
+      h.video_codec_out as videoCodecOut, h.audio_codec_out as audioCodecOut, h.subtitles as subtitles,
+      h.hdr as hdr, h.tonemapped as tonemapped, h.source_kbps as sourceKbps, h.peak_kbps as peakKbps,
+      coalesce(d.client, h.client) as app, d.platform as platform, coalesce(d.name, h.client) as deviceName,
+      (select count(*) from stream_samples s where s.play_id = h.id) as samples,
+      (select count(*) from stream_samples s where s.play_id = h.id and s.method >= 2) as convSamples
+    from stream_history h
+      left join stream_devices d on d.id = h.device_ref
+      left join stream_items it on it.id = h.item_ref
+    where h.started_at >= ${since} and ${CONVERTED}
+    order by h.started_at desc, h.id desc
+    limit ${MAX_PLAYS + 1}`);
+  const truncated = rows.length > MAX_PLAYS;
+  if (truncated) rows.length = MAX_PLAYS;
+
+  const accs = new Map<string, Acc>();
+  const titlesByReason = new Map<ConvertReason, Set<string>>();
+  let estimatedMinutes = 0;
+  for (const p of rows) {
+    const { delivery, reasons } = classifyDelivery({
+      playMethod: p.playMethod,
+      transcoding: p.transcoding === 1,
+      container: p.container,
+      videoCodec: p.videoCodec,
+      audioCodec: p.audioCodec,
+      videoCodecOut: p.videoCodecOut,
+      audioCodecOut: p.audioCodecOut,
+      subtitles: p.subtitles,
+      hdr: p.hdr,
+      tonemapped: p.tonemapped === null ? null : p.tonemapped === 1,
+    });
+    if (delivery !== 'converted' || reasons.length === 0) continue;
+    const reason = reasons[0]!;
+    // Minutes the server converted: counted per minute while the record is kept, else the play's own time.
+    const exact = p.convSamples > 0;
+    const minutes = exact ? p.convSamples : Math.max(0, p.playedMs) / 60_000;
+    if (!exact) estimatedMinutes += minutes;
+
+    const vin = codecKey(p.videoCodec);
+    const vout = codecKey(p.videoCodecOut);
+    const ain = codecKey(p.audioCodec);
+    const aout = codecKey(p.audioCodecOut);
+    const client = `${lower(p.app)}|${lower(p.platform)}`;
+    const hdr = lower(p.hdr) || null;
+    const signature =
+      reason === 'video'
+        ? `${vin}>${vout}|${hdr ?? ''}`
+        : reason === 'audio'
+          ? `${ain}>${aout}`
+          : reason === 'hdr'
+            ? `${vin}|${hdr ?? ''}`
+            : reason === 'subtitles'
+              ? ''
+              : (vin ?? '');
+    const id = `${reason}:${client}:${signature}`;
+    let a = accs.get(id);
+    if (!a) {
+      a = {
+        id,
+        reason,
+        also: new Set(),
+        app: p.app,
+        platform: p.platform,
+        videoCodec:
+          reason === 'video' || reason === 'hdr' || reason === 'limit' || reason === 'unclear' ? vin : null,
+        videoCodecOut: reason === 'video' ? vout : null,
+        audioCodec: reason === 'audio' ? ain : null,
+        audioCodecOut: reason === 'audio' ? aout : null,
+        hdr: reason === 'video' || reason === 'hdr' ? hdr : null,
+        minutes: 0,
+        plays: 0,
+        titles: new Map(),
+        devices: new Map(),
+        sourceKbps: [],
+        peakKbps: [],
+        firstAt: p.startedAt,
+        lastAt: p.startedAt,
+      };
+      accs.set(id, a);
+    }
+    a.minutes += minutes;
+    a.plays += 1;
+    for (const r of reasons.slice(1)) a.also.add(r);
+    const t = a.titles.get(p.show) ?? { title: p.show, plays: 0, minutes: 0 };
+    t.plays += 1;
+    t.minutes += minutes;
+    a.titles.set(p.show, t);
+    if (p.deviceName) a.devices.set(p.deviceName, (a.devices.get(p.deviceName) ?? 0) + 1);
+    a.sourceKbps.push(p.sourceKbps);
+    a.peakKbps.push(p.peakKbps);
+    if (p.startedAt < a.firstAt) a.firstAt = p.startedAt;
+    if (p.startedAt > a.lastAt) a.lastAt = p.startedAt;
+    const set = titlesByReason.get(reason) ?? new Set<string>();
+    set.add(p.show);
+    titlesByReason.set(reason, set);
+  }
+
+  const evidenceFor = (a: Acc): ClientEvidence => {
+    const e: ClientEvidence = {
+      sourceDirect: 0,
+      sourceConverted: 0,
+      targetDirect: 0,
+      hdrDirect: 0,
+      sdrDirect: 0,
+      subtitlesDirect: 0,
+    };
+    const me = `${lower(a.app)}|${lower(a.platform)}`;
+    for (const c of capability) {
+      if (`${lower(c.app)}|${lower(c.platform)}` !== me) continue;
+      const direct = c.playMethod === 'directPlay' || c.playMethod === 'directStream';
+      if (a.reason === 'audio') {
+        const codec = codecKey(c.audioCodec);
+        if (codec === a.audioCodec && direct) e.sourceDirect += c.n;
+        if (codec === a.audioCodec && c.playMethod === 'audioTranscode') e.sourceConverted += c.n;
+        if (codec === a.audioCodecOut && direct) e.targetDirect += c.n;
+        continue;
+      }
+      const codec = codecKey(c.videoCodec);
+      if (codec === a.videoCodec && direct) e.sourceDirect += c.n;
+      if (codec === a.videoCodec && c.playMethod === 'videoTranscode') e.sourceConverted += c.n;
+      if (a.videoCodecOut && codec === a.videoCodecOut && direct) e.targetDirect += c.n;
+      if (c.hasHdr && direct) e.hdrDirect += c.n;
+      if (!c.hasHdr && codec === a.videoCodec && direct) e.sdrDirect += c.n;
+      if ((c.subtitles === 'embedded' || c.subtitles === 'external') && direct) e.subtitlesDirect += c.n;
+    }
+    return e;
+  };
+
+  const all: Cluster[] = [...accs.values()].map((a) => {
+    const titles = [...a.titles.values()].sort(
+      (x, y) => y.minutes - x.minutes || y.plays - x.plays || x.title.localeCompare(y.title),
+    );
+    const devices = [...a.devices.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+    return {
+      id: a.id,
+      reason: a.reason,
+      also: [...a.also].sort(),
+      client: a.app,
+      platform: a.platform,
+      videoCodec: a.videoCodec,
+      videoCodecOut: a.videoCodecOut,
+      audioCodec: a.audioCodec,
+      audioCodecOut: a.audioCodecOut,
+      hdr: a.hdr,
+      minutes: Math.round(a.minutes),
+      plays: a.plays,
+      titleCount: titles.length,
+      titles: titles.slice(0, MAX_TITLES).map((t) => ({ ...t, minutes: Math.round(t.minutes) })),
+      devices: devices.slice(0, MAX_DEVICES).map(([name]) => name),
+      deviceCount: devices.length,
+      firstAt: a.firstAt,
+      lastAt: a.lastAt,
+      fix: suggestFix({
+        reason: a.reason,
+        sourceVideo: a.videoCodec,
+        targetVideo: a.videoCodecOut,
+        sourceAudio: a.audioCodec,
+        targetAudio: a.audioCodecOut,
+        evidence: evidenceFor(a),
+        sourceKbps: middleValue(a.sourceKbps),
+        peakKbps: middleValue(a.peakKbps),
+      }),
+    };
+  });
+  // Cost first; ties by plays, then by the id, so the same data always gives the same order.
+  all.sort((x, y) => y.minutes - x.minutes || y.plays - x.plays || x.id.localeCompare(y.id));
+
+  const total = all.reduce((s, c) => s + c.minutes, 0);
+  const causes: Cause[] = [];
+  for (const reason of new Set(all.map((c) => c.reason))) {
+    const mine = all.filter((c) => c.reason === reason);
+    const lead = mine[0]!;
+    const minutes = mine.reduce((s, c) => s + c.minutes, 0);
+    causes.push({
+      reason,
+      minutes,
+      plays: mine.reduce((s, c) => s + c.plays, 0),
+      titleCount: titlesByReason.get(reason)?.size ?? 0,
+      clusterCount: mine.length,
+      share: total > 0 ? minutes / total : 0,
+      lead: {
+        id: lead.id,
+        client: lead.client,
+        platform: lead.platform,
+        videoCodec: lead.videoCodec,
+        videoCodecOut: lead.videoCodecOut,
+        audioCodec: lead.audioCodec,
+        audioCodecOut: lead.audioCodecOut,
+        hdr: lead.hdr,
+        minutes: lead.minutes,
+        plays: lead.plays,
+      },
+    });
+  }
+  causes.sort((x, y) => y.minutes - x.minutes || y.plays - x.plays || x.reason.localeCompare(y.reason));
+
+  const repackaged = db.all<{ container: string | null; plays: number }>(sql`
+    select container, count(*) as plays from stream_history h
+    where h.started_at >= ${since} and h.play_method = 'directStream'
+    group by container order by plays desc, container limit 5`);
+
+  return {
+    days: o.days,
+    since,
+    plays,
+    silent,
+    minutes,
+    trend,
+    causes,
+    clusters: all.slice(0, MAX_CLUSTERS),
+    estimatedMinutes: Math.round(estimatedMinutes),
+    repackaged: { plays: plays.repackaged, containers: repackaged },
+    truncated,
+  };
+}

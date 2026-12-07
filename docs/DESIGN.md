@@ -51,14 +51,14 @@ the places are heading, and why, is in
 [decision 0013](decisions/0013-calendar-and-tdarr-move.md) and
 [0014](decisions/0014-watching-and-people.md).
 
-| Place     | Question                                         | Pages                                               |
-| --------- | ------------------------------------------------ | --------------------------------------------------- |
-| Home      | Is everything fine, and what do I need to do?    | Overview, Issues, Service map                       |
-| Discover  | What can I ask for, and when does it arrive?     | Browse, Requests, Calendar                          |
-| Library   | What do I have, and is there room?               | Statistics, Storage, Pause while streaming          |
-| Quality   | How good are my files, and what does Wardarr do? | File scores, Auto search, Profile sync, Transcoding |
-| Downloads | What is stuck, and what was kept out?            | Stuck downloads, Blocked files                      |
-| Indexers  | Which indexers are worth it?                     | Status, Compare, Priorities                         |
+| Place     | Question                                         | Pages                                                                  |
+| --------- | ------------------------------------------------ | ---------------------------------------------------------------------- |
+| Home      | Is everything fine, and what do I need to do?    | Overview, Issues, Service map                                          |
+| Discover  | What can I ask for, and when does it arrive?     | Browse, Requests, Calendar                                             |
+| Library   | What do I have, and is there room?               | Statistics, Storage, Pause while streaming                             |
+| Quality   | How good are my files, and what does Wardarr do? | File scores, Auto search, Profile sync, Transcoding, Converted streams |
+| Downloads | What is stuck, and what was kept out?            | Stuck downloads, Blocked files                                         |
+| Indexers  | Which indexers are worth it?                     | Status, Compare, Priorities                                            |
 
 A place that shows only one page to the viewer (Discover without Seerr, Downloads
 with only Blocked files) is named after that page and takes its icon, so
@@ -295,6 +295,7 @@ More than six parts fold into "Other".
 | file blocking (what it does)                       | Dateisperre                                     | the gatekeeper                                         |
 | Profile sync                                       | Profilabgleich                                  | TRaSH Guides, Profiles (clashes with quality profiles) |
 | Transcoding                                        | Transkodierung                                  | Tdarr (as a title)                                     |
+| Converted streams (the page)                       | Umgewandelte Streams                            | Transcode analytics, Transkodierungen                  |
 | Pause while streaming                              | Pause beim Streamen                             | Throttling, Playback-aware throttling                  |
 | converted for playback (Jellyfin, Plex, Emby)      | für die Wiedergabe umgewandelt                  | transcoded (that word is Tdarr's)                      |
 | direct play, direct stream (what reaches a player) | direkt abgespielt, direkt gestreamt             | passthrough, remux                                     |

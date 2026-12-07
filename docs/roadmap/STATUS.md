@@ -14,7 +14,7 @@ point. The move of Calendar and Tdarr is [decision 0013](../decisions/0013-calen
 | 6   | Stream origin map                            | open        | –            | –                  |
 | 7   | Bandwidth and delivery                       | open        | –            | –                  |
 | 8   | Devices and client health                    | open        | –            | –                  |
-| 9   | Media server transcodes                      | open        | –            | –                  |
+| 9   | Media server transcodes (Converted streams)  | in review   | –            | –                  |
 | 10  | Live TV and music                            | open        | –            | –                  |
 | 11  | Catalog and content reports                  | open        | –            | –                  |
 | 12  | Sharing and misuse signals                   | open        | –            | –                  |
