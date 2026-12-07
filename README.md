@@ -22,7 +22,8 @@
 
 Wardarr keeps watch over your \*arr apps, download clients, media servers, Seerr and Tdarr, so
 you don't have to. It groups problems by their cause, frees stuck downloads with care, searches
-for missing titles at a gentle pace and lets everyone at home ask for something to watch.
+for missing titles at a gentle pace and lets everyone at home ask for something to watch. It
+also shows who is watching right now, where from, and whether your upload can carry it.
 
 <p align="center">
   <img src="docs/assets/tour.gif" alt="A short tour through Wardarr: the overview, issues, the service map, browsing, statistics, the calendar, file scores, stuck downloads, indexer comparison and the command palette" width="100%" />
@@ -45,10 +46,27 @@ behind your back.**
   connected as often as you like. Wardarr detects each service's version and API and keeps up
   when you update.
 - **Yours.** One container, one SQLite file, no cloud account, no telemetry, no calls home.
+- **Private by design.** The map and the location lookup run on your own server, from files on
+  it; Wardarr never sends an address to a lookup service and never downloads a database. Player
+  addresses are kept as a fingerprint by default (shortened, in full or not at all if you
+  prefer), and only admins ever see addresses or places.
+
+## What it does
+
+- **Issues by cause**, with the fix one click away, and a map of how your stack connects.
+- **Browse and request** through Seerr, with one calendar for every \*arr app.
+- **Watching:** every live stream with safe stream control, a map of where plays came from, and
+  a check whether your upload can carry your streams. New streams show within seconds, and at once
+  when your media server calls Wardarr.
+- **People:** viewers across servers, and the one device that makes a server convert.
+- **Statistics and storage** with a forecast for every disk.
+- **File scores, auto search at a calm pace, TRaSH Guides profile sync** and Tdarr.
+- **Stuck downloads** handled with care, dangerous file types kept out, indexers compared.
+- **Notifications and backups**, in English and German.
 
 ## A tour
 
-Wardarr has six places in its sidebar, one for each question you open it with.
+Wardarr has eight places in its sidebar, one for each question you open it with.
 
 ### Home: is everything fine?
 
@@ -80,6 +98,42 @@ The **Overview** answers the question on one screen: what needs you, what is str
   </tr>
 </table>
 
+### Watching: who is watching, and how does it reach them?
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/now.png" alt="Now: the streams running on the media servers, how each reaches the player, with buttons to send a message or end a stream" /></td>
+    <td width="50%"><img src="docs/screenshots/origins.png" alt="Origins: the share of plays from outside the home network, a map of the places plays came from and a pair to look at" /></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Now.</b> Every stream on Jellyfin, Plex and Emby, how it reaches the player and which ones someone waits on, first. Admins can send a message (Jellyfin, Emby) or end a stream (all three); nothing happens before you confirm, and every action is logged. <a href="docs/guide/watching.md">Guide</a></td>
+    <td valign="top"><b>Origins.</b> Where plays came from, on a map that ships with Wardarr, so no map service sees anything. It needs a location database you provide; without one it still shows how much came from outside your home network. Two places far apart at once are a reason to look, not a verdict. <a href="docs/guide/origins.md">Guide</a></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/delivery.png" alt="Delivery: how many more streams would have fit in the upload at the busiest time, and the load on the upload over 30 days" /></td>
+    <td width="50%"><img src="docs/screenshots/stream-pause.png" alt="Pause while streaming: what is held back while people watch, which streams count and the recent pauses" /></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Delivery: can my upload carry my streams?</b> You tell Wardarr your upload speed; it says how many more streams would have fit at the busiest time and when the upload was nearly full. Players at home never count against it. Another view shows the data each person moved. <a href="docs/guide/delivery.md">Guide</a></td>
+    <td valign="top"><b>Pause while streaming</b>, also in Delivery. While someone watches, SABnzbd pauses or slows down and Tdarr nodes wait, each with its own rule (any stream or converted ones, at home or outside, how many). Wardarr only gives back what it paused itself.</td>
+  </tr>
+</table>
+
+### People: who watches, and on what?
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/people.png" alt="People: one row per viewer with a dot for each media server, and a suggestion to join accounts that look like one person" /></td>
+    <td width="50%"><img src="docs/screenshots/devices.png" alt="Devices: the devices that cause most of the conversion load, with the reason for each" /></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>People.</b> One row per viewer, one dot per media server. When accounts on two servers look like one person, Wardarr suggests a match and shows its evidence; nothing is merged before you choose, and every change can be undone. <a href="docs/guide/people.md">Guide</a></td>
+    <td valign="top"><b>Devices.</b> Which device makes a server convert the most, mostly because of what, and what would stop it. The load is a stated guess at relative effort, not a processor measurement. <a href="docs/guide/devices.md">Guide</a></td>
+  </tr>
+</table>
+
+Now, Origins, People and Devices are for admins and appear once a media server is connected.
+
 ### Library: what do I have, and is there room?
 
 <table>
@@ -90,10 +144,6 @@ The **Overview** answers the question on one screen: what needs you, what is str
   <tr>
     <td valign="top"><b>Statistics.</b> Sizes and counts per media server, plays per day, when people watch and the most watched titles.</td>
     <td valign="top"><b>Storage with a forecast.</b> Every disk your apps use, counted once even when several apps share it, with the day it will be full at the current pace. A disk that fills up soon becomes an issue before downloads stop.</td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/stream-pause.png" alt="Pause while streaming: what is held back while people watch, which streams count and the recent pauses" /></td>
-    <td width="50%" valign="top"><b>Pause while streaming.</b> While someone watches, SABnzbd pauses or slows down and Tdarr nodes wait, each with its own rule (any stream or converted ones, at home or outside, how many). Wardarr only gives back what it paused itself.</td>
   </tr>
 </table>
 
@@ -115,6 +165,10 @@ The **Overview** answers the question on one screen: what needs you, what is str
   <tr>
     <td valign="top"><b>Profile sync with the TRaSH Guides.</b> Quality profiles, custom formats, sizes and naming for any number of Sonarrs and Radarrs. Every sync shows a field-by-field preview and takes a backup you can roll back; a guard reports drift or fixes it.</td>
     <td valign="top"><b>Transcoding.</b> What Tdarr saved, its nodes and their workers, and the files that failed. A node that goes offline or a job that stops moving becomes an issue.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/converted-streams.png" alt="Converted streams: the share of stream time the media servers converted, per day, with the cause" /></td>
+    <td width="50%" valign="top"><br /><b>Converted streams.</b> Which formats and players make Plex, Jellyfin and Emby convert while people watch, how much time that costs and what would stop it. It is about streams, not about Tdarr converting files on disk. <a href="docs/guide/converted-streams.md">Guide</a></td>
   </tr>
 </table>
 
@@ -273,6 +327,13 @@ server-sent events, so turn off response buffering for `/api/events` if your pro
 - The container runs as an unprivileged user.
 - No telemetry, no analytics, no calls home. Posters are loaded through Wardarr, so the poster
   host never sees who is looking.
+- Places come from a database file on your own server, and the map is a file that ships with
+  Wardarr. No address, title or name goes to a lookup or map service; Wardarr never downloads a
+  database itself.
+- Only admins see player addresses, places and devices. By default Wardarr keeps an address
+  only as a fingerprint made with your server's secret key; you can choose the network only, the
+  full address or nothing, and how long (90 days by default), under Settings → Privacy. See
+  [Locations and addresses](docs/guide/locations.md).
 
 Found a vulnerability? Please read [SECURITY.md](SECURITY.md).
 
@@ -295,9 +356,18 @@ Found a vulnerability? Please read [SECURITY.md](SECURITY.md).
 - [Backups](docs/guide/backups.md): smart retention, restoring and moving to a new server.
 - [Calendar](docs/guide/calendar.md): what the calendar shows and how the iCal link stays private.
 - [Tdarr](docs/guide/tdarr.md): what Wardarr reads from Tdarr and when it raises an issue.
+- [Watching: Now](docs/guide/watching.md): what a live stream shows, what a media server does not
+  say, and how sending a message or ending a stream works.
+- [Origins](docs/guide/origins.md): the map of where plays came from, what a place means and the
+  limits of the page.
 - [Delivery](docs/guide/delivery.md): how much of your upload streams use and when it was nearly
   full, what each person moved, and Pause while streaming: what Wardarr pauses while people watch,
   when, and how it gives back only what it paused itself.
+- [People](docs/guide/people.md): viewers across servers, how matches are suggested, merging and
+  undoing.
+- [Devices](docs/guide/devices.md): how the conversion load of a device is counted.
+- [Converted streams](docs/guide/converted-streams.md): which formats and players make a server
+  convert, and what would stop it.
 - [Instant updates](docs/guide/instant-updates.md): how fast Wardarr sees new streams, and the
   webhook that lets Plex, Emby and Jellyfin (with its plugin) tell it at once.
 - [What Wardarr remembers about a play](docs/guide/session-capture.md): how a play was delivered,

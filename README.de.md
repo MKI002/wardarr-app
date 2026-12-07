@@ -23,7 +23,7 @@
 Wardarr hält Wache über deine \*arr-Apps, Download-Clients, Medienserver, Seerr und Tdarr,
 damit du es nicht musst. Es fasst Probleme nach ihrer Ursache zusammen, befreit hängende
 Downloads mit Bedacht, sucht fehlende Titel in ruhigem Tempo und lässt alle zu Hause etwas zum
-Anschauen anfragen.
+Anschauen anfragen. Es zeigt auch, wer gerade schaut, von wo, und ob dein Upload das trägt.
 
 <p align="center">
   <img src="docs/assets/tour.gif" alt="Ein kurzer Rundgang durch Wardarr: Übersicht, Probleme, Dienstekarte, Stöbern, Statistik, Kalender, Dateibewertung, hängende Downloads, Indexer-Vergleich und die Befehlspalette" width="100%" />
@@ -47,10 +47,28 @@ Rest auf Nachfrage erklären und nie hinter deinem Rücken handeln.**
   nach einem Update mit.
 - **Deins.** Ein Container, eine SQLite-Datei, kein Cloud-Konto, keine Telemetrie, kein
   Nach-Hause-Telefonieren.
+- **Privat von Grund auf.** Karte und Ortssuche laufen auf deinem eigenen Server, mit Dateien
+  von dort; Wardarr schickt nie eine Adresse an einen Suchdienst und lädt nie selbst eine
+  Datenbank herunter. Adressen von Abspielgeräten bleiben standardmäßig nur als Fingerabdruck
+  gespeichert (auf Wunsch verkürzt, vollständig oder gar nicht), und nur Admins sehen Adressen
+  oder Orte.
+
+## Was es kann
+
+- **Probleme nach Ursache**, die Lösung einen Klick entfernt, und eine Karte, wie dein Stack zusammenhängt.
+- **Stöbern und anfragen** über Seerr, mit einem Kalender für alle \*arr-Apps.
+- **Wiedergabe:** jeder laufende Stream mit sicherer Stream-Steuerung, eine Karte, woher Wiedergaben
+  kamen, und eine Prüfung, ob dein Upload deine Streams trägt. Neue Streams erscheinen binnen
+  Sekunden, und sofort, wenn dein Medienserver Wardarr ruft.
+- **Personen:** Zuschauer über alle Server hinweg und das eine Gerät, das einen Server zum Umwandeln zwingt.
+- **Statistik und Speicher** mit Prognose für jede Platte.
+- **Dateibewertung, Auto-Suche in ruhigem Tempo, Profilabgleich mit den TRaSH Guides** und Tdarr.
+- **Hängende Downloads** mit Bedacht behandelt, gefährliche Dateitypen draußen, Indexer im Vergleich.
+- **Benachrichtigungen und Backups**, auf Deutsch und Englisch.
 
 ## Ein Rundgang
 
-Wardarr hat sechs Orte in der Seitenleiste, einen für jede Frage, mit der du es öffnest.
+Wardarr hat acht Orte in der Seitenleiste, einen für jede Frage, mit der du es öffnest.
 
 ### Start: Ist alles in Ordnung?
 
@@ -82,6 +100,42 @@ Die **Übersicht** beantwortet die Frage auf einem Bildschirm: was dich braucht,
   </tr>
 </table>
 
+### Wiedergabe: Wer schaut, und wie kommt es bei ihm an?
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/now.png" alt="Läuft gerade: die Streams auf den Medienservern, wie jeder beim Abspielgerät ankommt, mit Schaltflächen zum Senden einer Nachricht oder Beenden eines Streams" /></td>
+    <td width="50%"><img src="docs/screenshots/origins.png" alt="Herkunft: der Anteil der Wiedergaben von außerhalb des Heimnetzes, eine Karte der Orte, aus denen Wiedergaben kamen, und ein Paar zum Hinschauen" /></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Läuft gerade.</b> Jeder Stream auf Jellyfin, Plex und Emby, wie er beim Abspielgerät ankommt, und zuerst die, auf die jemand wartet. Admins können eine Nachricht senden (Jellyfin, Emby) oder einen Stream beenden (alle drei); nichts passiert ohne deine Bestätigung, und jede Aktion wird protokolliert. <a href="docs/guide/watching.md">Anleitung</a> (englisch)</td>
+    <td valign="top"><b>Herkunft.</b> Woher Wiedergaben kamen, auf einer Karte, die mit Wardarr mitkommt, damit kein Kartendienst etwas erfährt. Sie braucht eine Standort-Datenbank, die du bereitstellst; ohne sie zeigt sie trotzdem, wie viel von außerhalb deines Heimnetzes kam. Zwei weit entfernte Orte gleichzeitig sind ein Grund zum Hinschauen, kein Urteil. <a href="docs/guide/origins.md">Anleitung</a> (englisch)</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/delivery.png" alt="Übertragung: wie viele Streams zur Hauptzeit zusätzlich in den Upload gepasst hätten, und die Auslastung des Uploads über 30 Tage" /></td>
+    <td width="50%"><img src="docs/screenshots/stream-pause.png" alt="Pause beim Streamen: was zurückgehalten wird, während jemand schaut, welche Streams zählen und die letzten Pausen" /></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Übertragung: Trägt mein Upload meine Streams?</b> Du sagst Wardarr deine Upload-Geschwindigkeit; es sagt, wie viele Streams zur Hauptzeit noch gepasst hätten und wann der Upload fast voll war. Abspielgeräte zu Hause zählen nie dagegen. Eine weitere Ansicht zeigt die Datenmenge pro Person. <a href="docs/guide/delivery.md">Anleitung</a> (englisch)</td>
+    <td valign="top"><b>Pause beim Streamen</b>, ebenfalls unter Übertragung. Während jemand schaut, pausiert SABnzbd oder wird gedrosselt und Tdarr-Knoten warten, jeweils mit eigener Regel (jeder Stream oder nur umgewandelte, zu Hause oder unterwegs, wie viele). Wardarr gibt nur zurück, was es selbst pausiert hat.</td>
+  </tr>
+</table>
+
+### Personen: Wer schaut, und womit?
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/people.png" alt="Personen: eine Zeile je Zuschauer mit einem Punkt je Medienserver und ein Vorschlag, Konten zusammenzulegen, die nach einer Person aussehen" /></td>
+    <td width="50%"><img src="docs/screenshots/devices.png" alt="Geräte: die Geräte, die den größten Teil der Umwandlungslast verursachen, mit dem Grund je Gerät" /></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Personen.</b> Eine Zeile je Zuschauer, ein Punkt je Medienserver. Sehen Konten auf zwei Servern nach einer Person aus, schlägt Wardarr eine Zusammenlegung vor und zeigt seine Belege; nichts wird ohne deine Wahl zusammengelegt, und jede Änderung lässt sich rückgängig machen. <a href="docs/guide/people.md">Anleitung</a> (englisch)</td>
+    <td valign="top"><b>Geräte.</b> Welches Gerät einen Server am meisten zum Umwandeln bringt, meist wegen was, und was es stoppen würde. Die Last ist eine ausgewiesene Schätzung des relativen Aufwands, keine Messung der Prozessorauslastung. <a href="docs/guide/devices.md">Anleitung</a> (englisch)</td>
+  </tr>
+</table>
+
+Läuft gerade, Herkunft, Personen und Geräte sind nur für Admins und erscheinen, sobald ein Medienserver verbunden ist.
+
 ### Bibliothek: Was habe ich, und ist noch Platz?
 
 <table>
@@ -92,10 +146,6 @@ Die **Übersicht** beantwortet die Frage auf einem Bildschirm: was dich braucht,
   <tr>
     <td valign="top"><b>Statistik.</b> Größe und Anzahl je Medienserver, Wiedergaben pro Tag, wann geschaut wird und die meistgesehenen Titel.</td>
     <td valign="top"><b>Speicher mit Prognose.</b> Jede Platte deiner Apps, einmal gezählt, auch wenn mehrere Apps sie teilen, mit dem Tag, an dem sie im jetzigen Tempo voll ist. Läuft eine Platte bald voll, wird sie zum Problem, bevor Downloads stehen bleiben.</td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/stream-pause.png" alt="Pause beim Streamen: was zurückgehalten wird, während jemand schaut, welche Streams zählen und die letzten Pausen" /></td>
-    <td width="50%" valign="top"><b>Pause beim Streamen.</b> Während jemand schaut, pausiert SABnzbd oder wird gedrosselt und Tdarr-Knoten warten, jeweils mit eigener Regel (jeder Stream oder nur umgewandelte, zu Hause oder unterwegs, wie viele). Wardarr gibt nur zurück, was es selbst pausiert hat.</td>
   </tr>
 </table>
 
@@ -117,6 +167,10 @@ Die **Übersicht** beantwortet die Frage auf einem Bildschirm: was dich braucht,
   <tr>
     <td valign="top"><b>Profilabgleich mit den TRaSH Guides.</b> Qualitätsprofile, Custom Formats, Größen und Benennung für beliebig viele Sonarr und Radarr. Jeder Abgleich zeigt vorher jede Änderung Feld für Feld und legt ein Backup zum Zurückrollen an; ein Wächter meldet Abweichungen oder behebt sie.</td>
     <td valign="top"><b>Transkodierung.</b> Was Tdarr gespart hat, seine Nodes und ihre Worker und die fehlgeschlagenen Dateien. Ein Node, der offline geht, oder ein Job, der sich nicht mehr bewegt, wird zum Problem.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/converted-streams.png" alt="Umgewandelte Streams: der Anteil der Streamzeit, den die Medienserver umgewandelt haben, pro Tag, mit der Ursache" /></td>
+    <td width="50%" valign="top"><br /><b>Umgewandelte Streams.</b> Welche Formate und Abspielgeräte Plex, Jellyfin und Emby beim Schauen zum Umwandeln bringen, wie viel Zeit das kostet und was es stoppen würde. Es geht um Streams, nicht um Tdarr, das Dateien auf der Platte umwandelt. <a href="docs/guide/converted-streams.md">Anleitung</a> (englisch)</td>
   </tr>
 </table>
 
@@ -279,6 +333,13 @@ laufen über Server-Sent Events, also für `/api/events` das Puffern im Proxy ab
 - Der Container läuft als unprivilegierter Benutzer.
 - Keine Telemetrie, keine Analyse, kein Nach-Hause-Telefonieren. Poster laden über Wardarr,
   der Poster-Server sieht also nicht, wer zuschaut.
+- Orte kommen aus einer Datenbankdatei auf deinem eigenen Server, und die Karte ist eine Datei,
+  die mit Wardarr kommt. Keine Adresse, kein Titel und kein Name geht an einen Orts- oder
+  Kartendienst; Wardarr lädt nie selbst eine Datenbank herunter.
+- Nur Admins sehen Adressen, Orte und Geräte. Standardmäßig behält Wardarr eine Adresse nur
+  als Fingerabdruck, erzeugt mit dem geheimen Schlüssel deines Servers; du kannst nur das Netz,
+  die ganze Adresse oder nichts wählen, und wie lange (standardmäßig 90 Tage), unter
+  Einstellungen → Datenschutz. Siehe [Orte und Adressen](docs/guide/locations.md) (englisch).
 
 Eine Schwachstelle gefunden? Bitte [SECURITY.md](SECURITY.md) lesen.
 
@@ -297,7 +358,12 @@ Die Anleitungen sind auf Englisch:
 - [Backups](docs/guide/backups.md)
 - [Kalender](docs/guide/calendar.md)
 - [Tdarr](docs/guide/tdarr.md)
+- [Läuft gerade](docs/guide/watching.md) (englisch): was ein laufender Stream zeigt und wie Nachricht senden und Stream beenden funktionieren
+- [Herkunft](docs/guide/origins.md) (englisch): die Karte, woher Wiedergaben kamen, und ihre Grenzen
 - [Übertragung](docs/guide/delivery.md) (englisch): Upload-Auslastung, Datenmenge pro Person und Pause beim Streamen
+- [Personen](docs/guide/people.md) (englisch): Zuschauer über Server hinweg, Vorschläge, Zusammenlegen und Rückgängigmachen
+- [Geräte](docs/guide/devices.md) (englisch): wie die Umwandlungslast eines Geräts gezählt wird
+- [Umgewandelte Streams](docs/guide/converted-streams.md) (englisch): welche Formate und Abspielgeräte einen Server zum Umwandeln bringen
 - [Sofort-Meldungen](docs/guide/instant-updates.md)
 - [Was Wardarr über eine Wiedergabe merkt](docs/guide/session-capture.md)
 - [Orte und Adressen](docs/guide/locations.md) (englisch)
