@@ -162,6 +162,33 @@ describe('the one bad client', () => {
     expect(r.top.map((d) => d.name)).toEqual(['Living room TV', 'Phone']);
   });
 
+  it('counts a week of load over the days Wardarr watched, not over how far an import reaches back', () => {
+    const w = world();
+    for (let i = 0; i < 12; i++) w.add({ samples: 60, minutes: 60, video: 'hevc', daysAgo: 2 + (i % 5) });
+    for (let i = 0; i < 3; i++) w.add({ method: 'directPlay', video: 'h264' });
+    direct(w, 'Tablet', 8);
+    const first = w.report();
+    const before = first.rows[0]!.score.perWeek;
+    // An import that reaches back the whole range: no device, no play method, a play time it does not know.
+    for (let i = 0; i < 5; i++)
+      w.sqlite
+        .prepare(
+          `insert into stream_history (instance_id, session_id, user, title, media_type, started_at, last_seen_at,
+             played_ms, source, import_id) values ('i1', ?, 'Example Viewer', 'Old', 'movie', ?, ?, 0, 'import', 1)`,
+        )
+        .run(
+          `imp${i}`,
+          new Date(NOW - (25 + i) * DAY).toISOString(),
+          new Date(NOW - (25 + i) * DAY).toISOString(),
+        );
+    const after = w.report();
+    expect(after.rows[0]!.score.perWeek).toBeCloseTo(before as number, 5);
+    expect(after.rows[0]!.score.perWeek).toBeCloseTo(720, 5);
+    // Nor are they plays without a device: Converted streams leaves them out, and so does this.
+    expect(after.plays.withoutDevice).toBe(first.plays.withoutDevice);
+    expect(after.plays.total).toBe(first.plays.total);
+  });
+
   it('judges a fix on this device only, never on another device of the same app', () => {
     const w = world();
     // Two devices of one app on one platform. The phone plays HEVC directly; the tablet is converted.

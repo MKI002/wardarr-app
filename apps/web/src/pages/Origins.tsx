@@ -410,6 +410,9 @@ function Hero({
         </Link>
       </span>,
     );
+  const noTime = report.places.reduce((s, p) => s + (p.noTimePlays ?? 0), 0);
+  if (!filtered && noTime > 0)
+    notes.push(<span key="noTime">{t('origins.notes.noTime', { count: noTime })}</span>);
   if (report.truncated || report.morePlaces > 0) notes.push(<span key="cut">{t('origins.notes.cut')}</span>);
   // With pairs found the note says more may exist; with none, the line above already says "none found in the plays read".
   if (!filtered && pairCount > 0 && report.pairsPartial)

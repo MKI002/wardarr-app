@@ -191,3 +191,61 @@ describe('the automations tables', () => {
     },
   );
 });
+
+describe('the history import tables', () => {
+  it('are there in a new database, with the partial index', () => {
+    const { sqlite, close } = openDatabase(':memory:');
+    expect(columns(sqlite, 'history_imports')).toEqual(
+      expect.arrayContaining(['options', 'source_info', 'mapping', 'cursor']),
+    );
+    expect(columns(sqlite, 'stream_history')).toContain('import_id');
+    const index = sqlite
+      .prepare("select sql from sqlite_master where type = 'index' and name = 'stream_history_import'")
+      .get() as { sql: string };
+    expect(index.sql).toContain('import_id is not null');
+    close();
+  });
+
+  it('come after the violations log in the journal', () => {
+    const tags = journal.entries.map((e) => e.tag);
+    const mine = journal.entries.find((e) => e.tag === '0029_history_import')!;
+    const before = journal.entries.find((e) => e.tag === '0028_violations')!;
+    expect(mine.when).toBeGreaterThan(before.when);
+    expect(mine.idx).toBe(before.idx + 1);
+    expect(tags.indexOf('0029_history_import')).toBeGreaterThan(tags.indexOf('0028_violations'));
+  });
+
+  it.each([
+    '0022_live_tv_music',
+    '0023_read_api',
+    '0024_catalog_genres',
+    '0025_signals',
+    '0026_standing',
+    '0027_automations',
+    '0028_violations',
+  ])('are added to a database that stopped at %s, keeping what it had', (tag) => {
+    const work = mkdtempSync(path.join(tmpdir(), 'wardarr-db-'));
+    dirs.push(work);
+    const file = path.join(work, 'wardarr.db');
+    process.env.WARDARR_MIGRATIONS_DIR = releaseUpTo(tag);
+    const old = openDatabase(file);
+    expect(columns(old.sqlite, 'stream_history')).not.toContain('import_id');
+    old.sqlite
+      .prepare(
+        "insert into stream_history (instance_id, session_id, user, title, media_type, started_at, last_seen_at) values ('i1', 's1', 'mira', 'Old', 'movie', '2025-01-01T20:00:00Z', '2025-01-01T21:00:00Z')",
+      )
+      .run();
+    old.sqlite.prepare("insert into viewers (name, created_at) values ('Ada', '2026-01-01T00:00:00Z')").run();
+    old.close();
+
+    process.env.WARDARR_MIGRATIONS_DIR = full;
+    const now = openDatabase(file);
+    expect(columns(now.sqlite, 'stream_history')).toContain('import_id');
+    expect(columns(now.sqlite, 'history_imports')).toContain('source_info');
+    expect(now.sqlite.prepare('select title, source, import_id from stream_history').all()).toEqual([
+      { title: 'Old', source: 'live', import_id: null },
+    ]);
+    expect(now.sqlite.prepare('select name from viewers').all()).toEqual([{ name: 'Ada' }]);
+    now.close();
+  });
+});

@@ -38,6 +38,7 @@ interface Report {
   recordedFrom: string | null;
   plays: number;
   playedMs: number;
+  noTimePlays: number;
   listeners: number;
   sessions: number;
   truncated: boolean;
@@ -187,6 +188,11 @@ function Hero({ report }: { report: Report }) {
           }),
         })}
       </p>
+      {report.noTimePlays > 0 ? (
+        <p className="text-sm text-pretty text-muted">
+          {t('music.hero.noTime', { count: report.noTimePlays, formatted: n.format(report.noTimePlays) })}
+        </p>
+      ) : null}
       {medianMinutes !== null && medianTracks !== null ? (
         <p className="text-sm text-pretty">
           {t('music.hero.typical', {

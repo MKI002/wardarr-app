@@ -52,6 +52,8 @@ export interface MusicReport {
   recordedFrom: string | null;
   plays: number;
   playedMs: number;
+  /** Imported plays with no play time: counted as plays, left out of minutes, sessions and the week. */
+  noTimePlays: number;
   listeners: number;
   sessions: number;
   /** The range had more plays than were read; `coveredFrom` is the start of the oldest one read. */
@@ -86,6 +88,8 @@ interface Row {
   artist: string | null;
   album: string | null;
   heard: number | null;
+  /** An imported play that does not know how long it ran: unknown, not zero minutes. */
+  noTime: number;
 }
 
 const clean = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
@@ -110,6 +114,7 @@ export function musicReport(db: Db, o: { days: number; tz: number; now: Date }):
   const since = new Date(start).toISOString();
   const rows = db.all<Row>(sql`
     select h.instance_id as inst, h.user as user, h.started_at as at, h.last_seen_at as last, h.played_ms as played,
+      (h.import_id is not null and h.played_ms = 0) as noTime,
       h.item_ref as item, h.title as title, i.grandparent_title as artist, i.parent_title as album,
       case when h.item_ref is null then null else exists(
         select 1 from stream_history p indexed by stream_history_item
@@ -145,17 +150,22 @@ export function musicReport(db: Db, o: { days: number; tz: number; now: Date }):
   >();
   let unnamed = 0;
   let playedMs = 0;
+  let noTimePlays = 0;
 
   // Sessions: one person's plays in time order, split where the silence is longer than the gap.
   const byPerson = new Map<string, Row[]>();
   for (const r of rows) {
     const who = `${r.inst}\u0000${r.user}`;
     listeners.add(who);
-    playedMs += r.played;
-    addToRhythm(rhythm, Date.parse(r.at), r.played, o.tz);
-    const list = byPerson.get(who);
-    if (list) list.push(r);
-    else byPerson.set(who, [r]);
+    if (r.noTime) noTimePlays++;
+    else {
+      playedMs += r.played;
+      addToRhythm(rhythm, Date.parse(r.at), r.played, o.tz);
+      // A play of unknown length cannot say where a session ends, so it is in none.
+      const list = byPerson.get(who);
+      if (list) list.push(r);
+      else byPerson.set(who, [r]);
+    }
 
     if (r.heard === null || (judgedFrom !== null && r.at < judgedFrom)) discovery.unjudged++;
     else if (r.heard) discovery.again++;
@@ -241,6 +251,7 @@ export function musicReport(db: Db, o: { days: number; tz: number; now: Date }):
     recordedFrom: recordedFrom(db),
     plays: rows.length,
     playedMs,
+    noTimePlays,
     listeners: listeners.size,
     sessions: lengths.length,
     truncated,

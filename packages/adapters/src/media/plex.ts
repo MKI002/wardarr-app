@@ -16,6 +16,7 @@ import {
 import { z } from 'zod';
 import { ARTWORK_HEIGHT, ensureOk, imageOf, jsonOf } from '../shared/http.js';
 import { folder } from '../shared/topology.js';
+import { mapPlexHistory } from './history.js';
 import {
   CATALOG_BATCH,
   ItemCache,
@@ -413,6 +414,34 @@ export const plex = defineAdapter({
         facts.set(key, {}, 300_000);
       }
     };
+    // Who, where and on what a past play was: read once for a run of pages, not for every page.
+    let known: { at: number; names: Awaited<ReturnType<typeof readHistoryNames>> } | null = null;
+    const readHistoryNames = async () => {
+      const list = async <K extends string>(path: string, key: K) =>
+        new Map(
+          (
+            ((await get<{ MediaContainer?: Record<string, unknown> }>(path)).MediaContainer?.[key] as
+              Array<{ id?: number | string; key?: string; name?: string; title?: string }> | undefined) ?? []
+          )
+            .map((x) => [String(x.id ?? x.key ?? ''), x.name ?? x.title ?? ''] as const)
+            .filter(([k, v]) => k !== '' && v !== ''),
+        );
+      const settled = await Promise.allSettled([
+        list('/accounts', 'Account'),
+        list('/devices', 'Device'),
+        list('/library/sections', 'Directory'),
+      ]);
+      const map = (i: number) => {
+        const r = settled[i]!;
+        return r.status === 'fulfilled' ? r.value : new Map<string, string>();
+      };
+      return { accounts: map(0), devices: map(1), libraries: map(2) };
+    };
+    const historyNames = async () => {
+      if (!known || Date.now() - known.at > 300_000)
+        known = { at: Date.now(), names: await readHistoryNames() };
+      return known.names;
+    };
     return {
       async testConnection() {
         const res = await get<{ MediaContainer?: { version?: string } }>('/');
@@ -450,6 +479,25 @@ export const plex = defineAdapter({
         const dvrs = res.MediaContainer?.Dvr;
         if (!Array.isArray(dvrs)) throw new AdapterError('badResponse', 'no DVR list');
         return tunersOf(dvrs.flatMap((d) => (Array.isArray(d.Device) ? d.Device : []).map((x) => x?.tuners)));
+      },
+      async playHistory(from, limit) {
+        const res = await get<{
+          MediaContainer?: { totalSize?: number; size?: number; Metadata?: Array<Record<string, unknown>> };
+        }>(
+          '/status/sessions/history/all',
+          { sort: 'viewedAt:asc' },
+          { 'X-Plex-Container-Start': String(from), 'X-Plex-Container-Size': String(limit) },
+        );
+        const names = await historyNames();
+        const rows = res.MediaContainer?.Metadata ?? [];
+        const plays = rows.flatMap((r) => mapPlexHistory(r, names) ?? []);
+        const total = res.MediaContainer?.totalSize;
+        const next = from + rows.length;
+        return {
+          plays,
+          total: typeof total === 'number' ? total : null,
+          next: rows.length === 0 || (typeof total === 'number' && next >= total) ? null : next,
+        };
       },
       // Plex has no command that shows a message on a player, so only ending a stream is offered.
       // The reason is shown by the player when Plex stops the stream (as far as we know this needs Plex Pass on the server).

@@ -1274,3 +1274,20 @@ describe('towns and a short privacy setting', () => {
     expect(rows('tw', 'concurrentStreams').find((r) => r.id === s.id)!.key).not.toMatch(/^gone:/);
   });
 });
+
+describe('imported plays', () => {
+  it('raise no signal and do not end the warm-up of a new account', async () => {
+    // Four imported plays at once, in one place: a live history would raise "streams at once"; an import says
+    // nothing about what was open together.
+    for (let i = 0; i < 4; i++)
+      play('imp1', PLACES.lisbon!, 40 * DAY + i * MIN, 90, { source: 'import', importId: 7 });
+    // A new account with five devices (warm-up, as Ed above), whose imported history reaches back 100 days.
+    play('imp2', PLACES.lisbon!, 100 * DAY, 30, { source: 'import', importId: 7 });
+    for (let i = 0; i < 5; i++)
+      play('imp2', PLACES.lisbon!, 2 * DAY - i * HOUR, 20, { deviceRef: device(`Imported new ${i}`) });
+    await run(true);
+    const l = await list();
+    expect(of(l, 'imp1')).toHaveLength(0);
+    expect(of(l, 'imp2', 'deviceChurn')).toHaveLength(0);
+  });
+});

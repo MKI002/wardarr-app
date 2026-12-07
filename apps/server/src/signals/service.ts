@@ -581,7 +581,7 @@ export class SignalsService {
     const owner = new Map<string, number>();
     for (const [id, list] of accounts) for (const a of list) owner.set(`${a.instanceId}\0${a.account}`, id);
     const rows = this.db.all(
-      sql`select distinct instance_id as instanceId, user from stream_history where started_at >= ${sinceIso}`,
+      sql`select distinct instance_id as instanceId, user from stream_history where started_at >= ${sinceIso} and import_id is null`,
     ) as Array<{ instanceId: string; user: string }>;
     const ids = new Set<number>();
     for (const r of rows) {
@@ -646,6 +646,7 @@ export class SignalsService {
           h.accuracy_km as acc, h.asn as asn, h.network as network, h.device_ref as device, d.name as deviceName
         from stream_history h left join stream_devices d on d.id = h.device_ref
         where h.user = ${a.account} and h.instance_id = ${a.instanceId} and h.started_at >= ${since} and h.played_ms > 0
+          and h.import_id is null
         order by h.started_at desc limit ${MAX_PLAYS_PER_PERSON + 1}
       `) as PlayRow[];
       if (rows.length > MAX_PLAYS_PER_PERSON) {
@@ -658,7 +659,7 @@ export class SignalsService {
       }
       const span = this.db.get(sql`
         select min(started_at) as first, max(started_at) as last from stream_history
-        where user = ${a.account} and instance_id = ${a.instanceId}`) as {
+        where user = ${a.account} and instance_id = ${a.instanceId} and import_id is null`) as {
         first: string | null;
         last: string | null;
       };
@@ -678,7 +679,7 @@ export class SignalsService {
       for (const a of accounts) {
         const rows = this.db.all(sql`
           select device_ref as device, min(started_at) as first from stream_history
-          where user = ${a.account} and instance_id = ${a.instanceId} and device_ref in (${sql.join(
+          where user = ${a.account} and instance_id = ${a.instanceId} and import_id is null and device_ref in (${sql.join(
             devices.map((d) => sql`${d}`),
             sql`, `,
           )})

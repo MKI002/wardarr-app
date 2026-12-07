@@ -97,6 +97,7 @@
     "delivery": "Übertragung",
     "now": "Läuft gerade",
     "origins": "Herkunft",
+    "history": "Verlauf",
     "people": "Personen",
     "devices": "Geräte",
     "liveTv": "Live-TV",
@@ -1127,6 +1128,12 @@
     "heroPlays_one": "1 Wiedergabe.",
     "heroPlays_other": "{{count}} Wiedergaben.",
     "allDirect": "Alle liefen direkt, keine wurde für die Wiedergabe umgewandelt.",
+    "allDirectSome": "Alle, die es angeben, liefen direkt, keine wurde für die Wiedergabe umgewandelt.",
+    "transcodeShareSome": "{{percent}} % derer, die es angeben, wurden für die Wiedergabe umgewandelt.",
+    "deliveryPartial_one": "1 importierte Wiedergabe sagt nicht, wie sie übertragen wurde, und bleibt dabei außen vor.",
+    "deliveryPartial_other": "{{count}} importierte Wiedergaben sagen nicht, wie sie übertragen wurden, und bleiben dabei außen vor.",
+    "noPlayTime_one": "1 importierte Wiedergabe hat keine Spieldauer und trägt nichts zu den Stunden bei.",
+    "noPlayTime_other": "{{count}} importierte Wiedergaben haben keine Spieldauer und tragen nichts zu den Stunden bei.",
     "totals": "In der Bibliothek: {{list}}.",
     "totalMovies_one": "1 Film ({{size}})",
     "totalMovies_other": "{{formatted}} Filme ({{size}})",
@@ -1174,7 +1181,9 @@
     "apart": "Hier nicht mitgezählt: {{list}}.",
     "apartMusic": "{{time}} Musik",
     "apartLive": "{{time}} Live-TV",
-    "apartOpen": "Öffnen:"
+    "apartOpen": "Öffnen:",
+    "noTimeUser_one": "1 importierte Wiedergabe ohne Zeit",
+    "noTimeUser_other": "{{count}} importierte Wiedergaben ohne Zeit"
   },
   "indexers": {
     "title": "Indexer",

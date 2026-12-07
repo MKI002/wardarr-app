@@ -12,7 +12,9 @@ So the demo looks and behaves like a real install, in both themes.
    streams and requests.
 2. `scripts/demo/capture.mjs` starts the built Wardarr server against these services, sets it
    up the way a person would (admin, users, instances, notifications), adds some play history
-   and records every API answer the UI needs into `apps/web/src/demo/fixtures.json`. Host
+   and records every API answer the UI needs into `apps/web/src/demo/fixtures.json`. Two history
+   imports are made through the API from invented files (one finished, one left at its preview),
+   so History has both. Host
    names in the recording are replaced with ones a real install would use, and ids are made
    stable so a new recording changes little.
 3. `pnpm --filter @wardarr/web build:demo` builds the web UI with `--mode demo`. In this mode

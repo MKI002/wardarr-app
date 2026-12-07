@@ -26,7 +26,7 @@
     "foreverShort": "for good",
     "noneDetail": "none stored from now on; older ones go after this",
     "axisYear": "A year later (to scale)",
-    "historyHint": "Plays themselves are kept for {{days}}, and no detail outlives its play. That time is set through the API for now: GET and PUT /api/streams/settings.",
+    "historyHint": "Plays themselves are kept for {{days}}, and no detail outlives its play. Imported plays are not removed by it: Watching, History has the way to take old ones out. That time is set through the API for now: GET and PUT /api/streams/settings.",
     "historyHintForever": "Plays themselves are kept for good. That is set through the API for now: GET and PUT /api/streams/settings.",
     "form": {
       "hashed": "as a fingerprint",

@@ -5,6 +5,7 @@ import fastifyRateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import { existsSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ApiKeyStore, keyAuth, registerApi } from './api/index.js';
 import { authGuard, type RegisteredRoute } from './auth/guard.js';
@@ -32,6 +33,8 @@ import { CatalogService } from './catalog/service.js';
 import { registerCatalogRoutes } from './catalog/routes.js';
 import { registerLibraryRoutes } from './library/routes.js';
 import { registerDeliveryRoutes } from './delivery/routes.js';
+import { HistoryImportService } from './history-import/service.js';
+import { registerHistoryImportRoutes } from './history-import/routes.js';
 import { registerPeopleRoutes } from './people/routes.js';
 import { PeopleService } from './people/service.js';
 import { registerNotificationRoutes } from './notifications/routes.js';
@@ -117,6 +120,8 @@ export interface AppOptions {
   geo: GeoOptions;
   /** Key for player address fingerprints (`deriveAddressKey`). */
   addressKey: Buffer;
+  /** Where uploaded and downloaded history is kept while an import runs; deleted when it ends. */
+  importDir?: string;
 }
 
 export interface App {
@@ -153,6 +158,8 @@ export interface App {
   standing: StandingService;
   automations: AutomationsService;
   violations: ViolationsService;
+
+  historyImport: HistoryImportService;
 }
 
 function isFile(p: string): boolean {
@@ -289,6 +296,15 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   // Both databases are read before the first poll, off the event loop.
   await geo.load();
   const privacy = new PrivacyService(opts.db, opts.addressKey);
+  const historyImport = new HistoryImportService(
+    opts.db,
+    runtime,
+    history,
+    people,
+    bus,
+    opts.importDir ?? path.join(tmpdir(), 'wardarr-imports'),
+    app.log,
+  );
   // The recorder looks a player up while the address is in memory and stores what the privacy setting allows.
   history.protectAddress = (address) => privacy.protect(address);
   history.locate = (address) => geoFields(geo.lookup(address));
@@ -322,6 +338,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     (req, user) => void notifications.requestPending(req, user.displayName ?? user.username),
   );
   app.addHook('onClose', async () => {
+    historyImport.stop();
     notifications.stop();
     runtime.stop();
   });
@@ -390,6 +407,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   registerLibraryRoutes(app, { library, history });
   registerCatalogRoutes(app, { catalog });
   registerPeopleRoutes(app, { people });
+  registerHistoryImportRoutes(app, { imports: historyImport });
   registerConvertedRoutes(app, { db: opts.db });
   registerDeliveryRoutes(app, { db: opts.db, runtime, playback });
   registerDevicesRoutes(app, { db: opts.db, people });
@@ -492,5 +510,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     standing,
     automations,
     violations,
+
+    historyImport,
   };
 }

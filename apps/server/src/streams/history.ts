@@ -71,8 +71,17 @@ export interface StreamStats {
   plays: number;
   playedMs: number;
   transcodes: number;
+  /**
+   * Plays whose delivery is known: every play Wardarr watched, and an imported one only when its record says.
+   * The converted share is of these, so an import that cannot say is not counted as "played directly".
+   */
+  deliveryKnown: number;
+  /** Imported plays in the range, and how many of them have no play time (counted as 0 in `playedMs`, not known). */
+  imported: number;
+  importedNoTime: number;
   /** Plays per user, admins only. */
-  users: Array<{ user: string; plays: number; playedMs: number }>;
+  /** `noTime`: imported plays of that user with no play time, which `playedMs` does not include. */
+  users: Array<{ user: string; plays: number; playedMs: number; noTime: number }>;
   topTitles: Array<{ title: string; mediaType: string; plays: number }>;
   perDay: Array<{ day: string; plays: number }>;
   /** Plays by local weekday (0 = Monday) and hour of day: 7 rows of 24 counts. */
@@ -351,7 +360,7 @@ export class StreamHistoryService {
   }
 
   /** One row per item and server; later plays of the same item reuse it. */
-  private itemRef(tx: Tx, instanceId: string, s: StreamSession): number | null {
+  itemRef(tx: Tx, instanceId: string, s: Pick<StreamSession, 'item' | 'mediaType' | 'title'>): number | null {
     const item = s.item;
     if (!item?.key) return null;
     const values = {
@@ -520,16 +529,20 @@ export class StreamHistoryService {
         plays: sql<number>`count(*)`,
         playedMs: sql<number>`coalesce(sum(${streamHistory.playedMs}), 0)`,
         transcodes: sql<number>`coalesce(sum(${streamHistory.transcoding}), 0)`,
+        deliveryKnown: sql<number>`coalesce(sum(${streamHistory.importId} is null or ${streamHistory.playMethod} is not null or ${streamHistory.transcoding} = 1), 0)`,
+        imported: sql<number>`coalesce(sum(${streamHistory.importId} is not null), 0)`,
+        importedNoTime: sql<number>`coalesce(sum(${streamHistory.importId} is not null and ${streamHistory.playedMs} = 0), 0)`,
       })
       .from(streamHistory)
       .where(where)
-      .get() ?? { plays: 0, playedMs: 0, transcodes: 0 };
+      .get() ?? { plays: 0, playedMs: 0, transcodes: 0, deliveryKnown: 0, imported: 0, importedNoTime: 0 };
     const users = withUsers
       ? this.db
           .select({
             user: streamHistory.user,
             plays: sql<number>`count(*)`,
             playedMs: sql<number>`coalesce(sum(${streamHistory.playedMs}), 0)`,
+            noTime: sql<number>`coalesce(sum(${streamHistory.importId} is not null and ${streamHistory.playedMs} = 0), 0)`,
           })
           .from(streamHistory)
           .where(where)
@@ -582,7 +595,15 @@ export class StreamHistoryService {
       plays: Number(totals.plays),
       playedMs: Number(totals.playedMs),
       transcodes: Number(totals.transcodes),
-      users: users.map((u) => ({ ...u, plays: Number(u.plays), playedMs: Number(u.playedMs) })),
+      deliveryKnown: Number(totals.deliveryKnown),
+      imported: Number(totals.imported),
+      importedNoTime: Number(totals.importedNoTime),
+      users: users.map((u) => ({
+        ...u,
+        plays: Number(u.plays),
+        playedMs: Number(u.playedMs),
+        noTime: Number(u.noTime),
+      })),
       topTitles: topTitles.map((t) => ({ ...t, plays: Number(t.plays) })),
       perDay: perDay.map((d) => ({ day: d.day, plays: Number(d.plays) })),
     };
@@ -675,7 +696,12 @@ export class StreamHistoryService {
     }
     if (historyKeepDays > 0) {
       const cutoff = new Date(now - historyKeepDays * 86_400_000).toISOString();
-      this.db.delete(streamHistory).where(lt(streamHistory.startedAt, cutoff)).run();
+      // Imported plays are exempt: they are all there is of the time before Wardarr watched, and a person
+      // chose to bring them in. They go when the import is rolled back.
+      this.db
+        .delete(streamHistory)
+        .where(and(lt(streamHistory.startedAt, cutoff), isNull(streamHistory.importId)))
+        .run();
       // stream_live_hourly stays, like stream_hourly: a day it has no row for must not read as a quiet one.
       // Samples of deleted plays go too, unless the roll-up failed: they are not folded yet.
       if (failure === undefined)
@@ -758,4 +784,4 @@ export function hourlyFold(where: SQL) {
   `;
 }
 
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];

@@ -140,6 +140,14 @@ live stream's `id` is the server's id and its session id joined by a colon). A s
 `serverId`. A value Wardarr does not know is `null`, never `0`: a server that does not report its bit
 rate has `null`, not a bit rate of nothing. Answers are never cached.
 
+**Imported plays and play time.** Plays brought in with History import (`source: "import"`) often do not
+say how long they were watched. For those, `playedMs` and `progress` of a play (`/plays`, and
+`recentPlays` of `/people/:id`) are `null`: this is the one place where these fields are nullable, so a
+client that read them as numbers has to accept `null`. A total made of play times (`playedMs` of a person
+in `/people`, `/people/:id` and `/delivery/moved`, `playedMinutes` of `/origins`) is the time that is known,
+and `noTimePlays` next to it says how many imported plays are not in it. Everything else is added fields
+only. Imported plays are not deleted by the retention setting; they are removed from the History page.
+
 ### Paging
 
 A list takes `limit` (1 to 100, default 25) and `cursor`. Pass the `next` of one page as the `cursor`

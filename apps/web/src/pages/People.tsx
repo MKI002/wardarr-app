@@ -97,6 +97,8 @@ interface PersonData {
   servers: ServerRef[];
   plays: number;
   playedMs: number;
+  /** Imported plays without a play time: the time is what is known. */
+  noTime: number;
   perDay: Array<{ day: string; instance: string; plays: number }>;
   devices: Array<{
     instance: string;
@@ -115,6 +117,7 @@ interface PersonData {
     subtitle: string | null;
     startedAt: string;
     playedMs: number;
+    noTime: boolean;
     user: string;
     client: string | null;
   }>;
@@ -987,6 +990,7 @@ function Header({ d }: { d: PersonData }) {
               time: formatDuration(Math.round(d.playedMs / 1000)),
               days: d.days,
             })}
+            {d.noTime > 0 ? ` · ${t('people.person.noTime', { count: d.noTime })}` : ''}
           </p>
         </div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
@@ -1342,7 +1346,8 @@ function Recent({ d }: { d: PersonData }) {
                 server: serverName(d.servers, p.instance, t('people.removedServer')),
                 account: p.user,
               })}
-              {p.client ? ` · ${p.client}` : ''} · {formatDuration(Math.round(p.playedMs / 1000))}
+              {p.client ? ` · ${p.client}` : ''}
+              {p.noTime ? '' : ` · ${formatDuration(Math.round(p.playedMs / 1000))}`}
             </span>
           </Detail>
         ))}

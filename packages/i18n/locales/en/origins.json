@@ -56,7 +56,9 @@
     "setUp": "Set one up in Settings → Privacy",
     "cut": "There are more places than Wardarr reads at once. The smallest are left out of the map and the lists.",
     "oldPlaces": "Towns are kept for {{count}} days, so older plays in this range show only their country.",
-    "oldPlacesLink": "Change this in Settings → Privacy"
+    "oldPlacesLink": "Change this in Settings → Privacy",
+    "noTime_one": "{{count}} imported play has no play time, so its minutes are not counted.",
+    "noTime_other": "{{count}} imported plays have no play time, so their minutes are not counted."
   },
   "map": {
     "title": "Where plays came from",

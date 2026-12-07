@@ -56,7 +56,9 @@
     "setUp": "In Einstellungen → Datenschutz einrichten",
     "cut": "Es gibt mehr Orte, als Wardarr auf einmal liest. Die kleinsten fehlen auf der Karte und in den Listen.",
     "oldPlaces": "Städte werden {{count}} Tage aufbewahrt, ältere Wiedergaben in diesem Zeitraum zeigen daher nur ihr Land.",
-    "oldPlacesLink": "Das änderst du in Einstellungen → Datenschutz"
+    "oldPlacesLink": "Das änderst du in Einstellungen → Datenschutz",
+    "noTime_one": "{{count}} importierte Wiedergabe hat keine Wiedergabezeit, ihre Minuten werden nicht gezählt.",
+    "noTime_other": "{{count}} importierte Wiedergaben haben keine Wiedergabezeit, ihre Minuten werden nicht gezählt."
   },
   "map": {
     "title": "Woher Wiedergaben kamen",

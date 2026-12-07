@@ -15,6 +15,8 @@ export interface ReportPlace {
   lat: number | null;
   lon: number | null;
   accuracyKm: number | null;
+  /** Plays of this place that are imported and have no play time (their minutes are unknown, not zero). */
+  noTimePlays?: number;
   plays: number;
   minutes: number;
   people: number;

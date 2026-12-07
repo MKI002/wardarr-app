@@ -87,6 +87,9 @@ const SYNONYMS: Record<string, string> = {
     'live tv television channels channel tuner tuners dvr epg guide hdhomerun iptv watching tuned concurrent fernsehen fernseher sender tv programm aufnahme gleichzeitig',
   music:
     'music listening artists artist albums album tracks track songs song playlist sessions repeat discovery new hours musik hören künstler alben titel lieder wiedergabeliste hörsitzungen wiederholung neu entdecken',
+
+  history:
+    'history import past plays watch history switch migrate csv file jsonl backup restore rollback undo duplicates verlauf importieren import früher alte wiedergaben datei zurücknehmen wechsel umzug',
   indexers: 'prowlarr jackett indexer',
   indexerInsights: 'indexer analysis analyse insights compare score history verlauf vergleich prowlarr',
   indexerPriorities: 'priority priorities watchdog order prioritäten reihenfolge prowlarr',

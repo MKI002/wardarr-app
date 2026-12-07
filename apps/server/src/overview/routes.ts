@@ -24,6 +24,9 @@ const TABS: Array<{ id: string; needs: Capability | Capability[] | null; role: '
   // What is listened to and what channels are watched: they need a media server that reports sessions.
   { id: 'liveTv', needs: 'sessions', role: 'admin' },
   { id: 'music', needs: 'sessions', role: 'admin' },
+
+  // Imported history and how far the record reaches; admin only, with a media server.
+  { id: 'history', needs: 'sessions', role: 'admin' },
   { id: 'cleaner', needs: 'queueActions', role: 'admin' },
   { id: 'hunting', needs: 'search', role: 'admin' },
   { id: 'library', needs: 'library', role: 'user' },

@@ -78,8 +78,14 @@ const play = z.object({
   mediaType,
   startedAt: time,
   endedAt: time.nullable().describe('Null while the play runs.'),
-  playedMs: z.number(),
-  progress: z.number().describe('0 to 1.'),
+  playedMs: z
+    .number()
+    .nullable()
+    .describe('Milliseconds watched. Null for an imported play whose source did not say: unknown, not zero.'),
+  progress: z
+    .number()
+    .nullable()
+    .describe('0 to 1. Null for an imported play whose source did not say how long it was watched.'),
   ...delivery,
   peakKbps: kbps,
   client: z.string().nullable(),
@@ -168,7 +174,8 @@ export function sessions(api: Api, deps: ApiDeps): void {
       description:
         `Walks the history from the newest play back. Each page is read by the play's id, so it stays cheap on a history ` +
         `of a million rows and does not skip or repeat plays while new ones arrive. At most ${MAX_PAGE} per page. ` +
-        'Wardarr deletes plays older than the retention setting.',
+        'Wardarr deletes plays it watched itself once they are older than the retention setting; imported plays are ' +
+        'kept until they are removed from the History page.',
       query: z.object(pageQuery),
       data: play,
     },
@@ -187,8 +194,9 @@ export function sessions(api: Api, deps: ApiDeps): void {
         mediaType: p.mediaType,
         startedAt: p.startedAt,
         endedAt: p.endedAt,
-        playedMs: p.playedMs,
-        progress: p.progress / 100,
+        // An imported play with no play time carries 0 in the table: that is "unknown", never a confident zero.
+        playedMs: p.source === 'import' && p.playedMs === 0 ? null : p.playedMs,
+        progress: p.source === 'import' && p.playedMs === 0 ? null : p.progress / 100,
         playMethod: p.playMethod,
         transcoding: p.transcoding,
         resolution: p.resolution,

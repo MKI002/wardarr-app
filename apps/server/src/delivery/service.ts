@@ -314,15 +314,16 @@ const PLACE = sql`case when h.geo_kind in ('private','loopback') then 'home'
 /** Plays of the range by where the player was, and the servers none of whose plays say. Classes only, never an address. */
 function placesOf(db: Db, since: string, server: string | null, servers: MediaServer[]) {
   const only = server ? sql`and h.instance_id = ${server}` : sql``;
-  const rows = db.all<{ inst: string; place: 'home' | 'outside' | 'unknown'; n: number }>(sql`
-    select h.instance_id as inst, ${PLACE} as place, count(*) as n
+  // An imported play never has a place: it must not make a server look as if it reports none.
+  const rows = db.all<{ inst: string; place: 'home' | 'outside' | 'unknown'; n: number; live: number }>(sql`
+    select h.instance_id as inst, ${PLACE} as place, count(*) as n, sum(h.import_id is null) as live
     from stream_history h where h.started_at >= ${since} ${only} group by 1, 2`);
   const places = { home: 0, outside: 0, unknown: 0 };
   const placed = new Set<string>();
   const seen = new Set<string>();
   for (const r of rows) {
     places[r.place] += r.n;
-    seen.add(r.inst);
+    if (r.live > 0) seen.add(r.inst);
     if (r.place !== 'unknown') placed.add(r.inst);
   }
   const nameOf = new Map(servers.map((s) => [s.id, s.name]));
@@ -703,6 +704,8 @@ export interface MovedPerson {
   estimatedBytes: number;
   /** Plays no rate could be found for: not counted, never zero. */
   unknownPlays: number;
+  /** Imported plays that do not say how long they were watched: they add no minutes, and are not minutes of zero. */
+  noTimePlays: number;
 }
 
 export interface MovedReport {
@@ -741,6 +744,7 @@ interface MovedRow {
   measured: number;
   estimated: number;
   unknown: number;
+  noTime: number;
 }
 
 /**
@@ -779,7 +783,7 @@ export function movedReport(
       where play_id >= ${firstPlay} group by play_id
     ), play as (
       select h.id, h.instance_id as inst, h.user as account, h.played_ms as ms, h.play_method as method,
-        h.source_kbps as src, ${PLACE} as place,
+        h.source_kbps as src, h.import_id as imp, ${PLACE} as place,
         m.ks as ks, m.nk as nk, m.np as np
       from stream_history h
         left join minutes m on m.play_id = h.id and h.started_at >= ${boundary}
@@ -787,7 +791,7 @@ export function movedReport(
     ), sized as (
       select p.*,
         case when p.nk > 0 then 1.0 * p.ks / p.nk * p.np * ${BYTES_PER_KBPS_MINUTE} end as measured,
-        case when coalesce(p.nk, 0) = 0 then
+        case when coalesce(p.nk, 0) = 0 and p.imp is null then
           case when p.method in ('directPlay', 'directStream') and p.src > 0 then p.src * 125.0 * p.ms / 1000
             when r.kbps is not null then r.kbps * 125.0 * p.ms / 1000 end
         end as estimated
@@ -796,7 +800,8 @@ export function movedReport(
     select a.viewer_id as viewer, case when a.viewer_id is null then z.account end as account, v.name as name,
       z.place as place, count(*) as plays, coalesce(sum(z.ms), 0) as ms,
       coalesce(sum(z.measured), 0) as measured, coalesce(sum(z.estimated), 0) as estimated,
-      coalesce(sum(z.measured is null and z.estimated is null), 0) as unknown
+      coalesce(sum(z.measured is null and z.estimated is null), 0) as unknown,
+      coalesce(sum(z.imp is not null and z.ms = 0), 0) as noTime
     from sized z
       left join viewer_accounts a on a.kind = 'media' and a.instance_id = z.inst and a.account = z.account
       left join viewers v on v.id = a.viewer_id
@@ -810,6 +815,7 @@ export function movedReport(
     measuredBytes: 0,
     estimatedBytes: 0,
     unknownPlays: 0,
+    noTimePlays: 0,
   });
   const total = empty();
   const where = new Map<string, MovedReport['where'][number]>();
@@ -831,6 +837,7 @@ export function movedReport(
       t.estimatedBytes += r.estimated;
       t.bytes += r.measured + r.estimated;
       t.unknownPlays += r.unknown;
+      t.noTimePlays += r.noTime;
     }
     w.plays += r.plays;
     w.playedMs += r.ms;

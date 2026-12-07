@@ -1115,6 +1115,35 @@ describe('a test that did not look far enough', () => {
     expect((await mode(r.id, 'act', true)).statusCode).toBe(200);
   });
 
+  it('does not count the years an import reaches back as days Wardarr looked', async () => {
+    const r = await make({ actions: ending });
+    oldInstall(10);
+    const at = iso(NOW - 200 * DAY);
+    t.db
+      .insert(streamHistory)
+      .values({
+        instanceId: server,
+        sessionId: 'imported-old',
+        user: 'zed',
+        title: 'Example Film',
+        mediaType: 'movie',
+        startedAt: at,
+        lastSeenAt: at,
+        endedAt: at,
+        playedMs: 0,
+        source: 'import',
+        importId: 3,
+      })
+      .run();
+    try {
+      const p = t.automations.preview({ definition: body('signalRaised', ending), limits: {} }, 30, 0, r.id);
+      expect(p.coveredDays).toBe(10);
+    } finally {
+      oldInstall();
+      t.db.delete(streamHistory).where(eq(streamHistory.sessionId, 'imported-old')).run();
+    }
+  });
+
   it('does not count a test that had to stop at its newest rows as a test of the window', async () => {
     const watch = [{ kind: 'message', text: 'Please close one.' }];
     const r = await make({ trigger: 'streamStarted', actions: watch });

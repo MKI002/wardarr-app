@@ -22,6 +22,8 @@
     "sessions_other": "{{formatted}} sittings",
     "accounts_one": "{{formatted}} account",
     "accounts_other": "{{formatted}} accounts",
+    "noTime_one": "{{formatted}} imported play does not say how long it was listened to. It counts as a play, adds no minutes and is in no sitting.",
+    "noTime_other": "{{formatted}} imported plays do not say how long they were listened to. They count as plays, add no minutes and are in no sitting.",
     "typical": "A typical sitting lasts {{length}} and runs {{tracks}}. {{plays}} in all.",
     "tracks_one": "{{count}} track",
     "tracks_other": "{{count}} tracks",
