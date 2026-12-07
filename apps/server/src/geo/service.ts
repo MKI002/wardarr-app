@@ -119,7 +119,8 @@ export class GeoService {
   }
 
   private uploadPath(kind: GeoDatabaseKind): string {
-    return path.join(this.opts.dir, `${kind}.mmdb`);
+    // A fixed name per kind: no part of the path comes from the request.
+    return path.join(this.opts.dir, kind === 'city' ? 'city.mmdb' : 'asn.mmdb');
   }
 
   /**
