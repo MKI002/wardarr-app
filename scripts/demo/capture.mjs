@@ -175,13 +175,19 @@ async function seedImports(ids, get) {
       const at = new Date(now - (to + rand() * (from - to)) * DAY);
       at.setUTCHours(pick([12, 18, 19, 20, 20, 21, 21, 22]), Math.floor(rand() * 60), 0, 0);
       const film = rand() < 0.4;
-      const full = film ? pick([94, 13, 12, 79]) * 60 : (48 + Math.floor(rand() * 10)) * 60;
+      const FILMS = [
+        ['Sunrise: A Song of Two Humans', 94],
+        ['A Trip to the Moon', 13],
+        ['The Great Train Robbery', 12],
+        ['Nanook of the North', 79],
+      ];
+      const [filmName, filmMinutes] = pick(FILMS);
+      const full = (film ? filmMinutes : 48 + Math.floor(rand() * 10)) * 60;
       // About a quarter of the rows do not say how long it ran, and not every row says how it was delivered.
       const played = rand() < 0.25 ? '' : Math.round(full * (rand() < 0.8 ? 1 : 0.4));
       const delivery = rand() < 0.4 ? '' : pick(['directPlay', 'directPlay', 'directStream', 'converted']);
       if (film) {
-        const f = pick(['Nosferatu', 'A Trip to the Moon', 'The Great Train Robbery', 'Nanook of the North']);
-        rows.push([at.toISOString(), user, f, 'movie', '', '', '', played, full, device, delivery]);
+        rows.push([at.toISOString(), user, filmName, 'movie', '', '', '', played, full, device, delivery]);
       } else {
         const show = pick(Object.keys(EPISODES));
         const n = Math.floor(rand() * EPISODES[show].length);

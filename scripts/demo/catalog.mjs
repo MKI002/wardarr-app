@@ -59,7 +59,7 @@ export const LIBRARY = [
   ['Judex', 1916, 93035, ['Crime', 'Mystery']],
   ['The Lightning Raider', 1919, 93036, ['Adventure', 'Crime']],
   ['The Hen That Laid the Golden Eggs', 1905, 93037, ['Fantasy', 'Comedy']],
-  ['The Goose Girl', 1915, 93038, ['Romance', 'Drama']],
+  ['The Beloved Rogue', 1927, 93038, ['Adventure', 'Drama']],
   ['The Making of Bobby Burnit', 1914, 93039, ['Comedy', 'Drama']],
   ['Broken Blossoms', 1919, 93040, ['Drama', 'Romance']],
   ['A Lady of Quality', 1913, 93041, ['Drama', 'Romance']],

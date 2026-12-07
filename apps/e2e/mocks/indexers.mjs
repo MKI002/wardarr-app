@@ -363,9 +363,20 @@ const BAIT_MESSAGES = [
 ];
 const SAB_ABORT = 'Aborted, unwanted extension detected';
 const RELEASES = ['Lanternfall', 'Kestrel.Station', 'Harbor.Nights', 'The.Long.Watch', 'Paper.Moons'];
+// Films are real public-domain ones, so no invented film appears next to a real year.
+const FILMS = [
+  'Way.Down.East.1920',
+  'The.Covered.Wagon.1923',
+  'Quo.Vadis.1913',
+  'Monsieur.Beaucaire.1924',
+  'Sumurun.1920',
+  'Moana.1926',
+  'Mauprat.1926',
+  'Les.Vampires.1915',
+];
 const releaseName = (prefix, n) =>
   prefix.startsWith('radarr')
-    ? `${RELEASES[n % RELEASES.length]}.${1900 + (n % 30)}.${prefix.endsWith('4k') ? '2160p' : '1080p'}.WEB`
+    ? `${FILMS[n % FILMS.length]}.${prefix.endsWith('4k') ? '2160p' : '1080p'}.WEB`
     : `${RELEASES[n % RELEASES.length]}.S0${1 + (n % 3)}E${String(1 + (n % 12)).padStart(2, '0')}.1080p.WEB`;
 
 /** GET /history/since?date= : grabs of the last 30 days and what became of them. */
