@@ -1176,3 +1176,72 @@ export const standingSettings = sqliteTable('standing_settings', {
   config: text('config', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
   updatedAt: text('updated_at').notNull().default(now),
 });
+
+// ------------------------------------------------------------ rules and automations
+
+/**
+ * A rule: when something happens (`trigger`), and it matches the `conditions`, do the `actions`. The
+ * definition is what the page shows as one sentence. `mode` is `off`, `watch` (writes what it would
+ * have done to the log, does nothing) or `act`. `hash` is the hash of the definition as saved;
+ * `previewedHash` the one the last test over the history was run on, and a rule that can reach a
+ * player is turned on only when they are the same. No row holds an address.
+ */
+export const automationRules = sqliteTable('automation_rules', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  mode: text('mode', { enum: ['off', 'watch', 'act'] })
+    .notNull()
+    .default('watch'),
+  trigger: text('trigger').notNull(),
+  conditions: text('conditions', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+  actions: text('actions', { mode: 'json' }).$type<Array<Record<string, unknown>>>().notNull(),
+  cooldownMin: integer('cooldown_min').notNull().default(60),
+  maxPerDay: integer('max_per_day').notNull().default(10),
+  hash: text('hash').notNull(),
+  previewedHash: text('previewed_hash'),
+  /** When that test ran and how many days it looked back: a short or old test does not unlock acting. */
+  previewedAt: text('previewed_at'),
+  previewedDays: integer('previewed_days'),
+  /** Who turned it on and when (the name as it was then). */
+  actedBy: text('acted_by'),
+  actedAt: text('acted_at'),
+  createdBy: text('created_by'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
+/**
+ * The log: one row per firing of a rule, with its cause and what each action did, and one row per run of
+ * firings a limit held back (`count` says how many). `ruleName` is kept as it was. Kept `keepDays`
+ * (90 by default) and at most 20,000 rows; a deleted rule takes its rows, a forgotten person theirs.
+ */
+export const automationRuns = sqliteTable(
+  'automation_runs',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    at: text('at').notNull(),
+    ruleId: integer('rule_id').notNull(),
+    ruleName: text('rule_name').notNull(),
+    trigger: text('trigger').notNull(),
+    personId: integer('person_id'),
+    personName: text('person_name'),
+    /** `fired` (it acted), `watched` (it would have) or `held` (a limit or a decision kept it from acting). */
+    outcome: text('outcome', { enum: ['fired', 'watched', 'held'] }).notNull(),
+    held: text('held'),
+    /** What it was about: the signal, or the stream. Names and titles, never an address. */
+    cause: text('cause', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+    /** What each action did. */
+    results: text('results', { mode: 'json' }).$type<Array<Record<string, unknown>>>().notNull().default([]),
+    /** An action that ends a stream ran: the hourly limit on endings counts these. */
+    ended: integer('ended', { mode: 'boolean' }).notNull().default(false),
+    count: integer('count').notNull().default(1),
+  },
+  (t) => [index('automation_runs_at').on(t.at), index('automation_runs_rule').on(t.ruleId, t.personId, t.at)],
+);
+
+/** The master switch and the limits over all rules. One row. */
+export const automationSettings = sqliteTable('automation_settings', {
+  id: integer('id').primaryKey(),
+  config: text('config', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+  updatedAt: text('updated_at').notNull().default(now),
+});

@@ -20,6 +20,7 @@ import { LibraryPage } from './pages/Library';
 import { PeoplePage } from './pages/People';
 import { DevicesPage } from './pages/Devices';
 import { SignalsPage } from './pages/Signals';
+import { AutomationsPage } from './pages/Automations';
 import { RequestsPage } from './pages/Requests';
 import { QualityPage } from './pages/Quality';
 import { StoragePage } from './pages/Storage';
@@ -243,6 +244,11 @@ const signalsRoute = createRoute({
     signal: Number.isInteger(Number(s.signal)) && Number(s.signal) > 0 ? Number(s.signal) : undefined,
   }),
   component: SignalsPage,
+});
+const automationsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/automations',
+  component: AutomationsPage,
 });
 const calendarRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -497,6 +503,7 @@ const routeTree = rootRoute.addChildren([
   peopleRoute,
   devicesRoute,
   signalsRoute,
+  automationsRoute,
   qualityRoute,
   settingsRoute,
   settingsInstanceRoute,

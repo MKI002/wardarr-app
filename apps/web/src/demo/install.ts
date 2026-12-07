@@ -129,6 +129,8 @@ function get(path: string, url: URL): Answer {
     return ok({ exceptions: exceptionStore().filter((e) => !person || obj(e.person).id === person) });
   }
   if (path.startsWith('/api/standing')) return standingGet(path, url);
+  if (path === '/api/automations') return ok(automationStore());
+  if (path === '/api/automations/runs') return automationRuns(url);
   const one = /^\/api\/signals\/(\d+)$/.exec(path);
   if (one) {
     const found = signalStore().find((s) => Number(s.id) === Number(one[1]));
@@ -1095,6 +1097,7 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
   if (path.startsWith('/api/people')) return peopleMutation(method, path, input);
   if (path.startsWith('/api/signals')) return signalsMutation(method, path, input);
   if (path.startsWith('/api/standing')) return standingMutation(method, path, input);
+  if (path.startsWith('/api/automations')) return automationsMutation(method, path, input);
   if (path.startsWith('/api/backups')) return backupMutation(method, path, input);
   if (path.startsWith('/api/api-keys')) return apiKeyMutation(method, path, input);
   if (path.startsWith('/api/privacy') || path.startsWith('/api/geo/')) return privacyMutation(path, input);
@@ -2264,6 +2267,119 @@ function standingMutation(method: string, path: string, input: Record<string, Js
     return notFound();
   }
   return { status: 409, body: { error: 'demo' } };
+}
+
+// ------------------------------------------------------------- automations
+
+const AUTOMATIONS = '/api/automations';
+let automations: Item | null = null;
+/** The recorded overview, kept in memory so a rule made or turned on shows everywhere at once. */
+const automationStore = (): Item => (automations ??= structuredClone(obj(body(AUTOMATIONS))));
+const automationRules = (): Item[] => list(automationStore().rules) as Item[];
+
+function automationRuns(url: URL): Answer {
+  const before = Number(url.searchParams.get('before')) || Infinity;
+  const rule = Number(url.searchParams.get('rule')) || null;
+  const limit = Math.min(100, Number(url.searchParams.get('limit')) || 25);
+  const runs = list(automationStore().runs)
+    .map(obj)
+    .filter((r) => Number(r.id) < before && (!rule || r.ruleId === rule))
+    .slice(0, limit);
+  return ok({ runs });
+}
+
+const reaches = (definition: Item): boolean =>
+  list(definition.actions).some((a) => ['message', 'end'].includes(String(obj(a).kind)));
+
+/** What a rule says, as one string: a test of this and a rule that says this are the same. */
+const said = (r: Item) => JSON.stringify([r.definition, r.limits]);
+
+function automationsMutation(method: string, path: string, input: Record<string, Json>): Answer {
+  const store = automationStore();
+  if (method === 'PUT' && path === '/api/automations/settings') {
+    // A partial body keeps what it does not name, as the server does.
+    const was = obj(store.settings);
+    const num = (k: string, fallback: number) => Number(input[k] ?? was[k]) || fallback;
+    const settings = {
+      enabled: (input.enabled ?? was.enabled) !== false,
+      perHour: Math.min(500, Math.max(1, num('perHour', 30))),
+      endsPerHour: Math.min(60, Math.max(1, num('endsPerHour', 3))),
+      keepDays: Math.min(365, Math.max(7, num('keepDays', 90))),
+    };
+    store.settings = settings;
+    return ok({ settings });
+  }
+  if (method === 'POST' && path === '/api/automations/preview') {
+    const definition = obj(input.definition);
+    const recorded = recordedMutations[`POST /api/automations/preview#${String(definition.trigger)}`];
+    if (!recorded) return { status: 409, body: { error: 'demo' } };
+    const answer = obj(shiftTimes(recorded.body, shift, capturedAt));
+    // A test of the rule as it is saved, over a month, is what turning it on asks for; it names the version it tried.
+    const saved = automationRules().find((r) => r.id === input.ruleId);
+    if (saved) answer.hash = String(saved.hash);
+    if (saved && said(saved) === said({ definition, limits: obj(input.limits) }) && Number(input.days) >= 30)
+      saved.tested = true;
+    return ok(answer);
+  }
+  if (method === 'POST' && path === '/api/automations') {
+    const rules = automationRules();
+    if (rules.length >= Number(store.maxRules)) return { status: 409, body: { error: 'tooManyRules' } };
+    const definition = obj(input.definition);
+    const made: Item = {
+      id: rules.reduce((n, r) => Math.max(n, Number(r.id)), 0) + 1,
+      name: String(input.name ?? '').trim(),
+      mode: 'watch',
+      definition,
+      limits: obj(input.limits),
+      hash: `demo-${rules.length + 1}-0`,
+      tested: false,
+      reaches: reaches(definition),
+      actedBy: null,
+      actedAt: null,
+      lastAt: null,
+      perDay: list(store.days).map(() => [0, 0, 0]),
+    };
+    if (!made.name) return { status: 400, body: { error: 'invalidRule' } };
+    rules.push(made);
+    return ok(made, 201);
+  }
+  const one = /^\/api\/automations\/(\d+)(\/mode)?$/.exec(path);
+  const rule = one ? automationRules().find((r) => Number(r.id) === Number(one[1])) : undefined;
+  if (!one || !rule) return notFound();
+  if (method === 'DELETE') {
+    store.rules = automationRules().filter((r) => r !== rule);
+    store.runs = list(store.runs).filter((r) => obj(r).ruleId !== rule.id);
+    return ok();
+  }
+  if (method === 'PUT') {
+    const before = said(rule);
+    const definition = obj(input.definition);
+    Object.assign(rule, {
+      name: String(input.name ?? rule.name),
+      definition,
+      limits: obj(input.limits),
+      reaches: reaches(definition),
+    });
+    // What it says changed, so what was tried no longer holds: a rule that can reach a player watches again.
+    if (said(rule) !== before) {
+      rule.tested = false;
+      rule.hash = `demo-${String(rule.id)}-${Date.now()}`;
+      if (rule.reaches === true && rule.mode === 'act') rule.mode = 'watch';
+    }
+    return ok(rule);
+  }
+  const mode = String(input.mode);
+  if (mode === 'act' && rule.reaches === true) {
+    if (input.hash !== rule.hash) return { status: 409, body: { error: 'ruleChanged' } };
+    if (rule.tested !== true) return { status: 409, body: { error: 'testFirst' } };
+    if (input.confirm !== true) return { status: 400, body: { error: 'confirm' } };
+  }
+  Object.assign(rule, {
+    mode,
+    actedBy: mode === 'act' ? 'Demo' : rule.actedBy,
+    actedAt: mode === 'act' ? new Date().toISOString() : rule.actedAt,
+  });
+  return ok(rule);
 }
 
 export function installDemo(): void {

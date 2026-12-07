@@ -450,6 +450,41 @@ export class NotificationService {
     );
   }
 
+  // Rules.
+
+  /**
+   * What a rule tells the channels it names (every enabled one when it names none), in each channel's
+   * language. The channel's own rate limit applies, so a rule cannot flood one.
+   */
+  async automation(
+    ids: string[],
+    make: (lang: Language) => { level: Level; title: string; body: string; path: string },
+  ): Promise<{ channels: number; sent: number; failed: number; rateLimited: number }> {
+    const chosen = this.channels().filter(({ row }) => ids.length === 0 || ids.includes(row.id));
+    const out = { channels: chosen.length, sent: 0, failed: 0, rateLimited: 0 };
+    await Promise.all(
+      chosen.map(async ({ row, view }) => {
+        const m = make(view.language);
+        const error = await this.deliver(
+          row,
+          {
+            event: 'automation',
+            level: m.level,
+            title: m.title,
+            body: m.body,
+            url: this.link(m.path),
+            at: this.now().toISOString(),
+          },
+          true,
+        );
+        if (error === null) out.sent++;
+        else if (error === 'rateLimited') out.rateLimited++;
+        else out.failed++;
+      }),
+    );
+    return out;
+  }
+
   stop(): void {
     for (const timer of [...this.pending.values(), ...this.timers]) clearTimeout(timer);
     this.pending.clear();

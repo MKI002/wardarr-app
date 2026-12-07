@@ -34,6 +34,8 @@ const TABS: Array<{ id: string; needs: Capability | Capability[] | null; role: '
   { id: 'devices', needs: 'sessions', role: 'admin' },
   // Accounts that look shared or misused, for an admin to look at: it reads the same plays as People and Origins.
   { id: 'signals', needs: 'sessions', role: 'admin' },
+  // What to do about it, and about streams as they start: rules that tell, message or end a stream.
+  { id: 'automations', needs: 'sessions', role: 'admin' },
   { id: 'quality', needs: 'qualityScore', role: 'admin' },
   // The indexer pages work with Prowlarr, and with *arr apps alone (their own
   // indexers and grabs).

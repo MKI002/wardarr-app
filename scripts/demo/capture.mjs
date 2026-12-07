@@ -2503,6 +2503,82 @@ try {
     for (const p of (await must('GET', '/api/people?days=30')).people) await get(`/api/standing/${p.id}`);
   }
 
+  // Automations: four invented rules written the way the page writes them, a month of invented firings and
+  // each trigger's test on the recorded history. The one that can reach a player is tried first, as the
+  // page makes the admin do. Nothing here ran for real: the log is written straight into the database.
+  {
+    // The invented install is a few months old: a rule that reaches a player is tried over a month of history.
+    backdateInstall(120);
+    const people = (await call('GET', '/api/people?days=30')).data.people;
+    const person = (name) => people.find((p) => p.name === name);
+    const fresh = async (name, definition, limits) =>
+      (await must('POST', '/api/automations', { name, definition, limits })).id;
+    const farApart = await fresh(
+      'Far apart',
+      {
+        trigger: 'signalRaised',
+        conditions: { signals: ['concurrentPlaces', 'impossibleTravel'], minConfidence: 'medium' },
+        actions: [{ kind: 'notify', channels: [] }],
+      },
+      { cooldownMin: 60, maxPerDay: 10 },
+    );
+    const thirdDefinition = {
+      trigger: 'streamStarted',
+      conditions: { minPersonStreams: 3 },
+      actions: [{ kind: 'message', text: 'You are watching on three devices at once. Please close one.' }],
+    };
+    const third = await fresh('A third stream', thirdDefinition, { cooldownMin: 30, maxPerDay: 5 });
+    const afterConfirm = await fresh(
+      'End it once I confirm',
+      {
+        trigger: 'signalConfirmed',
+        conditions: { signals: ['concurrentStreams'], minConfidence: 'low' },
+        actions: [
+          { kind: 'notify', channels: [] },
+          { kind: 'end', reason: 'This account looks shared. Please ask the person who runs the server.' },
+        ],
+      },
+      { cooldownMin: 120, maxPerDay: 3 },
+    );
+    const night = await fresh(
+      'Converted at night',
+      {
+        trigger: 'streamStarted',
+        conditions: { delivery: 'converted', hours: { from: 22, to: 6 }, tz: 0 },
+        actions: [{ kind: 'notify', channels: [] }],
+      },
+      { cooldownMin: 240, maxPerDay: 4 },
+    );
+    const tried = await must('POST', '/api/automations/preview', {
+      definition: thirdDefinition,
+      limits: { cooldownMin: 30, maxPerDay: 5 },
+      days: 30,
+      ruleId: third,
+    });
+    await must('POST', `/api/automations/${farApart}/mode`, { mode: 'act' });
+    // What was tried is what is confirmed: the version goes with the yes.
+    await must('POST', `/api/automations/${third}/mode`, { mode: 'act', confirm: true, hash: tried.hash });
+    await must('POST', `/api/automations/${night}/mode`, { mode: 'off' });
+    seedAutomationRuns(
+      { farApart, third, afterConfirm, night },
+      { mira: person('Mira'), odile: person('Odile'), tobi: person('Tobi'), pavel: person('Pavel') },
+    );
+    await get('/api/automations');
+    await get('/api/automations/runs?before=1000000&limit=25');
+    // The test of a rule is a recording of one rule of each kind; the demo answers a test with the one of
+    // its trigger.
+    const view = (await call('GET', '/api/automations')).data;
+    for (const trigger of ['signalRaised', 'signalConfirmed', 'streamStarted']) {
+      const r = view.rules.find((x) => x.definition.trigger === trigger);
+      const answer = await must('POST', '/api/automations/preview', {
+        definition: r.definition,
+        limits: r.limits,
+        days: 30,
+      });
+      mutations[`POST /api/automations/preview#${trigger}`] = { status: 200, body: answer };
+    }
+  }
+
   // ----------------------------------------------------------- clean up
   let out = JSON.stringify({ capturedAt: new Date().toISOString(), fixtures, mutations }, null, 1);
   for (const [from, to] of HOSTS) out = out.split(from).join(to);
@@ -2531,6 +2607,225 @@ try {
       // Windows keeps the database locked a moment after the server stops; the folder is in the temp directory.
       console.warn(`could not remove ${dataDir}: ${err.code}`);
     }
+}
+
+/** Makes the accounts of the capture's database `days` old, so a test of a month has a month to look at. */
+function backdateInstall(days) {
+  const require = createRequire(path.join(root, 'apps/server/package.json'));
+  const Database = require('better-sqlite3');
+  const db = new Database(path.join(dataDir, 'wardarr.db'));
+  db.pragma('busy_timeout = 5000');
+  db.prepare('UPDATE users SET created_at = ?').run(new Date(Date.now() - days * 86_400_000).toISOString());
+  db.close();
+}
+
+/**
+ * A month of invented firings for the Automations page, written straight into the database: Wardarr only logs
+ * what really happened. People are the invented ones of the demo; no address appears anywhere in a row.
+ */
+function seedAutomationRuns(rules, who) {
+  const require = createRequire(path.join(root, 'apps/server/package.json'));
+  const Database = require('better-sqlite3');
+  const db = new Database(path.join(dataDir, 'wardarr.db'));
+  db.pragma('busy_timeout = 5000');
+  const now = Date.now();
+  const DAY = 86_400_000;
+  const HOUR = 3_600_000;
+  const insert = db.prepare(
+    `INSERT INTO automation_runs (at, rule_id, rule_name, trigger, person_id, person_name, outcome, held, cause, results, ended, count)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  const signal = (rule, confidence, count, signalId) => ({
+    kind: 'signal',
+    signalId,
+    rule,
+    confidence,
+    count,
+  });
+  const watching = (title, subtitle, delivery, person) => ({
+    kind: 'stream',
+    title,
+    subtitle,
+    server: 'Jellyfin',
+    delivery,
+    user: null,
+    open: { person, server: person + 1 },
+  });
+  const row = (ago, rule, name, trigger, p, outcome, held, cause, results, count = 1) =>
+    insert.run(
+      new Date(now - ago).toISOString(),
+      rule,
+      name,
+      trigger,
+      p.id,
+      p.name,
+      outcome,
+      held,
+      JSON.stringify(cause),
+      JSON.stringify(results),
+      0,
+      count,
+    );
+  const tell = { action: 'notify', result: 'sent', sent: 2, channels: 2 };
+  // The signals the log's rows came from, so that a test of these rules on the last days says what the log says.
+  const detected = db.prepare(
+    `INSERT INTO signals (rule, viewer_id, key, first_at, last_at, count, confidence, score, evidence, status, status_at, status_by, detected_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 1, '{}', ?, ?, ?, ?, ?)`,
+  );
+  const seen = (ago, rule, p, key, confidence, count, confirmed = false) => {
+    const at = new Date(now - ago).toISOString();
+    detected.run(
+      rule,
+      p.id,
+      key,
+      at,
+      at,
+      count,
+      confidence,
+      confirmed ? 'confirmed' : 'new',
+      confirmed ? at : null,
+      confirmed ? 'Demo' : null,
+      at,
+      at,
+    );
+  };
+  const asked = { action: 'message', result: 'sent', server: 'Jellyfin' };
+  db.transaction(() => {
+    seen(26 * DAY + 3 * HOUR, 'concurrentPlaces', who.mira, 'demo-a1', 'medium', 2);
+    seen(19 * DAY + 5 * HOUR, 'impossibleTravel', who.odile, 'demo-a2', 'high', 1);
+    seen(12 * DAY + HOUR, 'concurrentPlaces', who.mira, 'demo-a3', 'high', 3);
+    seen(12 * DAY + 30 * 60_000, 'concurrentPlaces', who.mira, 'demo-a4', 'high', 4);
+    seen(4 * DAY + 2 * HOUR, 'impossibleTravel', who.odile, 'demo-a5', 'medium', 2);
+    seen(2 * HOUR, 'concurrentPlaces', who.tobi, 'demo-a6', 'medium', 2);
+    seen(15 * DAY + 2 * HOUR, 'concurrentStreams', who.odile, 'demo-c1', 'high', 1, true);
+    seen(6 * DAY + 5 * HOUR, 'concurrentStreams', who.pavel, 'demo-c2', 'medium', 2, true);
+    const a = ['Far apart', 'signalRaised'];
+    row(
+      26 * DAY + 3 * HOUR,
+      rules.farApart,
+      ...a,
+      who.mira,
+      'fired',
+      null,
+      signal('concurrentPlaces', 'medium', 2, 11),
+      [tell],
+    );
+    row(
+      19 * DAY + 5 * HOUR,
+      rules.farApart,
+      ...a,
+      who.odile,
+      'fired',
+      null,
+      signal('impossibleTravel', 'high', 1, 12),
+      [tell],
+    );
+    row(
+      12 * DAY + HOUR,
+      rules.farApart,
+      ...a,
+      who.mira,
+      'fired',
+      null,
+      signal('concurrentPlaces', 'high', 3, 13),
+      [tell],
+    );
+    row(
+      12 * DAY,
+      rules.farApart,
+      ...a,
+      who.mira,
+      'held',
+      'cooldown',
+      signal('concurrentPlaces', 'high', 4, 13),
+      [],
+      3,
+    );
+    row(
+      4 * DAY + 2 * HOUR,
+      rules.farApart,
+      ...a,
+      who.odile,
+      'fired',
+      null,
+      signal('impossibleTravel', 'medium', 2, 14),
+      [tell],
+    );
+    row(
+      2 * HOUR,
+      rules.farApart,
+      ...a,
+      who.tobi,
+      'fired',
+      null,
+      signal('concurrentPlaces', 'medium', 2, 15),
+      [tell],
+    );
+
+    const b = ['A third stream', 'streamStarted'];
+    const third = (title, sub) => watching(title, sub, 'direct', 3);
+    row(
+      21 * DAY + 2 * HOUR,
+      rules.third,
+      ...b,
+      who.odile,
+      'fired',
+      null,
+      third('The Salt Archive', 'S01E04'),
+      [asked],
+    );
+    row(
+      14 * DAY + 4 * HOUR,
+      rules.third,
+      ...b,
+      who.odile,
+      'fired',
+      null,
+      third('Kestrel Station', 'S02E01'),
+      [asked],
+    );
+    row(9 * DAY + HOUR, rules.third, ...b, who.mira, 'fired', null, third('Lanternfall', 'S03E02'), [
+      { action: 'message', result: 'gone', server: 'Jellyfin' },
+    ]);
+    row(3 * DAY + 6 * HOUR, rules.third, ...b, who.odile, 'fired', null, third('Nosferatu', null), [asked]);
+
+    const c = ['End it once I confirm', 'signalConfirmed'];
+    const wouldEnd = [
+      { action: 'notify', result: 'watch' },
+      { action: 'end', result: 'watch' },
+    ];
+    row(
+      15 * DAY + 2 * HOUR,
+      rules.afterConfirm,
+      ...c,
+      who.odile,
+      'watched',
+      null,
+      signal('concurrentStreams', 'high', 1, 16),
+      wouldEnd,
+    );
+    row(
+      6 * DAY + 5 * HOUR,
+      rules.afterConfirm,
+      ...c,
+      who.pavel,
+      'watched',
+      null,
+      signal('concurrentStreams', 'medium', 2, 17),
+      wouldEnd,
+    );
+
+    const d = ['Converted at night', 'streamStarted'];
+    const late = (title, sub) => watching(title, sub, 'converted', 1);
+    row(23 * DAY + 2 * HOUR, rules.night, ...d, who.tobi, 'fired', null, late('Lanternfall', 'S01E02'), [
+      tell,
+    ]);
+    row(17 * DAY + 3 * HOUR, rules.night, ...d, who.tobi, 'fired', null, late('The Salt Archive', 'S02E03'), [
+      tell,
+    ]);
+    row(8 * DAY + HOUR, rules.night, ...d, who.mira, 'fired', null, late('Nosferatu', null), [tell]);
+  })();
+  db.close();
 }
 
 /**

@@ -62,6 +62,8 @@ const SYNONYMS: Record<string, string> = {
     'devices device clients client players player tv phone tablet browser app converts converting transcode transcoding cpu health bad new shared hevc h264 geräte gerät clients wiedergabegeräte fernseher handy umwandeln umgewandelt neu geteilt',
   signals:
     'signals shared sharing account sharing misuse suspicious travel impossible travel two places at once streams devices churn vpn hosting dormant inactive expected rule rules detection auffälligkeiten teilen geteilt konto missbrauch verdächtig reise zwei orte gleichzeitig vpn inaktiv erwartet regel regeln erkennung',
+  automations:
+    'automations automation rules rule when then trigger action actions tell me notify message player end stream stop automatically watch only dry run test limits cooldown template automatisierung automatisierungen regel regeln wenn dann auslöser aktion benachrichtigen nachricht stream beenden automatisch nur beobachten vorlage grenzen',
   quality:
     'quality score custom formats perfect file codec audio hdr language subtitles qualität punkte sprache untertitel',
   calendar: 'ical upcoming releases kalender termine discover entdecken',

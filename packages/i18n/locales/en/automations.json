@@ -1,0 +1,385 @@
+{
+  "intro": "Rules that tell you, message a player or end a stream when something happens. A new rule only watches until you turn it on.",
+  "loading": "Loading automations…",
+  "errors": {
+    "load": "Automations could not be loaded.",
+    "save": "The rule could not be saved.",
+    "test": "The test could not run.",
+    "settings": "The limits could not be saved.",
+    "more": "More firings could not be loaded.",
+    "tooManyRules": "There are already {{count}} rules, the most Wardarr keeps.",
+    "invalidRule": "Check what the rule says.",
+    "testFirst": "Try this rule on the last 30 days first. A test counts for one day.",
+    "confirm": "Turning this rule on needs your confirmation.",
+    "ruleChanged": "The rule changed after you tried it. Try it again."
+  },
+  "master": {
+    "label": "Automations",
+    "offNote": "No rule is looking at anything, and nothing is written to the log.",
+    "confirm": {
+      "title": "Turn automations on?",
+      "body_one": "1 rule is set to Act and will act again: {{names}}.",
+      "body_other": "{{count}} rules are set to Act and will act again: {{names}}.",
+      "yes": "Turn on",
+      "more": "and {{count}} more"
+    }
+  },
+  "lead": {
+    "none": "No rules yet.",
+    "noneNote": "Start from one of these, or write your own.",
+    "acted_zero": "No rule acted in the last {{days}} days.",
+    "acted_one": "A rule acted once in the last {{days}} days.",
+    "acted_other": "Rules acted {{count}} times in the last {{days}} days.",
+    "state": "{{act}} of {{total}} rules act, {{watch}} only watch, {{off}} are off.",
+    "dropped_one": "1 event was skipped because too many were waiting.",
+    "dropped_other": "{{count}} events were skipped because too many were waiting.",
+    "off": "Automations are off. Nothing acts."
+  },
+  "chart": {
+    "label": "Firings per day, last {{days}} days",
+    "acted": "Acted",
+    "watched": "Would have acted (watch only)",
+    "empty": "Nothing fired in this time."
+  },
+  "rules": {
+    "title": "Rules",
+    "add": "Add a rule",
+    "edit": "Edit",
+    "editNamed": "Edit {{name}}",
+    "never": "Has not fired yet.",
+    "last": "Last fired {{when}}.",
+    "strip": "Last {{days}} days: acted {{acted}}, would have acted {{watched}}, held back {{held}}.",
+    "stripLabel": "Firings of {{name}}, last {{days}} days",
+    "reaches": {
+      "message": "Can message players",
+      "end": "Can end streams",
+      "both": "Can message players and end streams"
+    }
+  },
+  "mode": {
+    "label": "What {{name}} does",
+    "off": "Off",
+    "watch": "Watch only",
+    "act": "Act",
+    "watchHelp": "Watch only writes what the rule would have done to the log, and does nothing else.",
+    "actHelp": "Act does what the rule says, on its own."
+  },
+  "templates": {
+    "title": "Start from a template",
+    "scratch": "Write your own",
+    "farApart": {
+      "name": "Far apart",
+      "hint": "Tell me about two places at once."
+    },
+    "overLimit": {
+      "name": "Over the limit",
+      "hint": "Ask the player to close a stream.",
+      "message": "More streams are open on this account than it allows. Please close one."
+    },
+    "thirdStream": {
+      "name": "A third stream",
+      "hint": "Ask the player to close one.",
+      "message": "You are watching on three devices at once. Please close one."
+    },
+    "afterConfirm": {
+      "name": "End it once I confirm",
+      "hint": "End the stream after I confirm a signal.",
+      "reason": "This account looks shared. Please ask the server's owner."
+    },
+    "convertedNight": {
+      "name": "Converted at night",
+      "hint": "Tell me when a stream is converted at night."
+    }
+  },
+  "sentence": {
+    "title": "In words",
+    "full": "When {{what}}{{conditions}}, {{then}}.",
+    "and": " and {{text}}",
+    "signalRaised": {
+      "any": "a signal is raised",
+      "some": "one of these signals is raised: {{list}}",
+      "impossibleTravel": "a person is seen in places too far apart to travel between",
+      "concurrentPlaces": "a person is seen in two far-apart places at once",
+      "concurrentStreams": "a person has more streams open than allowed",
+      "deviceChurn": "a person starts on many new devices",
+      "geography": "a person plays from a country or network you chose",
+      "dormancy": "an account has not been used for a long time"
+    },
+    "signalConfirmed": {
+      "any": "I confirm a signal",
+      "some": "I confirm one of these signals: {{list}}"
+    },
+    "streamStarted": "a stream starts",
+    "if": {
+      "confidence_medium": "Wardarr is at least medium sure",
+      "confidence_high": "Wardarr is sure",
+      "people_one": "it is about {{names}}",
+      "people_other": "it is about one of {{names}}",
+      "peopleCount_one": "it is about 1 chosen person",
+      "peopleCount_other": "it is about one of {{count}} chosen people",
+      "converted": "the stream is converted for playback",
+      "direct": "the stream is played directly",
+      "person_one": "the person has more than one stream open",
+      "person_other": "the person has {{count}} or more streams open",
+      "server_one": "the server has more than one stream open",
+      "server_other": "the server has {{count}} or more streams open",
+      "hours": "it is between {{from}} and {{to}}"
+    },
+    "do": {
+      "none": "only write it to the log",
+      "notify": "tell me",
+      "notifyOn": "tell me on {{channels}}",
+      "notifyOnCount_one": "tell me on 1 channel",
+      "notifyOnCount_other": "tell me on {{count}} channels",
+      "message": "send the player “{{text}}”",
+      "end": "end the stream and tell the viewer “{{text}}”"
+    },
+    "andJoin": " and ",
+    "textMissing": "(text still to write)"
+  },
+  "form": {
+    "titleNew": "New rule",
+    "titleEdit": "Edit rule",
+    "name": "Name",
+    "nameHelp": "Shown in the log and in what Wardarr sends.",
+    "when": "When",
+    "whenLabel": "What starts it",
+    "trigger": {
+      "signalRaised": "A signal is raised",
+      "signalConfirmed": "I confirm a signal",
+      "streamStarted": "A stream starts"
+    },
+    "triggerHelp": {
+      "signalRaised": "Fires when a signal is new, or comes back. A signal last seen more than 6 hours ago is history: it never fires. One you marked as expected never fires.",
+      "signalConfirmed": "Fires when you confirm a signal in Signals. A person decided, so this is the safest way to end a stream.",
+      "streamStarted": "Fires when Wardarr sees a stream that was not there at the last read. How it is delivered is judged as the server first reports it."
+    },
+    "only": "Only if",
+    "signals": "Which signals",
+    "signalsHelp": "None ticked means any.",
+    "minConfidence": "How sure Wardarr is",
+    "confidence": {
+      "low": "Any",
+      "medium": "Medium or more",
+      "high": "High"
+    },
+    "people": "Only for these people",
+    "peopleHelp": "Nobody chosen means everyone.",
+    "peopleAdd": "Add a person",
+    "peopleRemove": "Remove {{name}}",
+    "delivery": "How it reaches the player",
+    "deliveryOptions": {
+      "any": "Any",
+      "converted": "Converted",
+      "direct": "Direct"
+    },
+    "minPerson": "Streams open for the person, at least",
+    "minPersonHelp": "1 means no condition. The new stream counts.",
+    "minServer": "Streams open on the server, at least",
+    "hoursToggle": "Only at some hours",
+    "hoursHelp": "In your time zone now. It does not follow the change to summer time.",
+    "from": "From",
+    "to": "Until",
+    "hourUnit": "o'clock",
+    "then": "Then",
+    "notify": "Tell me",
+    "notifyWhere": "Where",
+    "notifyAll": "Every channel that is on.",
+    "notifyNone": "There is no notification channel yet. Add one in Settings.",
+    "message": "Send the player a message",
+    "messageText": "Message",
+    "messageHelp": "One line, up to 200 characters. It is shown on the player, which stays playing.",
+    "end": "End the stream",
+    "endReason": "What the viewer sees",
+    "endHelp": "Required. The viewer reads it as playback stops.",
+    "allowLow": "Also on a first signal I am not sure about",
+    "allowLowHelp": "Off: a low-confidence signal never ends a stream by itself.",
+    "target": "For a signal, it acts on the newest of its streams that is still running. If there is none, it does nothing and says so in the log.",
+    "limits": "Limits",
+    "cooldown": "Quiet for the same person for",
+    "perDay": "At most this often a day",
+    "minutes": "minutes",
+    "times": "times",
+    "limitsHelp": "Limits count what it did and what it would have done. Over all rules there are hourly limits too.",
+    "test": "Try on the last {{days}} days",
+    "testing": "Trying…",
+    "save": "Save",
+    "saving": "Saving…",
+    "unsaved": "Unsaved changes",
+    "bothActions": "A message and ending the stream are one or the other: ending already shows its reason.",
+    "needsText": "Write the text first.",
+    "errors": {
+      "text": "The message needs one line of text, up to 200 characters.",
+      "reason": "Ending a stream needs a reason for the viewer.",
+      "both": "Choose a message or ending the stream, not both.",
+      "name": "Give the rule a name."
+    },
+    "untested": "This rule can reach a player. Before it can be turned on it is tried on the last days; the button next to Save does that.",
+    "needsReason": "Write what the viewer sees first.",
+    "noActions": "Nothing is ticked under Then, so this rule only writes to the log."
+  },
+  "test": {
+    "title": "Over the last {{days}} days",
+    "none": "It would not have acted.",
+    "some_one": "It would have acted once.",
+    "some_other": "It would have acted {{count}} times.",
+    "matchedSignals": "{{matched}} of {{looked}} signals matched.",
+    "matchedStreams": "{{matched}} of {{looked}} streams that started matched.",
+    "nothing": "There was nothing to try it on: no signals were raised in this time.",
+    "nothingStreams": "There was nothing to try it on: no streams started in this time.",
+    "expected_one": "1 signal you marked as expected would not have fired.",
+    "expected_other": "{{count}} signals you marked as expected would not have fired.",
+    "partial": "Only the newest were looked at, from {{from}} on.",
+    "scope": "Signals and plays are as Wardarr keeps them now. The limits over all rules and what was decided later are not included.",
+    "chart": "Would have acted per day, last {{days}} days",
+    "exampleSignal": "{{when}}: {{person}}, {{signal}}, {{confidence}} confidence",
+    "exampleStream": "{{when}}: {{person}} started {{title}}",
+    "matchedConfirmed": "{{matched}} of {{looked}} signals you confirmed matched.",
+    "nothingConfirmed": "There was nothing to try it on: you confirmed no signals in this time.",
+    "exampleConfirmed": "{{when}}: you confirmed {{signal}} for {{person}}",
+    "latest_one": "The latest one:",
+    "latest_other": "The latest {{count}}:",
+    "chartEmpty": "It would not have acted on any day.",
+    "heldCooldown_one": "1 was held back by the quiet period.",
+    "heldCooldown_other": "{{count}} were held back by the quiet period.",
+    "heldLimit_one": "1 was held back by the daily limit.",
+    "heldLimit_other": "{{count}} were held back by the daily limit.",
+    "short_one": "Wardarr has only 1 day of history, so that is as far back as this looked.",
+    "short_other": "Wardarr has only {{count}} days of history, so that is as far back as this looked."
+  },
+  "act": {
+    "title": "Turn on “{{name}}”?",
+    "reaches": "This rule can {{what}}. It does so on its own, without asking you each time.",
+    "message": "message players",
+    "end": "end streams",
+    "both": "message players and end streams",
+    "limits": "It keeps to its limits: quiet for {{minutes}} minutes per person, at most {{perDay}} a day, and the hourly limits over all rules.",
+    "trying": "Trying it on the last {{days}} days…",
+    "confirm": "Turn on",
+    "failed": "The test could not run, so the rule cannot be turned on now.",
+    "lead": "What it would have done in the last {{days}} days, as the rule is saved now.",
+    "tooShort_one": "A rule that can {{what}} is turned on after a test that covers {{min}} days. Wardarr has 1 day to try it on so far, so it cannot be turned on yet. Rules that only tell you can.",
+    "tooShort_other": "A rule that can {{what}} is turned on after a test that covers {{min}} days. Wardarr has {{count}} days to try it on so far, so it cannot be turned on yet. Rules that only tell you can."
+  },
+  "delete": {
+    "title": "Delete “{{name}}”?",
+    "body": "The rule and its log are deleted. What it did to a stream stays in the list on Now.",
+    "confirm": "Delete rule"
+  },
+  "log": {
+    "title": "Latest firings",
+    "empty": "Nothing has fired yet. A rule that only watches writes here what it would have done.",
+    "more": "Show more",
+    "times": "{{count}} times",
+    "outcome": {
+      "fired": "Acted",
+      "watched": "Would have acted",
+      "held": "Held back"
+    },
+    "held": {
+      "cooldown": "quiet period for this person",
+      "ruleLimit": "daily limit of this rule",
+      "globalLimit": "hourly limit over all rules",
+      "expected": "you marked the signal as expected"
+    },
+    "cause": {
+      "signal": "{{signal}}, {{confidence}} confidence.",
+      "stream": "{{title}} on {{server}}, {{delivery}}."
+    },
+    "someone": "an account without a person ({{account}})",
+    "would": {
+      "none": "would only have written the log",
+      "notify": "tell you",
+      "message": "message the player",
+      "end": "end the stream",
+      "lead": "Would {{list}}."
+    },
+    "result": {
+      "notify": {
+        "sent": "Told {{sent}} of {{channels}} channels.",
+        "partial": "Told {{sent}} of {{channels}} channels; the rest failed.",
+        "failed": "Telling you failed.",
+        "rateLimited": "Not sent: the channel's own limit was reached.",
+        "noChannel": "Not sent: no notification channel is on.",
+        "stopped": "Not sent: the rule was changed or turned off meanwhile."
+      },
+      "message": {
+        "sent": "Asked {{server}} to show the message.",
+        "partial": "The message was shown on {{server}}.",
+        "failed": "Sending the message failed.",
+        "noStream": "No stream of this signal was still running.",
+        "gone": "The stream had already ended.",
+        "changed": "The stream was a different one by then, so nothing was sent.",
+        "unsupported": "{{server}} cannot show messages.",
+        "notControllable": "The player takes no remote commands.",
+        "rateLimited": "Not sent: too many actions this minute.",
+        "stopped": "Not sent: the rule was changed or turned off meanwhile.",
+        "busy": "Not sent: another action on this stream was still running.",
+        "notSent": "Not sent: the media server could not be reached."
+      },
+      "end": {
+        "sent": "Asked {{server}} to end the stream.",
+        "partial": "The reason was shown on {{server}}, but the stream was not stopped.",
+        "failed": "Ending the stream failed.",
+        "noStream": "No stream of this signal was still running.",
+        "gone": "The stream had already ended.",
+        "changed": "The stream was a different one by then, so nothing was ended.",
+        "unsupported": "{{server}} cannot end streams.",
+        "notControllable": "The player takes no remote commands.",
+        "rateLimited": "Not ended: too many actions this minute.",
+        "lowConfidence": "Not ended: a first signal Wardarr was not sure about.",
+        "endLimit": "Not ended: the hourly limit on endings was reached.",
+        "stopped": "Not ended: the rule was changed or turned off meanwhile.",
+        "busy": "Not ended: another action on this stream was still running.",
+        "notSent": "Not ended: the media server could not be reached."
+      }
+    },
+    "server": "the media server",
+    "loggedOnly": "Only written to the log.",
+    "heldBecause": "Held back: {{why}}.",
+    "filter": "Show firings of",
+    "filterAll": "All rules",
+    "filteredEmpty": "This rule has not fired yet."
+  },
+  "limits": {
+    "title": "Limits over all rules, and what is kept",
+    "perHour": "Most actions per hour",
+    "endsPerHour": "Most streams ended per hour",
+    "keepDays": "Keep the log for",
+    "days": "days",
+    "used": "In the last hour: {{acts}} of {{perHour}} actions, {{ends}} of {{endsPerHour}} endings.",
+    "note": "Wardarr never disables or changes an account on a media server. The log keeps at most 20,000 firings; a rule that is deleted takes its log, and what it did to a stream stays on Now.",
+    "save": "Save limits",
+    "saved": "Limits saved."
+  },
+  "toast": {
+    "created": "Rule added. It only watches until you turn it on.",
+    "saved": "Rule saved.",
+    "savedBack": "Rule saved. It is back to watching only, because what it says changed.",
+    "deleted": "Rule deleted.",
+    "act": "Rule turned on.",
+    "watch": "Rule only watches now.",
+    "off": "Rule turned off.",
+    "master": {
+      "on": "Automations are on.",
+      "off": "Automations are off."
+    }
+  },
+  "notify": {
+    "signal": {
+      "title": "Automation: {{rule}}",
+      "signalRaised": "{{person}}: {{signal}} ({{confidence}} confidence). Open Signals to see the sessions.",
+      "signalConfirmed": "You confirmed a signal for {{person}}: {{signal}}."
+    },
+    "stream": {
+      "title": "Automation: {{rule}}",
+      "body": "{{person}} started {{title}} on {{server}} ({{delivery}})."
+    }
+  },
+  "delivery": {
+    "direct": "played directly",
+    "repackaged": "repackaged",
+    "converted": "converted for playback",
+    "unknown": "delivery not reported"
+  }
+}

@@ -29,9 +29,9 @@ describe('places', () => {
     expect(phoneHubs(many, true).primary.map((h) => h.id)).not.toContain('people');
   });
 
-  it('gives People its three pages, Signals last, and only the ones the admin sees', () => {
-    const all = hubsFor(['overview', 'people', 'devices', 'signals']);
-    expect(all.find((h) => h.id === 'people')?.tabs).toEqual(['people', 'devices', 'signals']);
+  it('gives People its four pages, Automations last, and only the ones the admin sees', () => {
+    const all = hubsFor(['overview', 'people', 'devices', 'signals', 'automations']);
+    expect(all.find((h) => h.id === 'people')?.tabs).toEqual(['people', 'devices', 'signals', 'automations']);
     expect(hubsFor(['overview', 'people', 'devices']).find((h) => h.id === 'people')?.tabs).toEqual([
       'people',
       'devices',

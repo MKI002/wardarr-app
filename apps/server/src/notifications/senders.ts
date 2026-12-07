@@ -8,7 +8,7 @@ import { z } from 'zod';
 export const CHANNEL_KINDS = ['webhook', 'discord', 'ntfy', 'gotify', 'telegram', 'email'] as const;
 export type ChannelKind = (typeof CHANNEL_KINDS)[number];
 
-export type NotificationEvent = 'issueOpened' | 'issueResolved' | 'requestPending' | 'test';
+export type NotificationEvent = 'issueOpened' | 'issueResolved' | 'requestPending' | 'automation' | 'test';
 export type Level = 'critical' | 'warning' | 'info' | 'ok';
 
 export interface Notification {

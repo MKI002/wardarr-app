@@ -90,6 +90,18 @@ const channelOf = (s: StreamSession): string | null =>
  * unending, and would flatten "plays per day" and "most watched" into something that is neither.
  */
 const APART = ['track', 'live'];
+/** A play that was not in the last read: what a rule needs to know of it. No address. */
+export interface StartedPlay {
+  playId: number;
+  instanceId: string;
+  sessionId: string;
+  user: string;
+  title: string;
+  subtitle: string | null;
+  startedAt: string;
+  playMethod: string | null;
+  transcoding: boolean;
+}
 
 /** The newest sample written for an open play: enough to write one per minute and keep the worst state. */
 interface LastSample {
@@ -125,6 +137,9 @@ export class StreamHistoryService {
     }
   >();
 
+  /** Told once for each play that is new, after its row is written. Nothing an address is in. */
+  private readonly startListeners: Array<(play: StartedPlay) => void> = [];
+
   constructor(
     private readonly db: Db,
     runtime: InstanceRuntime,
@@ -133,6 +148,11 @@ export class StreamHistoryService {
     runtime.onPolled((row, snapshot, fresh) => {
       if (fresh.has('sessions') && snapshot.sessions) this.record(row.id, snapshot.sessions);
     });
+  }
+
+  /** For rules and automations: a play that was not there at the last read. */
+  onStarted(listener: (play: StartedPlay) => void): void {
+    this.startListeners.push(listener);
   }
 
   /** Updates open plays with the sessions a media server reports right now. */
@@ -147,6 +167,7 @@ export class StreamHistoryService {
       .all();
     const byKey = new Map(open.map((r) => [`${r.sessionId}\u0000${r.title}`, r]));
     const seen = new Set<number>();
+    const started: StartedPlay[] = [];
 
     this.db.transaction((tx) => {
       for (const s of sessions) {
@@ -261,6 +282,17 @@ export class StreamHistoryService {
             .returning({ id: streamHistory.id })
             .get();
           playId = inserted.id;
+          started.push({
+            playId,
+            instanceId,
+            sessionId: s.id,
+            user: s.user,
+            title: s.title,
+            subtitle: s.subtitle ?? null,
+            startedAt: at,
+            playMethod: s.playMethod ?? null,
+            transcoding: s.transcoding,
+          });
           this.lastWrite.set(playId, {
             at: now.getTime(),
             state: s.state,
@@ -295,6 +327,15 @@ export class StreamHistoryService {
           .run();
       }
     });
+    // After the commit, and whatever a listener does, the read has been recorded.
+    for (const play of started)
+      for (const l of this.startListeners) {
+        try {
+          l(play);
+        } catch {
+          // A listener that fails must not stop the recorder.
+        }
+      }
   }
 
   private addressOf(s: StreamSession): string | null {

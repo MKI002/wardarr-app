@@ -133,3 +133,61 @@ describe('the standing tables', () => {
     },
   );
 });
+
+describe('the automations tables', () => {
+  it('are there in a new database, after the standing migration', () => {
+    const tags = journal.entries.map((e) => e.tag);
+    expect(tags.indexOf('0027_automations')).toBeGreaterThan(tags.indexOf('0026_standing'));
+    const { sqlite, close } = openDatabase(':memory:');
+    expect(columns(sqlite, 'automation_rules')).toEqual(
+      expect.arrayContaining(['hash', 'previewed_hash', 'previewed_at', 'previewed_days']),
+    );
+    expect(columns(sqlite, 'automation_runs')).toContain('ended');
+    expect(columns(sqlite, 'automation_settings')).toContain('config');
+    close();
+  });
+
+  it.each(['0025_signals', '0026_standing'])(
+    'are added to a database that stopped at %s, keeping what it had',
+    (tag) => {
+      const work = mkdtempSync(path.join(tmpdir(), 'wardarr-db-'));
+      dirs.push(work);
+      const file = path.join(work, 'wardarr.db');
+      process.env.WARDARR_MIGRATIONS_DIR = releaseUpTo(tag);
+      const old = openDatabase(file);
+      old.sqlite
+        .prepare(
+          "insert into instances (id, adapter, name, base_url) values ('i1', 'jellyfin', 'J', 'http://x.test')",
+        )
+        .run();
+      old.sqlite
+        .prepare("insert into viewers (name, created_at) values ('Ada', '2026-01-01T00:00:00Z')")
+        .run();
+      old.sqlite
+        .prepare(
+          "insert into signals (rule, viewer_id, key, first_at, last_at, confidence, evidence, detected_at, updated_at) values ('deviceChurn', 1, 'k', '2026-01-01', '2026-01-01', 'low', '{}', '2026-01-01', '2026-01-01')",
+        )
+        .run();
+      expect(columns(old.sqlite, 'automation_rules')).toEqual([]);
+      old.close();
+
+      process.env.WARDARR_MIGRATIONS_DIR = full;
+      const now = openDatabase(file);
+      expect(now.sqlite.prepare('select count(*) as n from instances').get()).toEqual({ n: 1 });
+      expect(now.sqlite.prepare('select name from viewers').all()).toEqual([{ name: 'Ada' }]);
+      expect(now.sqlite.prepare('select count(*) as n from signals').get()).toEqual({ n: 1 });
+      // A rule can be written with only what it must say: it starts watching, with the default limits.
+      now.sqlite
+        .prepare(
+          "insert into automation_rules (name, trigger, conditions, actions, hash, created_at, updated_at) values ('R', 'signalRaised', '{}', '[]', 'h', '2026-01-01', '2026-01-01')",
+        )
+        .run();
+      expect(
+        now.sqlite
+          .prepare('select mode, cooldown_min, max_per_day, previewed_days from automation_rules')
+          .all(),
+      ).toEqual([{ mode: 'watch', cooldown_min: 60, max_per_day: 10, previewed_days: null }]);
+      now.close();
+    },
+  );
+});

@@ -1,0 +1,385 @@
+{
+  "intro": "Regeln, die dir Bescheid sagen, einem Player eine Nachricht schicken oder einen Stream beenden, wenn etwas passiert. Eine neue Regel beobachtet nur, bis du sie einschaltest.",
+  "loading": "Automatisierungen werden geladen …",
+  "errors": {
+    "load": "Die Automatisierungen konnten nicht geladen werden.",
+    "save": "Die Regel konnte nicht gespeichert werden.",
+    "test": "Der Test konnte nicht laufen.",
+    "settings": "Die Grenzen konnten nicht gespeichert werden.",
+    "more": "Weitere Auslösungen konnten nicht geladen werden.",
+    "tooManyRules": "Es gibt schon {{count}} Regeln, mehr behält Wardarr nicht.",
+    "invalidRule": "Prüfe, was die Regel sagt.",
+    "testFirst": "Teste diese Regel zuerst auf den letzten 30 Tagen. Ein Test gilt einen Tag.",
+    "confirm": "Diese Regel einzuschalten braucht deine Bestätigung.",
+    "ruleChanged": "Die Regel hat sich nach dem Test geändert. Teste sie noch einmal."
+  },
+  "master": {
+    "label": "Automationen",
+    "offNote": "Keine Regel schaut auf etwas, und ins Protokoll wird nichts geschrieben.",
+    "confirm": {
+      "title": "Automationen einschalten?",
+      "body_one": "1 Regel steht auf Handeln und handelt wieder: {{names}}.",
+      "body_other": "{{count}} Regeln stehen auf Handeln und handeln wieder: {{names}}.",
+      "yes": "Einschalten",
+      "more": "und {{count}} weitere"
+    }
+  },
+  "lead": {
+    "none": "Noch keine Regeln.",
+    "noneNote": "Fang mit einer dieser Vorlagen an, oder schreibe eine eigene.",
+    "acted_zero": "In den letzten {{days}} Tagen hat keine Regel eingegriffen.",
+    "acted_one": "In den letzten {{days}} Tagen hat eine Regel einmal eingegriffen.",
+    "acted_other": "In den letzten {{days}} Tagen haben Regeln {{count}}-mal eingegriffen.",
+    "state": "{{act}} von {{total}} Regeln greifen ein, {{watch}} beobachten nur, {{off}} sind aus.",
+    "dropped_one": "1 Ereignis wurde übersprungen, weil zu viele warteten.",
+    "dropped_other": "{{count}} Ereignisse wurden übersprungen, weil zu viele warteten.",
+    "off": "Automationen sind aus. Nichts handelt."
+  },
+  "chart": {
+    "label": "Auslösungen pro Tag, letzte {{days}} Tage",
+    "acted": "Eingegriffen",
+    "watched": "Hätte eingegriffen (nur beobachtet)",
+    "empty": "In dieser Zeit hat nichts ausgelöst."
+  },
+  "rules": {
+    "title": "Regeln",
+    "add": "Regel hinzufügen",
+    "edit": "Bearbeiten",
+    "editNamed": "{{name}} bearbeiten",
+    "never": "Hat noch nicht ausgelöst.",
+    "last": "Zuletzt ausgelöst {{when}}.",
+    "strip": "Letzte {{days}} Tage: eingegriffen {{acted}}, hätte eingegriffen {{watched}}, zurückgehalten {{held}}.",
+    "stripLabel": "Auslösungen von {{name}}, letzte {{days}} Tage",
+    "reaches": {
+      "message": "Kann Spielern schreiben",
+      "end": "Kann Streams beenden",
+      "both": "Kann Spielern schreiben und Streams beenden"
+    }
+  },
+  "mode": {
+    "label": "Was {{name}} tut",
+    "off": "Aus",
+    "watch": "Nur beobachten",
+    "act": "Eingreifen",
+    "watchHelp": "„Nur beobachten“ schreibt ins Protokoll, was die Regel getan hätte, und sonst nichts.",
+    "actHelp": "Handeln tut, was die Regel sagt, von selbst."
+  },
+  "templates": {
+    "title": "Mit einer Vorlage beginnen",
+    "scratch": "Eigene Regel schreiben",
+    "farApart": {
+      "name": "Weit auseinander",
+      "hint": "Sag mir Bescheid bei zwei Orten gleichzeitig."
+    },
+    "overLimit": {
+      "name": "Über der Grenze",
+      "hint": "Bitte den Player, einen Stream zu schließen.",
+      "message": "Auf diesem Konto laufen mehr Streams, als es erlaubt. Bitte schließe einen."
+    },
+    "thirdStream": {
+      "name": "Ein dritter Stream",
+      "hint": "Bitte den Player, einen zu schließen.",
+      "message": "Du schaust gerade auf drei Geräten gleichzeitig. Bitte schließe eines."
+    },
+    "afterConfirm": {
+      "name": "Beenden, sobald ich bestätige",
+      "hint": "Beende den Stream, nachdem ich eine Auffälligkeit bestätigt habe.",
+      "reason": "Dieses Konto wirkt geteilt. Bitte frag den Betreiber des Servers."
+    },
+    "convertedNight": {
+      "name": "Nachts umgewandelt",
+      "hint": "Sag mir Bescheid, wenn nachts ein Stream umgewandelt wird."
+    }
+  },
+  "sentence": {
+    "title": "In Worten",
+    "full": "Wenn {{what}}{{conditions}}, {{then}}.",
+    "and": " und {{text}}",
+    "andJoin": " und ",
+    "signalRaised": {
+      "any": "eine Auffälligkeit gemeldet wird",
+      "some": "eine dieser Auffälligkeiten gemeldet wird: {{list}}",
+      "impossibleTravel": "eine Person an Orten gesehen wird, zwischen denen die Reise zu weit wäre",
+      "concurrentPlaces": "eine Person gleichzeitig an zwei weit entfernten Orten gesehen wird",
+      "concurrentStreams": "eine Person mehr Streams offen hat, als erlaubt ist",
+      "deviceChurn": "eine Person auf vielen neuen Geräten startet",
+      "geography": "eine Person aus einem Land oder Netz spielt, das du gewählt hast",
+      "dormancy": "ein Konto lange nicht benutzt wurde"
+    },
+    "signalConfirmed": {
+      "any": "ich eine Auffälligkeit bestätige",
+      "some": "ich eine dieser Auffälligkeiten bestätige: {{list}}"
+    },
+    "streamStarted": "ein Stream startet",
+    "if": {
+      "confidence_medium": "Wardarr sich mindestens mittelmäßig sicher ist",
+      "confidence_high": "Wardarr sich sicher ist",
+      "people_one": "es um {{names}} geht",
+      "people_other": "es um eine dieser Personen geht: {{names}}",
+      "peopleCount_one": "es um 1 gewählte Person geht",
+      "peopleCount_other": "es um eine von {{count}} gewählten Personen geht",
+      "converted": "der Stream für die Wiedergabe umgewandelt wird",
+      "direct": "der Stream direkt abgespielt wird",
+      "person_one": "die Person mehr als einen Stream offen hat",
+      "person_other": "die Person {{count}} oder mehr Streams offen hat",
+      "server_one": "der Server mehr als einen Stream offen hat",
+      "server_other": "der Server {{count}} oder mehr Streams offen hat",
+      "hours": "es zwischen {{from}} und {{to}} Uhr ist"
+    },
+    "do": {
+      "none": "wird es nur ins Protokoll geschrieben",
+      "notify": "sag mir Bescheid",
+      "notifyOn": "sag mir Bescheid über {{channels}}",
+      "notifyOnCount_one": "sag mir Bescheid über 1 Kanal",
+      "notifyOnCount_other": "sag mir Bescheid über {{count}} Kanäle",
+      "message": "schick dem Player „{{text}}“",
+      "end": "beende den Stream und zeig dem Zuschauer „{{text}}“"
+    },
+    "textMissing": "(Text noch zu schreiben)"
+  },
+  "form": {
+    "titleNew": "Neue Regel",
+    "titleEdit": "Regel bearbeiten",
+    "name": "Name",
+    "nameHelp": "Steht im Protokoll und in dem, was Wardarr verschickt.",
+    "when": "Wenn",
+    "whenLabel": "Was es auslöst",
+    "trigger": {
+      "signalRaised": "Eine Auffälligkeit gemeldet wird",
+      "signalConfirmed": "Ich eine Auffälligkeit bestätige",
+      "streamStarted": "Ein Stream startet"
+    },
+    "triggerHelp": {
+      "signalRaised": "Löst aus, wenn eine Auffälligkeit neu ist oder wiederkommt. Eine, die zuletzt vor mehr als 6 Stunden gesehen wurde, ist Vergangenheit und löst nie aus. Eine, die du als erwartet markiert hast, auch nicht.",
+      "signalConfirmed": "Löst aus, wenn du in „Auffälligkeiten“ eine bestätigst. Ein Mensch hat entschieden, deshalb ist das der sicherste Weg, einen Stream zu beenden.",
+      "streamStarted": "Löst aus, wenn Wardarr einen Stream sieht, der beim letzten Abruf noch nicht da war. Wie er übertragen wird, gilt so, wie der Server es zuerst meldet."
+    },
+    "only": "Nur wenn",
+    "signals": "Welche Auffälligkeiten",
+    "signalsHelp": "Ist keine angekreuzt, gilt jede.",
+    "minConfidence": "Wie sicher sich Wardarr ist",
+    "confidence": {
+      "low": "Beliebig",
+      "medium": "Mittel oder mehr",
+      "high": "Hoch"
+    },
+    "people": "Nur für diese Personen",
+    "peopleHelp": "Ist niemand gewählt, gilt es für alle.",
+    "peopleAdd": "Person hinzufügen",
+    "peopleRemove": "{{name}} entfernen",
+    "delivery": "Wie er den Player erreicht",
+    "deliveryOptions": {
+      "any": "Beliebig",
+      "converted": "Umgewandelt",
+      "direct": "Direkt"
+    },
+    "minPerson": "Offene Streams der Person, mindestens",
+    "minPersonHelp": "1 heißt: keine Bedingung. Der neue Stream zählt mit.",
+    "minServer": "Offene Streams auf dem Server, mindestens",
+    "hoursToggle": "Nur zu bestimmten Uhrzeiten",
+    "hoursHelp": "In deiner Zeitzone von jetzt. Die Umstellung auf Sommerzeit wird nicht mitgemacht.",
+    "from": "Von",
+    "to": "Bis",
+    "hourUnit": "Uhr",
+    "then": "Dann",
+    "notify": "Mir Bescheid sagen",
+    "notifyWhere": "Wohin",
+    "notifyAll": "Ist keiner gewählt, gehen alle eingeschalteten Kanäle.",
+    "notifyNone": "Es gibt noch keinen Benachrichtigungskanal. Lege einen in den Einstellungen an.",
+    "message": "Dem Player eine Nachricht schicken",
+    "messageText": "Nachricht",
+    "messageHelp": "Eine Zeile, höchstens 200 Zeichen. Sie erscheint auf dem Player, der weiterspielt.",
+    "end": "Den Stream beenden",
+    "endReason": "Was der Zuschauer sieht",
+    "endHelp": "Pflicht. Der Zuschauer liest es, wenn die Wiedergabe stoppt.",
+    "allowLow": "Auch bei einer ersten Auffälligkeit, bei der ich mir nicht sicher bin",
+    "allowLowHelp": "Aus: Eine Auffälligkeit mit geringer Sicherheit beendet von allein nie einen Stream.",
+    "target": "Bei einer Auffälligkeit greift sie bei dem neuesten ihrer Streams ein, der noch läuft. Gibt es keinen, tut sie nichts und schreibt das ins Protokoll.",
+    "limits": "Grenzen",
+    "cooldown": "Ruhe für dieselbe Person für",
+    "perDay": "Höchstens so oft am Tag",
+    "minutes": "Minuten",
+    "times": "Mal",
+    "limitsHelp": "Die Grenzen zählen, was sie getan hat und was sie getan hätte. Über alle Regeln gibt es zusätzlich Grenzen pro Stunde.",
+    "test": "An den letzten {{days}} Tagen ausprobieren",
+    "testing": "Wird ausprobiert …",
+    "save": "Speichern",
+    "saving": "Wird gespeichert …",
+    "unsaved": "Nicht gespeicherte Änderungen",
+    "bothActions": "Nachricht und Beenden schließen sich aus: Beim Beenden wird der Grund ohnehin gezeigt.",
+    "needsText": "Schreibe zuerst den Text.",
+    "untested": "Diese Regel kann einen Player erreichen. Bevor sie eingeschaltet werden kann, wird sie an den letzten Tagen ausprobiert; das macht die Schaltfläche neben „Speichern“.",
+    "errors": {
+      "text": "Die Nachricht braucht eine Zeile Text, höchstens 200 Zeichen.",
+      "reason": "Zum Beenden eines Streams gehört ein Grund für den Zuschauer.",
+      "both": "Wähle eine Nachricht oder das Beenden, nicht beides.",
+      "name": "Gib der Regel einen Namen."
+    },
+    "needsReason": "Schreibe zuerst, was die Zuschauerin sieht.",
+    "noActions": "Unter Dann ist nichts angekreuzt, die Regel schreibt also nur ins Protokoll."
+  },
+  "test": {
+    "title": "In den letzten {{days}} Tagen",
+    "none": "Sie hätte nicht eingegriffen.",
+    "some_one": "Sie hätte einmal eingegriffen.",
+    "some_other": "Sie hätte {{count}}-mal eingegriffen.",
+    "matchedSignals": "{{matched}} von {{looked}} Auffälligkeiten passten.",
+    "matchedStreams": "{{matched}} von {{looked}} gestarteten Streams passten.",
+    "nothing": "Es gab nichts zum Ausprobieren: In dieser Zeit wurde keine Auffälligkeit gemeldet.",
+    "nothingStreams": "Es gab nichts zum Ausprobieren: In dieser Zeit ist kein Stream gestartet.",
+    "expected_one": "1 Auffälligkeit, die du als erwartet markiert hast, hätte nicht ausgelöst.",
+    "expected_other": "{{count}} Auffälligkeiten, die du als erwartet markiert hast, hätten nicht ausgelöst.",
+    "partial": "Angesehen wurden nur die neuesten, ab {{from}}.",
+    "scope": "Auffälligkeiten und Wiedergaben sind so, wie Wardarr sie jetzt aufbewahrt. Die Grenzen über alle Regeln und was später entschieden wurde, sind nicht eingerechnet.",
+    "chart": "Hätte eingegriffen pro Tag, letzte {{days}} Tage",
+    "exampleSignal": "{{when}}: {{person}}, {{signal}}, {{confidence}} Sicherheit",
+    "exampleStream": "{{when}}: {{person}} hat {{title}} gestartet",
+    "matchedConfirmed": "{{matched}} von {{looked}} bestätigten Signalen passten.",
+    "nothingConfirmed": "Es gab nichts zum Testen: In dieser Zeit hast du kein Signal bestätigt.",
+    "exampleConfirmed": "{{when}}: du hast {{signal}} für {{person}} bestätigt",
+    "latest_one": "Das neueste:",
+    "latest_other": "Die neuesten {{count}}:",
+    "chartEmpty": "Sie hätte an keinem Tag gehandelt.",
+    "heldCooldown_one": "1 wurde durch die Ruhezeit zurückgehalten.",
+    "heldCooldown_other": "{{count}} wurden durch die Ruhezeit zurückgehalten.",
+    "heldLimit_one": "1 wurde durch das Tageslimit zurückgehalten.",
+    "heldLimit_other": "{{count}} wurden durch das Tageslimit zurückgehalten.",
+    "short_one": "Wardarr hat erst 1 Tag Verlauf, so weit zurück hat der Test geschaut.",
+    "short_other": "Wardarr hat erst {{count}} Tage Verlauf, so weit zurück hat der Test geschaut."
+  },
+  "act": {
+    "title": "„{{name}}“ einschalten?",
+    "reaches": "Diese Regel kann {{what}}. Sie tut das von allein, ohne dich jedes Mal zu fragen.",
+    "message": "Playern Nachrichten schicken",
+    "end": "Streams beenden",
+    "both": "Playern Nachrichten schicken und Streams beenden",
+    "limits": "Sie hält ihre Grenzen ein: {{minutes}} Minuten Ruhe pro Person, höchstens {{perDay}} am Tag und die Grenzen pro Stunde über alle Regeln.",
+    "trying": "Wird an den letzten {{days}} Tagen ausprobiert …",
+    "confirm": "Einschalten",
+    "failed": "Der Test konnte nicht laufen, deshalb kann die Regel jetzt nicht eingeschaltet werden.",
+    "lead": "Was sie in den letzten {{days}} Tagen getan hätte, so wie die Regel jetzt gespeichert ist.",
+    "tooShort_one": "Eine Regel, die {{what}} kann, wird nach einem Test über {{min}} Tage eingeschaltet. Wardarr hat bisher 1 Tag zum Testen, sie lässt sich noch nicht einschalten. Regeln, die nur Bescheid sagen, schon.",
+    "tooShort_other": "Eine Regel, die {{what}} kann, wird nach einem Test über {{min}} Tage eingeschaltet. Wardarr hat bisher {{count}} Tage zum Testen, sie lässt sich noch nicht einschalten. Regeln, die nur Bescheid sagen, schon."
+  },
+  "delete": {
+    "title": "„{{name}}“ löschen?",
+    "body": "Die Regel und ihr Protokoll werden gelöscht. Was sie an einem Stream getan hat, bleibt in der Liste unter „Läuft gerade“.",
+    "confirm": "Regel löschen"
+  },
+  "log": {
+    "title": "Letzte Auslösungen",
+    "empty": "Noch hat nichts ausgelöst. Eine Regel, die nur beobachtet, schreibt hier auf, was sie getan hätte.",
+    "more": "Mehr anzeigen",
+    "times": "{{count}}-mal",
+    "outcome": {
+      "fired": "Eingegriffen",
+      "watched": "Hätte eingegriffen",
+      "held": "Zurückgehalten"
+    },
+    "held": {
+      "cooldown": "Ruhezeit für diese Person",
+      "ruleLimit": "Grenze pro Tag dieser Regel",
+      "globalLimit": "Grenze pro Stunde über alle Regeln",
+      "expected": "du hast die Auffälligkeit als erwartet markiert"
+    },
+    "cause": {
+      "signal": "{{signal}}, {{confidence}} Sicherheit.",
+      "stream": "{{title}} auf {{server}}, {{delivery}}."
+    },
+    "someone": "ein Konto ohne Person ({{account}})",
+    "server": "der Medienserver",
+    "loggedOnly": "Nur ins Protokoll geschrieben.",
+    "heldBecause": "Zurückgehalten: {{why}}.",
+    "would": {
+      "none": "hätte nur das Protokoll geschrieben",
+      "notify": "dir Bescheid gesagt",
+      "message": "dem Player eine Nachricht geschickt",
+      "end": "den Stream beendet",
+      "lead": "Hätte {{list}}."
+    },
+    "result": {
+      "notify": {
+        "sent": "{{sent}} von {{channels}} Kanälen benachrichtigt.",
+        "partial": "{{sent}} von {{channels}} Kanälen benachrichtigt, der Rest ist fehlgeschlagen.",
+        "failed": "Die Benachrichtigung ist fehlgeschlagen.",
+        "rateLimited": "Nicht gesendet: Die Grenze des Kanals war erreicht.",
+        "noChannel": "Nicht gesendet: Kein Benachrichtigungskanal ist eingeschaltet.",
+        "stopped": "Nicht gesendet: Die Regel wurde inzwischen geändert oder ausgeschaltet."
+      },
+      "message": {
+        "sent": "{{server}} gebeten, die Nachricht zu zeigen.",
+        "partial": "Die Nachricht wurde auf {{server}} gezeigt.",
+        "failed": "Die Nachricht konnte nicht gesendet werden.",
+        "noStream": "Kein Stream dieser Auffälligkeit lief noch.",
+        "gone": "Der Stream war schon zu Ende.",
+        "changed": "Der Stream war inzwischen ein anderer, deshalb wurde nichts gesendet.",
+        "unsupported": "{{server}} kann keine Nachrichten zeigen.",
+        "notControllable": "Der Player nimmt keine Befehle aus der Ferne an.",
+        "rateLimited": "Nicht gesendet: zu viele Aktionen in dieser Minute.",
+        "stopped": "Nicht gesendet: Die Regel wurde inzwischen geändert oder ausgeschaltet.",
+        "busy": "Nicht gesendet: Eine andere Aktion auf diesem Stream lief noch.",
+        "notSent": "Nicht gesendet: Der Medienserver war nicht erreichbar."
+      },
+      "end": {
+        "sent": "{{server}} gebeten, den Stream zu beenden.",
+        "partial": "Der Grund wurde auf {{server}} gezeigt, der Stream wurde aber nicht gestoppt.",
+        "failed": "Der Stream konnte nicht beendet werden.",
+        "noStream": "Kein Stream dieser Auffälligkeit lief noch.",
+        "gone": "Der Stream war schon zu Ende.",
+        "changed": "Der Stream war inzwischen ein anderer, deshalb wurde nichts beendet.",
+        "unsupported": "{{server}} kann keine Streams beenden.",
+        "notControllable": "Der Player nimmt keine Befehle aus der Ferne an.",
+        "rateLimited": "Nicht beendet: zu viele Aktionen in dieser Minute.",
+        "lowConfidence": "Nicht beendet: eine erste Auffälligkeit, bei der sich Wardarr nicht sicher war.",
+        "endLimit": "Nicht beendet: Die Grenze pro Stunde für Beenden war erreicht.",
+        "stopped": "Nicht beendet: Die Regel wurde inzwischen geändert oder ausgeschaltet.",
+        "busy": "Nicht beendet: Eine andere Aktion auf diesem Stream lief noch.",
+        "notSent": "Nicht beendet: Der Medienserver war nicht erreichbar."
+      }
+    },
+    "filter": "Auslösungen anzeigen von",
+    "filterAll": "Allen Regeln",
+    "filteredEmpty": "Diese Regel hat noch nicht ausgelöst."
+  },
+  "limits": {
+    "title": "Grenzen über alle Regeln und was aufbewahrt wird",
+    "perHour": "Höchstens so viele Aktionen pro Stunde",
+    "endsPerHour": "Höchstens so viele beendete Streams pro Stunde",
+    "keepDays": "Protokoll aufbewahren für",
+    "days": "Tage",
+    "used": "In der letzten Stunde: {{acts}} von {{perHour}} Aktionen, {{ends}} von {{endsPerHour}} Beendigungen.",
+    "note": "Wardarr sperrt oder ändert nie ein Konto auf einem Medienserver. Das Protokoll behält höchstens 20.000 Auslösungen; eine gelöschte Regel nimmt ihr Protokoll mit, und was sie an einem Stream getan hat, bleibt unter „Läuft gerade“.",
+    "save": "Grenzen speichern",
+    "saved": "Grenzen gespeichert."
+  },
+  "toast": {
+    "created": "Regel hinzugefügt. Sie beobachtet nur, bis du sie einschaltest.",
+    "saved": "Regel gespeichert.",
+    "savedBack": "Regel gespeichert. Sie beobachtet wieder nur, weil sich geändert hat, was sie sagt.",
+    "deleted": "Regel gelöscht.",
+    "act": "Regel eingeschaltet.",
+    "watch": "Regel beobachtet jetzt nur.",
+    "off": "Regel ausgeschaltet.",
+    "master": {
+      "on": "Automatisierungen sind an.",
+      "off": "Automatisierungen sind aus."
+    }
+  },
+  "notify": {
+    "signal": {
+      "title": "Automatisierung: {{rule}}",
+      "signalRaised": "{{person}}: {{signal}} ({{confidence}} Sicherheit). Öffne „Auffälligkeiten“, um die Wiedergaben zu sehen.",
+      "signalConfirmed": "Du hast eine Auffälligkeit für {{person}} bestätigt: {{signal}}."
+    },
+    "stream": {
+      "title": "Automatisierung: {{rule}}",
+      "body": "{{person}} hat {{title}} auf {{server}} gestartet ({{delivery}})."
+    }
+  },
+  "delivery": {
+    "direct": "direkt abgespielt",
+    "repackaged": "neu verpackt",
+    "converted": "für die Wiedergabe umgewandelt",
+    "unknown": "Übertragung nicht gemeldet"
+  }
+}

@@ -36,21 +36,22 @@ async function boot(config: Config, webDir: string, requestRestart: () => void):
     beforeMigrate: (live) => void backups.createBeforeMigration(live),
   });
   backups.attach(sqlite);
-  const { app, runtime, sessions, history, storage, quality, catalog, signals, standing } = await buildApp({
-    db,
-    box: createSecretBox(key),
-    trustProxy: config.trustProxy,
-    cookieSecure: config.cookieSecure,
-    logLevel: config.logLevel,
-    webDir,
-    httpTimeoutMs: config.httpTimeoutMs,
-    publicUrl: config.publicUrl,
-    trashDir: config.trashDir,
-    backups,
-    restart: requestRestart,
-    geo: { dir: path.join(config.dataDir, 'geoip'), cityPath: config.geoipCity, asnPath: config.geoipAsn },
-    addressKey: deriveAddressKey(key),
-  });
+  const { app, runtime, sessions, history, storage, quality, catalog, signals, standing, automations } =
+    await buildApp({
+      db,
+      box: createSecretBox(key),
+      trustProxy: config.trustProxy,
+      cookieSecure: config.cookieSecure,
+      logLevel: config.logLevel,
+      webDir,
+      httpTimeoutMs: config.httpTimeoutMs,
+      publicUrl: config.publicUrl,
+      trashDir: config.trashDir,
+      backups,
+      restart: requestRestart,
+      geo: { dir: path.join(config.dataDir, 'geoip'), cityPath: config.geoipCity, asnPath: config.geoipAsn },
+      addressKey: deriveAddressKey(key),
+    });
   if (restored !== null) app.log.info({ backup: restored }, 'restored backup');
 
   const scheduler = new Scheduler(app.log);
@@ -76,6 +77,8 @@ async function boot(config: Config, webDir: string, requestRestart: () => void):
     },
     270_000,
   );
+  // The log of what rules did is kept keepDays and capped; once a day is enough.
+  scheduler.schedule('automations:prune', 24 * 3600_000, async () => automations.prune(), 270_000);
   scheduler.schedule('backups:auto', BackupService.TICK_MS, () => backups.tick(), 90_000);
   // Quality scores and file lists are built at start (once the apps answer)
   // and kept fresh, so the page never waits for a first read.

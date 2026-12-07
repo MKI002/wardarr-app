@@ -18,10 +18,10 @@ would mix "the stream in the living room stutters" with "this account is shared"
 
 | Place     | Question                                          | Pages                                                                  |
 | --------- | ------------------------------------------------- | ---------------------------------------------------------------------- |
-| Home      | Is everything fine, and what do I need to do?     | Overview, Issues, Rules, Service map                                   |
+| Home      | Is everything fine, and what do I need to do?     | Overview, Issues, Service map                                          |
 | Discover  | What can I ask for, and when does it arrive?      | Browse, Requests, Calendar                                             |
 | Watching  | Who is watching what, and how does it reach them? | Now, Origins, Delivery, History                                        |
-| People    | Who are our viewers, and can we trust them?       | People, Devices, Signals                                               |
+| People    | Who are our viewers, and can we trust them?       | People, Devices, Signals, Automations                                  |
 | Library   | What do I have, and what is worth keeping?        | Catalog, Statistics, Listening, Storage                                |
 | Quality   | How good are my files, and what does Wardarr do?  | File scores, Auto search, Profile sync, Transcoding, Converted streams |
 | Downloads | What is stuck, and what was kept out?             | Stuck downloads, Blocked files                                         |
@@ -57,9 +57,9 @@ Two pages must never sound alike, so:
 - **Something looks wrong:** Signals is the evidence and the violations log (the two sessions,
   status, who acted, what happened). Rules decide what to do and what to be told, and show what
   fired. Rules are about viewers and sessions, plus the issue stream; they appear with a media
-  server, and the rest of the stack's automations stay where they are. What a rule finds also shows up as an
-  issue, so triage stays in one list. Rules sit on Home because they are first a status view
-  of what fired.
+  server, and the rest of the stack's automations stay where they are. Rules sit in People, as Automations, next to the
+  signals that tell you to write one ([0029](0029-automations.md) changes this: Home answers whether
+  everything is fine, and a standing instruction is not a status). A firing is a log row there, not an issue.
 - **Live TV** is a kind of session: channels and tuners in Now, what was watched in History.
   Music gets **Listening** in Library, because listening is short, many and playlist-shaped and
   needs its own charts.
@@ -70,7 +70,7 @@ Two pages must never sound alike, so:
 
 ## Who sees what
 
-People, Origins, Delivery, Signals, Rules and Converted streams are admin only, and so is every
+People, Origins, Delivery, Signals, Automations and Converted streams are admin only, and so is every
 action on a stream (message, end). Now and History show a normal user their own plays and nothing
 else. Library's statistics stay shared, without names.
 
