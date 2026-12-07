@@ -44,7 +44,8 @@ that is what happens to you.
   dot on the line marks a period that was nearly full. The times when Pause while streaming held
   downloads back are marked under the chart.
 - **Bandwidth over time**: everything the streams sent, by where the player was: outside your
-  network, at home, or not known. The sentence above it says how much never touched your upload.
+  network (a player whose place is not known counts here), at home, and "Older hours, place not kept" for hours
+  summarised before Wardarr kept the place. The sentence above it says how much never touched your upload.
 - **Streams at once**: how many streams played together, by how they were delivered: converted for
   playback, repackaged (direct stream), or direct. See [Converted streams](converted-streams.md) for
   why streams were converted.
@@ -59,7 +60,8 @@ the same numbers. One tab stop enters a chart; the arrow keys, Home and End move
 - A bit rate a server does not report is **unknown, never zero**. Plex may give none for direct play.
   The servers that give none are named, their streams are left out of the bandwidth, and the answer
   says so instead of "0".
-- Per-minute measurements are kept for as many days as you set for stream history (14 by default).
+- Per-minute measurements are kept for as many days as the setting for per-minute records says (14 by
+  default), which is shorter than the stream history.
   Older hours come from the hourly summary, which keeps each hour's average and its busiest minute.
   Hours summarised before this page existed have only the average: the page says so, and they are
   neither full nor free.

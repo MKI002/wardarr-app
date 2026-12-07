@@ -83,7 +83,7 @@ export function registerDeliveryRoutes(
     // it cannot send it, and a save must not lose it (nor fail because of it).
     const stored = readDeliverySettings(deps.db).servers;
     const absent = Object.fromEntries(Object.entries(stored).filter(([id]) => !known.has(id)));
-    if (Object.keys(body.servers).some((id) => !known.has(id) && !(id in absent)))
+    if (Object.keys(body.servers).some((id) => !known.has(id) && !Object.hasOwn(absent, id)))
       throw new HttpError(400, 'unknownServer');
     return {
       settings: saveDeliverySettings(

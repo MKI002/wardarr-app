@@ -55,7 +55,7 @@ the places are heading, and why, is in
 | --------- | ------------------------------------------------- | ---------------------------------------------------------------------- |
 | Home      | Is everything fine, and what do I need to do?     | Overview, Issues, Service map                                          |
 | Discover  | What can I ask for, and when does it arrive?      | Browse, Requests, Calendar                                             |
-| Watching  | Who is watching what, and how does it reach them? | Now, Delivery (admins; holds Pause while streaming)                    |
+| Watching  | Who is watching what, and how does it reach them? | Now, Origins, Delivery (holds Pause while streaming)                   |
 | People    | Who watches, and which accounts are one person?   | People (admins, with a media server connected)                         |
 | Library   | What do I have, and is there room?                | Statistics, Storage                                                    |
 | Quality   | How good are my files, and what does Wardarr do?  | File scores, Auto search, Profile sync, Transcoding, Converted streams |

@@ -420,6 +420,67 @@ describe('a server that reports no bit rate', () => {
   });
 });
 
+describe('what the answer is measured against', () => {
+  it('names the hours that show averages only, and none when the range has only full hours', () => {
+    const w = world();
+    // A year of full columns, with a few old hours that only have an average.
+    for (let h = 200; h < 24 * 365; h += 3)
+      w.hourly({ hoursAgo: h, dp: 60, ps: 1, ks: 60 * 5_000, kn: 60, pt: 5_000, away: 5_000, home: 0 });
+    w.hourly({ hoursAgo: 24 * 300 + 1, dp: 60, ps: 1, ks: 60 * 5_000, kn: 60 });
+    // Viewed over 7 days (all hours there are full), the old average-only hour is not in range: no note.
+    expect(report(w, 7).load.averageOnlyUntil).toBeNull();
+    expect(report(w, 30).load.averageOnlyUntil).toBeNull();
+    // Over a year it is in range, and the note runs to the end of that hour.
+    expect(report(w, 365).load.averageOnlyUntil).toBe(new Date((nowHour - 24 * 300) * HOUR).toISOString());
+  });
+
+  it('counts every time it was nearly full, not only the newest few, and says when the last one ended', () => {
+    const w = world();
+    w.settings({ uplinkKbps: 50_000, servers: {} });
+    // Eight separate hours at 90 %, and one run of three hours at 95 % a little later.
+    for (const h of [100, 90, 80, 70, 60, 50, 40, 30])
+      w.hourly({ hoursAgo: h, dp: 60, ps: 3, ks: 60 * 45_000, kn: 60, pt: 45_000, away: 45_000, home: 0 });
+    for (const h of [12, 11, 10])
+      w.hourly({ hoursAgo: h, dp: 60, ps: 3, ks: 60 * 47_500, kn: 60, pt: 47_500, away: 47_500, home: 0 });
+    const r = report(w, 30);
+    expect(r.load.nearFullTimes).toBe(9);
+    expect(r.load.nearFullHours).toBe(11);
+    expect(r.load.spells).toHaveLength(5);
+    const newest = r.load.spells[0]!;
+    expect(newest.hours).toBe(3);
+    expect(newest.toAt).toBe(new Date((nowHour - 10) * HOUR).toISOString());
+  });
+
+  it('is full when one line is full, though the sum of the lines is not', () => {
+    const w = world();
+    // Jellyfin has a line of its own at 20 Mbit/s and runs it full; Plex is idle on the shared 100 Mbit/s.
+    w.settings({ uplinkKbps: 100_000, servers: { i1: 20_000 } });
+    w.hourly({ hoursAgo: 6, dp: 60, ps: 3, ks: 60 * 19_000, kn: 60, pt: 19_000, away: 19_000, home: 0 });
+    w.hourly({
+      instance: 'i2',
+      hoursAgo: 6,
+      dp: 60,
+      ps: 1,
+      ks: 60 * 1_000,
+      kn: 60,
+      pt: 1_000,
+      away: 1_000,
+      home: 0,
+    });
+    const r = report(w);
+    expect(r.uplink.lines).toBe(2);
+    // Not 20 of 120 Mbit/s (17 %): the fullest line decides.
+    expect(r.load.limitKbps).toBe(20_000);
+    expect(r.load.share).toBeCloseTo(0.95);
+    expect(r.load.line).toEqual(['Jellyfin']);
+    expect(r.load.more).toBe(0);
+    expect(r.load.nearFullTimes).toBe(1);
+    expect(bucketOf(r, 6).worst).toBeCloseTo(0.95);
+    // One server alone has one line.
+    expect(report(w, 7, 'i2').uplink.lines).toBe(1);
+  });
+});
+
 describe('load on the upload', () => {
   it('splits the average by place and takes the busiest minute as the load', () => {
     const w = world();
@@ -696,7 +757,7 @@ describe('the upload speed that applies', () => {
   it('gives a server with its own speed a line of its own, and the rest the shared line once', () => {
     const w = world();
     w.settings({ uplinkKbps: 100_000, servers: { i1: 20_000 } });
-    expect(report(w).uplink).toEqual({ kbps: 120_000, shared: 100_000, missing: [] });
+    expect(report(w).uplink).toEqual({ kbps: 120_000, shared: 100_000, missing: [], lines: 2 });
     expect(report(w, 7, 'i1').uplink.kbps).toBe(20_000);
     expect(report(w, 7, 'i2').uplink.kbps).toBe(100_000);
     expect(report(w).servers.find((s) => s.id === 'i1')!.uplinkKbps).toBe(20_000);
@@ -704,7 +765,7 @@ describe('the upload speed that applies', () => {
   it('names the server that has no speed when that is why the upload is not known', () => {
     const w = world();
     w.settings({ uplinkKbps: null, servers: { i1: 20_000 } });
-    expect(report(w).uplink).toEqual({ kbps: null, shared: null, missing: ['Plex'] });
+    expect(report(w).uplink).toEqual({ kbps: null, shared: null, missing: ['Plex'], lines: 1 });
     expect(report(w, 7, 'i1').uplink.kbps).toBe(20_000);
   });
   it('ignores a stored value that is not wholesome', () => {
@@ -952,6 +1013,7 @@ describe('who may ask, and what may be saved', () => {
       kbps: 20_000,
       shared: 50_000,
       missing: [],
+      lines: 1,
     });
     for (const bad of [
       { uplinkKbps: 0, servers: {} },
@@ -970,6 +1032,9 @@ describe('who may ask, and what may be saved', () => {
       expect((await put(admin, bad)).statusCode, JSON.stringify(bad)).toBe(400);
     // A connection that is not there has no upload speed.
     expect((await put(admin, { uplinkKbps: 1_000, servers: { nope: 5_000 } })).statusCode).toBe(400);
+    // The names every object has are not stored speeds either.
+    for (const id of ['toString', 'constructor', '__proto__'])
+      expect((await put(admin, { uplinkKbps: 1_000, servers: { [id]: 5_000 } })).statusCode, id).toBe(400);
     expect((await get(admin, '/api/delivery/settings')).json().settings.uplinkKbps).toBe(50_000);
     // A speed stored for a server that is not connected (switched off, removed) survives a save from the form,
     // which does not list it, and does not make the save fail.
@@ -994,6 +1059,7 @@ describe('who may ask, and what may be saved', () => {
       kbps: null,
       shared: null,
       missing: ['Main server'],
+      lines: 1,
     });
   });
 

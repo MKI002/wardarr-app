@@ -688,6 +688,7 @@ export function Heatmap({
   values,
   label,
   cellLabel,
+  unseen,
   columnTicks,
   less,
   more,
@@ -699,9 +700,11 @@ export function Heatmap({
 }: {
   rows: string[];
   columns: number;
-  values: number[][];
+  /** A cell that is null was never observed: it is not a zero, and `unseen` says so. */
+  values: Array<Array<number | null>>;
   label: string;
   cellLabel: (row: number, col: number, value: number) => string;
+  unseen?: (row: number, col: number) => string;
   /** Tick positions in columns; `columns` itself marks the right edge. */
   columnTicks: Array<[number, string]>;
   less: string;
@@ -719,7 +722,7 @@ export function Heatmap({
 }) {
   const calm = useCalm();
   const lead = stacked ? '' : `${labelWidth} `;
-  const max = Math.max(0, ...values.flat());
+  const max = Math.max(0, ...values.flat().map((v) => v ?? 0));
   const step = (v: number) =>
     v <= 0 || max === 0 ? -1 : Math.min(STEPS.length - 1, Math.floor((v / max) * STEPS.length - 1e-9));
   // One tab stop for the whole map, as in Columns; the arrow keys move between the cells, and the
@@ -752,7 +755,11 @@ export function Heatmap({
     setStop(next);
     cells.current[next[0] * columns + next[1]]?.focus();
   };
-  const shown = hover ? cellLabel(hover[0], hover[1], values[hover[0]]?.[hover[1]] ?? 0) : null;
+  const labelOf = (r: number, c: number) => {
+    const v = values[r]?.[c] ?? null;
+    return v === null && unseen ? unseen(r, c) : cellLabel(r, c, v ?? 0);
+  };
+  const shown = hover ? labelOf(hover[0], hover[1]) : null;
   return (
     <div className="flex flex-col gap-2">
       {summary ? <p className="text-sm">{summary}</p> : null}
@@ -785,7 +792,7 @@ export function Heatmap({
                       cells.current[r * columns + c] = el;
                     }}
                     role="img"
-                    aria-label={cellLabel(r, c, v)}
+                    aria-label={labelOf(r, c)}
                     tabIndex={stop[0] === r && stop[1] === c ? 0 : -1}
                     onPointerEnter={() => setHover([r, c])}
                     onFocus={() => {
@@ -1875,6 +1882,8 @@ export interface AreaLine {
   /** Days to mark with a dot, and what the dot says in the legend. */
   marks?: boolean[];
   markLabel?: string;
+  /** What a marked day says in the readout and the table, e.g. "Nearly full: 89 % of 18 Mbit/s"; else `markLabel`. */
+  markDetail?: (i: number) => string;
 }
 
 /**
@@ -1956,8 +1965,8 @@ export function StackedArea({
   const limitShown = !!limit && limit.value <= top1 * 4;
   const scaleTo = limitShown ? Math.max(top1, limit.value) : top1;
   const max = timeAxis ? niceTimeMax(scaleTo) : niceMax(scaleTo);
-  // Whole numbers on a big scale, two decimals on a small one (an average of 0.5 streams).
-  const ticks = [0, 0.5, 1].map((f) => (max >= 4 ? Math.round(max * f) : Math.round(max * f * 100) / 100));
+  // The scale is built so the middle tick is round too: 0.5 of 1, 1 of 2, 2 of 4, 3 of 6.
+  const ticks = [0, 0.5, 1].map((f) => Math.round(max * f * 100) / 100);
   // Room for the longest axis label (12px text), at least what a short number needs.
   const left = Math.max(50, Math.ceil(Math.max(...ticks.map((v) => axisFormat(v).length)) * 6.6) + 12);
   const innerW = Math.max(0, width - left - right);
@@ -2031,6 +2040,9 @@ export function StackedArea({
             ? [noRecord]
             : series.map((s, j) => `${s.label} ${format(day.values[j] ?? 0)}`)),
           ...(line && lineAt(at!) !== null ? [`${line.label} ${format(lineAt(at!)!)}`] : []),
+          ...(line?.marks?.[at!] && lineAt(at!) !== null
+            ? [line.markDetail?.(at!) ?? line.markLabel ?? '']
+            : []),
           ...(bandsLabel && held(at!) ? [bandsLabel] : []),
         ].join(', ')}`
     : null;
@@ -2196,6 +2208,19 @@ export function StackedArea({
                   strokeWidth={1.5}
                   strokeDasharray="6 4"
                 />
+                {/* Said on the line itself: the gridline beside it reads 20, the line is 18. */}
+                <text
+                  x={width - right - 4}
+                  y={y(limit.value) < top + 16 ? y(limit.value) + 15 : y(limit.value) - 5}
+                  fontSize={12}
+                  textAnchor="end"
+                  fill="var(--text)"
+                  stroke="var(--surface)"
+                  strokeWidth={3}
+                  paintOrder="stroke"
+                >
+                  {limit.label}
+                </text>
               </g>
             ) : null}
             {line ? (
@@ -2298,7 +2323,17 @@ export function StackedArea({
         ) : null}
         {limit ? (
           <li className="flex items-center gap-1.5">
-            <span className="w-3 border-t-2 border-dashed border-text" aria-hidden />
+            <svg width={16} height={8} className="shrink-0 text-text" aria-hidden>
+              <line
+                x1={0}
+                x2={16}
+                y1={4}
+                y2={4}
+                stroke="currentColor"
+                strokeWidth={1.5}
+                strokeDasharray="6 4"
+              />
+            </svg>
             {limitShown ? limit.label : `${limit.label} · ${limit.offScale}`}
           </li>
         ) : null}
@@ -2332,6 +2367,7 @@ export function StackedArea({
               </th>
             ))}
             {line ? <th scope="col">{line.label}</th> : null}
+            {line?.marks && line.markLabel ? <th scope="col">{line.markLabel}</th> : null}
             {bands?.length && bandsLabel ? <th scope="col">{bandsLabel}</th> : null}
           </tr>
         </thead>
@@ -2343,6 +2379,9 @@ export function StackedArea({
                 <td key={s.key}>{d.values[j] === null ? noRecord : format(d.values[j] ?? 0)}</td>
               ))}
               {line ? <td>{lineAt(i) === null ? noRecord : format(lineAt(i)!)}</td> : null}
+              {line?.marks && line.markLabel ? (
+                <td>{line.marks[i] ? (line.markDetail?.(i) ?? line.markLabel) : ''}</td>
+              ) : null}
               {bands?.length && bandsLabel ? <td>{held(i) ? bandsLabel : ''}</td> : null}
             </tr>
           ))}
@@ -2367,11 +2406,11 @@ function niceTimeMax(minutes: number): number {
   return niceMax(hours) * 60;
 }
 
-/** A round upper end for an axis: 1, 2, 5 times a power of ten. */
+/** A round upper end for an axis whose middle tick is round too: 1, 2, 4, 6, 8 or 10 times a power of ten. */
 function niceMax(v: number): number {
   const p = 10 ** Math.floor(Math.log10(v));
   const f = v / p;
-  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 4 ? 4 : f <= 6 ? 6 : f <= 8 ? 8 : 10) * p;
 }
 
 // ------------------------------------------------------------ ranked bars
@@ -2396,14 +2435,17 @@ export function RankedBars({
   label,
   selected,
   onSelect,
+  max: scale,
 }: {
   bars: RankedBar[];
   label: string;
   selected?: string | null;
   onSelect?: (key: string | null) => void;
+  /** The value a full bar stands for, so two lists of one thing share a scale. */
+  max?: number;
 }) {
   const calm = useCalm();
-  const max = Math.max(1, ...bars.map((b) => b.value));
+  const max = Math.max(1, scale ?? 0, ...bars.map((b) => b.value));
   return (
     <ul className="flex flex-col gap-1" aria-label={label}>
       {bars.map((b, i) => {

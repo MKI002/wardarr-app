@@ -1,4 +1,4 @@
-# 0021: Delivery
+# 0023: Delivery
 
 Status: accepted
 
@@ -62,17 +62,18 @@ columns from them in one pass; older hours stay null (never 0). The fold is one 
 samples joined to the plays, then one update per hour: 200 000 samples take well under a second. A first
 version used four correlated subqueries per hour and took 162 s on 950 000 samples, which would have held up
 the start of Wardarr; a test now times the real migration on 14 days of seeded minutes. The journal entry
-is dated after the newest earlier migration, so Drizzle applies it. The index on `hour` exists because
+is dated after the newest earlier migration, so Drizzle applies it (`when` 1796608760000: a later migration
+must have a when above that, or Drizzle skips it). The index on `hour` exists because
 the report reads `hour >= start` over all servers; the primary key starts with the server and cannot
 serve that.
 
 **`delivery_settings`** is one JSON row: the shared upload speed and, optionally, one per media
-server. Normalised when read (anything not a whole number of kbit/s from 1 000 to 100 000 000 is "not
-set"), strict when written (unknown keys, non-integers and ids that were never a connection are
-refused). Admin only. A speed stored for a server that is switched off or gone is kept when the form
-saves (the form does not list that server, so it cannot send it back), and it takes no part in the
-numbers.
-
+server. Normalised when read (a number is rounded to whole kbit/s, and anything that is not a number from
+1 000 to 100 000 000 is "not set"), strict when written (unknown keys, fractions of a kbit/s and ids that
+were never a connection are refused; the form turns 1.5 Mbit/s into 1 500 kbit/s before it sends). Admin
+only. A speed stored for a server that is switched off or gone is kept when the form saves (the form does
+not list that server, so it cannot send it back). It takes no part in the numbers while a media server is
+connected; with none connected the page is Pause only and shows no number.
 **One model for several servers.** A server with a speed of its own has a line of its own; the servers
 without one share the shared line, counted once. For all servers the upload is the own speeds added up,
 plus the shared speed once if any server lacks its own. For one server it is its own speed, else the
@@ -114,7 +115,9 @@ documented in the design guide.
 
 - It does not measure the upload. You say what it is; a speed test is the better source.
 - It does not know whether two media servers share one line: they share one speed unless you give a
-  server its own (see above).
+  server its own (see above). When servers have separate lines, the answer, "more streams" and "nearly full"
+  are those of the fullest line (each line's load against its own speed), not of the sum; the answer names
+  which line that was. The chart still draws the sum of the lines against the sum of the speeds.
 - It does not claim a network-level number: a stream's rate is what the media server says it sent.
 - A play at home is only "at home" when the address class says so; a player behind a VPN that hands
   out private addresses is counted at home. The same goes for a **reverse proxy or VPN on your own

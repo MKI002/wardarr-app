@@ -30,6 +30,7 @@
   "hoursMinutes": "{{h}} Std. {{m}} Min.",
   "resumeNow": "Jetzt fortsetzen",
   "resumedToast": "Fortgesetzt. Wardarr pausiert erst nach dieser Wiedergabe wieder.",
+  "rules": "Pause-Regeln",
   "openSettings": "Einstellungen öffnen",
   "onlyOwn": "Wardarr setzt nur fort, was es selbst pausiert hat. Was du von Hand pausierst oder fortsetzt, bleibt so.",
   "held": {

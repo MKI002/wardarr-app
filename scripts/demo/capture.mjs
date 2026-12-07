@@ -601,6 +601,119 @@ function seedPeople(jellyfinId, embyId) {
 }
 
 /**
+ * Where the plays came from, as the location lookup would have stored it: invented towns at plausible
+ * points (the documentation address ranges are in no real database), one person seen in two places at
+ * once, a play from a hosting network, from a shared address, and the oldest plays without a place.
+ * Towns are cleared after 90 days, as the daily clean-up does; the country stays. Deterministic.
+ */
+function seedPlaces(jellyfinId, embyId) {
+  const require = createRequire(path.join(root, 'apps/server/package.json'));
+  const Database = require('better-sqlite3');
+  const db = new Database(path.join(dataDir, 'wardarr.db'));
+  const now = Date.now();
+  const set = db.prepare(
+    `UPDATE stream_history SET geo_kind = 'public', country = ?, region = ?, city = ?, lat = ?, lon = ?, accuracy_km = ?,
+       asn = ?, network = ?, hosting = 0 WHERE address = ? AND (? IS NULL OR user = ?)`,
+  );
+  const at = (address, user, country, region, city, lat, lon, acc, asn, network) =>
+    set.run(country, region, city, lat, lon, acc, asn, network, address, user, user);
+  for (const a of ['198.51.100.10', '198.51.100.11', '198.51.100.12'])
+    at(a, null, 'DE', 'Example State', 'Lindenau', 52.44, 13.18, 15, 64496, 'Example Fibre GmbH');
+  at('192.0.2.20', 'Mira', 'PT', 'Example Coast', 'Port Alder', 41.14, -8.62, 20, 64497, 'Example Cable PT');
+  at(
+    '192.0.2.20',
+    'mira.k',
+    'PT',
+    'Example Coast',
+    'Port Alder',
+    41.14,
+    -8.62,
+    20,
+    64497,
+    'Example Cable PT',
+  );
+  at(
+    '203.0.113.60',
+    null,
+    'NL',
+    'Example Province',
+    'Elmhurst',
+    52.2,
+    5.2,
+    30,
+    64499,
+    'Example Broadband BV',
+  );
+  // The database knew only the country here.
+  at('203.0.113.88', null, 'FR', null, null, null, null, null, 64500, 'Example Telecom SA');
+  db.prepare(
+    `UPDATE stream_history SET geo_kind = 'public', country = 'NL', hosting = 1, asn = 64498, network = 'Example Hosting BV'
+     WHERE address = '203.0.113.99'`,
+  ).run();
+  // At home: the desk, and one viewer's own network.
+  db.prepare(
+    `UPDATE stream_history SET geo_kind = 'private' WHERE (address = '192.0.2.20' AND user = 'Demo') OR address = '198.51.100.70'`,
+  ).run();
+  // A shared address (a VPN mesh) now and then, and a public address the database did not know.
+  db.prepare(
+    `UPDATE stream_history SET geo_kind = 'cgnat', country = NULL, region = NULL, city = NULL, lat = NULL, lon = NULL,
+       accuracy_km = NULL, asn = NULL, network = NULL WHERE user IN ('Jonas', 'jonas') AND id % 7 = 0`,
+  ).run();
+  db.prepare(
+    `UPDATE stream_history SET geo_kind = 'public', country = NULL, region = NULL, city = NULL, lat = NULL, lon = NULL,
+       accuracy_km = NULL WHERE user = 'Lena' AND id % 6 = 0`,
+  ).run();
+  // Mira has a stream open from a second place while her stream at home runs: two of her plays are repeated
+  // with the same times, from an invented town in another country.
+  const base = db
+    .prepare(
+      `SELECT * FROM stream_history WHERE instance_id = ? AND user = 'Mira' AND city = 'Port Alder'
+       AND started_at < ? AND started_at > ? ORDER BY started_at DESC LIMIT 2`,
+    )
+    .all(
+      jellyfinId,
+      new Date(now - 4 * 86_400_000).toISOString(),
+      new Date(now - 60 * 86_400_000).toISOString(),
+    );
+  const dup = db.prepare(
+    `INSERT INTO stream_history (instance_id, session_id, user, title, subtitle, media_type, started_at, last_seen_at, ended_at,
+       played_ms, duration_ms, progress, resolution, client, address, library, geo_kind, country, region, city, lat, lon,
+       accuracy_km, asn, network, hosting)
+     VALUES (?, ?, 'Mira', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '203.0.113.140', ?, 'public', 'GB', 'Example Shire', 'Saltmarsh', 51.2,
+       -1.1, 25, 64501, 'Example Mobile UK', 0)`,
+  );
+  base.forEach((r, i) =>
+    dup.run(
+      jellyfinId,
+      `demo-places-${i}`,
+      r.title,
+      r.subtitle,
+      r.media_type,
+      r.started_at,
+      r.last_seen_at,
+      r.ended_at,
+      r.played_ms,
+      r.duration_ms,
+      r.progress,
+      r.resolution,
+      'Jellyfin Android',
+      r.library,
+    ),
+  );
+  // What the daily clean-up does: after 90 days only the country is kept. The oldest plays were recorded
+  // before places were looked up at all.
+  const day = 86_400_000;
+  db.prepare(
+    `UPDATE stream_history SET region = NULL, city = NULL, lat = NULL, lon = NULL, accuracy_km = NULL WHERE started_at < ?`,
+  ).run(new Date(now - 90 * day).toISOString());
+  db.prepare(
+    `UPDATE stream_history SET geo_kind = NULL, country = NULL, asn = NULL, network = NULL, hosting = NULL WHERE started_at < ?`,
+  ).run(new Date(now - 250 * day).toISOString());
+  void embyId;
+  db.close();
+}
+
+/**
  * The minutes of the streams running now, written straight into the database
  * like the plays before them: Wardarr only measures while it runs, and the
  * Now page should show strips with something in them. Each stream has a short
@@ -911,6 +1024,7 @@ try {
 
   seedStreamHistory(ids.jellyfin);
   seedPeople(ids.jellyfin, ids.emby);
+  seedPlaces(ids.jellyfin, ids.emby);
   await must('POST', '/api/backups', {});
   seedBackupHistory(path.join(dataDir, 'backups'));
   await must('POST', '/api/storage/refresh');
@@ -1116,6 +1230,16 @@ try {
   }
   await get('/api/delivery/settings');
   for (const id of [ids.jellyfin, ids.emby]) await get(`/api/delivery?days=30&server=${id}`);
+
+  // Origins: the report of each range, and the latest plays of the biggest places of each (the page asks for 12).
+  for (const days of [7, 30, 90, 365]) {
+    const origins = await get(`/api/streams/origins?days=${days}`);
+    // The places were written straight into the history, as a location database would have left them; the demo server
+    // has no database file, so the recording says it has one (it is the recording of an invented one).
+    if (origins) origins.geo = { city: true, asn: true };
+    for (const place of (origins?.places ?? []).slice(0, 12))
+      await get(`/api/streams/origins/plays?days=${days}&place=${encodeURIComponent(place.key)}&limit=12`);
+  }
 
   // People: Jonas has two accounts and one person is merged on purpose, so the page shows a
   // merged person and a change that can be undone. The other matches stay open.

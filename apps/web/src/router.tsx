@@ -4,6 +4,7 @@ import { Root } from './components/Root';
 import { CalendarPage } from './pages/Calendar';
 import { IssuesPage } from './pages/Issues';
 import { NowPage } from './pages/Now';
+import { OriginsPage } from './pages/Origins';
 import { OverviewPage } from './pages/Overview';
 import { CleanerPage } from './pages/Cleaner';
 import { HuntingPage } from './pages/Hunting';
@@ -105,6 +106,20 @@ const requestsRoute = createRoute({
   component: RequestsPage,
 });
 const nowRoute = createRoute({ getParentRoute: () => rootRoute, path: '/now', component: NowPage });
+const originsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/origins',
+  // `range`: days to look back, 30 by default. `place` and `person` narrow the whole page; `by` is how the list is grouped.
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { range?: 7 | 90 | 365; place?: string; person?: number; by?: 'people' } => ({
+    range: [7, 90, 365].includes(Number(s.range)) ? (Number(s.range) as 7 | 90 | 365) : undefined,
+    place: typeof s.place === 'string' && s.place.length > 0 && s.place.length <= 700 ? s.place : undefined,
+    person: Number.isInteger(Number(s.person)) && Number(s.person) > 0 ? Number(s.person) : undefined,
+    by: s.by === 'people' ? 'people' : undefined,
+  }),
+  component: OriginsPage,
+});
 const libraryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/library',
@@ -345,6 +360,7 @@ const routeTree = rootRoute.addChildren([
   discoverRoute,
   requestsRoute,
   nowRoute,
+  originsRoute,
   libraryRoute,
   calendarRoute,
   indexersRoute,

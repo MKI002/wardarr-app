@@ -19,6 +19,8 @@ const TABS: Array<{ id: string; needs: Capability | Capability[] | null; role: '
   // How playback reaches people: bandwidth against the upload, what each person moved, and Pause while streaming.
   // Pause works with a download client alone, so the page is there for that too (it then opens on Pause).
   { id: 'delivery', needs: ['sessions', 'playbackPause'], role: 'admin' },
+  // Where plays came from: needs a media server that reports sessions; without a location database it still tells home from outside.
+  { id: 'origins', needs: 'sessions', role: 'admin' },
   { id: 'cleaner', needs: 'queueActions', role: 'admin' },
   { id: 'hunting', needs: 'search', role: 'admin' },
   { id: 'library', needs: 'library', role: 'user' },

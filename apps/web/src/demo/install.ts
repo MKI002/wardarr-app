@@ -129,6 +129,19 @@ function get(path: string, url: URL): Answer {
     if (answer) return answer;
   }
 
+  // The latest plays of one person in a place are cut out of the place's recording.
+  if (path === '/api/streams/origins/plays' && url.searchParams.has('person')) {
+    const whole = new URL(url);
+    whole.searchParams.delete('person');
+    const answer = answers.get(normalize(`${path}${whole.search}`));
+    const id = Number(url.searchParams.get('person'));
+    if (answer)
+      return ok({
+        ...obj(answer.body),
+        plays: list(obj(answer.body).plays).filter((p) => obj(obj(p).person).id === id),
+      });
+  }
+
   // A backup file needs a real server.
   if (/^\/api\/backups\/[^/]+\/download$/.test(path)) return { status: 409, body: { error: 'demo' } };
 

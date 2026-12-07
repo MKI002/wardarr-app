@@ -73,6 +73,8 @@ const SYNONYMS: Record<string, string> = {
   now: 'now playing live streams sessions watching who viewers converted transcode buffering message end stop kick läuft gerade jetzt zuschauer wiedergabe umgewandelt puffert nachricht beenden',
   delivery:
     'delivery bandwidth bitrate upload uplink headroom capacity peak busiest concurrent streams data moved gigabytes home outside lan wan watching jellyfin plex emby bandbreite hochladen kapazität spitze ausgelastet gleichzeitig datenmenge übertragung übertragen zuhause draußen schauen geschwindigkeit',
+  origins:
+    'origins where from map places location country town city geo ip vpn hosting home network outside two places herkunft woher karte orte standort land stadt ort heimnetz außerhalb zwei orte',
   indexers: 'prowlarr jackett indexer',
   indexerInsights: 'indexer analysis analyse insights compare score history verlauf vergleich prowlarr',
   indexerPriorities: 'priority priorities watchdog order prioritäten reihenfolge prowlarr',

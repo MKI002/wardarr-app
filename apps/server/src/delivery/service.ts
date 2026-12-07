@@ -1,7 +1,7 @@
 // Watching › Delivery: how playback reaches people. Bandwidth against the upload, streams at once by delivery
 // method, when it is busiest, and what each person's plays moved.
 //
-// Reading cost, stated once (measured numbers are in decision 00NN):
+// Reading cost, stated once (measured numbers are in decision 0023):
 //  - Server-wide questions read the hourly roll-up (one row per server and hour kept, about 8 800 a year for
 //    one server) through its hour index, plus the per-minute samples of the hours that are not folded yet.
 //  - Data per person and per place of players reads the plays of the range by their start time (indexed) and,
@@ -116,9 +116,19 @@ interface Joined {
   total: number | null;
   /** The numbers add the busiest minute of several servers: at most what happened at once. */
   atMost: boolean;
+  /** With several upload lines: each line's busiest-minute load (null when unknown) and whether it adds servers. */
+  lines: Map<string, { load: number | null; atMost: boolean }>;
+  /** The fullest line's share of its own upload, 0 for an idle hour; null when it cannot be said. */
+  worst: number | null;
 }
 
-function join(rows: Hour[]): Joined {
+/** Which upload line a server is on, and how fast each line is: only given when there is more than one. */
+interface Lines {
+  keyOf: (inst: string) => string;
+  limitOf: (key: string) => number | null;
+}
+
+function join(rows: Hour[], lines?: Lines): Joined {
   const j: Joined = {
     dp: 0,
     ds: 0,
@@ -135,6 +145,8 @@ function join(rows: Hour[]): Joined {
     load: null,
     total: null,
     atMost: false,
+    lines: new Map(),
+    worst: null,
   };
   let busy = 0;
   let loadKnown = true;
@@ -165,6 +177,14 @@ function join(rows: Hour[]): Joined {
       }
       if (r.away === null) loadKnown = false;
       else j.load = (j.load ?? 0) + r.away;
+      if (lines) {
+        const k = lines.keyOf(r.inst);
+        const g = j.lines.get(k);
+        j.lines.set(k, {
+          load: r.away === null || (g && g.load === null) ? null : (g?.load ?? 0) + r.away,
+          atMost: !!g,
+        });
+      }
       if (r.pt === null) totalKnown = false;
       else j.total = (j.total ?? 0) + r.pt;
     }
@@ -177,6 +197,18 @@ function join(rows: Hour[]): Joined {
     if (!totalKnown) j.total = null;
   }
   j.atMost = busy > 1;
+  if (lines) {
+    if (measured === 0) j.worst = j.streams ? null : 0;
+    else {
+      let worst: number | null = 0;
+      for (const [k, g] of j.lines) {
+        const limit = lines.limitOf(k);
+        if (g.load === null || !limit) worst = null;
+        else if (worst !== null) worst = Math.max(worst, g.load / limit);
+      }
+      j.worst = worst;
+    }
+  }
   return j;
 }
 
@@ -198,6 +230,8 @@ export interface Bucket {
   peakStreams: number;
   /** A peak that adds up several servers' busiest minutes: at most. */
   atMost: boolean;
+  /** With several upload lines: the fullest line's share of its own upload in the busiest minute; else null. */
+  worst: number | null;
 }
 
 export interface DeliveryReport {
@@ -211,7 +245,7 @@ export interface DeliveryReport {
   /** The media servers that had streams and told no bit rate: their load is not in the numbers. */
   silentRate: string[];
   /** The upload that applies, the shared speed, and the servers (names) that lack one when that is why it is not known. */
-  uplink: { kbps: number | null; shared: number | null; missing: string[] };
+  uplink: { kbps: number | null; shared: number | null; missing: string[]; lines: number };
   /** The hour (since 1970) of the oldest minute kept; before it the numbers come from the roll-up. */
   exactFrom: string | null;
   buckets: Bucket[];
@@ -226,16 +260,24 @@ export interface DeliveryReport {
     peakTotalKbps: number | null;
     /** From this hour on the load is known; an earlier hour is not zero, it was folded before Wardarr kept it. */
     knownFrom: string | null;
+    /** The hours before this show averages only (their busiest minute was not kept); null when none in range. */
+    averageOnlyUntil: string | null;
     atMost: boolean;
+    /** The speed the share and the room are measured against: the upload, or the fullest line of several. */
+    limitKbps: number | null;
+    /** With several upload lines: the servers on the fullest one; null with one line. */
+    line: string[] | null;
     /** Share of the upload the busiest minute used; null without an upload speed or a load. */
     share: number | null;
     more: number | null;
     nearFullHours: number;
-    spells: Array<FullSpell & { fromAt: string }>;
+    /** How many separate times it was nearly full (the list keeps the newest few). */
+    nearFullTimes: number;
+    spells: Array<FullSpell & { fromAt: string; toAt: string }>;
   };
   peakStreams: { streams: number; at: number | null; atMost: boolean };
   /** Mean of the busiest minute's streams in each hour of the week (Monday first), 7 rows of 24. */
-  week: number[][];
+  week: Array<Array<number | null>>;
   /** The hour of the week that is busiest on average, and how many times it came round in the range. */
   busiest: { weekday: number; hour: number; streams: number; times: number } | null;
   /** Plays of the range by where the player was: at home, outside, not known. */
@@ -246,8 +288,6 @@ export interface DeliveryReport {
   held: Array<{ from: string; to: string | null; names: string[] }>;
   /** Earlier than this, Wardarr no longer has the times downloads were held; null when the whole range is covered. */
   heldFrom: string | null;
-  /** The first hour anything was recorded; before it the numbers are unknown, not zero. */
-  recordedFrom: string | null;
   /** How many days Wardarr keeps the per-minute record, so the page can say how far back it is exact. */
   sampleKeepDays: number;
 }
@@ -310,6 +350,7 @@ function unrecorded(from: string): Bucket {
     converted: null,
     peakStreams: 0,
     atMost: false,
+    worst: null,
   };
 }
 
@@ -379,12 +420,25 @@ export function deliveryReport(
     atMost: false,
   };
   const loads: Array<{ hour: number; kbps: number | null }> = [];
+  // The upload: servers with a speed of their own are lines of their own, the rest share one. With several
+  // lines the fullest one decides ("full" is a line being full, not the sum of lines being full).
+  const settings = readDeliverySettings(db);
+  const present = o.server ? [o.server] : [...perServer.keys()];
+  const listed = o.server ? [o.server] : d.servers.map((s) => s.id);
+  const scope = listed.length ? listed : present;
+  const uplink = uplinkFor(settings, scope);
+  const keyOf = (id: string) => (scope.includes(id) && settings.servers[id] !== undefined ? id : 'shared');
+  const limitOf = (key: string) => (key === 'shared' ? settings.uplinkKbps : (settings.servers[key] ?? null));
+  const lineKeys = new Set(scope.map(keyOf));
+  const lines: Lines | undefined = uplink !== null && lineKeys.size > 1 ? { keyOf, limitOf } : undefined;
+  const lineStats = new Map<string, { peak: number; at: number; atMost: boolean }>();
+  let averageOnlyUntil: number | null = null;
   // Wardarr records nothing before its first hour with a stream, so the time before it is unknown, not quiet:
   // it is not drawn as zero and does not water down the busiest hour of the week.
   const first = firstRecordedHour(db, o.server);
   // With nothing recorded at all, nothing played: the page then says so rather than drawing unknown.
   for (let h = Math.max(startHour, first ?? startHour); h <= nowHour; h++) {
-    const j = join(byHour.get(h) ?? []);
+    const j = join(byHour.get(h) ?? [], lines);
     const mid = h * 3600 + 1800;
     const i = Math.floor((mid - startSec) / (bh * 3600));
     if (i >= 0 && i < n) {
@@ -407,13 +461,20 @@ export function deliveryReport(
     awayKnTotal += j.awayKn;
     streamMinutes += j.dp + j.ds + j.tc;
     if (j.ps > peakStreams.streams) peakStreams = { streams: j.ps, at: h, atMost: j.atMost };
+    // An hour that has a rate but no busiest minute (folded before Wardarr kept it) shows its average only.
+    if (byHour.get(h)?.some((r) => r.kn > 0 && r.away === null)) averageOnlyUntil = h;
     if (j.load !== null) {
       if (knownFrom === null && (byHour.get(h)?.some((r) => r.kn > 0) ?? false)) knownFrom = h;
       if (j.streams && (peak === null || j.load > peak.kbps))
         peak = { kbps: j.load, at: h, atMost: j.atMost };
     }
+    for (const [key, g] of j.lines) {
+      const s = lineStats.get(key);
+      if (g.load !== null && (!s || g.load > s.peak))
+        lineStats.set(key, { peak: g.load, at: h, atMost: g.atMost });
+    }
     if (j.total !== null && j.streams && (peakTotal === null || j.total > peakTotal)) peakTotal = j.total;
-    if (j.streams) loads.push({ hour: h, kbps: j.load });
+    if (j.streams) loads.push({ hour: h, kbps: lines ? j.worst : j.load });
   }
 
   const mean = (v: number, hours: number) => (hours > 0 ? v / (60 * hours) : 0);
@@ -436,7 +497,12 @@ export function deliveryReport(
     });
     let top = 0;
     for (const j of b.rows) top = Math.max(top, j.ps);
+    let worst: number | null = null;
+    if (lines)
+      for (const j of b.rows)
+        if (j.worst !== null && (!j.streams || j.worst > 0)) worst = Math.max(worst ?? 0, j.worst);
     return {
+      worst,
       from: new Date(start + i * bh * 3_600_000).toISOString(),
       away: rateKnown
         ? mean(
@@ -481,21 +547,36 @@ export function deliveryReport(
     };
   });
 
-  // ---- the upload
-  const settings = readDeliverySettings(db);
-  const present = o.server ? [o.server] : [...perServer.keys()];
-  const listed = o.server ? [o.server] : d.servers.map((s) => s.id);
-  const scope = listed.length ? listed : present;
-  const uplink = uplinkFor(settings, scope);
+  // ---- the answer, against the upload (with several lines: against the fullest one)
   // The next stream is likely to leave home like the ones that did; when none did, any stream is the guide.
   const usualKbps = awayKnTotal > 0 ? awayKsTotal / awayKnTotal : knTotal > 0 ? ksTotal / knTotal : null;
-  const peakKbps = (peak as { kbps: number; at: number; atMost: boolean } | null)?.kbps ?? null;
+  let limit = uplink;
+  let peakKbps = (peak as { kbps: number; at: number; atMost: boolean } | null)?.kbps ?? null;
+  let peakAt = peak ? (peak as { at: number }).at : null;
+  let peakAtMost = peak ? (peak as { atMost: boolean }).atMost : false;
+  let tightLine: string[] = [];
+  if (lines) {
+    let tight: { key: string; peak: number; at: number; atMost: boolean } | null = null;
+    for (const [key, s] of lineStats) {
+      const l = limitOf(key);
+      if (l && (!tight || s.peak / l > tight.peak / limitOf(tight.key)!)) tight = { key, ...s };
+    }
+    if (tight) {
+      limit = limitOf(tight.key);
+      peakKbps = tight.peak;
+      peakAt = tight.at;
+      peakAtMost = tight.atMost;
+      const on = scope.filter((id) => keyOf(id) === tight.key);
+      tightLine = on.map((id) => d.servers.find((s) => s.id === id)?.name ?? id);
+    }
+  }
+  // Against one line the hours are in kbit/s; against several they are shares of each line's own speed.
   const spells =
-    uplink === null
+    limit === null
       ? []
       : fullSpells(
           loads.filter((l) => l.kbps !== null),
-          uplink,
+          lines ? 1 : limit,
         );
   const nearFullHours = spells.reduce((s, x) => s + x.hours, 0);
 
@@ -517,7 +598,9 @@ export function deliveryReport(
   const cells = week.map((row, r) =>
     row.map((sumPeaks, c) => {
       const t = times[r]?.[c] ?? 0;
-      const v = t > 0 ? sumPeaks / t : 0;
+      // An hour of the week that never came round in the record is not observed: null, not zero.
+      if (t === 0) return null;
+      const v = sumPeaks / t;
       if (v > 0 && (busiest === null || v > busiest.streams))
         busiest = { weekday: r, hour: c, streams: Math.round(v * 10) / 10, times: t };
       return Math.round(v * 10) / 10;
@@ -553,6 +636,7 @@ export function deliveryReport(
         uplink === null
           ? serversWithoutUplink(settings, scope).map((id) => d.servers.find((s) => s.id === id)?.name ?? id)
           : [],
+      lines: lines ? lineKeys.size : 1,
     },
     exactFrom: oldestSample === null ? null : new Date(oldestSample * 60_000).toISOString(),
     // A bucket that has not begun is not a quiet one: it is left off.
@@ -561,16 +645,27 @@ export function deliveryReport(
     streamMinutes,
     load: {
       peakKbps,
-      peakAt: peak ? (peak as { at: number }).at : null,
+      peakAt,
       peakTotalKbps: peakTotal,
       knownFrom: knownFrom === null ? null : new Date(knownFrom * 3_600_000).toISOString(),
-      atMost: peak ? (peak as { atMost: boolean }).atMost : false,
-      share: uplink !== null && peakKbps !== null ? peakKbps / uplink : null,
-      more: moreStreams(uplink, peakKbps, usualKbps),
+      // Until here the hours show averages only; null when no hour of the range does.
+      averageOnlyUntil:
+        averageOnlyUntil === null ? null : new Date((averageOnlyUntil + 1) * 3_600_000).toISOString(),
+      atMost: peakAtMost,
+      // What the share and the room are measured against: the upload, or the fullest line when there are several.
+      limitKbps: limit,
+      line: lines ? tightLine : null,
+      share: limit !== null && peakKbps !== null ? peakKbps / limit : null,
+      more: moreStreams(limit, peakKbps, usualKbps),
       nearFullHours,
-      spells: spells
-        .slice(0, MAX_SPELLS)
-        .map((s) => ({ ...s, fromAt: new Date(s.from * 3_600_000).toISOString() })),
+      // How many separate times it was nearly full; the list below keeps the newest few.
+      nearFullTimes: spells.length,
+      spells: spells.slice(0, MAX_SPELLS).map((s) => ({
+        ...s,
+        fromAt: new Date(s.from * 3_600_000).toISOString(),
+        // The last hour of the run, so "when it was last nearly full" is its end.
+        toAt: new Date((s.from + s.hours - 1) * 3_600_000).toISOString(),
+      })),
     },
     peakStreams,
     week: cells,
@@ -579,7 +674,6 @@ export function deliveryReport(
     placeSilent,
     held: heldIn,
     heldFrom,
-    recordedFrom: first === null ? null : new Date(first * 3_600_000).toISOString(),
     sampleKeepDays: normalizeStreamSettings(
       db.select().from(streamSettings).where(eq(streamSettings.id, 1)).get()?.config,
     ).sampleKeepDays,

@@ -5,7 +5,8 @@
   "view": {
     "bandwidth": "Bandwidth",
     "moved": "Data moved",
-    "pause": "Pause while streaming"
+    "pause": "Pause while streaming",
+    "pauseShort": "Pause"
   },
   "range": {
     "label": "Time range",
@@ -42,13 +43,14 @@
     "freeAtLeast": "free on your upload at the busiest time, at least: not enough for another typical stream, which uses {{usual}}.",
     "full": "Your upload was full at the busiest time, {{when}}: {{peak}} against {{uplink}}.",
     "busiest": "The busiest time was {{when}}: {{peak}} of your {{uplink}} upload, {{percent}}.",
-    "nearly_one": "It was nearly full once, for a minute around {{when}} ({{percent}}).",
-    "nearly_other": "It was nearly full {{count}} times, most recently for a minute around {{when}} ({{percent}}).",
     "never_one": "In the last day it was never nearly full.",
     "never_other": "In the last {{count}} days it was never nearly full.",
     "peak": "at the busiest time, {{when}}",
     "setUplink": "Say how fast your upload is to see how many more streams it could carry.",
-    "setUplinkFor": "Say how fast the upload of {{names}} is to see how many more streams it could carry."
+    "setUplinkFor": "Say how fast the upload of {{names}} is to see how many more streams it could carry.",
+    "nothingLeft_one": "Nothing left your network in the last day.",
+    "nothingLeft_other": "Nothing left your network in the last {{count}} days.",
+    "line": "Counted on the connection of {{names}}, the fullest of {{count}}."
   },
   "uplink": {
     "change": "Change upload speed",
@@ -67,7 +69,6 @@
   },
   "up": {
     "title": "Load on your upload",
-    "intro": "Streams that leave your network, against your upload speed.",
     "noUplink": "Streams that leave your network. Set your upload speed to see how close it came to full.",
     "average": "Average load",
     "label": "Load on your upload over time",
@@ -77,9 +78,15 @@
       "day": "Busiest minute of each day, on your upload"
     },
     "nearly": "Nearly full",
-    "uplink": "Your upload: {{value}}",
+    "uplink": "Your upload {{value}}",
     "offScale": "Your upload is far above every stream and is left off the chart.",
-    "held": "Downloads held back"
+    "held": "Downloads held back",
+    "times_one": "Nearly full once, for {{span}}. Last in the hour from {{when}}.",
+    "times_other": "Nearly full {{count}} times, {{span}} in all. Last in the hour from {{when}}.",
+    "hours_one": "{{count}} hour",
+    "hours_other": "{{count}} hours",
+    "nearlyOf": "Nearly full: {{percent}} of {{limit}}",
+    "nearlyLine": "Nearly full: {{percent}} of one connection's speed"
   },
   "bw": {
     "title": "Bandwidth over time",
@@ -91,7 +98,7 @@
     "unplaced": "Older hours, place not kept",
     "label": "Bandwidth over time, by where the player was",
     "noRecord": "Nothing recorded.",
-    "hint": "Move over a chart or use the arrow keys to read a time.",
+    "hint": "Tap or use the arrow keys to read a time.",
     "gap": "Gaps mean nothing was recorded then. They are not zero.",
     "start": "Starting at {{day}}.",
     "time": "Time"
@@ -110,7 +117,7 @@
     "streams_one": "{{formatted}} stream",
     "streams_other": "{{formatted}} streams",
     "noRecord": "Nothing recorded.",
-    "hint": "Averages of the busiest minute of each period.",
+    "hint": "The chart shows averages over each period, so it stays below the most at once, which is one busiest moment.",
     "gap": "Gaps mean nothing was recorded then. They are not zero.",
     "why": "See why streams were converted"
   },
@@ -124,7 +131,8 @@
     "hourOfDay": "Hour of day",
     "cell": "{{day}}, {{from}} to {{to}}: {{streams}}",
     "less": "Fewer",
-    "more": "More"
+    "more": "More",
+    "unseen": "{{day}}, {{from}} to {{to}}: never recorded"
   },
   "notes": {
     "title": "How to read these numbers",
@@ -134,12 +142,10 @@
     "peak_one": "Per-minute records are kept for {{count}} day. Older hours come from an hourly summary that keeps each hour's average and its busiest minute.",
     "peak_other": "Per-minute records are kept for {{count}} days. Older hours come from an hourly summary that keeps each hour's average and its busiest minute.",
     "several": "With several media servers the busiest moments are added up, so the real peak was at most that high.",
-    "silent_one": "{{names}} does not report bit rates, so its streams are not in the bandwidth.",
-    "silent_other": "{{names}} do not report bit rates, so their streams are not in the bandwidth.",
-    "before": "Before {{date}} the busiest minute was not kept, so those hours show only averages.",
     "heldFrom": "Wardarr keeps the times downloads were held back for 90 days. Before {{date}} an empty bar under the chart does not mean nothing was held.",
     "dst": "The charts use your clock's current offset for the whole range, so across a daylight saving change the days can start an hour off.",
-    "idle": "Hours when nobody streamed count as zero load. Time before Wardarr started recording, or while it was not running, is left blank, not drawn as zero."
+    "idle": "Hours when nobody streamed, or when Wardarr was not running, count as zero. Time before the first record is left blank.",
+    "lines": "With separate connections, nearly full means any one of them was."
   },
   "moved": {
     "home": "At home",

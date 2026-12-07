@@ -44,6 +44,8 @@ interface Bucket {
   converted: number | null;
   peakStreams: number;
   atMost: boolean;
+  /** With several upload lines: the fullest line's share of its own speed. */
+  worst: number | null;
 }
 
 interface Server {
@@ -62,7 +64,7 @@ interface Report {
   server: string | null;
   servers: Server[];
   silentRate: string[];
-  uplink: { kbps: number | null; shared: number | null; missing: string[] };
+  uplink: { kbps: number | null; shared: number | null; missing: string[]; lines: number };
   exactFrom: string | null;
   buckets: Bucket[];
   usualKbps: number | null;
@@ -72,20 +74,25 @@ interface Report {
     peakAt: number | null;
     peakTotalKbps: number | null;
     knownFrom: string | null;
+    /** The hours before this show averages only; null when none in the range do. */
+    averageOnlyUntil: string | null;
     atMost: boolean;
+    /** What the share and the room are measured against: the upload, or the fullest line of several. */
+    limitKbps: number | null;
+    line: string[] | null;
     share: number | null;
     more: number | null;
     nearFullHours: number;
-    spells: Array<{ from: number; hours: number; peakKbps: number; share: number; fromAt: string }>;
+    nearFullTimes: number;
+    spells: Array<{ from: number; hours: number; share: number; fromAt: string; toAt: string }>;
   };
   peakStreams: { streams: number; at: number | null; atMost: boolean };
-  week: number[][];
+  week: Array<Array<number | null>>;
   busiest: { weekday: number; hour: number; streams: number; times: number } | null;
   places: { home: number; outside: number; unknown: number };
   placeSilent: string[];
   held: Array<{ from: string; to: string | null; names: string[] }>;
   heldFrom: string | null;
-  recordedFrom: string | null;
   sampleKeepDays: number;
 }
 
@@ -135,8 +142,14 @@ export function DeliveryPage() {
   const navigate = useNavigate({ from: '/delivery' });
   // Pause while streaming works with a download client alone: without a media server it is the whole page.
   const caps = useCapabilityTabs();
-  const noMediaServer = !!caps.data?.capabilities && !caps.data.capabilities.includes('sessions');
+  // Until the capabilities are known the page does not guess: a guess would flash Bandwidth to someone who
+  // has no media server.
+  const noMediaServer =
+    caps.isSuccess && !!caps.data.capabilities && !caps.data.capabilities.includes('sessions');
+  const unknown = !caps.isSuccess && !caps.isError && search.view !== 'pause';
   const view: View = noMediaServer ? 'pause' : (search.view ?? 'bandwidth');
+  // "Pause while streaming" does not fit beside two other pills on a phone.
+  const phone = useMedia('(max-width: 430px)');
   const days = search.range ?? 30;
   const go: Go = (patch) =>
     void navigate({
@@ -176,7 +189,7 @@ export function DeliveryPage() {
           options={[
             ['bandwidth', t('delivery.view.bandwidth')],
             ['moved', t('delivery.view.moved')],
-            ['pause', t('delivery.view.pause')],
+            ['pause', t(phone ? 'delivery.view.pauseShort' : 'delivery.view.pause')],
           ]}
         />
       )}
@@ -187,7 +200,9 @@ export function DeliveryPage() {
         aria-label={noMediaServer ? t('delivery.view.pause') : undefined}
         className="flex flex-col gap-6"
       >
-        {view === 'bandwidth' ? (
+        {unknown ? (
+          <ViewSkeleton />
+        ) : view === 'bandwidth' ? (
           <Bandwidth days={days} server={search.server} go={go} />
         ) : view === 'moved' ? (
           <MovedView days={days} server={search.server} go={go} />
@@ -331,17 +346,12 @@ function Bandwidth({ days, server, go }: { days: number; server: string | undefi
 
 // ------------------------------------------------------------------ answer
 
-/** Hours were recorded before the busiest minute was kept: they show averages only. */
-const hasOnlyAverages = (r: Report) =>
-  !!r.load.knownFrom &&
-  !!r.recordedFrom &&
-  Date.parse(r.load.knownFrom) > Date.parse(r.recordedFrom) + HOUR_MS;
-
 function Answer({ r, days, go, updating }: { r: Report; days: number; go: Go; updating: boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const load = r.load;
-  const uplink = r.uplink.kbps;
+  // With separate connections the answer is about the fullest one: its speed, not the sum.
+  const uplink = load.limitKbps ?? r.uplink.kbps;
   const upTo = (v: string, atMost: boolean) => (atMost ? t('delivery.upTo', { value: v }) : v);
   const peak = load.peakKbps !== null ? upTo(formatBitrate(load.peakKbps, lang), load.atMost) : null;
   const when = load.peakAt !== null ? hourName(load.peakAt, lang) : '';
@@ -366,6 +376,10 @@ function Answer({ r, days, go, updating }: { r: Report; days: number; go: Go; up
     // Streams with a rate, but only hours folded before the busiest minute was kept.
     sentence = t('delivery.answer.noPeak');
     more = t('delivery.answer.noPeakBody', { usual: formatBitrate(r.usualKbps, lang) });
+  } else if (load.peakKbps === 0) {
+    // Everything stayed at home: no "busiest time" and no room to count, only what could hide the outside.
+    sentence = t('delivery.answer.nothingLeft', { count: days });
+    more = t('delivery.bw.allHome');
   } else if (uplink !== null && load.more !== null && load.share !== null) {
     const usual = formatBitrate(r.usualKbps, lang);
     const free = uplink - load.peakKbps;
@@ -391,7 +405,7 @@ function Answer({ r, days, go, updating }: { r: Report; days: number; go: Go; up
             uplink: formatBitrate(uplink, lang),
           });
   } else {
-    big = formatBitrate(load.peakKbps, lang);
+    big = peak;
     caption = t('delivery.answer.peak', { when });
     sentence =
       r.uplink.missing.length > 0
@@ -402,8 +416,11 @@ function Answer({ r, days, go, updating }: { r: Report; days: number; go: Go; up
     extra.push(
       t('delivery.answer.silentSome', { names: names.format(r.silentRate), count: r.silentRate.length }),
     );
-  if (r.usualKbps !== null && hasOnlyAverages(r))
-    extra.push(t('delivery.answer.before', { date: date(load.knownFrom!) }));
+  if (r.usualKbps !== null && load.averageOnlyUntil)
+    extra.push(t('delivery.answer.before', { date: date(load.averageOnlyUntil) }));
+  // Several connections: the answer is about the fullest, and says which.
+  if (r.uplink.lines > 1 && load.line && load.line.length > 0 && load.peakKbps !== 0)
+    extra.push(t('delivery.answer.line', { names: names.format(load.line), count: r.uplink.lines }));
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -491,7 +508,10 @@ function UplinkFields({ servers, settings }: { servers: Server[]; settings: Upli
   const toast = useToast();
   const [draft, setDraft] = useState<{ all: number; servers: Record<string, number> } | null>(null);
   const value = draft ?? {
-    all: mbit(settings.uplinkKbps),
+    // With one server there is one speed: the one that applies, which may be stored as the server's own.
+    all: mbit(
+      servers.length === 1 ? (settings.servers[servers[0]!.id] ?? settings.uplinkKbps) : settings.uplinkKbps,
+    ),
     servers: Object.fromEntries(servers.map((s) => [s.id, mbit(settings.servers[s.id])])),
   };
   // A decimal is fine (1.5 Mbit/s): the server keeps whole kbit/s.
@@ -637,8 +657,6 @@ function BandwidthCard({ r }: { r: Report }) {
         {stays !== null && stays > 0
           ? t('delivery.bw.finding', { percent: percent(stays, lang) })
           : t('delivery.bw.findingNone')}
-        {/* Everything at home is rare for a server people also watch from outside: say what can hide it. */}
-        {r.places.home > 0 && r.places.outside === 0 ? ` ${t('delivery.bw.allHome')}` : ''}
       </p>
       <StackedArea
         days={days}
@@ -671,9 +689,15 @@ function UploadCard({ r, hint = false }: { r: Report; hint?: boolean }) {
     // What leaves the network: places that are not known count as leaving, as in the answer above.
     values: [b.away === null && b.unplaced === null ? null : (b.away ?? 0) + (b.unplaced ?? 0)],
   }));
-  const near = (v: number | null) => v !== null && uplink !== null && v >= uplink * NEARLY_FULL;
+  // How full a bucket was: its busiest minute against the upload, or with several connections the fullest one.
+  const fill = (b: Bucket) =>
+    r.uplink.lines > 1 ? b.worst : b.load !== null && uplink !== null ? b.load / uplink : null;
+  const near = (b: Bucket) => {
+    const f = fill(b);
+    return f !== null && f >= NEARLY_FULL;
+  };
   // Dots on the line where it was nearly full; held-back runs as bucket ranges.
-  const marks = r.buckets.map((b) => near(b.load));
+  const marks = r.buckets.map(near);
   const width = r.bucketHours * HOUR_MS;
   const bands = r.held
     .map((h) => {
@@ -690,21 +714,20 @@ function UploadCard({ r, hint = false }: { r: Report; hint?: boolean }) {
     .filter((b) => b.from >= 0 && b.to >= b.from);
   const unit = r.bucketHours === 1 ? 'hour' : r.bucketHours === 24 ? 'day' : 'six';
   const last = r.load.spells[0];
+  // The Answer above says when it was fullest; this says only how often it came near, and when last.
   return (
     <Card className="flex min-w-0 flex-col gap-3">
       <SectionTitle>{t('delivery.up.title')}</SectionTitle>
       <p className="-mt-2 text-sm text-pretty">
         {uplink === null
           ? t('delivery.up.noUplink')
-          : `${t('delivery.up.intro')} ${
-              last
-                ? t('delivery.answer.nearly', {
-                    count: r.load.spells.length,
-                    when: hourName(last.from, lang),
-                    percent: percent(last.share, lang),
-                  })
-                : t('delivery.answer.never', { count: r.days })
-            }`}
+          : last
+            ? t('delivery.up.times', {
+                count: r.load.nearFullTimes,
+                span: t('delivery.up.hours', { count: r.load.nearFullHours }),
+                when: hourName(last.from + last.hours - 1, lang),
+              })
+            : t('delivery.answer.never', { count: r.days })}
       </p>
       <StackedArea
         days={days}
@@ -714,6 +737,17 @@ function UploadCard({ r, hint = false }: { r: Report; hint?: boolean }) {
           values: r.buckets.map((b) => b.load),
           marks: uplink === null ? undefined : marks,
           markLabel: t('delivery.up.nearly'),
+          // In words and in the table: how full it was, as the dot on the line cannot say it.
+          markDetail: (i) => {
+            const b = r.buckets[i];
+            const f = b ? fill(b) : null;
+            return f === null
+              ? t('delivery.up.nearly')
+              : t(r.uplink.lines > 1 ? 'delivery.up.nearlyLine' : 'delivery.up.nearlyOf', {
+                  percent: percent(f, lang),
+                  limit: formatBitrate(uplink ?? 0, lang),
+                });
+          },
         }}
         limit={
           uplink === null
@@ -822,6 +856,9 @@ function WeekCard({ r }: { r: Report }) {
         rows={weekdays}
         columns={24}
         values={r.week}
+        unseen={(row, col) =>
+          t('delivery.week.unseen', { day: longDays[row], from: hour(col), to: hour(col + 1) })
+        }
         label={t('delivery.week.label')}
         caption={t('delivery.week.hourOfDay')}
         cellLabel={(row, col, value) =>
@@ -845,7 +882,6 @@ function WeekCard({ r }: { r: Report }) {
 function Caveats({ r }: { r: Report }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const names = new Intl.ListFormat(lang, { type: 'conjunction' });
   const date = (iso: string) => new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(iso));
   const notes: string[] = [
     t('delivery.notes.rate'),
@@ -854,9 +890,8 @@ function Caveats({ r }: { r: Report }) {
     t('delivery.notes.peak', { count: r.sampleKeepDays }),
   ];
   if (r.servers.length > 1) notes.push(t('delivery.notes.several'));
-  if (r.silentRate.length)
-    notes.push(t('delivery.notes.silent', { names: names.format(r.silentRate), count: r.silentRate.length }));
-  if (hasOnlyAverages(r)) notes.push(t('delivery.notes.before', { date: date(r.load.knownFrom!) }));
+  if (r.uplink.lines > 1) notes.push(t('delivery.notes.lines'));
+  // A server that says no rate, and hours that keep averages only, are said in the answer: not again here.
   if (r.heldFrom) notes.push(t('delivery.notes.heldFrom', { date: date(r.heldFrom) }));
   if (r.days >= 90) notes.push(t('delivery.notes.dst'));
   notes.push(t('delivery.notes.idle'));

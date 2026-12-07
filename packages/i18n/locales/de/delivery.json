@@ -5,7 +5,8 @@
   "view": {
     "bandwidth": "Bandbreite",
     "moved": "Datenmenge",
-    "pause": "Pause beim Streamen"
+    "pause": "Pause beim Streamen",
+    "pauseShort": "Pause"
   },
   "range": {
     "label": "Zeitraum",
@@ -42,13 +43,14 @@
     "freeAtLeast": "mindestens frei auf deinem Upload zur stärksten Zeit: zu wenig für einen weiteren typischen Stream, der {{usual}} braucht.",
     "full": "Dein Upload war zur stärksten Zeit voll, {{when}}: {{peak}} bei {{uplink}}.",
     "busiest": "Am stärksten war es {{when}}: {{peak}} von deinen {{uplink}} Upload, also {{percent}}.",
-    "nearly_one": "Er war einmal fast voll, für eine Minute um {{when}} ({{percent}}).",
-    "nearly_other": "Er war {{count}}-mal fast voll, zuletzt für eine Minute um {{when}} ({{percent}}).",
     "never_one": "Am letzten Tag war er nie fast voll.",
     "never_other": "In den letzten {{count}} Tagen war er nie fast voll.",
     "peak": "zur stärksten Zeit, {{when}}",
     "setUplink": "Gib an, wie schnell dein Upload ist, dann siehst du, wie viele Streams er noch tragen könnte.",
-    "setUplinkFor": "Gib an, wie schnell der Upload von {{names}} ist, dann siehst du, wie viele Streams er noch tragen könnte."
+    "setUplinkFor": "Gib an, wie schnell der Upload von {{names}} ist, dann siehst du, wie viele Streams er noch tragen könnte.",
+    "nothingLeft_one": "Am letzten Tag hat nichts dein Netz verlassen.",
+    "nothingLeft_other": "In den letzten {{count}} Tagen hat nichts dein Netz verlassen.",
+    "line": "Gezählt auf der Verbindung von {{names}}, der vollsten von {{count}}."
   },
   "uplink": {
     "change": "Uploadgeschwindigkeit ändern",
@@ -67,7 +69,6 @@
   },
   "up": {
     "title": "Last auf deinem Upload",
-    "intro": "Streams, die dein Netz verlassen, im Vergleich zu deiner Uploadgeschwindigkeit.",
     "noUplink": "Streams, die dein Netz verlassen. Gib deine Uploadgeschwindigkeit an, um zu sehen, wie nah er an voll war.",
     "average": "Durchschnittliche Last",
     "label": "Last auf deinem Upload im Verlauf",
@@ -77,9 +78,15 @@
       "day": "Stärkste Minute jedes Tages auf deinem Upload"
     },
     "nearly": "Fast voll",
-    "uplink": "Dein Upload: {{value}}",
+    "uplink": "Dein Upload {{value}}",
     "offScale": "Dein Upload liegt weit über jedem Stream und ist im Diagramm nicht eingezeichnet.",
-    "held": "Downloads zurückgehalten"
+    "held": "Downloads zurückgehalten",
+    "times_one": "Einmal fast voll, für {{span}}. Zuletzt in der Stunde ab {{when}}.",
+    "times_other": "{{count}}-mal fast voll, insgesamt {{span}}. Zuletzt in der Stunde ab {{when}}.",
+    "hours_one": "{{count}} Stunde",
+    "hours_other": "{{count}} Stunden",
+    "nearlyOf": "Fast voll: {{percent}} von {{limit}}",
+    "nearlyLine": "Fast voll: {{percent}} der Geschwindigkeit einer Verbindung"
   },
   "bw": {
     "title": "Bandbreite im Verlauf",
@@ -91,7 +98,7 @@
     "unplaced": "Ältere Stunden, Ort nicht erfasst",
     "label": "Bandbreite im Verlauf, nach Ort des Players",
     "noRecord": "Nichts festgehalten.",
-    "hint": "Fahre über ein Diagramm oder nutze die Pfeiltasten, um einen Zeitpunkt zu lesen.",
+    "hint": "Tippe oder nutze die Pfeiltasten, um einen Zeitpunkt zu lesen.",
     "gap": "Lücken bedeuten, dass dort nichts festgehalten wurde. Es sind keine Nullen.",
     "start": "Beginn am {{day}}.",
     "time": "Zeit"
@@ -110,7 +117,7 @@
     "streams_one": "{{formatted}} Stream",
     "streams_other": "{{formatted}} Streams",
     "noRecord": "Nichts festgehalten.",
-    "hint": "Mittelwerte der stärksten Minute jedes Abschnitts.",
+    "hint": "Das Diagramm zeigt Mittelwerte je Abschnitt und bleibt deshalb unter dem Höchstwert, der ein einzelner stärkster Moment ist.",
     "gap": "Lücken bedeuten, dass dort nichts festgehalten wurde. Es sind keine Nullen.",
     "why": "Sieh, warum Streams umgewandelt wurden"
   },
@@ -124,7 +131,8 @@
     "hourOfDay": "Uhrzeit",
     "cell": "{{day}}, {{from}} bis {{to}}: {{streams}}",
     "less": "Weniger",
-    "more": "Mehr"
+    "more": "Mehr",
+    "unseen": "{{day}}, {{from}} bis {{to}}: nie aufgezeichnet"
   },
   "notes": {
     "title": "So liest du diese Zahlen",
@@ -134,12 +142,10 @@
     "peak_one": "Minutengenaue Aufzeichnungen bleiben {{count}} Tag erhalten. Ältere Stunden stammen aus einer Stundenübersicht, die den Mittelwert und die stärkste Minute jeder Stunde behält.",
     "peak_other": "Minutengenaue Aufzeichnungen bleiben {{count}} Tage erhalten. Ältere Stunden stammen aus einer Stundenübersicht, die den Mittelwert und die stärkste Minute jeder Stunde behält.",
     "several": "Bei mehreren Medienservern werden die stärksten Momente addiert. Die echte Spitze lag also höchstens so hoch.",
-    "silent_one": "{{names}} meldet keine Bitraten, deshalb fehlen die Streams dort in der Bandbreite.",
-    "silent_other": "{{names}} melden keine Bitraten, deshalb fehlen die Streams dort in der Bandbreite.",
-    "before": "Vor dem {{date}} wurde die stärkste Minute nicht festgehalten, deshalb zeigen diese Stunden nur Mittelwerte.",
     "heldFrom": "Wardarr behält die Zeiten, in denen Downloads zurückgehalten wurden, 90 Tage lang. Vor dem {{date}} heißt ein leerer Balken unter dem Diagramm nicht, dass nichts zurückgehalten wurde.",
     "dst": "Die Diagramme nutzen den heutigen Zeitversatz deiner Uhr für den ganzen Zeitraum. Über eine Zeitumstellung hinweg können Tage deshalb eine Stunde versetzt beginnen.",
-    "idle": "Stunden ohne Stream zählen als null Last. Zeit vor Beginn der Aufzeichnung oder während Wardarr nicht lief, bleibt leer und ist nicht als null gezeichnet."
+    "idle": "Stunden, in denen niemand gestreamt hat oder Wardarr nicht lief, zählen als null. Die Zeit vor der ersten Aufzeichnung bleibt leer.",
+    "lines": "Bei getrennten Verbindungen heißt fast voll: eine davon war es."
   },
   "moved": {
     "home": "Zu Hause",

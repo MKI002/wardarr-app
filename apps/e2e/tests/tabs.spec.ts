@@ -311,6 +311,41 @@ test('Delivery is a tab of Watching, keeps the old pause address working and sav
   await settled(page);
 });
 
+// The rules and the off switch must stay reachable once Pause is on, whatever is held right now.
+test('Pause while streaming keeps its rules one button away, and focus goes there and back', async () => {
+  const csrfToken = ((await (await page.request.get('/api/auth/me')).json()) as { csrfToken: string })
+    .csrfToken;
+  const view = (await (await page.request.get('/api/stream-pause')).json()) as {
+    targets: Array<{ instanceId: string; rule: Record<string, unknown> }>;
+    config: Record<string, unknown>;
+  };
+  const save = (enabled: boolean) =>
+    page.request.put('/api/stream-pause/settings', {
+      headers: { 'x-csrf-token': csrfToken },
+      data: {
+        ...view.config,
+        enabled,
+        targets: Object.fromEntries(view.targets.map((x) => [x.instanceId, { ...x.rule, enabled }])),
+      },
+    });
+  expect((await save(true)).ok()).toBe(true);
+  try {
+    await page.goto('/delivery?view=pause');
+    const open = page.getByRole('button', { name: 'Pause rules', exact: true });
+    await expect(open).toBeVisible();
+    await open.click();
+    await expect(page).toHaveURL(/tab=settings/);
+    const back = page.getByRole('button', { name: 'Back to what is held back' });
+    await expect(back).toBeFocused();
+    await back.click();
+    await expect(page).not.toHaveURL(/tab=settings/);
+    await expect(open).toBeFocused();
+  } finally {
+    // Leave Pause switched off, as the other specs expect it.
+    await save(false);
+  }
+});
+
 // ------------------------------------------------------------- navigation
 
 const sidebar = () => page.getByRole('navigation', { name: 'Main navigation' }).first();
@@ -434,7 +469,7 @@ test('on a phone the bottom bar opens a menu with the other places and their pag
 test('the now page lists the running stream and previews a message before anything is sent', async () => {
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Main navigation' }).first();
-  // Watching holds Now and Delivery, so the place is named Watching and Now is its first page.
+  // Watching holds Now, Origins and Delivery, so the place is named Watching and Now is its first page.
   await nav.getByRole('link', { name: 'Watching', exact: true }).click();
   await expect(page).toHaveURL(/\/now/);
   await expect(page.getByRole('heading', { level: 1, name: 'Watching' })).toBeVisible();
@@ -458,5 +493,34 @@ test('the now page lists the running stream and previews a message before anythi
   await expect(dialog).toHaveCount(0);
   // Cancelled: nothing was done, so there is no log of actions either.
   await expect(main.getByText('Recent actions')).toHaveCount(0);
+  await settled(page);
+});
+
+// Origins is the second page of Watching: it tells home from outside without any place, says that no
+// location database is set up (with the way to Settings → Privacy), never draws a map without places, and
+// keeps its range in the address.
+test('Origins is a tab of Watching and degrades honestly without a location database', async () => {
+  await page.goto('/now');
+  const pages = page.getByRole('navigation', { name: 'Pages in Watching' });
+  await pages.getByRole('link', { name: 'Origins', exact: true }).click();
+  await expect(page).toHaveURL(/\/origins$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Watching' })).toBeVisible();
+  await expect(pages.getByRole('link', { name: 'Origins', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  const main = page.locator('main#main');
+  // The page answers in one of two honest ways: nothing played yet, or what is known without a place.
+  await expect(
+    main.getByText(/No plays in this time|plays? with a known address|no address for/).first(),
+  ).toBeVisible();
+  await expect(main.getByText('No location database is set up', { exact: false })).toBeVisible();
+  await main.getByRole('link', { name: 'Set one up in Settings → Privacy' }).click();
+  await expect(page).toHaveURL(/section=privacy/);
+  await page.goBack();
+  // No place in any play: no map, no empty frame.
+  await expect(page.getByRole('group', { name: /Places plays came from/ })).toHaveCount(0);
+  await page.getByRole('radio', { name: '7 days' }).check({ force: true });
+  await expect(page).toHaveURL(/range=7/);
   await settled(page);
 });
