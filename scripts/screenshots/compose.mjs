@@ -8,7 +8,7 @@
 //   pnpm screenshots                       (build demo, capture, compose)
 //   node scripts/screenshots/compose.mjs   (compose only, after a capture)
 //
-// Writes docs/assets/{banner,hero,calm,watching,people,library}-{dark,light}
+// Writes docs/assets/{banner,hero,calm,watching,people,library,downloads}-{dark,light}
 // and docs/assets/social-preview.png (a PNG, as the repository settings want it). The others are
 // lossy WebP, so each one stays well under 600 KB. Colours follow docs/DESIGN.md.
 import { execFileSync } from 'node:child_process';
@@ -125,6 +125,16 @@ const SCENES = {
       page(pic('quality'), { x: 0, y: 140, w: 800, r: -2, z: 1 }) +
       page(pic('storage'), { x: 810, y: 120, w: 800, r: 2, z: 1 }) +
       win(pic('catalog'), { x: 300, y: 50, w: 1000, z: 2 }),
+  },
+  // Downloads: the stuck-download queue, what the file filter blocked, the
+  // calm auto search, and the queue on a phone.
+  downloads: {
+    h: 780,
+    html: (pic, ph) =>
+      win(pic('cleaner'), { x: 40, y: 100, w: 920, z: 1 }) +
+      crop(pic('hunting'), { x: 860, y: 40, w: 700, cx: 296, cy: 286, cw: 1100, ch: 620, z: 2 }) +
+      crop(pic('gatekeeper'), { x: 720, y: 380, w: 600, cx: 296, cy: 262, cw: 1100, ch: 640, z: 3 }) +
+      phone(ph('cleaner'), { x: 1330, y: 262, w: 230, r: 2, z: 4 }),
   },
 };
 

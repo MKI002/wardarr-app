@@ -67,8 +67,7 @@ Station_), the users, the indexers, the albums, the host names, the API keys and
 
 ## The pictures in the README
 
-The banner and the collages in the README (`docs/assets/`) are built from the demo, so they only
-ever show this invented setup. One command makes all of them again after the UI changed:
+The banner and the collages in the README (`docs/assets/`) are built from the demo. One command makes all of them again after the UI changed:
 
 ```sh
 pnpm screenshots
@@ -76,7 +75,7 @@ pnpm screenshots
 
 It builds the demo, takes one screenshot of every page in both themes with
 `scripts/screenshots/capture.mjs` (into `.screenshots/`, which is not committed) and lays them
-out with `scripts/screenshots/compose.mjs`: `hero`, `calm`, `watching`, `people` and `library`
+out with `scripts/screenshots/compose.mjs`: `hero`, `calm`, `watching`, `people`, `library` and `downloads`
 in a dark and a light version, plus the banner and the social preview. The README swaps dark and
 light with `<picture>`. To change what a picture shows, edit its scene in `compose.mjs`; run
 `node scripts/screenshots/compose.mjs` alone to lay the pictures out again without a new capture.

@@ -136,6 +136,7 @@ for (const scheme of ['dark', 'light']) {
     ['overview', '/'],
     ['now', '/now'],
     ['issues', '/issues'],
+    ['cleaner', '/cleaner'],
   ]) {
     await mobile.goto(base + route);
     await settle(mobile);
