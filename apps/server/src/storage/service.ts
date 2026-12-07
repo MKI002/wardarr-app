@@ -372,6 +372,17 @@ export class StorageService {
     };
   }
 
+  /**
+   * The media disk that is filling soonest and how fast, so a report can say
+   * how many days of room a clean-up buys. Null while no disk is known to fill.
+   */
+  growth(): { label: string; bytesPerDay: number; daysLeft: number | null } | null {
+    const v = this.computed.views
+      .filter((x) => x.media && x.forecast.status === 'filling' && (x.forecast.bytesPerDay ?? 0) > 0)
+      .sort((a, b) => (a.forecast.daysLeft ?? Infinity) - (b.forecast.daysLeft ?? Infinity))[0];
+    return v ? { label: v.label, bytesPerDay: v.forecast.bytesPerDay!, daysLeft: v.forecast.daysLeft } : null;
+  }
+
   prune(): void {
     const now = this.now().getTime();
     const samples = new Date(now - KEEP_SAMPLES_DAYS * DAY).toISOString();

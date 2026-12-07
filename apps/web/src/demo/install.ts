@@ -108,6 +108,11 @@ function get(path: string, url: URL): Answer {
   if (path === '/api/calendar') return calendarRange(url);
   // Every scored file is recorded once; states and pages are cut out of it.
   if (path === '/api/quality/files') return qualityFiles(url);
+  // The catalog's lists are recorded whole; filters, sorting and pages are cut out of them.
+  if (path === '/api/catalog/titles') return catalogTitles(url);
+  if (path === '/api/catalog/duplicates') return catalogPage(url, '/api/catalog/duplicates', 'groups');
+  if (path === '/api/catalog/unfinished') return catalogPage(url, '/api/catalog/unfinished', 'titles');
+  if (path === '/api/catalog/stale') return catalogStale(url);
 
   // Search runs over everything Discover knows.
   if (path === '/api/discover/search') {
@@ -354,6 +359,75 @@ function backupMutation(method: string, path: string, input: Record<string, Json
   }
   // Making, uploading, exporting and restoring need a real server.
   return { status: 409, body: { error: 'demo' } };
+}
+
+/** One page out of a recorded list (`rows` names the array in the recording). */
+function catalogPage(url: URL, key: string, rows: string): Answer {
+  const all = obj(body(key));
+  const offset = Number(url.searchParams.get('offset') ?? 0) || 0;
+  const limit = Number(url.searchParams.get('limit') ?? 25) || 25;
+  return ok({ ...all, [rows]: list(all[rows]).slice(offset, offset + limit) });
+}
+
+/** The unplayed report for one period, of one server or all, cut to a page. */
+function catalogStale(url: URL): Answer {
+  const days = url.searchParams.get('days') ?? '180';
+  const server = url.searchParams.get('server');
+  const key = `/api/catalog/stale?days=${days}${server ? `&server=${server}` : ''}`;
+  return answers.has(key)
+    ? catalogPage(url, key, 'titles')
+    : ok({ days: Number(days), notes: [], total: 0, titles: [] });
+}
+
+const SORT_KEYS: Record<string, string> = {
+  title: 'title',
+  size: 'sizeBytes',
+  added: 'addedAt',
+  played: 'lastPlayedAt',
+  year: 'year',
+};
+
+/** The title list: the recorded titles, filtered, sorted and paged the way the server does it. */
+function catalogTitles(url: URL): Answer {
+  const q = (name: string) => url.searchParams.get(name);
+  const days = Number(q('days') ?? 180) || 180;
+  const ids = (key: string) => new Set(list(obj(body(key)).titles).map((t) => obj(t).id));
+  const stale = ids(`/api/catalog/stale?days=${days}`);
+  const unfinished = ids('/api/catalog/unfinished');
+  const text = (q('q') ?? '').toLowerCase();
+  const recent = Date.now() - days * 86_400_000;
+  const rows = list(obj(body('/api/catalog/titles')).titles)
+    .map(obj)
+    .filter((t) => {
+      if (q('server') && t.instanceId !== q('server')) return false;
+      if (q('kind') && t.kind !== q('kind')) return false;
+      if (q('library') && t.library !== q('library')) return false;
+      const resolution = q('resolution');
+      if (resolution && (resolution === 'unknown' ? t.resolution !== null : t.resolution !== resolution))
+        return false;
+      if (text && !String(t.title).toLowerCase().includes(text)) return false;
+      const played = q('played');
+      if (played === 'never') return t.lastPlayedAt === null;
+      if (played === 'recent') return t.lastPlayedAt !== null && Date.parse(String(t.lastPlayedAt)) > recent;
+      if (played === 'stale') return stale.has(t.id);
+      if (played === 'unfinished') return unfinished.has(t.id);
+      if (played === 'duplicate') return t.groupKey !== null;
+      return true;
+    });
+  const key = SORT_KEYS[q('sort') ?? 'title'] ?? 'title';
+  const sign = q('dir') === 'desc' ? -1 : 1;
+  rows.sort((a, b) => {
+    const x = a[key] ?? null;
+    const y = b[key] ?? null;
+    // Titles without a value go last, whichever way the list runs.
+    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+    return (
+      (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))) * sign
+    );
+  });
+  const offset = Number(q('offset') ?? 0) || 0;
+  const limit = Number(q('limit') ?? 25) || 25;
+  return ok({ total: rows.length, titles: rows.slice(offset, offset + limit) });
 }
 
 /** Recorded quality files, worst first, of one instance or all. */

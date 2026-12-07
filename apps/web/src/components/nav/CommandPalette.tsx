@@ -54,6 +54,8 @@ const SYNONYMS: Record<string, string> = {
   requests: 'seerr overseerr jellyseerr anfragen wünsche',
   library:
     'plex jellyfin emby streams watching watched plays history statistics stats overview bibliothek wiedergabe gesehen statistik verlauf',
+  catalog:
+    'catalog duplicates duplicate stale unwatched unused never played abandoned unfinished disk space free delete cleanup titles movies series katalog doppelt doppelte ungenutzt ungesehen nie gesehen abgebrochen aufräumen speicher platz filme serien',
   quality:
     'quality score custom formats perfect file codec audio hdr language subtitles qualität punkte sprache untertitel',
   calendar: 'ical upcoming releases kalender termine discover entdecken',

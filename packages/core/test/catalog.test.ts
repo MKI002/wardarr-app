@@ -1,0 +1,305 @@
+// The catalog's pure judgements: matching titles across servers, grouping,
+// which copy to keep, when "nobody watched it" may be said, and what became
+// of a play. Adversarial inputs first: the wrong answer here is a deleted film.
+import { describe, expect, it } from 'vitest';
+import {
+  classifyPlay,
+  groupTitles,
+  idleSince,
+  isMatchable,
+  judgeStale,
+  matchKeys,
+  normalizeTitle,
+  observedSince,
+  pickKeeper,
+  redundantBytes,
+  type CopyFacts,
+  type Matchable,
+} from '../src/catalog/index.js';
+
+const DAY = 86_400_000;
+const NOW = Date.UTC(2026, 5, 1);
+const ago = (days: number) => new Date(NOW - days * DAY).toISOString();
+
+const m = (over: Partial<Matchable> & { title?: string }): Matchable => {
+  const { title, ...rest } = over;
+  return {
+    kind: 'movie',
+    norm: normalizeTitle(title ?? 'Example Film'),
+    year: 2001,
+    tmdb: null,
+    imdb: null,
+    tvdb: null,
+    ...rest,
+  };
+};
+
+describe('normalizeTitle', () => {
+  it('ignores case, accents, punctuation, a leading "the" and a year suffix', () => {
+    const same = ['The Example: Film (2001)', 'EXAMPLE FILM', 'Éxample-Film', 'the example film'];
+    for (const s of same) expect(normalizeTitle(s)).toBe('example film');
+  });
+  it('writes an ampersand as "and", so two spellings of one name meet', () => {
+    expect(normalizeTitle('Salt & Pepper')).toBe(normalizeTitle('Salt and Pepper'));
+  });
+  it('keeps other scripts, and leaves nothing for a name made of punctuation', () => {
+    expect(normalizeTitle('千と千尋の神隠し')).toBe('千と千尋の神隠し');
+    expect(normalizeTitle('...!?')).toBe('');
+    expect(normalizeTitle('')).toBe('');
+  });
+  it('does not strip the year of a title that is a number', () => {
+    expect(normalizeTitle('1917')).toBe('1917');
+    expect(normalizeTitle('2012 (2009)')).toBe('2012');
+  });
+  it('leaves "the" alone when it is the whole title', () => {
+    expect(normalizeTitle('The')).toBe('the');
+  });
+});
+
+describe('matchKeys', () => {
+  it('scopes ids by kind: a film and a series can share a number', () => {
+    const film = matchKeys(m({ tmdb: '1396' }));
+    const show = matchKeys(m({ kind: 'show', tmdb: '1396', year: null }));
+    expect(film.filter((k) => show.includes(k))).toEqual([]);
+  });
+  it('never matches on a name alone', () => {
+    expect(matchKeys(m({ year: null }))).toEqual([]);
+    expect(isMatchable(m({ year: null }))).toBe(false);
+    expect(isMatchable(m({ year: 0 }))).toBe(false);
+    expect(isMatchable(m({ year: null, imdb: 'tt0000001' }))).toBe(true);
+  });
+  it('ignores ids that mean "none"', () => {
+    expect(matchKeys(m({ tmdb: '0', imdb: '', tvdb: ' ', year: null }))).toEqual([]);
+    expect(matchKeys(m({ tmdb: 'x y z', year: null }))).toEqual([]);
+  });
+  it('writes an id the same way whatever its case', () => {
+    expect(matchKeys(m({ imdb: 'TT0000001', year: null }))).toEqual(
+      matchKeys(m({ imdb: 'tt0000001', year: null })),
+    );
+  });
+});
+
+describe('groupTitles', () => {
+  const item = (id: number, over: Partial<Matchable> & { title?: string } = {}) => ({ id, ...m(over) });
+
+  it('puts the same film on two servers into one group, by id', () => {
+    const g = groupTitles([
+      item(1, { tmdb: '5' }),
+      item(2, { tmdb: '5', title: 'Beispielfilm', year: 2002 }),
+    ]);
+    expect(g.get(1)).toBeDefined();
+    expect(g.get(1)).toBe(g.get(2));
+  });
+  it('keys a group by name when one of its copies has no id: that part is only likely', () => {
+    const g = groupTitles([item(1, { tmdb: '5' }), item(2, { tmdb: '5' }), item(3)]);
+    expect(new Set([g.get(1), g.get(2), g.get(3)]).size).toBe(1);
+    expect(g.get(3)).toContain(':t:');
+    // Without the id-less copy the same two are certain.
+    expect(groupTitles([item(1, { tmdb: '5' }), item(2, { tmdb: '5' })]).get(1)).toBe('movie:tmdb:5');
+  });
+  it('matches across id kinds through a title that has both', () => {
+    // A has only IMDb, B has only TMDb, C has both: all three are one film.
+    const g = groupTitles([
+      item(1, { imdb: 'tt1', year: null, title: 'A' }),
+      item(2, { tmdb: '9', year: null, title: 'B' }),
+      item(3, { imdb: 'tt1', tmdb: '9', year: null, title: 'C' }),
+    ]);
+    expect(new Set([g.get(1), g.get(2), g.get(3)]).size).toBe(1);
+    expect(g.size).toBe(3);
+  });
+  it('falls back to name and year when neither has an id', () => {
+    const g = groupTitles([item(1), item(2, { title: 'the example film' })]);
+    expect(g.get(1)).toBe(g.get(2));
+    expect(g.get(1)).toContain(':t:');
+  });
+  it('keeps same name, different year apart', () => {
+    expect(groupTitles([item(1, { year: 1998 }), item(2, { year: 2019 })]).size).toBe(0);
+  });
+  it('does not match a film with a series of the same name and year', () => {
+    expect(groupTitles([item(1), item(2, { kind: 'show' })]).size).toBe(0);
+  });
+  it('keeps two films apart when their ids contradict, however alike the rest', () => {
+    expect(groupTitles([item(1, { tmdb: '1' }), item(2, { tmdb: '2' })]).size).toBe(0);
+    // One shared IMDb id but different TMDb ids: one of the two is wrong, so neither is merged away.
+    expect(groupTitles([item(1, { tmdb: '1', imdb: 'tt1' }), item(2, { tmdb: '2', imdb: 'tt1' })]).size).toBe(
+      0,
+    );
+  });
+  it('does not let a missing year merge titles that merely share a name', () => {
+    expect(groupTitles([item(1, { year: null }), item(2, { year: null })]).size).toBe(0);
+  });
+  it('is stable for the same input and lists only titles that have company', () => {
+    const items = [item(1, { tmdb: '5' }), item(2, { title: 'Lonely', year: 1950 }), item(3, { tmdb: '5' })];
+    const a = groupTitles(items);
+    expect(a).toEqual(groupTitles(items));
+    expect([...a.keys()]).toEqual([1, 3]);
+  });
+  it('handles a library of 50 000 titles without trouble', () => {
+    const items = Array.from({ length: 50_000 }, (_, i) =>
+      item(i + 1, { tmdb: String((i % 49_000) + 1), title: `T${i}` }),
+    );
+    const t0 = Date.now();
+    const g = groupTitles(items);
+    expect(g.size).toBe(2000);
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+});
+
+describe('what to keep and what a copy costs', () => {
+  const copy = (id: number, over: Partial<CopyFacts> = {}): CopyFacts => ({
+    id,
+    kind: 'movie',
+    resolution: '1080p',
+    sizeBytes: 10,
+    extraBytes: 0,
+    episodes: null,
+    ...over,
+  });
+  it('keeps the better picture, then the larger file', () => {
+    expect(pickKeeper([copy(1), copy(2, { resolution: '4K', sizeBytes: 40 })]).id).toBe(2);
+    expect(pickKeeper([copy(1, { sizeBytes: 12 }), copy(2)]).id).toBe(1);
+    expect(pickKeeper([copy(2), copy(1)]).id).toBe(1);
+  });
+  it('keeps the most complete series, not the biggest picture', () => {
+    const a = copy(1, { kind: 'show', resolution: '4K', episodes: 6 });
+    const b = copy(2, { kind: 'show', resolution: '720p', episodes: 24 });
+    expect(pickKeeper([a, b]).id).toBe(2);
+  });
+  it('counts what lies outside the best copy', () => {
+    const keep = copy(1, { sizeBytes: 50, extraBytes: 10 });
+    const other = copy(2, { sizeBytes: 20 });
+    expect(redundantBytes([keep, other], keep)).toEqual({ bytes: 30, exact: true });
+  });
+  it('says "at least" when a size is unknown, and never counts it as zero', () => {
+    const keep = copy(1);
+    const r = redundantBytes([keep, copy(2, { sizeBytes: null })], keep);
+    expect(r).toEqual({ bytes: 0, exact: false });
+    expect(redundantBytes([copy(1, { sizeBytes: null }), copy(2)], copy(1, { sizeBytes: null })).exact).toBe(
+      false,
+    );
+  });
+});
+
+describe('judgeStale', () => {
+  type Server = { observedDays: number | null; plays: number; matchRate: number | null };
+  const server: Server = { observedDays: 400, plays: 80, matchRate: 0.95 };
+  const title: { lastPlayedAt: string | null; addedAt: string | null; ambiguous?: boolean } = {
+    lastPlayedAt: null,
+    addedAt: ago(700),
+  };
+  const judge = (t = title, s: Server = server, days = 180) => judgeStale(t, s, days, NOW);
+
+  it('calls a title stale when the server was watched long enough and nobody played it', () => {
+    expect(judge()).toEqual({ verdict: 'stale', sure: true });
+  });
+  it('is unsure without an arrival date or with a server whose plays barely match', () => {
+    expect(judge({ lastPlayedAt: null, addedAt: null }).sure).toBe(false);
+    expect(judge(title, { ...server, matchRate: 0.6 }).sure).toBe(false);
+  });
+  it('refuses to judge a server watched for only 41 days, whatever the title looks like', () => {
+    expect(judge(title, { ...server, observedDays: 41 })).toEqual({ verdict: 'unknown', reason: 'coverage' });
+    expect(judge(title, { ...server, observedDays: 41 }, 90).reason).toBe('coverage');
+    expect(judge(title, { ...server, observedDays: 90 }, 90).verdict).toBe('stale');
+    expect(judge(title, { ...server, observedDays: null }).reason).toBe('coverage');
+  });
+  it('does not call everything unwatched on a server with no plays', () => {
+    expect(judge(title, { observedDays: 400, plays: 0, matchRate: null }).reason).toBe('noPlays');
+  });
+  it('does not trust plays it could not attach to titles', () => {
+    expect(judge(title, { ...server, matchRate: 0.2 }).reason).toBe('unmatched');
+    expect(judge(title, { ...server, matchRate: null }).reason).toBe('unmatched');
+  });
+  it('lets a play inside the window win over everything else', () => {
+    const played = { lastPlayedAt: ago(10), addedAt: ago(700) };
+    expect(judge(played).verdict).toBe('recent');
+    expect(judge(played, { observedDays: 3, plays: 0, matchRate: null }).verdict).toBe('recent');
+    expect(judge({ ...played, ambiguous: true }).verdict).toBe('recent');
+  });
+  it('gives a new arrival time before it counts as unwatched', () => {
+    expect(judge({ lastPlayedAt: null, addedAt: ago(30) }).verdict).toBe('tooNew');
+  });
+  it('does not say anything about titles whose plays cannot be told from another title', () => {
+    expect(judge({ ...title, ambiguous: true })).toEqual({ verdict: 'unknown', reason: 'ambiguous' });
+  });
+  it('treats a play exactly N days ago as outside the window', () => {
+    expect(judge({ lastPlayedAt: ago(180), addedAt: ago(700) }).verdict).toBe('stale');
+    expect(judge({ lastPlayedAt: ago(179.99), addedAt: ago(700) }).verdict).toBe('recent');
+  });
+  it('survives a future date from a clock that was wrong', () => {
+    expect(judge({ lastPlayedAt: new Date(NOW + 3 * DAY).toISOString(), addedAt: null }).verdict).toBe(
+      'recent',
+    );
+  });
+});
+
+describe('idleSince agrees with judgeStale for every period', () => {
+  // The catalog stores one "idle since" per title so a list can be read from an index.
+  // It must say the same as the readable rule, at every boundary.
+  const cases = [null, 0, 10, 89, 90, 91, 179, 180, 181, 364, 365, 366, 900];
+  const servers = [
+    { observedDays: 41, plays: 20, matchRate: 0.9 },
+    { observedDays: 400, plays: 20, matchRate: 0.9 },
+    { observedDays: 400, plays: 20, matchRate: 0.3 },
+    { observedDays: 400, plays: 0, matchRate: null },
+    { observedDays: null, plays: 0, matchRate: null },
+  ];
+  it('matches on a grid of plays, arrivals and servers', () => {
+    for (const s of servers)
+      for (const played of cases)
+        for (const added of cases)
+          for (const days of [90, 180, 365]) {
+            const t = {
+              lastPlayedAt: played === null ? null : ago(played),
+              addedAt: added === null ? null : ago(added),
+            };
+            const since = s.observedDays === null ? null : ago(s.observedDays);
+            const judged = since !== null && s.plays > 0 && s.matchRate !== null && s.matchRate >= 0.5;
+            const idle = judged ? idleSince(t, since) : null;
+            const cutoff = new Date(NOW - days * DAY).toISOString();
+            const viaIdle = idle !== null && idle <= cutoff;
+            expect(viaIdle, JSON.stringify({ s, t, days })).toBe(
+              judgeStale(t, s, days, NOW).verdict === 'stale',
+            );
+          }
+  });
+});
+
+describe('observedSince', () => {
+  it('is the day the server was connected when it has no older play', () => {
+    expect(observedSince({ connectedAt: ago(41), oldestPlay: ago(30), keepDays: 365, nowMs: NOW })).toBe(
+      ago(41),
+    );
+  });
+  it('cannot reach back past what retention deleted', () => {
+    expect(observedSince({ connectedAt: ago(900), oldestPlay: ago(360), keepDays: 365, nowMs: NOW })).toBe(
+      ago(365),
+    );
+  });
+  it('reaches as far as an imported play does, even past the retention', () => {
+    expect(observedSince({ connectedAt: ago(30), oldestPlay: ago(800), keepDays: 365, nowMs: NOW })).toBe(
+      ago(800),
+    );
+  });
+  it('keeps everything when retention is off, and knows nothing without a date', () => {
+    expect(observedSince({ connectedAt: ago(900), oldestPlay: null, keepDays: 0, nowMs: NOW })).toBe(
+      ago(900),
+    );
+    expect(observedSince({ connectedAt: null, oldestPlay: null, keepDays: 365, nowMs: NOW })).toBeNull();
+  });
+});
+
+describe('classifyPlay', () => {
+  const play = (over = {}) => ({ progress: 50, playedMs: 600_000, ended: true, source: 'live', ...over });
+  it('tells finished, abandoned and a glance apart', () => {
+    expect(classifyPlay(play({ progress: 95 }))).toBe('finished');
+    expect(classifyPlay(play({ progress: 90 }))).toBe('finished');
+    expect(classifyPlay(play({ progress: 89 }))).toBe('abandoned');
+    expect(classifyPlay(play({ progress: 3, playedMs: 40_000 }))).toBe('glance');
+  });
+  it('does not call a play that is still running abandoned', () => {
+    expect(classifyPlay(play({ ended: false }))).toBe('open');
+  });
+  it('does not trust the position of imported plays', () => {
+    expect(classifyPlay(play({ source: 'import', progress: 0 }))).toBe('unknown');
+  });
+});

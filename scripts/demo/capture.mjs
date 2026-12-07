@@ -13,13 +13,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { indexerStatusChanges } from '../../apps/e2e/mocks/indexers.mjs';
+import { ANNEX_PLAYED } from './catalog.mjs';
 import { DEMO_DISKS } from './disks.mjs';
 import { DEMO_KEY, FILMS, SERIES } from './titles.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
-const MOCK_PORT = 19300;
-const PORT = 18585;
+const MOCK_PORT = Number(process.env.DEMO_MOCK_PORT ?? 19300);
+const PORT = Number(process.env.DEMO_PORT ?? 18585);
 const MOCK = `http://127.0.0.1:${MOCK_PORT}`;
 const BASE = `http://127.0.0.1:${PORT}`;
 const OUT = path.join(root, 'apps/web/src/demo/fixtures.json');
@@ -34,6 +35,7 @@ const HOSTS = [
   [`${MOCK}/prowlarr`, 'http://prowlarr:9696'],
   [`${MOCK}/qbittorrent`, 'http://qbittorrent:8080'],
   [`${MOCK}/sabnzbd`, 'http://sabnzbd:8080'],
+  [`${MOCK}/jellyfin-annex`, 'http://jellyfin-annex:8096'],
   [`${MOCK}/jellyfin`, 'http://jellyfin:8096'],
   [`${MOCK}/seerr`, 'http://seerr:5055'],
   [`${MOCK}/tdarr`, 'http://tdarr:8265'],
@@ -52,6 +54,7 @@ const INSTANCES = [
   ['qbittorrent', 'qBittorrent', 'qbittorrent', { username: 'demo', password: 'demo-password' }],
   ['sabnzbd', 'SABnzbd', 'sabnzbd', { apiKey: DEMO_KEY }],
   ['jellyfin', 'Jellyfin', 'jellyfin', { apiKey: DEMO_KEY }],
+  ['jellyfin', 'Jellyfin Annex', 'jellyfin-annex', { apiKey: DEMO_KEY }],
   ['seerr', 'Seerr', 'seerr', { apiKey: DEMO_KEY }],
   ['tdarr', 'Tdarr', 'tdarr', {}],
 ];
@@ -217,6 +220,41 @@ function seedStreamHistory(instanceId) {
       client,
     ]);
   }
+  // Titles that were started and never finished by anyone: the catalog's
+  // third report. [title, episode, viewer, percent watched, minutes in all, days ago]
+  const GIVEN_UP = [
+    ['Hollow Meridian', null, 'Mira', 22, 112, 61],
+    ['Hollow Meridian', null, 'Jonas', 31, 112, 34],
+    ['The Copper Orchard', null, 'Jonas', 12, 124, 18],
+    ['Paper Lanterns', null, 'Demo', 48, 98, 95],
+    ['Harbour Lights', 'S01E01 · Pilot', 'Mira', 40, 44, 52],
+    ['Harbour Lights', 'S01E01 · Pilot', 'Jonas', 25, 44, 47],
+    ['Harbour Lights', 'S01E01 · Pilot', 'Demo', 35, 44, 29],
+    ['Meridian Row', 'S01E02 · Second Bell', 'Mira', 55, 51, 120],
+    ['The Quiet Cartographers', 'S01E01 · Blank Margins', 'Jonas', 18, 56, 76],
+  ];
+  GIVEN_UP.forEach(([title, subtitle, user, progress, minutes, daysAgo], i) => {
+    const start = now - daysAgo * 86_400_000 - 20 * 3_600_000 - i * 600_000;
+    const played = Math.round((minutes * 60_000 * progress) / 100);
+    const end = new Date(start + played).toISOString();
+    rows.push([
+      instanceId,
+      `demo-given-up-${i}`,
+      user,
+      title,
+      subtitle,
+      subtitle ? 'episode' : 'movie',
+      new Date(start).toISOString(),
+      end,
+      end,
+      played,
+      minutes * 60_000,
+      progress,
+      0,
+      '1080p',
+      'Jellyfin Web',
+    ]);
+  });
   // History lists newest first by id: insert oldest first and keep the plays
   // Wardarr already saw (the sessions running now) on top.
   rows.sort((a, b) => a[6].localeCompare(b[6]));
@@ -246,6 +284,63 @@ function seedStreamHistory(instanceId) {
       // Documentation ranges only: one home address per viewer, one visitor.
       user === 'Jonas' ? `198.51.100.${10 + (i % 3)}` : '192.0.2.20',
       i + 1,
+    );
+  });
+  db.close();
+}
+
+/**
+ * A second, young media server: connected 41 days ago, with a few weeks of
+ * plays of its own. Wardarr has not watched it long enough for the longer
+ * reports, and the catalog says so instead of judging it.
+ */
+function seedAnnexHistory(instanceId) {
+  const require = createRequire(path.join(root, 'apps/server/package.json'));
+  const Database = require('better-sqlite3');
+  const db = new Database(path.join(dataDir, 'wardarr.db'));
+  const now = Date.now();
+  db.prepare('UPDATE instances SET created_at = ? WHERE id = ?').run(
+    new Date(now - 41 * 86_400_000).toISOString(),
+    instanceId,
+  );
+  const insert = db.prepare(
+    `INSERT INTO stream_history (instance_id, session_id, user, title, subtitle, media_type, started_at,
+       last_seen_at, ended_at, played_ms, duration_ms, progress, transcoding, resolution, client)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  const people = ['Mira', 'Jonas', 'Demo'];
+  const plays = [
+    ...ANNEX_PLAYED.films.flatMap((title, f) => [0, 1, 2].map((k) => [title, null, 'movie', f * 3 + k])),
+    ...[0, 1, 2, 3, 4, 5].map((n) => [
+      ANNEX_PLAYED.shows[0],
+      `S01E0${n + 1} · Episode ${n + 1}`,
+      'episode',
+      20 + n,
+    ]),
+  ];
+  plays.forEach(([title, subtitle, type, n], i) => {
+    const minutes = type === 'movie' ? 95 + (n % 5) * 8 : 50;
+    // One play in four is given up halfway; the rest are watched to the end.
+    const progress = i % 4 === 3 ? 35 + (i % 3) * 15 : 100;
+    const start = now - (1 + ((n * 7 + i * 3) % 37)) * 86_400_000 - (i % 5) * 3_600_000;
+    const played = Math.round((minutes * 60_000 * progress) / 100);
+    const end = new Date(start + played).toISOString();
+    insert.run(
+      instanceId,
+      `annex-${i}`,
+      people[(n + i) % people.length],
+      title,
+      subtitle,
+      type,
+      new Date(start).toISOString(),
+      end,
+      end,
+      played,
+      minutes * 60_000,
+      progress,
+      0,
+      '1080p',
+      'Jellyfin Web',
     );
   });
   db.close();
@@ -502,6 +597,7 @@ try {
   for (const key of Object.keys(trashTemplates)) await must('POST', `/api/trash/instances/${ids[key]}/check`);
 
   seedStreamHistory(ids.jellyfin);
+  seedAnnexHistory(ids['jellyfin-annex']);
   await must('POST', '/api/backups', {});
   seedBackupHistory(path.join(dataDir, 'backups'));
   await must('POST', '/api/storage/refresh');
@@ -509,6 +605,7 @@ try {
   await must('POST', '/api/storage/refresh');
   seedTranscodeHistory(ids.tdarr);
   await must('POST', `/api/library/${ids.jellyfin}/refresh`);
+  await must('POST', `/api/library/${ids['jellyfin-annex']}/refresh`);
 
   // Read 30 days of invented indexer statistics and grab history.
   await must('POST', '/api/indexer-insights/collect');
@@ -666,6 +763,46 @@ try {
   for (const days of [7, 30, 90, 365]) {
     await get(`/api/library?days=${days}`);
     await get(`/api/stats?days=${days}`);
+  }
+
+  // The catalog: counted by the library refreshes above, rolled up in the
+  // background. Wait for both, then record each list once: the demo cuts
+  // filters and pages out of these recordings.
+  for (let i = 0; i < 120; i++) {
+    const c = await must('GET', '/api/catalog');
+    if (!c.building && c.servers.length === 2 && c.servers.every((x) => x.titles > 0) && c.at) break;
+    await sleep(500);
+  }
+  await sleep(2500);
+  await get('/api/catalog');
+  const everything = async (route) => {
+    const rows = [];
+    let total;
+    for (let offset = 0; ; offset += 100) {
+      const r = await call('GET', `/api/catalog/${route}?limit=100&offset=${offset}`);
+      const list = r.data?.titles ?? r.data?.groups ?? [];
+      total = r.data?.total ?? 0;
+      rows.push(...list);
+      if (!list.length || rows.length >= total) break;
+    }
+    return { total, rows };
+  };
+  const all = await everything('titles');
+  fixtures['/api/catalog/titles'] = { status: 200, body: { total: all.total, titles: all.rows } };
+  const dups = await everything('duplicates');
+  fixtures['/api/catalog/duplicates'] = { status: 200, body: { total: dups.total, groups: dups.rows } };
+  const quit = await everything('unfinished');
+  fixtures['/api/catalog/unfinished'] = { status: 200, body: { total: quit.total, titles: quit.rows } };
+  for (const days of [90, 180, 365]) {
+    await get(`/api/catalog/stale?days=${days}&limit=100`);
+    fixtures[`/api/catalog/stale?days=${days}`] = fixtures[`/api/catalog/stale?days=${days}&limit=100`];
+    delete fixtures[`/api/catalog/stale?days=${days}&limit=100`];
+    for (const id of [ids.jellyfin, ids['jellyfin-annex']]) {
+      await get(`/api/catalog/stale?days=${days}&limit=100&server=${id}`);
+      fixtures[`/api/catalog/stale?days=${days}&server=${id}`] =
+        fixtures[`/api/catalog/stale?days=${days}&limit=100&server=${id}`];
+      delete fixtures[`/api/catalog/stale?days=${days}&limit=100&server=${id}`];
+    }
   }
 
   // The calendar asks for ranges around the visitor's today. The demo cuts

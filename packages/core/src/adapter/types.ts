@@ -6,6 +6,7 @@ import type { Signal } from '../issues/types.js';
 import type { ProfileSyncApi } from '../trash/types.js';
 import type { DiskReport } from '../storage/disks.js';
 import type { QualityScan, QualityScanProgress, QualitySearchFile } from '../quality/types.js';
+import type { CatalogEntry } from '../catalog/index.js';
 
 export type AdapterCategory = 'arr' | 'indexer' | 'downloader' | 'mediaServer' | 'requests' | 'transcoder';
 
@@ -831,7 +832,12 @@ export interface AdapterInstance {
   retryRequest?(id: number): Promise<MediaRequest>;
   users?(): Promise<ExternalUser[]>;
   // Media servers (capability `library`).
-  libraries?(): Promise<LibraryStats[]>;
+  /**
+   * Counts every library. With `onTitles` the titles met on the way (a movie, a
+   * series with its episodes) are handed over in batches, so the catalog fills
+   * from the one read that counts, and nothing is read twice.
+   */
+  libraries?(onTitles?: (titles: CatalogEntry[]) => void): Promise<LibraryStats[]>;
   // Transcode servers (capability `transcoding`).
   transcoding?(): Promise<TranscodeStatus>;
   transcodeLibraries?(): Promise<TranscodeLibrary[]>;

@@ -888,6 +888,7 @@ export function BarRow({
   display,
   tone = 'accent',
   delay = 0,
+  stack = false,
 }: {
   label: ReactNode;
   value: number;
@@ -895,13 +896,17 @@ export function BarRow({
   display: ReactNode;
   tone?: ChartTone;
   delay?: number;
+  /** A long label and a long value: one above the other on a phone, side by side from `sm`. */
+  stack?: boolean;
 }) {
   const calm = useCalm();
   const share = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
   return (
     // Relative: a link in the label may cover the whole row (see ROW_TARGET).
     <div className="relative flex flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-3 text-sm">
+      <div
+        className={`flex justify-between gap-x-3 text-sm ${stack ? 'flex-col gap-y-0.5 sm:flex-row sm:items-baseline' : 'items-baseline'}`}
+      >
         <span className="min-w-0 truncate">{label}</span>
         <span className="text-xs text-muted tabular-nums">{display}</span>
       </div>
@@ -1087,6 +1092,214 @@ export function DotStrip({
           <span className="text-muted">{note}</span>
         ) : null}
       </p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- coverage
+
+export interface CoverageRow {
+  key: string;
+  label: string;
+  /** How far back the data reaches; null when there is none yet. */
+  days: number | null;
+  /** What this reach allows, in a sentence. */
+  text: string;
+  selected?: boolean;
+}
+
+/**
+ * How far back each source reaches, as a bar per source against the periods a
+ * report needs (the ticks). A dot on each tick says whether the bar got there.
+ * The sentence under every bar says the same in words, so nothing depends on
+ * the picture; with `onSelect` a row is a button that picks that source.
+ */
+export function CoverageStrip({
+  rows,
+  marks,
+  max,
+  label,
+  markLabel,
+  onSelect,
+}: {
+  rows: CoverageRow[];
+  marks: number[];
+  max: number;
+  label: string;
+  /** The text of a tick, for example "180 d". */
+  markLabel: (days: number) => string;
+  onSelect?: (key: string) => void;
+}) {
+  const calm = useCalm();
+  const at = (d: number) => `${Math.min(100, (d / max) * 100)}%`;
+  return (
+    <div role="group" aria-label={label} className="flex flex-col gap-3">
+      {/* The ticks sit above the bars, on the same scale as the track. */}
+      <div className="grid gap-x-4 sm:grid-cols-[minmax(0,9rem)_1fr]" aria-hidden>
+        <span className="hidden sm:block" />
+        <div className="relative h-4 text-xs text-muted tabular-nums">
+          {marks.map((d, i) => (
+            <span
+              key={d}
+              className={`absolute whitespace-nowrap ${i === marks.length - 1 ? '-translate-x-full' : '-translate-x-1/2'}`}
+              style={{ left: at(d) }}
+            >
+              {markLabel(d)}
+            </span>
+          ))}
+        </div>
+      </div>
+      {rows.map((r, i) => {
+        const Row = onSelect ? 'button' : 'div';
+        return (
+          <Row
+            key={r.key}
+            {...(onSelect
+              ? {
+                  type: 'button' as const,
+                  'aria-pressed': !!r.selected,
+                  onClick: () => onSelect(r.key),
+                }
+              : {})}
+            className={`-mx-2 grid gap-x-4 gap-y-1.5 rounded-lg px-2 py-1.5 text-left sm:grid-cols-[minmax(0,9rem)_1fr] ${
+              onSelect
+                ? 'cursor-pointer hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11'
+                : ''
+            } ${r.selected ? 'bg-surface-2' : ''}`}
+          >
+            <span className="min-w-0 truncate text-sm font-medium">{r.label}</span>
+            <span className="flex min-w-0 flex-col gap-1.5">
+              <span className="relative block h-3 rounded-full bg-surface-2" aria-hidden>
+                {r.days === null ? (
+                  <span className="absolute inset-0 rounded-full border border-dashed border-border" />
+                ) : (
+                  <motion.span
+                    className="absolute inset-y-0 left-0 rounded-full bg-accent"
+                    style={{ width: at(r.days), originX: 0 }}
+                    initial={calm ? false : { scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 0.5, delay: 0.05 + i * 0.06, ease: [0.2, 0.8, 0.2, 1] }}
+                  />
+                )}
+                {marks.map((d) => {
+                  const reached = r.days !== null && r.days >= d;
+                  return (
+                    <span
+                      key={d}
+                      className={`absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${
+                        reached ? 'border-surface bg-ok' : 'border-border bg-surface'
+                      }`}
+                      style={{ left: at(d) }}
+                    />
+                  );
+                })}
+              </span>
+              <span className="text-xs text-muted">{r.text}</span>
+            </span>
+          </Row>
+        );
+      })}
+    </div>
+  );
+}
+
+// ----------------------------------------------------------------- treemap
+
+export interface TreemapItem {
+  key: string;
+  label: string;
+  value: number;
+  /** A short second line (size and share); also the tile's full description. */
+  detail: string;
+}
+
+interface Tile {
+  item: TreemapItem;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Splits a rectangle between items (largest first) into two halves of about equal weight, again and again. */
+function tiles(items: TreemapItem[], x: number, y: number, w: number, h: number): Tile[] {
+  if (items.length === 0) return [];
+  if (items.length === 1) return [{ item: items[0]!, x, y, w, h }];
+  const total = items.reduce((s, i) => s + i.value, 0);
+  let cut = 1;
+  let acc = items[0]!.value;
+  while (cut < items.length - 1 && acc + items[cut]!.value <= total / 2) acc += items[cut++]!.value;
+  const share = acc / total;
+  const [a, b] = [items.slice(0, cut), items.slice(cut)];
+  return w >= h
+    ? [...tiles(a, x, y, w * share, h), ...tiles(b, x + w * share, y, w * (1 - share), h)]
+    : [...tiles(a, x, y, w, h * share), ...tiles(b, x, y + h * share, w, h * (1 - share))];
+}
+
+/**
+ * Area for share: one tile per part, the biggest part first. Every tile is a
+ * button (Tab and Enter work like a click) with its full description as its
+ * name, so the picture needs no pointer. Parts without a value are left out.
+ */
+export function Treemap({
+  items,
+  label,
+  height = 220,
+  onSelect,
+}: {
+  items: TreemapItem[];
+  label: string;
+  height?: number;
+  onSelect?: (key: string) => void;
+}) {
+  const calm = useCalm();
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const parts = items.filter((i) => i.value > 0).sort((a, b) => b.value - a.value);
+  const max = parts[0]?.value ?? 1;
+  const laid = width > 0 ? tiles(parts, 0, 0, width, height) : [];
+  return (
+    <div ref={ref} role="group" aria-label={label} className="relative w-full" style={{ height }}>
+      {laid.map(({ item, x, y, w, h }, i) => {
+        const percent = 22 + 58 * (item.value / max);
+        const Tag = onSelect ? motion.button : motion.div;
+        return (
+          <Tag
+            key={item.key}
+            {...(onSelect
+              ? {
+                  type: 'button' as const,
+                  onClick: () => onSelect(item.key),
+                  'aria-label': `${item.label}: ${item.detail}`,
+                }
+              : { role: 'img', 'aria-label': `${item.label}: ${item.detail}` })}
+            title={`${item.label}: ${item.detail}`}
+            className={`absolute flex flex-col justify-end gap-0.5 overflow-hidden rounded-md p-2 text-left ${
+              onSelect
+                ? 'cursor-pointer transition-[filter] hover:brightness-110 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none'
+                : ''
+            } ${percent < 55 ? 'text-text' : 'text-accent-contrast'}`}
+            style={{
+              left: x + 1,
+              top: y + 1,
+              width: Math.max(0, w - 2),
+              height: Math.max(0, h - 2),
+              background: tint('accent', percent),
+            }}
+            initial={calm ? false : { opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.35, delay: 0.04 * i, ease: [0.2, 0.8, 0.2, 1] }}
+          >
+            {w > 56 && h > 34 ? (
+              <>
+                <span className="truncate text-sm font-semibold">{item.label}</span>
+                {h > 52 ? (
+                  <span className="truncate text-xs tabular-nums opacity-90">{item.detail}</span>
+                ) : null}
+              </>
+            ) : null}
+          </Tag>
+        );
+      })}
     </div>
   );
 }

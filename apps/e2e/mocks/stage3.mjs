@@ -208,17 +208,34 @@ export function createStage3({ apiKey, base, record }) {
     { Name: 'Films', CollectionType: 'movies', ItemId: 'lib-films' },
     { Name: 'Series', CollectionType: 'tvshows', ItemId: 'lib-series' },
   ];
-  const stream = (size, height, codec) => ({
+  const stream = (size, height, codec, extra = {}) => ({
+    ...extra,
     MediaSources: [{ Size: size, MediaStreams: [{ Type: 'Video', Height: height, Codec: codec }] }],
   });
+  // Invented titles with ids and years: the catalog lists them, and one film is
+  // held twice (same imdb id, two qualities) to show the duplicate report.
+  const film = (id, name, year, imdb) => ({
+    Id: id,
+    Name: name,
+    ProductionYear: year,
+    ProviderIds: { Imdb: imdb },
+    DateCreated: '2020-01-01T00:00:00.0000000Z',
+  });
   const ITEMS = {
-    'lib-films:Movie': [stream(8e9, 2160, 'hevc'), stream(4e9, 1080, 'h264'), stream(3e9, 1080, 'h264')],
-    'lib-series:Series': [{}, {}],
+    'lib-films:Movie': [
+      stream(8e9, 2160, 'hevc', film('m1', 'Example Harbor', 2019, 'tt0000001')),
+      stream(4e9, 1080, 'h264', film('m2', 'Example Harbor', 2019, 'tt0000001')),
+      stream(3e9, 1080, 'h264', film('m3', 'Example Meadow', 2016, 'tt0000002')),
+    ],
+    'lib-series:Series': [
+      { Id: 's1', Name: 'Example Valley', ProductionYear: 2018, ProviderIds: { Tvdb: '1001' } },
+      { Id: 's2', Name: 'Example Coast', ProductionYear: 2021, ProviderIds: { Tvdb: '1002' } },
+    ],
     'lib-series:Episode': [
-      stream(1e9, 1080, 'h264'),
-      stream(1e9, 1080, 'h264'),
-      stream(6e8, 720, 'h264'),
-      stream(6e8, 720, 'h264'),
+      stream(1e9, 1080, 'h264', { SeriesId: 's1', ParentIndexNumber: 1 }),
+      stream(1e9, 1080, 'h264', { SeriesId: 's1', ParentIndexNumber: 1 }),
+      stream(6e8, 720, 'h264', { SeriesId: 's2', ParentIndexNumber: 1 }),
+      stream(6e8, 720, 'h264', { SeriesId: 's2', ParentIndexNumber: 2 }),
     ],
   };
 

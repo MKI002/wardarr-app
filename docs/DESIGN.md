@@ -55,7 +55,7 @@ the places are heading, and why, is in
 | --------- | ------------------------------------------------ | --------------------------------------------------- |
 | Home      | Is everything fine, and what do I need to do?    | Overview, Issues, Service map                       |
 | Discover  | What can I ask for, and when does it arrive?     | Browse, Requests, Calendar                          |
-| Library   | What do I have, and is there room?               | Statistics, Storage, Pause while streaming          |
+| Library   | What do I have, and is there room?               | Statistics, Catalog, Storage, Pause while streaming |
 | Quality   | How good are my files, and what does Wardarr do? | File scores, Auto search, Profile sync, Transcoding |
 | Downloads | What is stuck, and what was kept out?            | Stuck downloads, Blocked files                      |
 | Indexers  | Which indexers are worth it?                     | Status, Compare, Priorities                         |

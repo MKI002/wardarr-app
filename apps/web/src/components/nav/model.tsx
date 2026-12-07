@@ -13,7 +13,7 @@ export const HUBS: Array<{ id: HubId; tabs: string[] }> = [
   { id: 'home', tabs: ['overview', 'issues', 'map'] },
   // What to add next, and when it arrives.
   { id: 'discover', tabs: ['discover', 'requests', 'calendar'] },
-  { id: 'library', tabs: ['library', 'storage', 'streamPause'] },
+  { id: 'library', tabs: ['library', 'catalog', 'storage', 'streamPause'] },
   // Better files: scores, searches for upgrades, profiles, and conversions.
   { id: 'quality', tabs: ['quality', 'hunting', 'trash', 'tdarr'] },
   { id: 'downloads', tabs: ['cleaner', 'gatekeeper'] },
@@ -27,6 +27,7 @@ export const TAB_PATHS: Record<string, string> = {
   discover: '/discover',
   requests: '/requests',
   library: '/library',
+  catalog: '/catalog',
   quality: '/quality',
   calendar: '/calendar',
   cleaner: '/cleaner',
@@ -142,6 +143,8 @@ const ICONS: Record<string, string> = {
   discover: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm3.5 5.5-2 5-5 2 2-5z',
   requests: 'M8 4h8l1 3H7zM5 7h14v13H5zM9 12h6M9 16h4',
   library: 'M4 4h4v16H4zM10 4h4v16h-4zM16 5l3.5-1 2 15.5-3.5 1z',
+  // Shelves with a tag on one: what is on them, and what is worth keeping.
+  catalog: 'M4 5h16v4H4zM4 11h16v4H4zM4 17h10v3H4zM17 18.5h3',
   quality: 'M7 4h10l4 5-9 11L3 9zM3 9h18M10 4 8.5 9 12 20l3.5-11L14 4',
   calendar: 'M4 6.5h16V20H4zM4 10.5h16M8.5 3.5v5M15.5 3.5v5M8 14.5h3v3H8z',
   cleaner: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',

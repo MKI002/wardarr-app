@@ -1,5 +1,5 @@
 // Shared helpers for media server library statistics.
-import type { LibraryStats } from '@wardarr/core';
+import { RESOLUTION_RANK, type CatalogEntry, type LibraryStats } from '@wardarr/core';
 
 export const MAX_LIBRARY_PAGES = 200;
 
@@ -128,4 +128,70 @@ export function firstThatWorks<T>(...attempts: Array<() => T>): T | undefined {
     }
   }
   return undefined;
+}
+
+// ------------------------------------------------------------------ catalog
+
+/** Titles go to the catalog in batches this big, so a 50 000 title library never sits in memory whole. */
+export const CATALOG_BATCH = 500;
+
+/** A date a server reports (ISO text, or Unix seconds) as ISO; the "unknown" dates servers fill in (1970) are dropped. */
+export function isoDate(v: unknown): string | undefined {
+  const ms = typeof v === 'number' ? v * 1000 : typeof v === 'string' ? Date.parse(v) : NaN;
+  return Number.isFinite(ms) && ms > Date.UTC(1990, 0, 1) && ms <= Date.now() + 86_400_000
+    ? new Date(ms).toISOString()
+    : undefined;
+}
+
+type Base = Pick<CatalogEntry, 'key' | 'title' | 'year' | 'imdb' | 'tmdb' | 'tvdb' | 'library' | 'addedAt'>;
+
+/** A movie with all its versions: the best one counts as the film, the rest as what a second copy costs. */
+export function movieEntry(base: Base, versions: FileFacts[]): CatalogEntry {
+  const rank = (v: FileFacts) => RESOLUTION_RANK[v.resolution ?? ''] ?? 0;
+  const best = [...versions].sort((a, b) => rank(b) - rank(a) || (b.sizeBytes ?? 0) - (a.sizeBytes ?? 0))[0];
+  const known = versions.filter((v) => v.sizeBytes !== null);
+  const total = known.reduce((sum, v) => sum + v.sizeBytes!, 0);
+  return {
+    ...base,
+    kind: 'movie',
+    files: versions.length,
+    sizeBytes: known.length ? total : null,
+    extraBytes: known.length && best?.sizeBytes != null ? total - best.sizeBytes : known.length ? 0 : null,
+    resolution: best?.resolution,
+    videoCodec: best?.codec,
+  };
+}
+
+/** What the episode files of one series add up to. */
+export class ShowTally {
+  episodes = 0;
+  size = 0;
+  sized = 0;
+  readonly seasons = new Set<number>();
+  private readonly res: Record<string, number> = {};
+  private readonly codecs: Record<string, number> = {};
+  add(f: FileFacts, season: number | undefined): void {
+    this.episodes++;
+    if (f.sizeBytes !== null) {
+      this.size += f.sizeBytes;
+      this.sized++;
+    }
+    if (season !== undefined) this.seasons.add(season);
+    if (f.resolution) this.res[f.resolution] = (this.res[f.resolution] ?? 0) + 1;
+    if (f.codec) this.codecs[f.codec] = (this.codecs[f.codec] ?? 0) + 1;
+  }
+  entry(base: Base): CatalogEntry {
+    const most = (m: Record<string, number>) => Object.entries(m).sort((a, b) => b[1] - a[1])[0]?.[0];
+    return {
+      ...base,
+      kind: 'show',
+      files: this.episodes,
+      episodes: this.episodes,
+      seasons: this.seasons.size,
+      sizeBytes: this.sized ? this.size : null,
+      extraBytes: this.sized ? 0 : null,
+      resolution: most(this.res),
+      videoCodec: most(this.codecs),
+    };
+  }
 }

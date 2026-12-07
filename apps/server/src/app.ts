@@ -24,6 +24,8 @@ import { IndexerService } from './indexers/service.js';
 import { registerIndexerInsightRoutes } from './indexers/insightsRoutes.js';
 import { PriorityWatchdog } from './indexers/insights/priorities.js';
 import { IndexerInsightsService } from './indexers/insights/service.js';
+import { CatalogService } from './catalog/service.js';
+import { registerCatalogRoutes } from './catalog/routes.js';
 import { registerLibraryRoutes } from './library/routes.js';
 import { registerNotificationRoutes } from './notifications/routes.js';
 import { NotificationService, type NotificationOptions } from './notifications/service.js';
@@ -105,6 +107,7 @@ export interface App {
   cleaner: CleanerService;
   hunting: HuntingService;
   library: LibraryService;
+  catalog: CatalogService;
   history: StreamHistoryService;
   requests: RequestService;
   indexers: IndexerService;
@@ -225,6 +228,10 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     ...opts.notificationOptions,
   });
   const storage = new StorageService(opts.db, runtime, bus, app.log);
+  const catalog = new CatalogService(opts.db, runtime, history, bus);
+  catalog.scoreLookup = () => quality.scoreLookup();
+  catalog.growth = () => storage.growth();
+  library.catalog = catalog;
   const trash = new TrashService(opts.db, runtime, bus, app.log, {
     source: opts.trashSource,
     localDir: opts.trashDir,
@@ -299,6 +306,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   registerHuntingRoutes(app, { hunting });
   registerRequestRoutes(app, { requests });
   registerLibraryRoutes(app, { library, history });
+  registerCatalogRoutes(app, { catalog });
   registerIndexerRoutes(app, { indexers });
   registerTopologyRoutes(app, { topology });
   registerIndexerInsightRoutes(app, { insights: indexerInsights, priorities: indexerPriorities });
@@ -358,6 +366,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     cleaner,
     hunting,
     library,
+    catalog,
     history,
     requests,
     indexers,

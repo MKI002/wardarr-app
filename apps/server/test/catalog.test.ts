@@ -1,0 +1,649 @@
+// The catalog: titles from the library count, the same title matched across
+// servers, and the three reports (duplicates, stale, never finished). Time is
+// moved by hand; plays are written straight into the history table so each case
+// states exactly what happened.
+import { AdapterError, defineAdapter, type CatalogEntry } from '@wardarr/core';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { CatalogService, MAX_PAGE } from '../src/catalog/service.js';
+import { openDatabase } from '../src/db/index.js';
+import { StreamHistoryService } from '../src/streams/history.js';
+import { authHeaders, createTestApp, setupAdmin } from './helpers.js';
+
+const DAY = 86_400_000;
+const NOW = Date.UTC(2026, 5, 1, 12, 0, 0);
+const ago = (days: number) => new Date(NOW - days * DAY).toISOString();
+const GB = 1024 ** 3;
+
+interface Srv {
+  id: string;
+  name: string;
+  createdAt: string;
+  enabled?: boolean;
+}
+
+function setup(servers: Srv[] = [{ id: 'a', name: 'Alpha', createdAt: ago(400) }]) {
+  const { db, sqlite } = openDatabase(':memory:');
+  const runtime = {
+    onPolled() {},
+    snapshots: () =>
+      servers.map((s) => ({
+        row: { id: s.id, name: s.name, enabled: s.enabled ?? true, createdAt: s.createdAt },
+        def: { id: 'jellyfin', name: 'Jellyfin', capabilities: ['library'] },
+      })),
+  } as never;
+  const history = new StreamHistoryService(db, runtime, () => new Date(NOW));
+  const catalog = new CatalogService(db, runtime, history, { publish() {} } as never, () => new Date(NOW));
+  const stamp = { n: 0 };
+  /** Takes in a complete count of one server. */
+  const count = async (instance: string, titles: CatalogEntry[]) => {
+    const at = new Date(NOW + ++stamp.n).toISOString();
+    catalog.add(instance, at, titles);
+    await catalog.finish(instance, at);
+  };
+  const play = (o: {
+    instance?: string;
+    key?: string;
+    title: string;
+    type?: 'movie' | 'episode';
+    user?: string;
+    daysAgo?: number;
+    playedMin?: number;
+    progress?: number;
+    ended?: boolean;
+    source?: string;
+  }) => {
+    const instance = o.instance ?? 'a';
+    let ref: number | null = null;
+    if (o.key) {
+      sqlite
+        .prepare(
+          'insert or ignore into stream_items (instance_id, item_key, media_type, title) values (?, ?, ?, ?)',
+        )
+        .run(instance, o.key, o.type ?? 'movie', o.title);
+      ref = (
+        sqlite
+          .prepare('select id from stream_items where instance_id = ? and item_key = ?')
+          .get(instance, o.key) as {
+          id: number;
+        }
+      ).id;
+    }
+    const at = ago(o.daysAgo ?? 1);
+    sqlite
+      .prepare(
+        `insert into stream_history (instance_id, session_id, user, title, media_type, started_at, last_seen_at,
+           ended_at, played_ms, progress, item_ref, source) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        instance,
+        `s${Math.random()}`,
+        o.user ?? 'Example Viewer',
+        o.title,
+        o.type ?? 'movie',
+        at,
+        at,
+        o.ended === false ? null : at,
+        (o.playedMin ?? 60) * 60_000,
+        o.progress ?? 100,
+        ref,
+        o.source ?? 'live',
+      );
+  };
+  return { db, sqlite, history, catalog, count, play };
+}
+
+const film = (
+  key: string,
+  title: string,
+  year: number | undefined,
+  over: Partial<CatalogEntry> = {},
+): CatalogEntry => ({
+  key,
+  kind: 'movie',
+  title,
+  year,
+  files: 1,
+  sizeBytes: 10 * GB,
+  extraBytes: 0,
+  resolution: '1080p',
+  videoCodec: 'hevc',
+  library: 'Films',
+  addedAt: ago(700),
+  ...over,
+});
+const series = (key: string, title: string, year: number | undefined, over: Partial<CatalogEntry> = {}) =>
+  film(key, title, year, { kind: 'show', seasons: 2, episodes: 20, files: 20, sizeBytes: 80 * GB, ...over });
+
+const list = (c: CatalogService, over: Partial<Parameters<CatalogService['titles']>[0]> = {}) =>
+  c.titles({ days: 180, sort: 'title', dir: 'asc', offset: 0, limit: 50, ...over });
+
+describe('filling the catalog', () => {
+  it('keeps one row per title and server, updates it on the next count and drops what the server no longer has', async () => {
+    const { catalog, count } = setup();
+    await count('a', [film('1', 'Example Film', 2001), film('2', 'Other Film', 2002)]);
+    expect(list(catalog).total).toBe(2);
+    await count('a', [film('1', 'Example Film', 2001, { sizeBytes: 12 * GB })]);
+    const { titles, total } = list(catalog);
+    expect(total).toBe(1);
+    expect(titles[0]!.sizeBytes).toBe(12 * GB);
+  });
+
+  it('keeps what it had when a count fails half way (nothing is finished)', async () => {
+    const { catalog, count } = setup();
+    await count('a', [film('1', 'Example Film', 2001), film('2', 'Other Film', 2002)]);
+    // A count that adds a batch but never finishes leaves the old titles.
+    catalog.add('a', new Date(NOW + 99).toISOString(), [film('1', 'Example Film', 2001)]);
+    expect(list(catalog).total).toBe(2);
+  });
+
+  it('skips titles without a key or a name, and keeps a size it was not told as unknown, not zero', async () => {
+    const { catalog, count } = setup();
+    await count('a', [
+      film('', 'No key', 2000),
+      film('9', '   ', 2000),
+      film('3', 'Unsized', 2003, { sizeBytes: null }),
+    ]);
+    const { titles } = list(catalog);
+    expect(titles.map((t) => t.title)).toEqual(['Unsized']);
+    expect(titles[0]!.sizeBytes).toBeNull();
+  });
+
+  it('hides titles of a server that is switched off, and forgets a server that was removed', async () => {
+    const servers: Srv[] = [
+      { id: 'a', name: 'Alpha', createdAt: ago(400) },
+      { id: 'b', name: 'Beta', createdAt: ago(400) },
+    ];
+    const { catalog, count } = setup(servers);
+    await count('a', [film('1', 'Example Film', 2001)]);
+    await count('b', [film('1', 'Example Film', 2001)]);
+    servers[1]!.enabled = false;
+    expect(list(catalog).total).toBe(1);
+    servers.pop();
+    catalog.prune();
+    servers.push({ id: 'b', name: 'Beta', createdAt: ago(400) });
+    expect(list(catalog).total).toBe(1);
+  });
+});
+
+describe('duplicates', () => {
+  it('finds the same film on two servers by id and says what the smaller copy costs', async () => {
+    const { catalog, count } = setup([
+      { id: 'a', name: 'Alpha', createdAt: ago(400) },
+      { id: 'b', name: 'Beta', createdAt: ago(400) },
+    ]);
+    await count('a', [film('1', 'Example Film', 2001, { tmdb: '55', resolution: '4K', sizeBytes: 40 * GB })]);
+    await count('b', [film('9', 'Beispielfilm', 2002, { tmdb: '55', sizeBytes: 9 * GB })]);
+    const { groups, total } = catalog.duplicates({ offset: 0, limit: 10 });
+    expect(total).toBe(1);
+    const g = groups[0]!;
+    expect(g.byId).toBe(true);
+    expect(g.servers).toBe(2);
+    expect(g.redundantBytes).toBe(9 * GB);
+    expect(g.exact).toBe(true);
+    expect(g.copies.filter((c) => c.keep).map((c) => c.serverName)).toEqual(['Alpha']);
+  });
+
+  it('never merges the same name with a different year, nor a film with a series', async () => {
+    const { catalog, count } = setup();
+    await count('a', [
+      film('1', 'Example Film', 1998),
+      film('2', 'Example Film', 2019),
+      series('3', 'Example Film', 1998),
+      film('4', 'Nameless', undefined),
+      film('5', 'Nameless', undefined),
+    ]);
+    expect(catalog.duplicates({ offset: 0, limit: 10 }).total).toBe(0);
+    expect(catalog.overview().servers[0]!.unmatchable).toBe(2);
+  });
+
+  it('falls back to name and year, and marks it as less sure than an id', async () => {
+    const { catalog, count } = setup([
+      { id: 'a', name: 'Alpha', createdAt: ago(400) },
+      { id: 'b', name: 'Beta', createdAt: ago(400) },
+    ]);
+    await count('a', [film('1', 'The Example Film', 2001)]);
+    await count('b', [film('7', 'Example Film', 2001)]);
+    const g = catalog.duplicates({ offset: 0, limit: 10 }).groups[0]!;
+    expect(g.byId).toBe(false);
+    expect(catalog.overview().duplicates!.byName.groups).toBe(1);
+    expect(catalog.overview().duplicates!.byId.groups).toBe(0);
+  });
+
+  it('counts a film held in two qualities on one server as a duplicate of its own', async () => {
+    const { catalog, count } = setup();
+    await count('a', [
+      film('1', 'Example Film', 2001, { files: 2, sizeBytes: 50 * GB, extraBytes: 10 * GB, tmdb: '5' }),
+    ]);
+    const g = catalog.duplicates({ offset: 0, limit: 10 }).groups[0]!;
+    expect(g.servers).toBe(1);
+    expect(g.copyCount).toBe(2);
+    expect(g.redundantBytes).toBe(10 * GB);
+    expect(catalog.overview().duplicates!.sameServer).toBe(1);
+  });
+
+  it('says "at least" when one copy has no size', async () => {
+    const { catalog, count } = setup();
+    await count('a', [
+      film('1', 'Example Film', 2001, { tmdb: '5' }),
+      film('2', 'Copy', 2001, { tmdb: '5', sizeBytes: null }),
+    ]);
+    const g = catalog.duplicates({ offset: 0, limit: 10 }).groups[0]!;
+    expect(g.exact).toBe(false);
+  });
+
+  it('gives a series on two servers to the most complete one, and ranks by what is freed', async () => {
+    const { catalog, count } = setup([
+      { id: 'a', name: 'Alpha', createdAt: ago(400) },
+      { id: 'b', name: 'Beta', createdAt: ago(400) },
+    ]);
+    await count('a', [
+      series('1', 'Example Show', 2010, { tvdb: '1', episodes: 6, sizeBytes: 20 * GB, resolution: '4K' }),
+      film('3', 'Small Film', 2000, { tvdb: '8', sizeBytes: 1 * GB }),
+    ]);
+    await count('b', [
+      series('2', 'Example Show', 2010, { tvdb: '1', episodes: 24, sizeBytes: 90 * GB }),
+      film('4', 'Small Film', 2000, { tvdb: '8', sizeBytes: 1 * GB }),
+    ]);
+    const { groups } = catalog.duplicates({ offset: 0, limit: 10 });
+    expect(groups.map((g) => g.title)).toEqual(['Example Show', 'Small Film']);
+    expect(groups[0]!.copies.find((c) => c.keep)!.serverName).toBe('Beta');
+    expect(groups[0]!.redundantBytes).toBe(20 * GB);
+  });
+});
+
+describe('stale content', () => {
+  it('says what it cannot say when Wardarr has watched the server for only 41 days', async () => {
+    const { catalog, count, play } = setup([{ id: 'a', name: 'Alpha', createdAt: ago(41) }]);
+    await count('a', [film('1', 'Never Played', 2001), film('2', 'Played', 2002)]);
+    play({ key: '2', title: 'Played', daysAgo: 5 });
+    await catalog.rollup();
+    const r = catalog.stale({ days: 90, offset: 0, limit: 10 });
+    expect(r.titles).toEqual([]);
+    expect(r.total).toBe(0);
+    expect(r.notes).toMatchObject([{ name: 'Alpha', reason: 'coverage', observedDays: 41 }]);
+    // Everything that is not a play is "cannot say yet", not "unwatched".
+    const o = catalog.overview();
+    expect(o.stale['90']!.sure.titles).toBe(0);
+    expect(o.stale['90']!.unknown.titles).toBe(1);
+    expect(o.stale['90']!.recent.titles).toBe(1);
+  });
+
+  it('lists unplayed titles the largest first once the server was watched long enough, with how sure it is', async () => {
+    const { catalog, count, play } = setup();
+    await count('a', [
+      film('1', 'Small Unplayed', 2001, { sizeBytes: 2 * GB }),
+      film('2', 'Big Unplayed', 2002, { sizeBytes: 30 * GB }),
+      film('3', 'Played Lately', 2003, { sizeBytes: 50 * GB }),
+      film('4', 'Played Long Ago', 2004, { sizeBytes: 5 * GB }),
+      film('5', 'Brand New', 2005, { sizeBytes: 60 * GB, addedAt: ago(10) }),
+      film('6', 'No Date', 2006, { sizeBytes: 3 * GB, addedAt: undefined }),
+    ]);
+    play({ key: '3', title: 'Played Lately', daysAgo: 20 });
+    play({ key: '4', title: 'Played Long Ago', daysAgo: 300 });
+    // Plenty of plays on other titles, so the server's plays are known to match.
+    for (let i = 0; i < 10; i++) play({ key: '3', title: 'Played Lately', daysAgo: 20 + i });
+    await catalog.rollup();
+    const r = catalog.stale({ days: 180, offset: 0, limit: 10 });
+    expect(r.notes).toEqual([]);
+    expect(r.titles.map((t) => t.title)).toEqual([
+      'Big Unplayed',
+      'Played Long Ago',
+      'No Date',
+      'Small Unplayed',
+    ]);
+    const sure = Object.fromEntries(r.titles.map((t) => [t.title, t.idleSure]));
+    expect(sure['Big Unplayed']).toBe(true);
+    expect(sure['No Date']).toBe(false);
+    expect(r.titles.find((t) => t.title === 'Played Long Ago')!.lastPlayedAt).toBe(ago(300));
+    const o = catalog.overview().stale['180']!;
+    expect(o.tooNew.titles).toBe(1);
+    expect(o.recent.titles).toBe(1);
+    expect(o.sure.titles).toBe(3);
+    expect(o.likely.titles).toBe(1);
+  });
+
+  it('does not call everything unwatched on a server with no recorded plays at all', async () => {
+    const { catalog, count } = setup();
+    await count('a', [film('1', 'One', 2001), film('2', 'Two', 2002)]);
+    await catalog.rollup();
+    const r = catalog.stale({ days: 90, offset: 0, limit: 10 });
+    expect(r.total).toBe(0);
+    expect(r.notes[0]!.reason).toBe('noPlays');
+  });
+
+  it('does not judge a server whose plays it could hardly attach to titles', async () => {
+    const { catalog, count, play } = setup();
+    await count('a', [film('1', 'One', 2001), film('2', 'Two', 2002)]);
+    // Ten plays of titles the library does not know under that name.
+    for (let i = 0; i < 10; i++) play({ title: `Renamed ${i}`, key: `x${i}`, daysAgo: 3 });
+    await catalog.rollup();
+    const r = catalog.stale({ days: 90, offset: 0, limit: 10 });
+    expect(r.total).toBe(0);
+    expect(r.notes[0]).toMatchObject({ reason: 'unmatched', matchRate: 0 });
+  });
+
+  it('finds the plays of a series by its name, and leaves two series of one name unjudged', async () => {
+    const { catalog, count, play } = setup();
+    await count('a', [
+      series('s1', 'Example Show', 2010),
+      series('s2', 'Same Name', 1990),
+      series('s3', 'Same Name', 2020),
+      film('f1', 'Film', 2001),
+    ]);
+    play({ key: 'e1', type: 'episode', title: 'example show', daysAgo: 4 });
+    play({ key: 'e2', type: 'episode', title: 'Same Name', daysAgo: 4 });
+    play({ key: 'f1', title: 'Film', daysAgo: 4 });
+    await catalog.rollup();
+    const { titles } = catalog.stale({ days: 90, offset: 0, limit: 10 });
+    // The first series was played; the two of one name cannot be told apart, so neither is called unplayed.
+    expect(titles.map((t) => t.title)).toEqual([]);
+    expect(catalog.overview().stale['90']!.unknown.titles).toBe(2);
+  });
+
+  it('keeps a title unjudged when only an imported play, older than the retention, is there', async () => {
+    const { catalog, count, play } = setup([{ id: 'a', name: 'Alpha', createdAt: ago(30) }]);
+    await count('a', [film('1', 'One', 2001)]);
+    play({ key: '1', title: 'One', daysAgo: 800, source: 'import' });
+    await catalog.rollup();
+    // The imported play reaches back 800 days: the server is covered, and the title was played long ago.
+    const r = catalog.stale({ days: 365, offset: 0, limit: 10 });
+    expect(r.titles.map((t) => t.title)).toEqual(['One']);
+  });
+});
+
+describe('titles nobody finished', () => {
+  it('lists a title that was started and left by several people and finished by none, with counts and no names', async () => {
+    const { catalog, count, play } = setup();
+    await count('a', [
+      film('1', 'Left Alone', 2001),
+      film('2', 'Loved', 2002),
+      film('3', 'Mixed', 2003),
+      film('4', 'Glanced', 2004),
+    ]);
+    for (const [user, progress] of [
+      ['Ann', 30],
+      ['Ben', 55],
+      ['Cy', 40],
+    ] as const)
+      play({ key: '1', title: 'Left Alone', user, progress, playedMin: 30 });
+    play({ key: '2', title: 'Loved', user: 'Ann', progress: 100 });
+    play({ key: '2', title: 'Loved', user: 'Ben', progress: 20, playedMin: 20 });
+    // One viewer left it, another got through it.
+    play({ key: '3', title: 'Mixed', user: 'Ann', progress: 40, playedMin: 20 });
+    play({ key: '3', title: 'Mixed', user: 'Ben', progress: 96 });
+    // A glance of a few seconds, a play that is still running and an imported one are not "left".
+    play({ key: '4', title: 'Glanced', user: 'Ann', progress: 2, playedMin: 0.5 });
+    play({ key: '4', title: 'Glanced', user: 'Ben', progress: 10, playedMin: 30, ended: false });
+    play({ key: '4', title: 'Glanced', user: 'Cy', progress: 0, source: 'import' });
+    await catalog.rollup();
+    const r = catalog.unfinished({ offset: 0, limit: 10 });
+    expect(r.titles.map((t) => [t.title, t.quitViewers, t.quitAt])).toEqual([['Left Alone', 3, 42]]);
+    expect(JSON.stringify(r)).not.toMatch(/Ann|Ben|Cy/);
+    expect(catalog.overview().unfinished).toMatchObject({ titles: 1, severalViewers: 1 });
+  });
+
+  it('counts a viewer who left it once and later finished it as a viewer who finished', async () => {
+    const { catalog, count, play } = setup();
+    await count('a', [film('1', 'Second Try', 2001)]);
+    play({ key: '1', title: 'Second Try', user: 'Ann', progress: 50, playedMin: 40, daysAgo: 3 });
+    play({ key: '1', title: 'Second Try', user: 'Ann', progress: 100, daysAgo: 2 });
+    await catalog.rollup();
+    expect(catalog.unfinished({ offset: 0, limit: 10 }).total).toBe(0);
+  });
+});
+
+describe('browsing', () => {
+  it('filters by server, kind, resolution, year, size and name, and sorts with unknowns last', async () => {
+    const { catalog, count } = setup();
+    await count('a', [
+      film('1', 'Alpha Film', 1999, { sizeBytes: 5 * GB, resolution: '720p' }),
+      film('2', 'Beta Film', 2010, { sizeBytes: 20 * GB, resolution: '4K' }),
+      film('3', 'Gamma Film', 2020, { sizeBytes: null, resolution: undefined }),
+      series('4', 'Delta Show', 2015),
+    ]);
+    expect(list(catalog, { kind: 'show' }).titles.map((t) => t.title)).toEqual(['Delta Show']);
+    expect(list(catalog, { resolution: '4K' }).titles.map((t) => t.title)).toEqual(['Beta Film']);
+    expect(list(catalog, { resolution: 'unknown' }).titles.map((t) => t.title)).toEqual(['Gamma Film']);
+    expect(list(catalog, { yearFrom: 2000, yearTo: 2015 }).total).toBe(2);
+    expect(list(catalog, { minBytes: 10 * GB }).total).toBe(2);
+    expect(list(catalog, { q: 'ETA' }).titles.map((t) => t.title)).toEqual(['Beta Film']);
+    expect(list(catalog, { q: 'FILM' }).total).toBe(3);
+    expect(list(catalog, { sort: 'size', dir: 'desc' }).titles.map((t) => t.title)).toEqual([
+      'Delta Show',
+      'Beta Film',
+      'Alpha Film',
+      'Gamma Film',
+    ]);
+    expect(list(catalog, { sort: 'size', dir: 'asc' }).titles.at(-1)!.title).toBe('Gamma Film');
+  });
+
+  it('takes a search with SQL wildcards as plain text', async () => {
+    const { catalog, count } = setup();
+    await count('a', [film('1', '100% Wolf', 2020), film('2', 'Other', 2020)]);
+    expect(list(catalog, { q: '%' }).total).toBe(0);
+    expect(list(catalog, { q: '_' }).total).toBe(0);
+    expect(list(catalog, { q: "x' or 1=1 --" }).total).toBe(0);
+  });
+
+  it('pages without ever returning more than the cap, and an offset past the end is empty, not an error', async () => {
+    const { catalog, count } = setup();
+    count(
+      'a',
+      Array.from({ length: 250 }, (_, i) =>
+        film(`k${i}`, `Title ${String(i).padStart(3, '0')}`, 2000 + (i % 20)),
+      ),
+    );
+    expect(list(catalog, { limit: 100_000 }).titles).toHaveLength(MAX_PAGE);
+    const second = list(catalog, { offset: 100, limit: 100 });
+    expect(second.titles[0]!.title).toBe('Title 100');
+    expect(second.total).toBe(250);
+    expect(list(catalog, { offset: 5000 }).titles).toEqual([]);
+    expect(list(catalog, { offset: 5000 }).total).toBe(250);
+  });
+});
+
+describe('what each server reports', () => {
+  it('counts the fields a server fills in, so the page can say which server lacks what', async () => {
+    const { catalog, count } = setup();
+    await count('a', [
+      film('1', 'With All', 2001, { tmdb: '1' }),
+      film('2', 'Bare', undefined, { sizeBytes: null, resolution: undefined, addedAt: undefined }),
+    ]);
+    const s = catalog.overview().servers[0]!;
+    expect(s.titles).toBe(2);
+    expect(s.fields).toEqual({ size: 1, year: 1, ids: 1, added: 1, resolution: 1 });
+    expect(s.unmatchable).toBe(1);
+  });
+});
+
+describe('a library of 50 000 titles', () => {
+  it('fills, rolls up and answers every list within a bounded time', async () => {
+    const { sqlite, catalog, play } = setup([
+      { id: 'a', name: 'Alpha', createdAt: ago(500) },
+      { id: 'b', name: 'Beta', createdAt: ago(500) },
+    ]);
+    const at = new Date(NOW).toISOString();
+    const make = (server: string, from: number, to: number) => {
+      for (let start = from; start < to; start += 500) {
+        const batch: CatalogEntry[] = [];
+        for (let i = start; i < Math.min(to, start + 500); i++) {
+          // The first 5 000 of each server share ids: 5 000 duplicate groups.
+          const shared = i < 5000;
+          batch.push(
+            i % 3 === 0
+              ? series(`s${i}`, `Show ${i}`, 1990 + (i % 30), { tvdb: shared ? `v${i}` : undefined })
+              : film(`m${i}`, `Film ${server}${i}`, 1950 + (i % 70), {
+                  tmdb: shared ? `${i}` : `${server}${i}`,
+                  addedAt: ago(i % 800),
+                  resolution: ['4K', '1080p', '720p', 'SD'][i % 4],
+                }),
+          );
+        }
+        catalog.add(server, at, batch);
+      }
+    };
+    const t0 = Date.now();
+    make('a', 0, 25_000);
+    make('b', 0, 25_000);
+    const filled = Date.now() - t0;
+    // 30 000 plays, a third of them left unfinished.
+    sqlite.transaction(() => {
+      for (let i = 0; i < 30_000; i++)
+        play({
+          key: `m${(i * 7) % 25_000 || 1}`,
+          title: `Film a${(i * 7) % 25_000}`,
+          user: `viewer ${i % 40}`,
+          daysAgo: i % 400,
+          progress: i % 3 === 0 ? 30 : 100,
+          playedMin: 40,
+        });
+    })();
+
+    const t1 = Date.now();
+    await catalog.finish('a', at);
+    await catalog.finish('b', at);
+    const rolled = Date.now() - t1;
+
+    const timings: Record<string, number> = {};
+    const time = <T>(name: string, fn: () => T): T => {
+      const s = Date.now();
+      const r = fn();
+      timings[name] = Date.now() - s;
+      return r;
+    };
+    const o = time('overview', () => catalog.overview());
+    expect(o.titles).toBe(50_000);
+    expect(time('titles page', () => list(catalog, { limit: 50 })).total).toBe(50_000);
+    time('titles deep + sorted', () =>
+      list(catalog, { sort: 'size', dir: 'desc', offset: 49_000, limit: 100 }),
+    );
+    time('titles filtered', () =>
+      list(catalog, { resolution: '4K', kind: 'movie', q: 'film', minBytes: GB }),
+    );
+    expect(time('stale', () => catalog.stale({ days: 180, offset: 0, limit: 50 })).total).toBeGreaterThan(0);
+    expect(time('duplicates', () => catalog.duplicates({ offset: 0, limit: 50 })).total).toBeGreaterThan(
+      1000,
+    );
+    time('unfinished', () => catalog.unfinished({ offset: 0, limit: 50 }));
+    // A second rollup with nothing new changes nothing and is quicker still.
+    const t2 = Date.now();
+    await catalog.rollup();
+    const again = Date.now() - t2;
+
+    // eslint-disable-next-line no-console
+    console.log(
+      `50k titles: fill ${filled} ms, rollup ${rolled} ms (second ${again} ms), queries ${JSON.stringify(timings)}`,
+    );
+    expect(rolled).toBeLessThan(15_000);
+    for (const [name, ms] of Object.entries(timings)) expect(ms, name).toBeLessThan(750);
+  }, 60_000);
+});
+
+// ------------------------------------------------------------ over the API
+
+const fakeMedia = defineAdapter({
+  id: 'fakelib',
+  name: 'Fake Library',
+  category: 'mediaServer',
+  lifecycle: 'active',
+  homepage: 'https://example.com',
+  fields: [],
+  credentials: z.object({}),
+  capabilities: ['sessions', 'library'],
+  create: () => ({
+    testConnection: async () => ({ version: '1.0.0' }),
+    sessions: async () => [],
+    libraries: async (onTitles) => {
+      if (state.fail) throw new AdapterError('unreachable', 'down');
+      onTitles?.([film('1', 'Example Film', 2001, { tmdb: '5' }), series('2', 'Example Show', 2010)]);
+      return [
+        {
+          id: 'l',
+          name: 'Films',
+          kind: 'movie' as const,
+          items: 1,
+          files: 1,
+          sizeBytes: 10 * GB,
+          resolutions: {},
+          videoCodecs: {},
+        },
+      ];
+    },
+  }),
+});
+const state = { fail: false };
+
+describe('over the API', () => {
+  let t: Awaited<ReturnType<typeof createTestApp>>;
+  let admin: Record<string, string>;
+  let id: string;
+  beforeEach(async () => {
+    state.fail = false;
+    t = await createTestApp({ adapters: [fakeMedia] });
+    admin = await setupAdmin(t);
+    const res = await t.app.inject({
+      method: 'POST',
+      url: '/api/instances',
+      headers: admin,
+      payload: { adapter: 'fakelib', name: 'Media', baseUrl: 'http://media.example.test', fields: {} },
+    });
+    id = res.json().id as string;
+  });
+  afterEach(() => t.close());
+
+  it('fills from the library count that already runs, and a failed count leaves the catalog as it was', async () => {
+    expect(t.catalog.has(id)).toBe(false);
+    await t.library.refresh(id);
+    expect(t.catalog.has(id)).toBe(true);
+    const res = await t.app.inject({ url: '/api/catalog', headers: admin });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ titles: 2, building: false, servers: [{ name: 'Media', titles: 2 }] });
+    state.fail = true;
+    await t.library.refresh(id);
+    expect(list(t.catalog).total).toBe(2);
+  });
+
+  it('is for admins only, in every endpoint', async () => {
+    await t.library.refresh(id);
+    await t.app.inject({
+      method: 'POST',
+      url: '/api/users',
+      headers: admin,
+      payload: { username: 'viewer', password: 'viewer-password-1', role: 'user' },
+    });
+    const login = await t.app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      headers: { 'x-wardarr-request': '1' },
+      payload: { username: 'viewer', password: 'viewer-password-1' },
+    });
+    const user = authHeaders(login);
+    for (const url of [
+      '/api/catalog',
+      '/api/catalog/titles',
+      '/api/catalog/duplicates',
+      '/api/catalog/stale',
+      '/api/catalog/unfinished',
+    ]) {
+      expect((await t.app.inject({ url, headers: user })).statusCode, url).toBe(403);
+      expect((await t.app.inject({ url })).statusCode, url).toBe(401);
+      expect((await t.app.inject({ url, headers: admin })).statusCode, url).toBe(200);
+    }
+    // The page's tab is offered to admins only.
+    const tabs = (headers: Record<string, string>) =>
+      t.app.inject({ url: '/api/capabilities', headers }).then((r) => r.json().tabs as string[]);
+    expect(await tabs(admin)).toContain('catalog');
+    expect(await tabs(user)).not.toContain('catalog');
+  });
+
+  it('refuses a page size or period it does not offer', async () => {
+    const get = (q: string) => t.app.inject({ url: `/api/catalog/titles?${q}`, headers: admin });
+    expect((await get('limit=101')).statusCode).toBe(400);
+    expect((await get('limit=0')).statusCode).toBe(400);
+    expect((await get('offset=-1')).statusCode).toBe(400);
+    expect((await get('days=45')).statusCode).toBe(400);
+    expect((await get('sort=password')).statusCode).toBe(400);
+    expect((await get('played=never&days=90&limit=100')).statusCode).toBe(200);
+  });
+});

@@ -6,6 +6,7 @@ import enCalendar from '../locales/en/calendar.json' with { type: 'json' };
 import enCleaner from '../locales/en/cleaner.json' with { type: 'json' };
 import enCommon from '../locales/en/common.json' with { type: 'json' };
 import enGatekeeper from '../locales/en/gatekeeper.json' with { type: 'json' };
+import enCatalog from '../locales/en/catalog.json' with { type: 'json' };
 import enStreamPause from '../locales/en/streamPause.json' with { type: 'json' };
 import enHunting from '../locales/en/hunting.json' with { type: 'json' };
 import enInsights from '../locales/en/insights.json' with { type: 'json' };
@@ -20,6 +21,7 @@ import deCalendar from '../locales/de/calendar.json' with { type: 'json' };
 import deCleaner from '../locales/de/cleaner.json' with { type: 'json' };
 import deCommon from '../locales/de/common.json' with { type: 'json' };
 import deGatekeeper from '../locales/de/gatekeeper.json' with { type: 'json' };
+import deCatalog from '../locales/de/catalog.json' with { type: 'json' };
 import deStreamPause from '../locales/de/streamPause.json' with { type: 'json' };
 import deHunting from '../locales/de/hunting.json' with { type: 'json' };
 import deInsights from '../locales/de/insights.json' with { type: 'json' };
@@ -50,6 +52,7 @@ export const resources = {
       quality: enQuality,
       gatekeeper: enGatekeeper,
       streamPause: enStreamPause,
+      catalog: enCatalog,
     },
   },
   de: {
@@ -68,6 +71,7 @@ export const resources = {
       quality: deQuality,
       gatekeeper: deGatekeeper,
       streamPause: deStreamPause,
+      catalog: deCatalog,
     },
   },
 } as const;

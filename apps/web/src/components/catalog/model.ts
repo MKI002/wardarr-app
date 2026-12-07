@@ -1,0 +1,145 @@
+// What the catalog page reads from the server, and the few helpers its parts share.
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+
+export interface Bucket {
+  titles: number;
+  bytes: number;
+  /** Titles in it whose size the server did not report, so `bytes` is a floor. */
+  unsized: number;
+}
+
+export type StaleKey = 'recent' | 'tooNew' | 'sure' | 'likely' | 'unknown';
+export const STALE_PERIODS = [90, 180, 365] as const;
+export type Period = (typeof STALE_PERIODS)[number];
+
+export interface ServerOverview {
+  instanceId: string;
+  name: string;
+  adapter: string;
+  adapterName: string;
+  titles: number;
+  bytes: number;
+  fields: { size: number; year: number; ids: number; added: number; resolution: number } | null;
+  unmatchable: number;
+  observedSince: string | null;
+  observedDays: number | null;
+  plays: number;
+  matchRate: number | null;
+}
+
+export interface Overview {
+  at: string | null;
+  /** The first count after an update has not finished. */
+  building: boolean;
+  servers: ServerOverview[];
+  titles: number;
+  bytes: number;
+  byKind: Record<string, Bucket>;
+  byResolution: Array<{ key: string } & Bucket>;
+  stale: Record<string, Record<StaleKey, Bucket>>;
+  duplicates: {
+    byId: Bucket & { groups: number };
+    byName: Bucket & { groups: number };
+    sameServer: number;
+  } | null;
+  unfinished: { titles: number; severalViewers: number; quitPlays: number } | null;
+  runway: { label: string; bytesPerDay: number; daysLeft: number | null } | null;
+  facets: { libraries: string[]; resolutions: string[]; codecs: string[] };
+}
+
+export interface TitleRow {
+  id: number;
+  instanceId: string;
+  serverName: string;
+  kind: 'movie' | 'show';
+  title: string;
+  year: number | null;
+  library: string | null;
+  seasons: number | null;
+  episodes: number | null;
+  files: number;
+  sizeBytes: number | null;
+  extraBytes: number | null;
+  resolution: string | null;
+  videoCodec: string | null;
+  addedAt: string | null;
+  lastPlayedAt: string | null;
+  plays: number;
+  viewers: number;
+  groupKey: string | null;
+  arrScore: number | null;
+}
+
+export type StaleTitle = TitleRow & { idleSure: boolean };
+export type UnfinishedTitle = TitleRow & { quitViewers: number; quitPlays: number; quitAt: number | null };
+
+export interface StalePage {
+  days: number;
+  notes: Array<{
+    instanceId: string;
+    name: string;
+    reason: 'coverage' | 'noPlays' | 'unmatched';
+    observedDays: number | null;
+    plays: number;
+    matchRate: number | null;
+  }>;
+  total: number;
+  titles: StaleTitle[];
+}
+
+export interface DuplicateGroup {
+  key: string;
+  kind: 'movie' | 'show';
+  title: string;
+  year: number | null;
+  copies: Array<TitleRow & { keep: boolean }>;
+  copyCount: number;
+  servers: number;
+  redundantBytes: number;
+  exact: boolean;
+  byId: boolean;
+}
+
+export type Played = 'never' | 'recent' | 'stale' | 'unfinished' | 'duplicate';
+
+/** The list's filters; they live in the address, so a link or a reload keeps them. */
+export interface Filters {
+  q?: string;
+  server?: string;
+  kind?: 'movie' | 'show';
+  library?: string;
+  resolution?: string;
+  played?: Played;
+  sort?: 'title' | 'size' | 'added' | 'played' | 'year';
+  dir?: 'asc' | 'desc';
+}
+
+/** Numbers and shares the way the page language writes them. */
+export function useFormat() {
+  const { i18n } = useTranslation();
+  return useMemo(() => {
+    const nf = new Intl.NumberFormat(i18n.language);
+    const pf = new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 });
+    return { num: (n: number) => nf.format(Math.round(n)), pct: (share: number) => pf.format(share) };
+  }, [i18n.language]);
+}
+
+/** Names in a sentence: "Alpha, Beta and Gamma" (und, in German). */
+export function useList() {
+  const { i18n } = useTranslation();
+  return useMemo(() => {
+    const lf = new Intl.ListFormat(i18n.language, { type: 'conjunction' });
+    return (items: string[]) => lf.format(items);
+  }, [i18n.language]);
+}
+
+/** Moves to the list under the reports, and puts the keyboard focus on its heading. */
+export function jumpToList(calm: boolean): void {
+  requestAnimationFrame(() => {
+    const el = document.getElementById('catalog-list');
+    if (!el) return;
+    el.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+    el.focus({ preventScroll: true });
+  });
+}

@@ -11,6 +11,7 @@ import { DiscoverPage } from './pages/Discover';
 import { IndexersPage } from './pages/Indexers';
 import { IndexerInsightsPage } from './pages/IndexerInsights';
 import { IndexerPrioritiesPage } from './pages/IndexerPriorities';
+import { CatalogPage } from './pages/Catalog';
 import { LibraryPage } from './pages/Library';
 import { RequestsPage } from './pages/Requests';
 import { QualityPage } from './pages/Quality';
@@ -108,6 +109,37 @@ const libraryRoute = createRoute({
     range: [7, 90, 365].includes(Number(s.range)) ? (Number(s.range) as 7 | 90 | 365) : undefined,
   }),
   component: LibraryPage,
+});
+const CATALOG_PLAYED = new Set(['never', 'recent', 'stale', 'unfinished', 'duplicate']);
+const CATALOG_SORTS = new Set(['title', 'size', 'added', 'played', 'year']);
+const catalogRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/catalog',
+  // The stale period and the list's filters live in the address, so a link or a reload keeps them.
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): {
+    days?: 90 | 180 | 365;
+    q?: string;
+    server?: string;
+    kind?: 'movie' | 'show';
+    library?: string;
+    resolution?: string;
+    played?: 'never' | 'recent' | 'stale' | 'unfinished' | 'duplicate';
+    sort?: 'title' | 'size' | 'added' | 'played' | 'year';
+    dir?: 'asc' | 'desc';
+  } => ({
+    days: [90, 365].includes(Number(s.days)) ? (Number(s.days) as 90 | 365) : undefined,
+    q: str(s.q)?.slice(0, 200),
+    server: str(s.server),
+    kind: s.kind === 'movie' || s.kind === 'show' ? s.kind : undefined,
+    library: str(s.library),
+    resolution: str(s.resolution),
+    played: CATALOG_PLAYED.has(String(s.played)) ? (s.played as 'never') : undefined,
+    sort: CATALOG_SORTS.has(String(s.sort)) && s.sort !== 'title' ? (s.sort as 'size') : undefined,
+    dir: s.dir === 'desc' || s.dir === 'asc' ? s.dir : undefined,
+  }),
+  component: CatalogPage,
 });
 const calendarRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -305,6 +337,7 @@ const routeTree = rootRoute.addChildren([
   discoverRoute,
   requestsRoute,
   libraryRoute,
+  catalogRoute,
   calendarRoute,
   indexersRoute,
   indexerInsightsRoute,

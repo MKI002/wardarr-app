@@ -9,6 +9,7 @@ import {
   AdapterError,
   analyzeQuality,
   compareFileRows,
+  normalizeTitle,
   type QualityFileIndex,
   type QualityFileRow,
   type QualityReport,
@@ -247,6 +248,48 @@ export class QualityService {
     };
     this.indexes.set(instanceId, stored.index);
     return stored.index;
+  }
+
+  private readonly scoreMaps = new WeakMap<QualityFileIndex, Map<string, { sum: number; n: number }>>();
+
+  /** Mean share of perfect (0 to 1) per title, found by its name and year. */
+  private scores(index: QualityFileIndex) {
+    let map = this.scoreMaps.get(index);
+    if (map) return map;
+    map = new Map();
+    const titles = new Map(index.titles.map((t) => [t.id, t]));
+    for (const f of index.files) {
+      const t = titles.get(f.titleId);
+      if (!t?.year) continue;
+      const key = `${normalizeTitle(t.title)}:${t.year}`;
+      const hit = map.get(key) ?? { sum: 0, n: 0 };
+      hit.sum += f.percent;
+      hit.n++;
+      map.set(key, hit);
+    }
+    this.scoreMaps.set(index, map);
+    return map;
+  }
+
+  /**
+   * Where a title stands in Radarr or Sonarr (percent of the best file its profile
+   * allows), matched by name and year; null where no app has it or has not scored it.
+   * Reads what the page already keeps, so it asks no app.
+   */
+  scoreLookup(): (kind: 'movie' | 'show', norm: string, year: number | null) => number | null {
+    const maps = this.eligible().flatMap(({ row, def }) => {
+      const kind = def.id === 'radarr' ? 'movie' : def.id === 'sonarr' ? 'show' : null;
+      const index = kind ? this.index(row.id) : null;
+      return kind && index ? [{ kind, map: this.scores(index) }] : [];
+    });
+    return (kind, norm, year) => {
+      if (!norm || !year) return null;
+      for (const m of maps) {
+        const hit = m.kind === kind ? m.map.get(`${norm}:${year}`) : undefined;
+        if (hit) return Math.round((hit.sum / hit.n) * 100);
+      }
+      return null;
+    };
   }
 
   /** Scored files of one instance or all, worst first. */
