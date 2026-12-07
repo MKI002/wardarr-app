@@ -765,6 +765,7 @@ try {
     '/api/topology',
     '/api/tdarr',
     '/api/stream-pause',
+    '/api/privacy',
     '/api/streams/history?limit=25',
     '/api/discover/instances',
     '/api/discover/options',
@@ -900,6 +901,33 @@ try {
     if (inst.pause) continue;
     inventSearches(inst, n, Date.now());
   }
+
+  // The demo server has no location database (Wardarr never downloads one).
+  // Show a current city database and an ASN database that has gone stale.
+  const privacy = fixtures['/api/privacy'].body;
+  const builtDaysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+  privacy.geo.databases = [
+    {
+      kind: 'city',
+      source: 'upload',
+      type: 'GeoLite2-City',
+      builtAt: builtDaysAgo(23),
+      ageDays: 23,
+      stale: false,
+      sizeBytes: 61_340_212,
+      error: null,
+    },
+    {
+      kind: 'asn',
+      source: 'upload',
+      type: 'GeoLite2-ASN',
+      builtAt: builtDaysAgo(74),
+      ageDays: 74,
+      stale: true,
+      sizeBytes: 8_402_771,
+      error: null,
+    },
+  ];
 
   // Answers to a few actions, so buttons in the demo show real results.
   const mutations = {};

@@ -1,5 +1,5 @@
 {
-  "intro": "Wer schaut, und auf welchen Servern. Wardarr schlägt vor, welche Konten zu einer Person gehören, und zeigt, warum. Zusammengeführt wird nichts, bevor du es sagst.",
+  "intro": "Wer schaut, und auf welchen Servern. Das sind die Konten, die auf deinen Medienservern abspielen, zusammengefasst, wenn sie zu einer Person gehören; ein Seerr-Konto lässt sich zuordnen. Wardarr-Anmeldungen (Einstellungen → Benutzer) und die Server selbst bleiben unberührt.",
   "introPerson": "Eine Person: wo und wann sie geschaut hat, und welche Geräte aus ihren Wiedergaben bekannt sind.",
   "range": "Zeitraum",
   "days_one": "1 Tag",
@@ -15,9 +15,8 @@
   "finding": {
     "nobody": "In den letzten {{count}} Tagen hat niemand geschaut.",
     "oneEach": "Alle haben nur auf einem Server geschaut.",
-    "several": "{{several}} von {{total}} haben auf mehr als einem Server geschaut.",
-    "pending_one": "1 Treffer wartet auf deine Entscheidung.",
-    "pending_other": "{{count}} Treffer warten auf deine Entscheidung.",
+    "pending_one": "{{count}} sicherer Treffer wartet auf deine Entscheidung.",
+    "pending_other": "{{count}} sichere Treffer warten auf deine Entscheidung.",
     "linked_one": "1 Person hat mehrere zusammengeführte Konten.",
     "linked_other": "{{count}} Personen haben mehrere zusammengeführte Konten.",
     "person": {
@@ -26,7 +25,9 @@
       "one_other": "Alle {{count}} Wiedergaben liefen auf {{server}}.",
       "several": "Die meisten Wiedergaben liefen auf {{server}} ({{percent}} %), der Rest auf {{others}}.",
       "day": "Am häufigsten: {{day}}."
-    }
+    },
+    "several_one": "{{count}} davon hat auf mehr als einem Server geschaut.",
+    "several_other": "{{count}} davon haben auf mehr als einem Server geschaut."
   },
   "lastWatched": "Zuletzt geschaut {{when}}",
   "showAll": "Alle {{count}} Personen zeigen",
@@ -56,17 +57,18 @@
   "same": {
     "title": "Das könnte dieselbe Person sein",
     "titleOne": "Weitere Konten, die zu dieser Person gehören könnten",
-    "intro": "Wardarr schlägt nur vor. Jeder Vorschlag nennt, worauf er beruht, und ein Name allein ist nie mehr als eine Möglichkeit.",
+    "intro": "Wardarr schlägt nur vor und zeigt, worauf jeder Vorschlag beruht. Zusammengeführt wird nichts, bevor du es sagst, und jede Änderung lässt sich über die Meldung danach oder über „Letzte Änderungen“ zurücknehmen. Ein Seerr-Konto, das nie geschaut hat, wird nicht aufgelistet.",
     "aria": "{{a}} und {{b}} könnten dieselbe Person sein",
     "noneFirm": "Vorerst nur schwache Treffer.",
     "showMore_one": "1 weiteren zeigen",
     "showMore_other": "{{count}} weitere zeigen",
-    "weak_one": "1 schwacher Treffer (nur der Name)",
-    "weak_other": "{{count}} schwache Treffer (nur der Name)",
+    "weak_one": "{{count}} schwacher Treffer (nur ein Hinweis: ein Name, ein Gerät oder eine Adresse)",
+    "weak_other": "{{count}} schwache Treffer (nur ein Hinweis: ein Name, ein Gerät oder eine Adresse)",
     "merge": "In „{{name}}“ zusammenführen",
-    "linkSeerr": "Mit „{{name}}“ verknüpfen",
+    "linkSeerr": "Seerr-Konto „{{name}}“ zuordnen",
     "apart": "Nicht dieselbe Person",
-    "undoable": "Das lässt sich rückgängig machen."
+    "points": "Funde zählen in Punkten: ab 25 möglich, ab 55 wahrscheinlich, ab 85 sehr wahrscheinlich. Jeder farbige Teil des Balkens ist ein Fund.",
+    "weakIntro": "Diese beruhen auf einem einzigen Hinweis. Führe nur zusammen, wenn du die Personen kennst."
   },
   "tier": {
     "strong": "Sehr wahrscheinlich dieselbe Person",
@@ -78,26 +80,30 @@
     "notCounted": "(nicht gezählt)",
     "email": "Beide Konten verwenden die E-Mail-Adresse {{email}}.",
     "name": "Derselbe Name auf zwei Servern: „{{a}}“ auf {{sa}} und „{{b}}“ auf {{sb}}.",
-    "device": "Dasselbe Gerät wurde auf beiden Servern benutzt, und von sonst niemandem.",
-    "address": "Beide haben von derselben öffentlichen Adresse geschaut, und sonst niemand.",
-    "seerrAlias": "Der Seerr-Benutzer „{{seerr}}“ heißt auf {{server}} „{{name}}“.",
-    "seerrBoth": "Der Seerr-Benutzer „{{seerr}}“ führt beide Namen auf, „{{a}}“ und „{{b}}“.",
+    "device": "Dasselbe Gerät wurde zuletzt auf beiden Servern benutzt, und von sonst niemandem, den wir gesehen haben.",
+    "address": "Beide haben zuletzt von derselben öffentlichen Adresse geschaut, und sonst niemand.",
+    "seerrAlias": "Das Seerr-Konto „{{seerr}}“ heißt auf {{server}} „{{name}}“.",
+    "seerrBoth": "Das Seerr-Konto „{{seerr}}“ führt beide Namen auf, „{{a}}“ und „{{b}}“.",
     "ignored": {
-      "sameServer": "Beide liegen auf {{server}}, wo ein gemeinsamer Name oder ein gemeinsames Gerät in einem Haushalt normal ist.",
+      "sameServer": "Beide sind Konten auf {{server}}: Der Server behandelt sie schon als zwei Personen.",
       "sharedDevice": "Mehr als zwei Personen haben dieses Gerät benutzt, es beweist also nichts.",
       "sharedAddress": "Diese Adresse ist ein Heimnetz oder wurde von mehreren Personen benutzt, sie beweist also nichts.",
       "tooShort": "Der Name „{{a}}“ ist zu kurz, um Personen zu unterscheiden.",
       "generic": "Ein Name wie „{{a}}“ ist zu gewöhnlich, um etwas zu bedeuten.",
-      "ambiguous": "Der Name passt zu Konten auf mehreren Servern und sagt daher nicht, welches der Seerr-Benutzer ist."
+      "ambiguous": "Der Name passt zu Konten auf mehreren Servern und sagt daher nicht, welches das Seerr-Konto ist.",
+      "addressKept": "Wardarr speichert diese Adresse nur als Fingerabdruck oder gekürzt, sie kann also ein Heimnetz nicht von einer Person unterscheiden.",
+      "counted": "Das beruht auf demselben Namen wie ein anderer Fund und wird deshalb nicht doppelt gezählt."
     }
   },
   "toast": {
     "undone": "Rückgängig gemacht.",
     "merged": "{{a}} und {{b}} sind jetzt eine Person.",
-    "linkedSeerr": "Der Seerr-Benutzer „{{seerr}}“ ist mit {{name}} verknüpft.",
-    "apart": "{{a}} und {{b}} werden nicht mehr vorgeschlagen.",
-    "takenOut": "{{account}} gehört nicht mehr zu {{name}}.",
-    "renamed": "Umbenannt in {{name}}."
+    "linkedSeerr": "Das Seerr-Konto „{{seerr}}“ ist {{name}} zugeordnet.",
+    "apart": "{{a}} und {{b}} werden nicht wieder zusammen vorgeschlagen. Ein neues Konto einer der beiden kann sie zurückbringen.",
+    "takenOut": "{{account}} ist jetzt eine eigene Person und wird nicht wieder mit {{name}} vorgeschlagen.",
+    "renamed": "Umbenannt in {{name}}.",
+    "takenOutSeerr": "Das Seerr-Konto „{{account}}“ ist {{name}} nicht mehr zugeordnet.",
+    "forgotten": "{{name}} wurde vergessen."
   },
   "changes": {
     "title_one": "Letzte Änderung (1)",
@@ -107,17 +113,20 @@
     "kind": {
       "merge": "{{b}} wurde in {{a}} zusammengeführt",
       "unlink": "{{b}} wurde aus {{a}} herausgenommen",
-      "linkSeerr": "Seerr-Benutzer {{b}} wurde mit {{a}} verknüpft",
+      "linkSeerr": "Seerr-Konto {{b}} wurde {{a}} zugeordnet",
       "rename": "{{a}} wurde in {{b}} umbenannt",
       "apart": "{{a}} und {{b}} als verschiedene Personen markiert"
-    }
+    },
+    "showMore": "Ältere Änderungen zeigen"
   },
   "person": {
     "summary": "{{plays}}, {{time}} geschaut in den letzten {{days}} Tagen",
     "accounts": "Konten",
     "takeOut": "Herausnehmen",
-    "takeOutLabel": "{{account}} aus dieser Person herausnehmen",
-    "oneAccount": "Eine Person mit nur einem Konto hat nichts, wovon sie getrennt werden könnte. Zusammengeführte Konten lassen sich wieder herausnehmen."
+    "takeOutLabel": "{{account}} ({{server}}) herausnehmen",
+    "oneAccount": "Diese Person hat ein Konto. Führe ein weiteres Konto aus den Vorschlägen zusammen, dann lässt es sich wieder herausnehmen.",
+    "takeOutSeerrLabel": "Seerr-Konto {{account}} herausnehmen",
+    "takeOutHelp": "Herausnehmen macht aus einem Konto wieder eine eigene Person. Wardarr schlägt dieses Konto dann nicht wieder mit dieser Person vor."
   },
   "rename": {
     "button": "Umbenennen",
@@ -136,14 +145,18 @@
     "caption": "Eine Spalte pro Tag",
     "captionWeek": "Eine Spalte pro Woche",
     "less": "Weniger",
-    "more": "Mehr"
+    "more": "Mehr",
+    "cellRange_one": "{{server}}, {{from}} bis {{to}}: 1 Wiedergabe",
+    "cellRange_other": "{{server}}, {{from}} bis {{to}}: {{count}} Wiedergaben",
+    "captionFour": "Eine Spalte pro vier Wochen"
   },
   "devices": {
     "title": "Geräte",
     "intro": "Bekannt aus den Wiedergaben dieser Person. Ein Gerät, das auch andere benutzt haben, ist markiert, denn es könnte dem Haushalt gehören.",
     "unknownApp": "App nicht gemeldet",
     "shared_one": "auch von 1 anderen Konto benutzt",
-    "shared_other": "auch von {{count}} anderen Konten benutzt"
+    "shared_other": "auch von {{count}} anderen Konten benutzt",
+    "on": "{{name}} ({{server}})"
   },
   "recent": {
     "title": "Letzte Wiedergaben",
@@ -160,13 +173,11 @@
     "alone": "Das ist das einzige Konto dieser Person. Es gibt nichts, wovon man es trennen könnte.",
     "changedSince": "Das lässt sich nicht mehr rückgängig machen: Danach wurde noch etwas geändert. Mach zuerst die spätere Änderung rückgängig.",
     "alreadyUndone": "Das wurde schon rückgängig gemacht.",
-    "taken": "Dieser Seerr-Benutzer ist schon mit jemandem verknüpft."
+    "taken": "Dieses Seerr-Konto ist schon jemandem zugeordnet.",
+    "sameServer": "Zwei Konten auf demselben Server können nicht eine Person sein: Jede Person hat ein Konto pro Server."
   },
   "confidence": {
     "label": "Wie sicher: {{tier}}. Beruht auf {{parts}}.",
-    "possible": "Möglich",
-    "likely": "Wahrscheinlich",
-    "strong": "Sehr wahrscheinlich",
     "part": "{{kind}}: {{points}} Punkte",
     "kind": {
       "email": "Gleiche E-Mail",
@@ -175,5 +186,17 @@
       "device": "Gleiches Gerät",
       "address": "Gleiche Adresse"
     }
+  },
+  "needsTwo": "Vorschläge brauchen zwei Medienserver, oder ein Seerr, das dieselbe Person unter beiden Namen kennt.",
+  "filter": {
+    "label": "Person suchen",
+    "none": "Niemand passt zu „{{q}}“."
+  },
+  "showMoreCount": "{{count}} weitere zeigen",
+  "forget": {
+    "button": "Vergessen",
+    "title": "{{name}} vergessen?",
+    "body": "Wardarr löscht diese Person, ihre Konten hier, die Markierungen „nicht dieselbe Person“ und die Einträge im Änderungsprotokoll über sie. Das lässt sich nicht rückgängig machen. Frühere Wiedergaben bleiben im Verlauf, ohne zu jemandem zu gehören, und auf den Servern ändert sich nichts. Spielt eines der Konten wieder etwas ab, erscheint es als neue Person.",
+    "confirm": "Person vergessen"
   }
 }

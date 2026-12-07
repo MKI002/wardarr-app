@@ -3,7 +3,9 @@ import {
   normalizeEmail,
   normalizeName,
   pairKey,
+  sharedServer,
   suggest,
+  WEIGHTS,
   tierOf,
   type Candidate,
   type Facts,
@@ -95,10 +97,20 @@ describe('what a name alone can say', () => {
 });
 
 describe('evidence that adds up', () => {
-  it('rates an email that matches as likely, and an email with the name as strong', () => {
+  it('counts an account name that is an email once: the email is the name, not a second fact', () => {
     const a = media('plex', 'someone@example.com');
     const b = media('jf', 'Someone@Example.com');
-    expect(suggest([a, b], facts())[0]).toMatchObject({ tier: 'strong' });
+    expect(suggest([a, b], facts())[0]).toMatchObject({ tier: 'likely', score: 60 });
+    const dev = facts({
+      devices: [
+        { account: a.key, device: 'id:phone-1' },
+        { account: b.key, device: 'id:phone-1' },
+      ],
+    });
+    expect(suggest([a, b], dev)[0]).toMatchObject({ tier: 'strong', score: 85 });
+    // The name is listed, at no weight, with the reason.
+    const names = suggest([a, b], facts())[0]!.evidence.filter((e) => e.kind === 'name');
+    expect(names).toEqual([expect.objectContaining({ weight: 0, ignored: 'counted' })]);
     const c = media('plex', 'Pat', { email: 'pat@example.com' });
     const d = media('jf', 'Patricia', { email: 'PAT@example.com' });
     expect(suggest([c, d], facts())[0]).toMatchObject({ tier: 'likely', score: 60 });
@@ -162,6 +174,106 @@ describe('evidence that adds up', () => {
       x.pairs.some((p) => p.includes(a.key) && p.includes(b.key)),
     );
     expect(pair).toMatchObject({ tier: 'possible', score: 30 });
+  });
+});
+
+describe('one fact counts once, and strong needs two kinds', () => {
+  it('lets no single kind of evidence reach strong, however many pairs show it', () => {
+    const cs = [media('plex', 'a@example.com'), media('jf', 'a@example.com'), media('emby', 'a@example.com')];
+    for (const s of suggest(cs, facts())) expect(s.tier).not.toBe('strong');
+    expect(Math.max(...Object.values(WEIGHTS))).toBeLessThan(85);
+  });
+  it('reaches strong with an email an adapter reported and a player nobody else used', () => {
+    const a = media('plex', 'Pat', { email: 'pat@example.com' });
+    const b = media('jf', 'Patricia', { email: 'pat@example.com' });
+    const f = facts({
+      devices: [
+        { account: a.key, device: 'id:p' },
+        { account: b.key, device: 'id:p' },
+      ],
+    });
+    expect(suggest([a, b], f)[0]).toMatchObject({ tier: 'strong', score: 85 });
+  });
+});
+
+describe('people on the same server are never offered as one', () => {
+  it('drops a person pair when any of their accounts share a server, not just the matched ones', () => {
+    // Person 1 has plex:bob and jf:bob. Person 3 has plex:bobby. They share a device
+    // through jf:bob and plex:bobby, but person 1 and 3 each have a plex account.
+    const p1 = 'person-1';
+    const p3 = 'person-3';
+    const a = media('plex', 'bob', { person: p1 });
+    const b = media('jf', 'bob', { person: p1 });
+    const c = media('plex', 'bobby', { person: p3 });
+    const f = facts({
+      devices: [
+        { account: b.key, device: 'id:tv' },
+        { account: c.key, device: 'id:tv' },
+      ],
+    });
+    expect(suggest([a, b, c], f)).toEqual([]);
+    // Without the second plex account the same clue is offered.
+    expect(suggest([b, c], f)).toHaveLength(1);
+    const d = media('emby', 'bobby', { person: p3 });
+    expect(
+      suggest(
+        [a, b, d],
+        facts({
+          devices: [
+            { account: b.key, device: 'id:tv' },
+            { account: d.key, device: 'id:tv' },
+          ],
+        }),
+      ),
+    ).toHaveLength(1);
+  });
+  it('knows the shared-server predicate', () => {
+    const x = { kind: 'media', instanceId: 'a' };
+    expect(sharedServer([x], [{ kind: 'media', instanceId: 'a' }])).toBe(true);
+    expect(sharedServer([x], [{ kind: 'seerr', instanceId: 'a' }])).toBe(false);
+    expect(sharedServer([x], [])).toBe(false);
+  });
+});
+
+describe('addresses by privacy mode', () => {
+  const pair = () => [media('plex', 'Annika'), media('jf', 'annika')] as const;
+  const withAddress = (a: Candidate, b: Candidate, address: string) =>
+    facts({
+      addresses: [
+        { account: a.key, address },
+        { account: b.key, address },
+      ],
+    });
+  it('counts a public address kept in full', () => {
+    const [a, b] = pair();
+    expect(suggest([a, b], withAddress(a, b, '203.0.113.7'))[0]!.score).toBe(45);
+  });
+  it('gives a fingerprint no weight and says why: it cannot tell a home network from a person', () => {
+    const [a, b] = pair();
+    const s = suggest([a, b], withAddress(a, b, 'h:3f9c0a77d1'))[0]!;
+    expect(s.score).toBe(30);
+    expect(s.evidence).toContainEqual(
+      expect.objectContaining({ kind: 'address', weight: 0, ignored: 'addressKept' }),
+    );
+  });
+  it('gives a shortened address no weight, IPv4 and IPv6', () => {
+    for (const address of ['203.0.113.0/24', '2001:db8:abcd::/48']) {
+      const [a, b] = pair();
+      const s = suggest([a, b], withAddress(a, b, address))[0]!;
+      expect(s.score).toBe(30);
+      expect(s.evidence).toContainEqual(
+        expect.objectContaining({ kind: 'address', weight: 0, ignored: 'addressKept' }),
+      );
+    }
+  });
+  it('is not fooled by two households whose home addresses hash alike', () => {
+    const [a, b] = pair();
+    // Both kept the same fingerprint of a home address: one fact the engine cannot classify, so it adds nothing.
+    expect(suggest([a, b], withAddress(a, b, 'h:aaaa'))[0]!.score).toBe(30);
+    // And with nothing but the fingerprint there is no suggestion at all.
+    const c = media('plex', 'Karl');
+    const d = media('jf', 'Ines');
+    expect(suggest([c, d], withAddress(c, d, 'h:aaaa'))).toEqual([]);
   });
 });
 
@@ -242,8 +354,23 @@ describe('tiers and order', () => {
     const c = media('plex', 'Bernadette');
     const d = media('jf', 'bernadette');
     const out = suggest([c, d, a, b], facts());
-    expect(out.map((s) => s.tier)).toEqual(['strong', 'possible']);
+    expect(out.map((s) => s.tier)).toEqual(['likely', 'possible']);
     expect(suggest([a, b, c, d], facts()).map((s) => s.key)).toEqual(out.map((s) => s.key));
+  });
+  it('stays quick with thousands of accounts and hundreds of Seerr users', () => {
+    const cs: Candidate[] = Array.from({ length: 5000 }, (_, i) => media(`s${i % 5}`, `person-number-${i}`));
+    for (let i = 0; i < 300; i++)
+      cs.push({
+        key: `seerr:s:${i}`,
+        kind: 'seerr',
+        instanceId: 's',
+        account: `Seerr ${i}`,
+        person: `seerr:${i}`,
+        aliases: [`person-number-${i * 7}`, `person-number-${i * 7 + 1}`, `nobody-${i}`],
+      });
+    const t = performance.now();
+    suggest(cs, facts());
+    expect(performance.now() - t).toBeLessThan(300);
   });
   it('stays quick with a few thousand accounts and no shared names', () => {
     const cs = Array.from({ length: 3000 }, (_, i) => media(`s${i % 5}`, `person-number-${i}`));

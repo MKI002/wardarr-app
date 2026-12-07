@@ -118,10 +118,46 @@ export function normalizePlaybackConfig(input: unknown): PlaybackPauseConfig {
 
 // ------------------------------------------------------------------ streams
 
+function v4Bytes(ip: string): number[] | undefined {
+  const parts = ip.split('.');
+  if (parts.length !== 4 || parts.some((p) => !/^\d{1,3}$/.test(p))) return undefined;
+  const bytes = parts.map(Number);
+  return bytes.some((n) => n > 255) ? undefined : bytes;
+}
+
+function v6Bytes(ip: string): number[] | undefined {
+  if (!/^[0-9a-f:.]+$/.test(ip) || !ip.includes(':')) return undefined;
+  // An IPv4 tail ("::ffff:192.0.2.1") becomes the last two groups.
+  if (ip.includes('.')) {
+    const at = ip.lastIndexOf(':');
+    const v4 = v4Bytes(ip.slice(at + 1));
+    if (!v4) return undefined;
+    ip = `${ip.slice(0, at + 1)}${((v4[0]! << 8) | v4[1]!).toString(16)}:${((v4[2]! << 8) | v4[3]!).toString(16)}`;
+  }
+  const halves = ip.split('::');
+  if (halves.length > 2) return undefined;
+  const head = halves[0] ? halves[0].split(':') : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  const missing = 8 - head.length - tail.length;
+  if (halves.length === 1 ? missing !== 0 : missing < 1) return undefined;
+  const groups = [...head, ...Array<string>(halves.length === 2 ? missing : 0).fill('0'), ...tail];
+  if (groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return undefined;
+  return groups.flatMap((g) => {
+    const n = parseInt(g, 16);
+    return [n >> 8, n & 0xff];
+  });
+}
+
+/** The 4 or 16 bytes of an address in canonical text, or undefined. */
+export function addressBytes(ip: string): number[] | undefined {
+  return ip.includes(':') ? v6Bytes(ip) : v4Bytes(ip);
+}
+
 /**
- * A player address without port, brackets or IPv6 zone, lowercase; IPv4
- * mapped into IPv6 becomes plain IPv4. Undefined for anything that is not an
- * IP address.
+ * An address in one canonical form, so the same player always reads the
+ * same: without port, brackets or IPv6 zone, an IPv4-mapped IPv6 address as
+ * plain IPv4, IPv6 in lower case and compressed. Undefined when the text is
+ * not an address.
  */
 export function normalizeAddress(raw: string | undefined | null): string | undefined {
   // Addresses are short; anything longer is not one.
@@ -130,47 +166,46 @@ export function normalizeAddress(raw: string | undefined | null): string | undef
   // "[::1]:8096" or an IPv4 address with a port.
   const bracket = /^\[([^\]]+)\](?::\d+)?$/.exec(ip);
   if (bracket) ip = bracket[1]!;
-  else if (/^\d+\.\d+\.\d+\.\d+:\d+$/.test(ip)) ip = ip.slice(0, ip.lastIndexOf(':'));
+  else if (/^[\d.]+:\d+$/.test(ip)) ip = ip.slice(0, ip.lastIndexOf(':'));
   // Drop an IPv6 zone such as "%eth0".
   const zone = ip.indexOf('%');
   if (zone >= 0) ip = ip.slice(0, zone);
-  if (ip.startsWith('::ffff:') && ip.includes('.')) ip = ip.slice(7);
-  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
-  if (v4) return v4.slice(1).some((n) => Number(n) > 255) ? undefined : ip;
-  // IPv6: hex groups of up to four digits, at most eight, at most one "::", and not only colons.
-  if (!ip.includes(':') || !/^[0-9a-f:]+$/.test(ip) || ip.includes(':::') || ip.split('::').length > 2)
-    return undefined;
-  // A lone colon at either end ("1:2:…:8:") is not a "::".
-  if ((ip.startsWith(':') && !ip.startsWith('::')) || (ip.endsWith(':') && !ip.endsWith('::')))
-    return undefined;
-  const groups = ip.split(':').filter(Boolean);
-  const ok = groups.length > 0 && groups.length <= 8 && groups.every((g) => g.length <= 4);
-  return ok && (ip.includes('::') || groups.length === 8) ? ip : undefined;
+  const b = addressBytes(ip);
+  if (!b) return undefined;
+  if (b.length === 4) return b.join('.');
+  // "::" (no address at all) is what a server says when it does not know one.
+  if (b.every((x) => x === 0)) return undefined;
+  // ::ffff:0:0/96 carries an IPv4 address.
+  if (b.slice(0, 10).every((x) => x === 0) && b[10] === 0xff && b[11] === 0xff) return b.slice(12).join('.');
+  const groups = Array.from({ length: 8 }, (_, i) => (b[i * 2]! << 8) | b[i * 2 + 1]!);
+  // The longest run of two or more zero groups becomes "::" (RFC 5952).
+  let best = -1;
+  let bestLen = 1;
+  for (let i = 0; i < 8; i++) {
+    let len = 0;
+    while (i + len < 8 && groups[i + len] === 0) len++;
+    if (len > bestLen) [best, bestLen] = [i, len];
+  }
+  const hex = groups.map((g) => g.toString(16));
+  if (best < 0) return hex.join(':');
+  return `${hex.slice(0, best).join(':')}::${hex.slice(best + bestLen).join(':')}`;
 }
 
-/**
- * Whether an address belongs to a home network: private IPv4 ranges,
- * loopback, link-local and IPv6 unique local addresses. Carrier-grade NAT
- * (the 100.64/10 block, also used by VPN meshes) counts as outside. Undefined when
- * the text is not an address.
- */
 export function isLocalAddress(raw: string | undefined | null): boolean | undefined {
   const ip = normalizeAddress(raw);
   if (!ip) return undefined;
+  const [a, b] = addressBytes(ip)!;
   if (!ip.includes(':')) {
-    const [a, b] = ip.split('.').map(Number) as [number, number];
     return (
       a === 10 ||
       a === 127 ||
-      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 172 && b! >= 16 && b! <= 31) ||
       (a === 192 && b === 168) ||
       (a === 169 && b === 254)
     );
   }
-  if (ip === '::1') return true;
-  const first = parseInt(ip.split(':')[0] || '0', 16);
-  // fe80::/10 link-local, fc00::/7 unique local.
-  return (first & 0xffc0) === 0xfe80 || (first & 0xfe00) === 0xfc00;
+  // ::1 loopback, fe80::/10 link-local, fc00::/7 unique local.
+  return ip === '::1' || (a === 0xfe && (b! & 0xc0) === 0x80) || (a! & 0xfe) === 0xfc;
 }
 
 export interface Trigger {

@@ -677,6 +677,8 @@ export function Heatmap({
   caption,
   summary,
   labelWidth = '2.25rem',
+  stacked = false,
+  minCell = 0,
 }: {
   rows: string[];
   columns: number;
@@ -693,8 +695,13 @@ export function Heatmap({
   summary?: string;
   /** Width of the row names, for rows named by more than a weekday (a server). */
   labelWidth?: string;
+  /** The row name above its cells instead of beside them, for a narrow screen. */
+  stacked?: boolean;
+  /** Narrowest a cell may get, in px; a wider map than the card scrolls sideways. */
+  minCell?: number;
 }) {
   const calm = useCalm();
+  const lead = stacked ? '' : `${labelWidth} `;
   const max = Math.max(0, ...values.flat());
   const step = (v: number) =>
     v <= 0 || max === 0 ? -1 : Math.min(STEPS.length - 1, Math.floor((v / max) * STEPS.length - 1e-9));
@@ -732,69 +739,78 @@ export function Heatmap({
   return (
     <div className="flex flex-col gap-2">
       {summary ? <p className="text-sm">{summary}</p> : null}
-      <div
-        role="group"
-        aria-label={label}
-        onKeyDown={onKey}
-        onPointerLeave={() => setHover(null)}
-        className="grid items-center gap-[3px]"
-        style={{ gridTemplateColumns: `${labelWidth} repeat(${columns}, minmax(0, 1fr))` }}
-      >
-        {rows.map((name, r) => (
-          <div key={name} className="contents">
-            <span className="truncate pr-1 text-xs text-muted" aria-hidden title={name}>
-              {name}
-            </span>
-            {Array.from({ length: columns }, (_, c) => {
-              const v = values[r]?.[c] ?? 0;
-              const s = step(v);
-              const on = hover?.[0] === r && hover[1] === c;
-              return (
-                <motion.span
-                  key={c}
-                  ref={(el) => {
-                    cells.current[r * columns + c] = el;
-                  }}
-                  role="img"
-                  aria-label={cellLabel(r, c, v)}
-                  tabIndex={stop[0] === r && stop[1] === c ? 0 : -1}
-                  onPointerEnter={() => setHover([r, c])}
-                  onFocus={() => {
-                    setHover([r, c]);
-                    setStop([r, c]);
-                  }}
-                  onBlur={() => setHover(null)}
-                  // A low, wide cell: the map stays a secondary block on a wide card.
-                  className={`h-3.5 rounded-[3px] outline-none sm:h-4 ${s < 0 ? 'bg-surface-2' : ''} ${
-                    on ? 'ring-2 ring-text ring-offset-1 ring-offset-surface' : ''
-                  } focus-visible:ring-2 focus-visible:ring-accent`}
-                  style={s < 0 ? undefined : { background: tint('accent', (STEPS[s] ?? 1) * 100) }}
-                  initial={calm ? false : { scale: 0.4 }}
-                  animate={{ scale: 1 }}
-                  transition={{ type: 'spring', stiffness: 380, damping: 24, delay: (r + c) * 0.006 }}
-                />
-              );
-            })}
-          </div>
-        ))}
-        <span />
-        <div className="relative col-span-full col-start-2 h-4" aria-hidden>
-          {columnTicks.map(([c, text]) => (
-            <span
-              key={c}
-              className={`absolute text-[10px] whitespace-nowrap text-muted tabular-nums ${c >= columns ? '-translate-x-full' : ''}`}
-              style={{ left: `${(c / columns) * 100}%` }}
-            >
-              {text}
-            </span>
+      <div className={minCell ? 'overflow-x-auto' : undefined}>
+        <div
+          role="group"
+          aria-label={label}
+          onKeyDown={onKey}
+          onPointerLeave={() => setHover(null)}
+          className={`grid items-center gap-[3px] ${stacked ? 'gap-y-1' : ''}`}
+          style={{ gridTemplateColumns: `${lead}repeat(${columns}, minmax(${minCell}px, 1fr))` }}
+        >
+          {rows.map((name, r) => (
+            <div key={name} className="contents">
+              <span
+                className={`truncate pr-1 text-xs text-muted ${stacked ? `col-span-full ${r > 0 ? 'mt-1' : ''}` : ''}`}
+                aria-hidden
+                title={name}
+              >
+                {name}
+              </span>
+              {Array.from({ length: columns }, (_, c) => {
+                const v = values[r]?.[c] ?? 0;
+                const s = step(v);
+                const on = hover?.[0] === r && hover[1] === c;
+                return (
+                  <motion.span
+                    key={c}
+                    ref={(el) => {
+                      cells.current[r * columns + c] = el;
+                    }}
+                    role="img"
+                    aria-label={cellLabel(r, c, v)}
+                    tabIndex={stop[0] === r && stop[1] === c ? 0 : -1}
+                    onPointerEnter={() => setHover([r, c])}
+                    onFocus={() => {
+                      setHover([r, c]);
+                      setStop([r, c]);
+                    }}
+                    onBlur={() => setHover(null)}
+                    // A low, wide cell: the map stays a secondary block on a wide card.
+                    className={`h-3.5 rounded-[3px] outline-none sm:h-4 ${s < 0 ? 'bg-surface-2' : ''} ${
+                      on ? 'ring-2 ring-text ring-offset-1 ring-offset-surface' : ''
+                    } focus-visible:ring-2 focus-visible:ring-accent`}
+                    style={s < 0 ? undefined : { background: tint('accent', (STEPS[s] ?? 1) * 100) }}
+                    initial={calm ? false : { scale: 0.4 }}
+                    animate={{ scale: 1 }}
+                    transition={{ type: 'spring', stiffness: 380, damping: 24, delay: (r + c) * 0.006 }}
+                  />
+                );
+              })}
+            </div>
           ))}
+          {stacked ? null : <span />}
+          <div
+            className={`relative col-span-full h-5 ${stacked ? 'col-start-1' : 'col-start-2'}`}
+            aria-hidden
+          >
+            {columnTicks.map(([c, text]) => (
+              <span
+                key={c}
+                className={`absolute text-xs whitespace-nowrap text-muted tabular-nums ${c >= columns ? '-translate-x-full' : ''}`}
+                style={{ left: `${(c / columns) * 100}%` }}
+              >
+                {text}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1 text-xs text-muted">
         {/* The hovered or focused cell's value; the caption when there is none. */}
         <span
           className="mr-auto min-h-4 text-text tabular-nums"
-          style={{ paddingLeft: labelWidth }}
+          style={{ paddingLeft: stacked ? 0 : labelWidth }}
           aria-hidden
         >
           {shown ?? <span className="text-muted">{caption}</span>}
@@ -1156,8 +1172,8 @@ export function DotGrid({
     const c = active && active[0] === r ? active[1] : null;
     if (e.key === 'ArrowDown') focusRow(r + 1, c);
     else if (e.key === 'ArrowUp') focusRow(r - 1, c);
-    else if (e.key === 'Home' && e.ctrlKey) focusRow(0, c);
-    else if (e.key === 'End' && e.ctrlKey) focusRow(rows.length - 1, c);
+    else if (e.key === 'Home') focusRow(0, c);
+    else if (e.key === 'End') focusRow(rows.length - 1, c);
     else if (e.key === 'ArrowRight') setActive([r, Math.min(n - 1, (c ?? -1) + 1)]);
     else if (e.key === 'ArrowLeft') setActive([r, c === null || c <= 0 ? null : c - 1]);
     else return;
@@ -1197,6 +1213,7 @@ export function DotGrid({
                   buttons.current[r] = el;
                 }}
                 type="button"
+                data-dot-row={row.key}
                 aria-label={row.label}
                 tabIndex={r === stop ? 0 : -1}
                 onClick={() => onPick(r)}
@@ -1217,6 +1234,10 @@ export function DotGrid({
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate text-sm font-medium">{row.name}</span>
                     {row.sub ? <span className="truncate text-xs text-muted">{row.sub}</span> : null}
+                    {/* The numbers sit at the end of the row on a wide screen and under the name on a phone. */}
+                    {row.meta ? (
+                      <span className="text-xs text-muted tabular-nums sm:hidden">{row.meta}</span>
+                    ) : null}
                   </span>
                 </span>
                 <span className="relative grid h-8 items-center" style={inner} aria-hidden>
@@ -1301,10 +1322,14 @@ export function Monogram({ name, size = 'size-8' }: { name: string; size?: strin
 
 // --------------------------------------------------------------- confidence
 
+/** The colour of the i-th segment of a confidence bar, so a list row can carry the same swatch. */
+export const confidenceColor = (i: number) => tint('accent', 100 - i * 24);
+
 /**
  * How sure a suggestion is, as the evidence it is made of: one segment per
  * finding, as wide as the points it adds, on a track with the start of each
- * tier marked. A bar that stops short of a mark has not reached that tier.
+ * tier marked by its points. A bar that stops short of a mark has not reached
+ * that tier. The rows that list the evidence carry the same colour.
  */
 export function Confidence({
   parts,
@@ -1312,8 +1337,8 @@ export function Confidence({
   label,
 }: {
   parts: Array<{ key: string; label: string; weight: number }>;
-  /** Where each tier starts, in points out of 100, with its name. */
-  steps: Array<{ at: number; label: string }>;
+  /** Where each tier starts, in points out of 100. */
+  steps: number[];
   /** What a screen reader hears; the findings themselves are listed as text beside it. */
   label: string;
 }) {
@@ -1321,35 +1346,32 @@ export function Confidence({
   const starts = parts.map((_, i) => parts.slice(0, i).reduce((sum, q) => sum + q.weight, 0));
   return (
     <div role="img" aria-label={label} className="flex flex-col gap-1">
-      <div className="relative flex h-2.5 overflow-hidden rounded-full bg-surface-2">
-        {parts.map((p, i) => {
-          const left = starts[i]!;
-          return (
-            <motion.span
-              key={p.key}
-              title={p.label}
-              className="h-full border-r-2 border-surface"
-              style={{
-                width: `${Math.min(p.weight, 100 - left)}%`,
-                background: tint('accent', 100 - i * 24),
-                transformOrigin: 'left',
-              }}
-              initial={calm ? false : { scaleX: 0 }}
-              animate={{ scaleX: 1 }}
-              transition={{ type: 'spring', stiffness: 260, damping: 28, delay: i * 0.08 }}
-            />
-          );
-        })}
+      <div className="relative flex h-2.5 overflow-hidden rounded-full bg-surface">
+        {parts.map((p, i) => (
+          <motion.span
+            key={p.key}
+            title={p.label}
+            className="h-full border-r-2 border-surface-2"
+            style={{
+              width: `${Math.min(p.weight, 100 - starts[i]!)}%`,
+              background: confidenceColor(i),
+              transformOrigin: 'left',
+            }}
+            initial={calm ? false : { scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 28, delay: i * 0.08 }}
+          />
+        ))}
       </div>
-      <div className="relative h-5 text-[10px] text-muted" aria-hidden>
-        {steps.map((st) => (
+      <div className="relative h-5 text-xs text-muted tabular-nums" aria-hidden>
+        {steps.map((at) => (
           <span
-            key={st.at}
-            className="absolute top-0 flex -translate-x-1/2 flex-col items-center whitespace-nowrap"
-            style={{ left: `${st.at}%` }}
+            key={at}
+            className="absolute top-0 flex -translate-x-1/2 flex-col items-center"
+            style={{ left: `${at}%` }}
           >
             <span className="mb-0.5 h-1.5 w-px bg-border" />
-            {st.label}
+            {at}
           </span>
         ))}
       </div>

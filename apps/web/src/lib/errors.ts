@@ -29,7 +29,7 @@ const BACKUP_ERRORS = new Set([
   'demo',
 ]);
 
-const PEOPLE_ERRORS = new Set(['alone', 'changedSince', 'alreadyUndone', 'taken']);
+const PEOPLE_ERRORS = new Set(['alone', 'changedSince', 'alreadyUndone', 'taken', 'sameServer']);
 
 const KNOWN = new Set([
   'invalidCredentials',

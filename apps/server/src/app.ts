@@ -15,6 +15,9 @@ import { CalendarService } from './calendar/service.js';
 import { CleanerService } from './cleaner/service.js';
 import { registerCleanerRoutes } from './cleaner/routes.js';
 import { FeatureStore } from './features/store.js';
+import { geoFields, PrivacyService } from './geo/privacy.js';
+import { registerGeoRoutes } from './geo/routes.js';
+import { GeoService, type GeoOptions } from './geo/service.js';
 import { HuntingService } from './hunting/service.js';
 import { registerHuntingRoutes } from './hunting/routes.js';
 import { registerImageRoutes, type ImageFetch } from './images/tmdb.js';
@@ -93,6 +96,10 @@ export interface AppOptions {
   backups?: BackupService;
   /** Restarts the server in place, after a restore was staged. */
   restart?: () => void;
+  /** Where location databases come from. */
+  geo: GeoOptions;
+  /** Key for player address fingerprints (`deriveAddressKey`). */
+  addressKey: Buffer;
 }
 
 export interface App {
@@ -121,6 +128,8 @@ export interface App {
   storage: StorageService;
   transcoding: TranscodingService;
   quality: QualityService;
+  geo: GeoService;
+  privacy: PrivacyService;
 }
 
 function isFile(p: string): boolean {
@@ -245,6 +254,14 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     localDir: opts.trashDir,
   });
   const calendar = new CalendarService(opts.db, runtime);
+  const geo = new GeoService(opts.geo);
+  // Both databases are read before the first poll, off the event loop.
+  await geo.load();
+  const privacy = new PrivacyService(opts.db, opts.addressKey);
+  // The recorder looks a player up while the address is in memory and stores what the privacy setting allows.
+  history.protectAddress = (address) => privacy.protect(address);
+  history.locate = (address) => geoFields(geo.lookup(address));
+  history.privacyCutoffs = () => privacy.cutoffs();
   requests.onCreated(
     (req, user) => void notifications.requestPending(req, user.displayName ?? user.username),
   );
@@ -326,6 +343,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     opts.backups.onChange(() => bus.publish({ type: 'backups.updated', audience: 'admin' }));
     registerBackupRoutes(app, { backups: opts.backups, restart: opts.restart });
   }
+  registerGeoRoutes(app, { geo, privacy, history });
   registerCalendarRoutes(app, { calendar, publicUrl: opts.publicUrl });
   registerStorageRoutes(app, { storage });
   registerQualityRoutes(app, { quality });
@@ -356,7 +374,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     if (rel !== '/' && file.startsWith(webDir + path.sep) && isFile(file) && !file.endsWith('.map')) {
       const immutable = rel.startsWith('/assets/');
       reply.header('cache-control', immutable ? 'public, max-age=31536000, immutable' : 'no-cache');
-      return reply.sendFile(path.relative(webDir, file));
+      return reply.sendFile(path.relative(webDir, file).split(path.sep).join('/'));
     }
     reply.header('cache-control', 'no-cache');
     return reply.sendFile('index.html');
@@ -388,5 +406,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     storage,
     transcoding,
     quality,
+    geo,
+    privacy,
   };
 }

@@ -258,6 +258,8 @@ Alles Weitere wird in der Weboberfläche eingestellt. Diese Umgebungsvariablen s
 | `WARDARR_HTTP_TIMEOUT_MS` | `10000`   | Zeitlimit für Aufrufe an deine Dienste.                                                                                                                      |
 | `WARDARR_LOG_LEVEL`       | `info`    | `fatal`, `error`, `warn`, `info`, `debug`, `trace` oder `silent`.                                                                                            |
 | `WARDARR_TRASH_DIR`       | keiner    | Lokale Kopie der TRaSH Guides, die statt des Downloads von GitHub verwendet wird.                                                                            |
+| `WARDARR_GEOIP_CITY`      | keine     | Standort-Datenbank (`.mmdb`, z. B. GeoLite2 City) statt einer in den Einstellungen hochgeladenen. Wardarr lädt nie selbst eine herunter.                     |
+| `WARDARR_GEOIP_ASN`       | keine     | Netz-Datenbank (`.mmdb`, z. B. GeoLite2 ASN) statt einer in den Einstellungen hochgeladenen.                                                                 |
 
 ### Hinter einem Reverse Proxy
 
@@ -298,6 +300,7 @@ Die Anleitungen sind auf Englisch:
 - [Pause beim Streamen](docs/guide/stream-pause.md)
 - [Sofort-Meldungen](docs/guide/instant-updates.md)
 - [Was Wardarr über eine Wiedergabe merkt](docs/guide/session-capture.md)
+- [Orte und Adressen](docs/guide/locations.md) (englisch)
 - [Download-Clients prüfen](docs/guide/download-clients.md)
 - [Benachrichtigungen](docs/guide/notifications.md)
 - [Einen Adapter schreiben](docs/guide/adapters.md)

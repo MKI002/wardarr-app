@@ -3,7 +3,14 @@
 // accounts. Linking never rewrites a play: plays are joined to people when
 // asked, through the account index. Every change is logged with what undo
 // needs, and nothing is merged without a person asking for it.
-import { pairKey, suggest, type Candidate, type Evidence, type Suggestion } from '@wardarr/core';
+import {
+  pairKey,
+  sharedServer,
+  suggest,
+  type Candidate,
+  type Evidence,
+  type Suggestion,
+} from '@wardarr/core';
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { viewerAccounts, viewerApart, viewerChanges, viewerState, viewers } from '../db/schema.js';
@@ -45,6 +52,18 @@ export interface AccountView {
 const accountKey = (a: { kind: string; instanceId: string; account: string }) =>
   `${a.kind}:${a.instanceId}:${a.account}`;
 
+/**
+ * A name a person can read and an admin typed or a server sent: no control, format
+ * (bidi, zero-width) or separator characters, one space between words.
+ */
+export function cleanName(raw: string): string {
+  return raw
+    .normalize('NFC')
+    .replace(/[\p{C}\u2028\u2029]/gu, '')
+    .replace(/\s+/gu, ' ')
+    .trim();
+}
+
 export class PeopleService {
   constructor(
     private readonly db: Db,
@@ -70,12 +89,13 @@ export class PeopleService {
    * before each read, and old accounts stay when their plays are deleted.
    */
   sync(): void {
+    this.tidy();
     const state = this.db.select().from(viewerState).where(eq(viewerState.id, 1)).get();
     const done = state?.syncedPlayId ?? 0;
     const max = (this.db.get(sql`select coalesce(max(id), 0) as n from stream_history`) as { n: number }).n;
     if (max <= done) return;
     const fresh = this.db.all(
-      sql`select instance_id as instanceId, user from stream_history where id > ${done} group by instance_id, user order by min(id)`,
+      sql`select instance_id as instanceId, user from stream_history where id > ${done} and trim(user) <> '' group by instance_id, user order by min(id)`,
     ) as Array<{ instanceId: string; user: string }>;
     this.db.transaction((tx) => {
       for (const { instanceId, user } of fresh) {
@@ -94,7 +114,7 @@ export class PeopleService {
         const at = this.now().toISOString();
         const v = tx
           .insert(viewers)
-          .values({ name: user, createdAt: at })
+          .values({ name: cleanName(user) || user.trim(), createdAt: at })
           .returning({ id: viewers.id })
           .get();
         tx.insert(viewerAccounts)
@@ -106,6 +126,17 @@ export class PeopleService {
         .onConflictDoUpdate({ target: viewerState.id, set: { syncedPlayId: max } })
         .run();
     });
+  }
+
+  /**
+   * Accounts of connections that were deleted are dropped, and so is anyone left without a
+   * media account. Plays stay in the history; only who they belonged to is forgotten.
+   */
+  private tidy(): void {
+    this.db.run(sql`delete from viewer_accounts where instance_id not in (select id from instances)`);
+    this.db.run(sql`delete from viewer_accounts where viewer_id not in
+      (select viewer_id from viewer_accounts where kind = 'media')`);
+    this.db.run(sql`delete from viewers where id not in (select viewer_id from viewer_accounts)`);
   }
 
   // ------------------------------------------------------------------ reads
@@ -250,6 +281,7 @@ export class PeopleService {
     } catch {
       // Seerr is optional and may be down; the other evidence stands on its own.
     }
+    const seerrById = new Map(seerr.map((u) => [`${u.instanceId}:${u.id}`, u]));
     const linked = new Set(accounts.filter((a) => a.view.kind === 'seerr').map((a) => accountKey(a.view)));
     const names = new Map(
       this.db
@@ -272,7 +304,7 @@ export class PeopleService {
         email: a.email,
         aliases:
           a.view.kind === 'seerr'
-            ? seerr.find((s) => `${s.id}` === a.view.account && s.instanceId === a.view.instanceId)?.aliases
+            ? seerrById.get(`${a.view.instanceId}:${a.view.account}`)?.aliases
             : undefined,
       });
     }
@@ -378,15 +410,15 @@ export class PeopleService {
       const a = tx.select().from(viewers).where(eq(viewers.id, into)).get();
       const b = tx.select().from(viewers).where(eq(viewers.id, from)).get();
       if (!a || !b) throw new HttpError(404, 'notFound');
-      const moved = tx
-        .select({ id: viewerAccounts.id })
-        .from(viewerAccounts)
-        .where(eq(viewerAccounts.viewerId, from))
-        .all();
+      const moved = tx.select().from(viewerAccounts).where(eq(viewerAccounts.viewerId, from)).all();
+      const kept = tx.select().from(viewerAccounts).where(eq(viewerAccounts.viewerId, into)).all();
+      // One person has one account per server: two accounts of a server are two people.
+      if (sharedServer(kept, moved)) throw new HttpError(409, 'sameServer');
       tx.update(viewerAccounts).set({ viewerId: into }).where(eq(viewerAccounts.viewerId, from)).run();
       tx.delete(viewers).where(eq(viewers.id, from)).run();
       return this.log(tx, 'merge', actor, {
         names: [a.name, b.name],
+        viewers: [into, from],
         into,
         from,
         fromName: b.name,
@@ -397,39 +429,59 @@ export class PeopleService {
   }
 
   /** An account leaves its person: a media account becomes a person of its own, a Seerr user is simply unlinked. */
-  unlink(accountId: number, actor: string | null) {
+  unlink(accountId: number, actor: string | null, dontSuggest = true) {
     return this.db.transaction((tx) => {
       const a = tx.select().from(viewerAccounts).where(eq(viewerAccounts.id, accountId)).get();
       if (!a) throw new HttpError(404, 'notFound');
       const owner = tx.select().from(viewers).where(eq(viewers.id, a.viewerId)).get();
-      const count = tx
-        .select({ n: sql<number>`count(*)` })
-        .from(viewerAccounts)
-        .where(eq(viewerAccounts.viewerId, a.viewerId))
-        .get()!.n;
-      if (a.kind === 'media' && count < 2) throw new HttpError(409, 'alone');
+      const mine = tx.select().from(viewerAccounts).where(eq(viewerAccounts.viewerId, a.viewerId)).all();
+      // A person keeps at least one media account: a Seerr user alone is not a person.
+      if (a.kind === 'media' && mine.filter((m) => m.kind === 'media').length < 2)
+        throw new HttpError(409, 'alone');
       const label = a.label ?? a.account;
-      if (a.kind === 'seerr') {
-        tx.delete(viewerAccounts).where(eq(viewerAccounts.id, a.id)).run();
-        return this.log(tx, 'unlink', actor, {
-          names: [owner?.name ?? '', label],
-          seerr: a,
-          from: a.viewerId,
+      const others = mine.filter((m) => m.id !== a.id);
+      const data = { names: [owner?.name ?? '', label], from: a.viewerId };
+      const change =
+        a.kind === 'seerr'
+          ? this.log(tx, 'unlink', actor, { ...data, viewers: [a.viewerId], seerr: a })
+          : null;
+      if (a.kind === 'seerr') tx.delete(viewerAccounts).where(eq(viewerAccounts.id, a.id)).run();
+      else {
+        const name = cleanName(a.account) || a.account;
+        const v = tx
+          .insert(viewers)
+          .values({ name, createdAt: this.now().toISOString() })
+          .returning({ id: viewers.id })
+          .get();
+        tx.update(viewerAccounts).set({ viewerId: v.id }).where(eq(viewerAccounts.id, a.id)).run();
+        const made = this.log(tx, 'unlink', actor, {
+          ...data,
+          viewers: [a.viewerId, v.id],
+          account: a.id,
+          to: v.id,
+          toName: name,
         });
+        return this.keepApart(tx, made, a, others, dontSuggest);
       }
-      const v = tx
-        .insert(viewers)
-        .values({ name: a.account, createdAt: this.now().toISOString() })
-        .returning({ id: viewers.id })
-        .get();
-      tx.update(viewerAccounts).set({ viewerId: v.id }).where(eq(viewerAccounts.id, a.id)).run();
-      return this.log(tx, 'unlink', actor, {
-        names: [owner?.name ?? '', label],
-        account: a.id,
-        from: a.viewerId,
-        to: v.id,
-      });
+      return this.keepApart(tx, change!, a, others, dontSuggest);
     });
+  }
+
+  /** "And do not suggest it again": the account and each account it just left, recorded with the change so undo takes them back. */
+  private keepApart<T extends { id: number }>(
+    tx: Pick<Db, 'insert'>,
+    change: T,
+    account: Account,
+    others: Account[],
+    on: boolean,
+  ): T {
+    if (!on) return change;
+    const at = this.now().toISOString();
+    for (const o of others) {
+      const [x, y] = [accountKey(account), accountKey(o)].sort() as [string, string];
+      tx.insert(viewerApart).values({ a: x, b: y, at, changeId: change.id }).onConflictDoNothing().run();
+    }
+    return change;
   }
 
   /** A Seerr user joins a person. A user is linked to at most one person. */
@@ -453,6 +505,9 @@ export class PeopleService {
         )
         .get();
       if (taken) throw new HttpError(409, 'taken');
+      const mine = tx.select().from(viewerAccounts).where(eq(viewerAccounts.viewerId, viewerId)).all();
+      // A person has one Seerr user per Seerr.
+      if (sharedServer(mine, [{ kind: 'seerr', instanceId }])) throw new HttpError(409, 'sameServer');
       const row = tx
         .insert(viewerAccounts)
         .values({
@@ -465,30 +520,96 @@ export class PeopleService {
         })
         .returning({ id: viewerAccounts.id })
         .get();
-      return this.log(tx, 'linkSeerr', actor, { names: [v.name, user.name], account: row.id, to: viewerId });
+      return this.log(tx, 'linkSeerr', actor, {
+        names: [v.name, user.name],
+        viewers: [viewerId],
+        account: row.id,
+        to: viewerId,
+      });
     });
   }
 
-  rename(id: number, name: string, actor: string | null) {
+  rename(id: number, raw: string, actor: string | null) {
+    const name = cleanName(raw).slice(0, 80).trim();
+    if (!name) throw new HttpError(400, 'invalidInput');
     return this.db.transaction((tx) => {
       const v = tx.select().from(viewers).where(eq(viewers.id, id)).get();
       if (!v) throw new HttpError(404, 'notFound');
       if (v.name === name) return null;
       tx.update(viewers).set({ name }).where(eq(viewers.id, id)).run();
-      return this.log(tx, 'rename', actor, { names: [v.name, name], viewer: id, from: v.name, to: name });
+      return this.log(tx, 'rename', actor, {
+        names: [v.name, name],
+        viewers: [id],
+        viewer: id,
+        from: v.name,
+        to: name,
+      });
     });
   }
 
-  /** "Not the same person": these pairs are not suggested again. */
-  apart(pairs: Array<[string, string]>, names: [string, string], actor: string | null) {
+  /**
+   * "Not the same person": these pairs of accounts are not suggested again. A pair has to be
+   * two accounts that exist, of two people, and the names come from here, not from the client.
+   */
+  async apart(pairs: Array<[string, string]>, actor: string | null) {
+    const known = new Map<string, { person: string; name: string }>();
+    const names = new Map(
+      this.db
+        .select()
+        .from(viewers)
+        .all()
+        .map((v) => [v.id, v.name]),
+    );
+    for (const a of this.accountViews())
+      known.set(accountKey(a.view), { person: String(a.viewerId), name: names.get(a.viewerId) ?? '' });
+    if (pairs.some((p) => p.some((k) => k.startsWith('seerr:') && !known.has(k)))) {
+      for (const u of await this.seerrUsers().catch(() => [] as SeerrUser[])) {
+        const key = accountKey({ kind: 'seerr', instanceId: u.instanceId, account: String(u.id) });
+        if (!known.has(key)) known.set(key, { person: `seerr:${u.instanceId}:${u.id}`, name: u.name });
+      }
+    }
+    for (const [x, y] of pairs) {
+      const [l, r] = [known.get(x), known.get(y)];
+      if (!l || !r || l.person === r.person) throw new HttpError(400, 'invalidInput');
+    }
+    const [first] = pairs;
+    const shown = [known.get(first![0])!.name, known.get(first![1])!.name];
+    const involved = [
+      ...new Set(pairs.flatMap((p) => p.map((k) => Number(known.get(k)!.person)).filter(Number.isInteger))),
+    ];
     return this.db.transaction((tx) => {
-      const change = this.log(tx, 'apart', actor, { names });
+      const change = this.log(tx, 'apart', actor, { names: shown, viewers: involved });
       const at = this.now().toISOString();
       for (const [x, y] of pairs) {
         const [a, b] = x < y ? [x, y] : [y, x];
         tx.insert(viewerApart).values({ a, b, at, changeId: change.id }).onConflictDoNothing().run();
       }
       return change;
+    });
+  }
+
+  /**
+   * Forgets a person: the person, their accounts, the pairs said to be apart that name them and
+   * the log entries about them. This cannot be undone. Plays stay in the history; if the
+   * account plays again it comes back as a new person.
+   */
+  forget(id: number): void {
+    this.db.transaction((tx) => {
+      if (!tx.select().from(viewers).where(eq(viewers.id, id)).get()) throw new HttpError(404, 'notFound');
+      const keys = tx
+        .select()
+        .from(viewerAccounts)
+        .where(eq(viewerAccounts.viewerId, id))
+        .all()
+        .map(accountKey);
+      if (keys.length)
+        tx.delete(viewerApart)
+          .where(or(inArray(viewerApart.a, keys), inArray(viewerApart.b, keys)))
+          .run();
+      tx.run(sql`delete from viewer_changes where exists
+        (select 1 from json_each(viewer_changes.data, '$.viewers') where value = ${id})`);
+      tx.delete(viewerAccounts).where(eq(viewerAccounts.viewerId, id)).run();
+      tx.delete(viewers).where(eq(viewers.id, id)).run();
     });
   }
 
@@ -524,7 +645,8 @@ export class PeopleService {
             ),
           )
           .get();
-        if (again || !viewer(d.from)) throw conflict();
+        const home = tx.select().from(viewerAccounts).where(eq(viewerAccounts.viewerId, d.from)).all();
+        if (again || !viewer(d.from) || sharedServer(home, [row])) throw conflict();
         tx.insert(viewerAccounts)
           .values({ ...row, id: undefined })
           .run();
@@ -536,7 +658,19 @@ export class PeopleService {
             .from(viewerAccounts)
             .where(eq(viewerAccounts.viewerId, d.to))
             .get()!.n === 1;
-        if (!here || here.viewerId !== d.to || !alone || !viewer(d.from)) throw conflict();
+        // Renamed since, or the old person has an account on that server now: not what undo left behind.
+        const home = viewer(d.from)
+          ? tx.select().from(viewerAccounts).where(eq(viewerAccounts.viewerId, d.from)).all()
+          : [];
+        if (
+          !here ||
+          here.viewerId !== d.to ||
+          !alone ||
+          !viewer(d.from) ||
+          viewer(d.to)?.name !== d.toName ||
+          sharedServer(home, [here])
+        )
+          throw conflict();
         tx.update(viewerAccounts).set({ viewerId: d.from }).where(eq(viewerAccounts.id, d.account)).run();
         tx.delete(viewers).where(eq(viewers.id, d.to)).run();
       } else if (c.kind === 'linkSeerr') {
@@ -545,9 +679,9 @@ export class PeopleService {
       } else if (c.kind === 'rename') {
         if (viewer(d.viewer)?.name !== d.to) throw conflict();
         tx.update(viewers).set({ name: d.from }).where(eq(viewers.id, d.viewer)).run();
-      } else if (c.kind === 'apart') {
-        tx.delete(viewerApart).where(eq(viewerApart.changeId, c.id)).run();
       }
+      // Pairs this change said are apart (a plain "not the same person", or a take-out that asked for it).
+      tx.delete(viewerApart).where(eq(viewerApart.changeId, c.id)).run();
       tx.update(viewerChanges)
         .set({ undoneAt: this.now().toISOString() })
         .where(eq(viewerChanges.id, c.id))

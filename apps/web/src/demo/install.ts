@@ -6,7 +6,7 @@
 // talked to invented services (scripts/demo/capture.mjs). Timestamps are
 // moved forward to today, so "3 minutes ago" stays 3 minutes ago. Changes a
 // visitor makes live in memory and are gone after a reload.
-import { planRetention, retentionPolicy, type BackupKind } from '@wardarr/core';
+import { classifyAddress, planRetention, retentionPolicy, type BackupKind } from '@wardarr/core';
 import i18n from '../lib/i18n';
 import { setDemoPosters } from '../lib/media';
 import recording from './fixtures.json';
@@ -612,6 +612,39 @@ function userMutation(method: string, path: string, input: Record<string, Json>)
   return ok(next);
 }
 
+/** Privacy settings change in memory; files need a server. */
+function privacyMutation(path: string, input: Record<string, Json>): Answer {
+  if (path === '/api/privacy/settings') {
+    const view = obj(body('/api/privacy'));
+    const next = { ...view, settings: { ...obj(view.settings), ...input } };
+    answers.set('/api/privacy', ok(next));
+    return ok(next);
+  }
+  // The demo stores no player addresses, so a shorter time removes nothing.
+  if (path === '/api/privacy/impact') return ok({ addresses: 0, places: 0 });
+  // Honest about the kind of address; the demo has no database, so no place.
+  if (path === '/api/geo/lookup') {
+    const c = classifyAddress(String(input.address ?? ''));
+    return ok({
+      kind: c.kind,
+      reason: c.reason,
+      address: c.address ?? null,
+      precision: 'none',
+      countryCode: null,
+      region: null,
+      city: null,
+      lat: null,
+      lon: null,
+      accuracyKm: null,
+      asn: null,
+      org: null,
+      hosting: false,
+      hostingBy: null,
+    });
+  }
+  return { status: 409, body: { error: 'demo' } };
+}
+
 /** The home page's line under Now playing follows what pause while streaming holds. */
 function holdingOnHome(targets: Json[]) {
   const holding = targets
@@ -669,8 +702,9 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
     return ok(next.user.preferences);
   }
 
-  if (path.startsWith('/api/people')) return peopleMutation(path, input);
+  if (path.startsWith('/api/people')) return peopleMutation(method, path, input);
   if (path.startsWith('/api/backups')) return backupMutation(method, path, input);
+  if (path.startsWith('/api/privacy') || path.startsWith('/api/geo/')) return privacyMutation(path, input);
   if (path.startsWith('/api/notifications')) return notificationMutation(method, path, input);
   if (path.startsWith('/api/requests/links/')) return requestLinkMutation(path, input);
   if (path.startsWith('/api/users')) return userMutation(method, path, input);
@@ -1160,7 +1194,7 @@ const isPersonPage = (k: string) => /^\/api\/people\/\d+\?/.test(k);
  * there before that change, and drops later changes with it: the demo keeps
  * no more history than that. Taking an account out needs a real server.
  */
-function peopleMutation(path: string, input: Record<string, Json>): Answer {
+function peopleMutation(method: string, path: string, input: Record<string, Json>): Answer {
   const num = (v: Json | undefined) => Number(v);
   const changesKey = '/api/people/changes';
   const changes = list(obj(body(changesKey)).changes).map(obj);
@@ -1265,9 +1299,31 @@ function peopleMutation(path: string, input: Record<string, Json>): Answer {
     });
   }
 
+  if (method === 'DELETE') {
+    // Forgetting is for good: the person leaves every answer, and there is nothing to undo.
+    const id = Number(/^\/api\/people\/(\d+)$/.exec(path)?.[1]);
+    if (!id) return { status: 404, body: { error: 'notFound' } };
+    edit((key, b) => {
+      if (key === '/api/people/suggestions')
+        return {
+          suggestions: list(b.suggestions).filter(
+            (x) => String(obj(obj(x).left).id) !== String(id) && String(obj(obj(x).right).id) !== String(id),
+          ),
+        };
+      if (isPersonPage(key)) return b;
+      return { ...b, people: list(b.people).filter((p) => num(obj(p).id) !== id) };
+    });
+    for (const k of peopleKeys().filter(isPersonPage))
+      if (k.startsWith(`/api/people/${id}?`)) answers.delete(k);
+    return ok();
+  }
+
   if (path === '/api/people/apart') {
     const pairs = JSON.stringify(input.pairs);
-    const given = list(input.names).map(String);
+    const hit = list(obj(body('/api/people/suggestions')).suggestions)
+      .map(obj)
+      .find((x) => JSON.stringify(x.pairs) === pairs);
+    const given = [String(obj(hit?.left).name ?? ''), String(obj(hit?.right).name ?? '')];
     return record('apart', given, () =>
       edit((key, b) =>
         key === '/api/people/suggestions'

@@ -30,7 +30,15 @@ export interface Facts {
 }
 
 export type EvidenceKind = 'email' | 'seerr' | 'name' | 'device' | 'address';
-export type Ignored = 'sameServer' | 'sharedDevice' | 'sharedAddress' | 'tooShort' | 'generic' | 'ambiguous';
+export type Ignored =
+  | 'sameServer'
+  | 'sharedDevice'
+  | 'sharedAddress'
+  | 'addressKept'
+  | 'tooShort'
+  | 'generic'
+  | 'ambiguous'
+  | 'counted';
 
 export interface Evidence {
   kind: EvidenceKind;
@@ -41,6 +49,10 @@ export interface Evidence {
   /** What matched (the email, the Seerr name), when it says something the accounts do not. */
   detail?: string;
   ignored?: Ignored;
+  /** Normalized names this rests on, so one name is not counted twice (a name, an email that is a name, a Seerr alias). */
+  basis?: string[];
+  /** An email that is only an account name: the same fact as the name, not a second one. */
+  fromName?: boolean;
 }
 
 export type Tier = 'strong' | 'likely' | 'possible';
@@ -124,9 +136,25 @@ export function normalizeEmail(raw: string | null | undefined): string | null {
   return v && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? v : null;
 }
 
+/** What an account is on: a media server or a Seerr, per connection. One person has one account per server. */
+export const serverOf = (c: { kind: string; instanceId: string }) => `${c.kind}:${c.instanceId}`;
+
+/** True when two sets of accounts have one on the same server: such people cannot be one person. */
+export function sharedServer(
+  a: Iterable<{ kind: string; instanceId: string }>,
+  b: Iterable<{ kind: string; instanceId: string }>,
+): boolean {
+  const seen = new Set([...a].map(serverOf));
+  for (const c of b) if (seen.has(serverOf(c))) return true;
+  return false;
+}
+
 export const pairKey = (a: string, b: string) => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);
 
-/** Addresses everyone at a place shares: a home network, or the carrier-grade block. */
+/**
+ * Addresses everyone at a place shares: a home network, or the carrier-grade block.
+ * Only an address kept in full can be told apart; a fingerprint or a shortened one cannot.
+ */
 function sharedByNature(address: string): boolean {
   const ip = normalizeAddress(address);
   if (!ip) return false;
@@ -146,13 +174,24 @@ interface Pair {
   b: Candidate;
 }
 
+/** Evidence that rests on the same fact counts once: a name, an email that is a name, a Seerr alias of that name. */
+type Family = 'name' | 'email' | 'seerr' | 'device' | 'address';
+
 /**
  * Suggestions for accounts that may be one person, strongest first. Accounts
  * are grouped by what they share (a name, a device, an address, a Seerr user),
  * so the work follows what matches, not the square of the number of accounts.
  */
-export function suggest(candidates: Candidate[], facts: Facts): Suggestion[] {
+export function suggest(candidates: readonly Candidate[], facts: Facts): Suggestion[] {
   const byKey = new Map(candidates.map((c) => [c.key, c]));
+  // Names are normalized once; every lookup below is a Map hit.
+  const norm = new Map(candidates.map((c) => [c.key, normalizeName(c.account)]));
+  const mediaByName = new Map<string, Candidate[]>();
+  for (const c of candidates)
+    if (c.kind === 'media') {
+      const n = norm.get(c.key)!;
+      (mediaByName.get(n) ?? mediaByName.set(n, []).get(n)!).push(c);
+    }
   const pairs = new Map<string, Pair>();
   const add = (x: Candidate, y: Candidate, e: Omit<Evidence, 'a' | 'b'>) => {
     if (x.key === y.key || x.person === y.person) return;
@@ -172,45 +211,57 @@ export function suggest(candidates: Candidate[], facts: Facts): Suggestion[] {
     for (const [k, c] of items) (m.get(k) ?? m.set(k, new Map()).get(k)!).set(c.key, c);
     return [...m.entries()].map(([k, v]) => [k, [...v.values()]] as const);
   };
-  const sameServer = (x: Candidate, y: Candidate) => x.instanceId === y.instanceId && x.kind === y.kind;
+  const sameServer = (x: Candidate, y: Candidate) => serverOf(x) === serverOf(y);
   const media = (key: string) => {
     const c = byKey.get(key);
     return c && c.kind === 'media' ? c : null;
   };
 
-  // Email: one an adapter reports, or an account name that is an address.
+  // Email: one an adapter reports, or an account name that is an address (then it is the name again).
+  const emailOf = (c: Candidate) => {
+    const reported = normalizeEmail(c.email);
+    if (reported) return { email: reported, fromName: false };
+    const named = c.kind === 'media' ? normalizeEmail(c.account) : null;
+    return named ? { email: named, fromName: true } : null;
+  };
   for (const [email, group] of bucket(
     candidates.flatMap((c): Array<[string, Candidate]> => {
-      const e = normalizeEmail(c.email) ?? (c.kind === 'media' ? normalizeEmail(c.account) : null);
-      return e ? [[e, c]] : [];
+      const e = emailOf(c);
+      return e ? [[e.email, c]] : [];
     }),
   )) {
     if (group.length > MAX_GROUP) continue;
-    each(group, (x, y) => add(x, y, { kind: 'email', weight: WEIGHTS.email, detail: email }));
+    each(group, (x, y) =>
+      add(x, y, {
+        kind: 'email',
+        weight: WEIGHTS.email,
+        detail: email,
+        fromName: emailOf(x)!.fromName || emailOf(y)!.fromName,
+        basis: [norm.get(x.key)!, norm.get(y.key)!],
+      }),
+    );
   }
 
   // The same name on two servers. One-letter names and "admin" say nothing, and two
   // accounts on one server with the same name are two people the server told apart.
-  for (const [name, group] of bucket(
-    candidates
-      .filter((c) => c.kind === 'media')
-      .map((c): [string, Candidate] => [normalizeName(c.account), c]),
-  )) {
+  for (const [name, group] of mediaByName) {
     if (group.length > MAX_GROUP) continue;
     const skip = nameSaysNothing(name);
     each(group, (x, y) => {
       const ignored = skip ?? (sameServer(x, y) ? ('sameServer' as const) : undefined);
-      add(x, y, { kind: 'name', weight: ignored ? 0 : WEIGHTS.name, ignored });
+      add(x, y, { kind: 'name', weight: ignored ? 0 : WEIGHTS.name, ignored, basis: [name] });
     });
   }
 
   // Seerr lists the names one of its users has on the media servers.
-  for (const s of candidates.filter((c) => c.kind === 'seerr')) {
+  for (const s of candidates) {
+    if (s.kind !== 'seerr') continue;
     const named: Candidate[][] = [];
+    const used: string[] = [];
     for (const alias of new Set((s.aliases ?? []).map(normalizeName))) {
       if (!alias || nameSaysNothing(alias)) continue;
-      const group = candidates.filter((c) => c.kind === 'media' && normalizeName(c.account) === alias);
-      if (group.length === 0 || group.length > MAX_GROUP) continue;
+      const group = mediaByName.get(alias);
+      if (!group || group.length > MAX_GROUP) continue;
       // A name on several servers does not say which of them is the Seerr user's.
       const ambiguous = group.length > 1;
       for (const c of group)
@@ -219,33 +270,52 @@ export function suggest(candidates: Candidate[], facts: Facts): Suggestion[] {
           weight: ambiguous ? 0 : WEIGHTS.seerr,
           detail: alias,
           ignored: ambiguous ? 'ambiguous' : undefined,
+          basis: [alias],
         });
-      if (!ambiguous) named.push(group);
+      if (!ambiguous) {
+        named.push(group);
+        used.push(alias);
+      }
     }
     // Two accounts under two names of the same Seerr user: Seerr is what links them.
     for (let i = 0; i < named.length; i++)
       for (let j = i + 1; j < named.length; j++)
         for (const x of named[i]!)
-          for (const y of named[j]!) add(x, y, { kind: 'seerr', weight: WEIGHTS.seerr, detail: s.account });
+          for (const y of named[j]!)
+            add(x, y, {
+              kind: 'seerr',
+              weight: WEIGHTS.seerr,
+              detail: s.account,
+              basis: [used[i]!, used[j]!],
+            });
   }
 
   // A device or an address is a clue only when exactly these two people share it, on two servers.
+  // `skip` leaves a value out altogether; `kept` lists it without weight, with its reason.
   const clue = (
     kind: 'device' | 'address',
     rows: Array<[string, string]>,
     skip: (value: string) => boolean,
     crowd: Ignored,
+    kept?: (value: string) => boolean,
   ) => {
-    for (const [, group] of bucket(
+    for (const [value, group] of bucket(
       rows.flatMap(([account, value]): Array<[string, Candidate]> => {
         const c = media(account);
-        return c && !skip(value) ? [[value, c]] : [];
+        return c && value && !skip(value) ? [[value, c]] : [];
       }),
     )) {
       if (group.length < 2 || group.length > MAX_GROUP) continue;
       const people = new Set(group.map((g) => g.person));
+      const fuzzy = kept?.(value);
       each(group, (x, y) => {
-        const ignored = people.size > CROWD ? crowd : sameServer(x, y) ? ('sameServer' as const) : undefined;
+        const ignored = fuzzy
+          ? ('addressKept' as const)
+          : people.size > CROWD
+            ? crowd
+            : sameServer(x, y)
+              ? ('sameServer' as const)
+              : undefined;
         add(x, y, { kind, weight: ignored ? 0 : WEIGHTS[kind], ignored });
       });
     }
@@ -261,7 +331,19 @@ export function suggest(candidates: Candidate[], facts: Facts): Suggestion[] {
     facts.addresses.map((d) => [d.account, d.address]),
     sharedByNature,
     'sharedAddress',
+    // A fingerprint or a shortened address cannot tell a home network from a person.
+    (v) => !normalizeAddress(v),
   );
+
+  // The servers each person has an account on: two people with one on the same server are not one person.
+  const servers = new Map<string, Set<string>>();
+  for (const c of candidates)
+    (servers.get(c.person) ?? servers.set(c.person, new Set()).get(c.person)!).add(serverOf(c));
+  const overlap = (l: string, r: string) => {
+    const [x, y] = [servers.get(l)!, servers.get(r)!];
+    for (const v of x) if (y.has(v)) return true;
+    return false;
+  };
 
   // Fold the account pairs into the two people they are about.
   const grouped = new Map<
@@ -271,6 +353,7 @@ export function suggest(candidates: Candidate[], facts: Facts): Suggestion[] {
   for (const { a, b, evidence } of pairs.values()) {
     if (!evidence.some((e) => e.weight > 0)) continue;
     const [left, right] = a.person < b.person ? [a.person, b.person] : [b.person, a.person];
+    if (overlap(left, right)) continue;
     const key = `${left}~${right}`;
     const g = grouped.get(key) ?? { left, right, pairs: [], evidence: [] };
     grouped.set(key, g);
@@ -279,17 +362,53 @@ export function suggest(candidates: Candidate[], facts: Facts): Suggestion[] {
   }
   const out: Suggestion[] = [];
   for (const [key, g] of grouped) {
-    // One count per kind of evidence, however many account pairs show it.
-    const best = new Map<EvidenceKind, number>();
-    for (const e of g.evidence) best.set(e.kind, Math.max(best.get(e.kind) ?? 0, e.weight));
-    const score = Math.min(
-      100,
-      [...best.values()].reduce((s, w) => s + w, 0),
-    );
+    const score = settle(g.evidence);
     const tier = tierOf(score);
     if (!tier) continue;
     g.evidence.sort((p, q) => q.weight - p.weight);
-    out.push({ key, tier, score, left: g.left, right: g.right, pairs: g.pairs, evidence: g.evidence });
+    out.push({
+      key,
+      tier,
+      score,
+      left: g.left,
+      right: g.right,
+      pairs: g.pairs,
+      evidence: g.evidence.map(({ basis: _basis, fromName: _fromName, ...e }) => e),
+    });
   }
   return out.sort((p, q) => q.score - p.score || (p.key < q.key ? -1 : 1));
+}
+
+/**
+ * The score of one suggestion. Evidence that rests on the same fact counts once, at its highest:
+ * a name, an email that is only an account name, and a Seerr alias of the same name. Whatever is
+ * left out of the count stays in the list at no weight, with the reason. Two independent kinds
+ * are what it takes to reach "strong": no single kind adds up to 85.
+ */
+function settle(evidence: Evidence[]): number {
+  const family = (e: Evidence): Family => (e.kind === 'email' && e.fromName ? 'name' : e.kind);
+  const live = evidence.filter((e) => e.weight > 0);
+  const names = new Set(live.filter((e) => family(e) === 'name').flatMap((e) => e.basis ?? []));
+  // A Seerr link built on a name that is also matched on its own is that name, once.
+  const famOf = (e: Evidence): Family =>
+    family(e) === 'seerr' && (e.basis ?? []).some((n) => names.has(n)) ? 'name' : family(e);
+  const top = new Map<Family, Evidence>();
+  for (const e of live) {
+    const f = famOf(e);
+    const cur = top.get(f);
+    if (!cur || e.weight > cur.weight) top.set(f, e);
+  }
+  for (const e of live) {
+    const rep = top.get(famOf(e))!;
+    // Same kind from another account pair is a repeat the list already shows once; a
+    // different kind on the same fact is counted through the stronger one.
+    if (rep !== e && rep.kind !== e.kind) {
+      e.weight = 0;
+      e.ignored = 'counted';
+    }
+  }
+  return Math.min(
+    100,
+    [...top.values()].reduce((sum, e) => sum + e.weight, 0),
+  );
 }

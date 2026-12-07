@@ -15,10 +15,11 @@ CREATE TABLE `viewer_apart` (
 	`a` text NOT NULL,
 	`b` text NOT NULL,
 	`at` text NOT NULL,
-	`change_id` integer,
-	PRIMARY KEY(`a`, `b`)
+	`change_id` integer NOT NULL,
+	PRIMARY KEY(`a`, `b`, `change_id`)
 );
 --> statement-breakpoint
+CREATE INDEX `viewer_apart_change` ON `viewer_apart` (`change_id`);--> statement-breakpoint
 CREATE TABLE `viewer_changes` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`at` text NOT NULL,

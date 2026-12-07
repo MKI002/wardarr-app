@@ -34,8 +34,8 @@ export function registerPeopleRoutes(app: FastifyInstance, deps: { people: Peopl
   });
 
   app.post('/api/people/unlink', admin, async (req) => {
-    const b = parse(z.object({ account: id }), req.body);
-    return { change: people.unlink(b.account, req.user!.id) };
+    const b = parse(z.object({ account: id, dontSuggest: z.boolean().default(true) }), req.body);
+    return { change: people.unlink(b.account, req.user!.id, b.dontSuggest) };
   });
 
   app.post('/api/people/link-seerr', admin, async (req) => {
@@ -53,16 +53,21 @@ export function registerPeopleRoutes(app: FastifyInstance, deps: { people: Peopl
           .array(z.tuple([z.string().min(1).max(400), z.string().min(1).max(400)]))
           .min(1)
           .max(50),
-        names: z.tuple([z.string().max(200), z.string().max(200)]),
       }),
       req.body,
     );
-    return { change: people.apart(b.pairs, b.names, req.user!.id) };
+    return { change: await people.apart(b.pairs, req.user!.id) };
   });
 
   app.put<{ Params: { id: string } }>('/api/people/:id/name', admin, async (req) => {
-    const b = parse(z.object({ name: z.string().trim().min(1).max(80) }), req.body);
+    const b = parse(z.object({ name: z.string().max(200) }), req.body);
     return { change: people.rename(parse(id, req.params.id), b.name, req.user!.id) };
+  });
+
+  // Not undoable, and the client says so before it asks.
+  app.delete<{ Params: { id: string } }>('/api/people/:id', admin, async (req) => {
+    people.forget(parse(id, req.params.id));
+    return { ok: true };
   });
 
   app.post<{ Params: { id: string } }>('/api/people/changes/:id/undo', admin, async (req) => {

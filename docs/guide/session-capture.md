@@ -24,10 +24,10 @@ MusicBrainz) and the player's address. Plex reports file details only on a secon
 for an hour per item.
 
 A server that does not report something leaves it empty, and an empty detail is never shown as zero:
-a row simply has no bit rate. The address of a player is stored on the server and not shown in
-Wardarr. A privacy setting for how it is kept (in full, shortened, a fingerprint or not at all) is
-planned; until then it is kept as the server reports it, for as long as the play is kept (365 days
-by default). It sits in Wardarr's database, so it is in its backups too.
+a row simply has no bit rate. The address of a player is not shown in Wardarr. How it is stored (as
+a fingerprint by default, shortened to its network, in full or not at all) and for how long (90 days
+by default) is set in **Settings → Privacy**; see [Locations and addresses](locations.md). What it
+keeps sits in Wardarr's database, so it is in its backups too.
 
 ## How long it is kept
 
@@ -40,8 +40,8 @@ by default). It sits in Wardarr's database, so it is in its backups too.
 Samples are folded into the hourly roll-up before they are deleted, so bandwidth and delivery
 charts keep their history.
 
-The settings page comes with the Privacy settings. Until then administrators can read and change
-them through the API. Both values are required, and a play retention below 30 days is raised to 30
+There is no settings page for these two values yet: administrators read and change them through
+the API. Settings → Privacy shows how long plays are kept, but does not change it. Both values are required, and a play retention below 30 days is raised to 30
 rather than refused:
 
 ```

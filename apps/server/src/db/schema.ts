@@ -231,6 +231,21 @@ export const streamHistory = sqliteTable(
     hdr: text('hdr'),
     tonemapped: integer('tonemapped', { mode: 'boolean' }),
     library: text('library'),
+    /**
+     * Where the player was, looked up while the address was in memory (`geoFields`):
+     * the kind of address, country code, region, town, coordinates rounded to
+     * 0.01°, the database's accuracy radius, the network and whether it rents out servers.
+     */
+    geoKind: text('geo_kind'),
+    country: text('country'),
+    region: text('region'),
+    city: text('city'),
+    lat: real('lat'),
+    lon: real('lon'),
+    accuracyKm: integer('accuracy_km'),
+    asn: integer('asn'),
+    network: text('network'),
+    hosting: integer('hosting', { mode: 'boolean' }),
   },
   (t) => [
     index('stream_history_started').on(t.startedAt),
@@ -393,10 +408,10 @@ export const viewerApart = sqliteTable(
     a: text('a').notNull(),
     b: text('b').notNull(),
     at: text('at').notNull(),
-    /** The change that made it, so undo takes it back. */
-    changeId: integer('change_id'),
+    /** The change that made it. A pair can be recorded by several changes; undo takes back only its own. */
+    changeId: integer('change_id').notNull(),
   },
-  (t) => [primaryKey({ columns: [t.a, t.b] })],
+  (t) => [primaryKey({ columns: [t.a, t.b, t.changeId] }), index('viewer_apart_change').on(t.changeId)],
 );
 
 /** Which plays were folded into viewers: everything with a higher id still needs its accounts looked up. */
@@ -772,5 +787,12 @@ export const playbackPause = sqliteTable('playback_pause', {
   id: integer('id').primaryKey(),
   config: text('config', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
   state: text('state', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+  updatedAt: text('updated_at').notNull().default(now),
+});
+
+/** What Wardarr keeps of player addresses and places, and for how long. One row. */
+export const privacySettings = sqliteTable('privacy_settings', {
+  id: integer('id').primaryKey(),
+  config: text('config', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
   updatedAt: text('updated_at').notNull().default(now),
 });

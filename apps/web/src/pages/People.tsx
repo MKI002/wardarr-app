@@ -7,9 +7,16 @@
 import type { TFunction } from 'i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Confidence, DotGrid, Heatmap, Monogram, type DotGridRow } from '../components/charts';
+import {
+  Confidence,
+  confidenceColor,
+  DotGrid,
+  Heatmap,
+  Monogram,
+  type DotGridRow,
+} from '../components/charts';
 import { BIG_NUMBER, Odometer, PageHeader } from '../components/dash';
 import { Dialog, DialogFooter } from '../components/Dialog';
 import { useToast } from '../components/Toast';
@@ -25,7 +32,6 @@ import {
   Skeleton,
   TextField,
   useLoadError,
-  type Tone,
 } from '../components/ui';
 import { api } from '../lib/api';
 import { errorText, loadError } from '../lib/errors';
@@ -121,6 +127,34 @@ interface ChangeView {
 
 const RANGES = [7, 30, 90, 365] as const;
 const DAY = 86_400_000;
+/** People listed at first, and how many each "show more" adds. */
+const FIRST_ROWS = 10;
+const MORE_ROWS = 25;
+const FIRM_SHOWN = 2;
+const WEAK_SHOWN = 5;
+const CHANGES_SHOWN = 8;
+
+/** A phone-width screen, for the few things that cannot just wrap. */
+function useNarrow(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia('(max-width: 639px)');
+      m.addEventListener('change', cb);
+      return () => m.removeEventListener('change', cb);
+    },
+    () => window.matchMedia('(max-width: 639px)').matches,
+    () => false,
+  );
+}
+
+/** The row to put the focus back on when the person page is left with "All people". */
+let cameFrom: number | null = null;
+
+/** Puts the focus on a suggestion's main button, or on the section, once the card that had it is gone. */
+const focusSuggestion = (nextKey: string | undefined) => () =>
+  (nextKey
+    ? document.querySelector<HTMLElement>(`[data-suggestion="${CSS.escape(nextKey)}"] [data-primary]`)
+    : null) ?? document.getElementById('same-person');
 
 const serverName = (servers: ServerRef[], id: string, fallback: string) =>
   servers.find((s) => s.id === id)?.name ?? fallback;
@@ -175,11 +209,23 @@ function useChanges() {
     },
   });
   const act = useMutation({
-    mutationFn: (v: { method?: 'POST' | 'PUT'; path: string; body: unknown; done: string }) =>
-      api<{ change: { id: number } | null }>(v.path, { method: v.method ?? 'POST', body: v.body }),
+    mutationFn: (v: {
+      method?: 'POST' | 'PUT';
+      path: string;
+      body: unknown;
+      done: string;
+      /** Where the focus goes when the message leaves. */
+      focusAfter?: () => HTMLElement | null | undefined;
+    }) => api<{ change: { id: number } | null }>(v.path, { method: v.method ?? 'POST', body: v.body }),
     onSuccess: (res, v) => {
       void refresh();
-      toast({ text: v.done, undo: res.change ? () => undo.mutate(res.change!.id) : undefined });
+      // The focus goes to Undo: the message is gone in seconds, and a keyboard could not reach it otherwise.
+      toast({
+        text: v.done,
+        undo: res.change ? () => undo.mutate(res.change!.id) : undefined,
+        focusUndo: true,
+        focusAfter: v.focusAfter,
+      });
     },
     onError: (e) => toast({ text: errorText(t, e).message, tone: 'critical' }),
   });
@@ -244,6 +290,9 @@ function Everyone({ days }: { days: number }) {
         />
       ) : null}
       <Hero data={data} pending={shown.filter((s) => s.tier !== 'possible').length} onOpen={open} />
+      {data.servers.length < 2 && shown.length === 0 && !suggestions.isError ? (
+        <p className="max-w-3xl text-sm text-muted">{t('people.needsTwo')}</p>
+      ) : null}
       {suggestions.isError ? (
         <InlineError
           message={t('people.err.suggestions')}
@@ -268,17 +317,43 @@ function Hero({
   onOpen: (id: number) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const [all, setAll] = useState(false);
+  const [limit, setLimit] = useState(FIRST_ROWS);
+  const [query, setQuery] = useState('');
   const watched = data.people.filter((p) => p.plays > 0);
   const several = watched.filter((p) => Object.values(p.perServer).filter((s) => s.plays > 0).length > 1);
   const linked = data.people.filter((p) => p.accounts.filter((a) => a.kind === 'media').length > 1);
   const serversUsed = data.servers.filter((s) => watched.some((p) => (p.perServer[s.id]?.plays ?? 0) > 0));
   const columns = data.servers.map((s) => ({ key: s.id, label: s.name ?? t('people.removedServer') }));
-  const rows: DotGridRow[] = (all ? data.people : data.people.slice(0, 10)).map((p) => {
+  // Back from a person: the row that was opened takes the focus again.
+  useEffect(() => {
+    if (cameFrom === null) return;
+    const row = document.querySelector<HTMLElement>(`[data-dot-row="${cameFrom}"]`);
+    cameFrom = null;
+    row?.focus();
+  }, []);
+  const q = query.trim().toLocaleLowerCase();
+  const matching = q
+    ? data.people.filter(
+        (p) =>
+          p.name.toLocaleLowerCase().includes(q) ||
+          p.accounts.some((a) => (a.label ?? a.account).toLocaleLowerCase().includes(q)),
+      )
+    : data.people;
+  // Two people with one name need the server to tell them apart.
+  const count = new Map<string, number>();
+  for (const p of data.people)
+    count.set(p.name.toLocaleLowerCase(), (count.get(p.name.toLocaleLowerCase()) ?? 0) + 1);
+  const rows: DotGridRow[] = matching.slice(0, limit).map((p) => {
     const parts = data.servers
       .filter((s) => (p.perServer[s.id]?.plays ?? 0) > 0)
       .map((s) => t('people.row.part', { count: p.perServer[s.id]!.plays, server: s.name ?? '' }));
-    const names = p.accounts.map((a) => a.label ?? a.account);
+    const named = p.accounts.map((a) =>
+      a.kind === 'seerr'
+        ? t('people.accountSeerr', { name: a.label ?? a.account })
+        : (count.get(p.name.toLocaleLowerCase()) ?? 0) > 1
+          ? t('people.account', { account: a.account, server: a.instanceName ?? t('people.removedServer') })
+          : (a.label ?? a.account),
+    );
     return {
       key: String(p.id),
       name: p.name,
@@ -289,8 +364,8 @@ function Hero({
       sub:
         p.plays === 0 && p.lastPlayAt
           ? t('people.lastWatched', { when: formatRelative(p.lastPlayAt, i18n.language) })
-          : names.length > 1 || names[0] !== p.name
-            ? names.join(' · ')
+          : named.length > 1 || (count.get(p.name.toLocaleLowerCase()) ?? 0) > 1 || named[0] !== p.name
+            ? named.join(' · ')
             : undefined,
       values: data.servers.map((s) => p.perServer[s.id]?.plays ?? 0),
       label:
@@ -306,7 +381,8 @@ function Hero({
   return (
     <Card className="flex min-w-0 flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        {/* The number first, its caption under it. */}
+        <div className="flex flex-col">
           <Odometer text={String(watched.length)} className={BIG_NUMBER} />
           <span className="text-sm text-muted">
             {t('people.watchedIn', {
@@ -322,7 +398,7 @@ function Hero({
             ? t('people.finding.nobody', { count: data.days })
             : several.length === 0
               ? t('people.finding.oneEach', { count: watched.length })
-              : t('people.finding.several', { several: several.length, total: watched.length })}{' '}
+              : t('people.finding.several', { count: several.length })}{' '}
           {pending > 0 ? (
             <a href="#same-person" className="text-accent underline-offset-2 hover:underline">
               {t('people.finding.pending', { count: pending })}
@@ -332,23 +408,50 @@ function Hero({
           ) : null}
         </p>
       </div>
-      <DotGrid
-        rows={rows}
-        columns={columns}
-        label={t('people.chart.label')}
-        valueLabel={(r, c, v) =>
-          v > 0
-            ? t('people.chart.value', { name: rows[r]?.name, server: columns[c]?.label, count: v })
-            : t('people.chart.zero', { name: rows[r]?.name, server: columns[c]?.label })
-        }
-        onPick={(r) => onOpen(Number(rows[r]!.key))}
-        legend={t('people.chart.legend', { count: data.days })}
-      />
-      {data.people.length > 10 ? (
-        <div>
-          <Button variant="ghost" onClick={() => setAll(!all)} aria-expanded={all}>
-            {all ? t('people.showFewer') : t('people.showAll', { count: data.people.length })}
-          </Button>
+      {data.people.length > FIRST_ROWS ? (
+        <div className="max-w-xs">
+          <TextField
+            label={t('people.filter.label')}
+            type="search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setLimit(FIRST_ROWS);
+            }}
+          />
+        </div>
+      ) : null}
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted">{t('people.filter.none', { q: query.trim() })}</p>
+      ) : (
+        <DotGrid
+          rows={rows}
+          columns={columns}
+          label={t('people.chart.label')}
+          valueLabel={(r, c, v) =>
+            v > 0
+              ? t('people.chart.value', { name: rows[r]?.name, server: columns[c]?.label, count: v })
+              : t('people.chart.zero', { name: rows[r]?.name, server: columns[c]?.label })
+          }
+          onPick={(r) => {
+            cameFrom = Number(rows[r]!.key);
+            onOpen(cameFrom);
+          }}
+          legend={t('people.chart.legend', { count: data.days })}
+        />
+      )}
+      {matching.length > limit || limit > FIRST_ROWS ? (
+        <div className="flex flex-wrap gap-2">
+          {matching.length > limit ? (
+            <Button variant="ghost" onClick={() => setLimit(limit + MORE_ROWS)}>
+              {t('people.showMoreCount', { count: Math.min(MORE_ROWS, matching.length - limit) })}
+            </Button>
+          ) : null}
+          {limit > FIRST_ROWS ? (
+            <Button variant="ghost" onClick={() => setLimit(FIRST_ROWS)}>
+              {t('people.showFewer')}
+            </Button>
+          ) : null}
         </div>
       ) : null}
     </Card>
@@ -357,50 +460,66 @@ function Hero({
 
 // ------------------------------------------------------------- suggestions
 
-const TIER_TONE: Record<SuggestionView['tier'], Tone> = { strong: 'ok', likely: 'info', possible: 'neutral' };
-
 function Suggestions({ list, only }: { list: SuggestionView[]; only?: number }) {
   const { t } = useTranslation();
   const [more, setMore] = useState(false);
+  const [moreWeak, setMoreWeak] = useState(false);
   const rest =
     only === undefined ? list : list.filter((s) => s.left.id === String(only) || s.right.id === String(only));
   const firm = rest.filter((s) => s.tier !== 'possible');
   const weak = rest.filter((s) => s.tier === 'possible');
   if (rest.length === 0) return null;
-  const visible = more ? firm : firm.slice(0, 4);
+  const visible = more ? firm : firm.slice(0, FIRM_SHOWN);
+  const weakShown = moreWeak ? weak : weak.slice(0, WEAK_SHOWN);
+  // Where the focus goes after a card is acted on: the next card shown, else the section.
+  const after = (key: string) => {
+    const at = visible.findIndex((s) => s.key === key);
+    return focusSuggestion(visible[at + 1]?.key ?? visible[at - 1]?.key);
+  };
   return (
     <Card className="flex min-w-0 flex-col gap-4">
-      <div id="same-person" className="scroll-mt-24">
+      <div id="same-person" className="scroll-mt-24 outline-none">
         <SectionTitle>{t(only === undefined ? 'people.same.title' : 'people.same.titleOne')}</SectionTitle>
         <p className="-mt-1 max-w-3xl text-sm text-muted">{t('people.same.intro')}</p>
+        <p className="mt-1 max-w-3xl text-sm text-muted">{t('people.same.points')}</p>
       </div>
       {visible.length > 0 ? (
         <ul className="flex flex-col gap-3">
           {visible.map((s) => (
             <li key={s.key}>
-              <SuggestionCard s={s} />
+              <SuggestionCard s={s} focusAfter={after(s.key)} />
             </li>
           ))}
         </ul>
       ) : (
         <p className="text-sm text-muted">{t('people.same.noneFirm')}</p>
       )}
-      {firm.length > 4 ? (
+      {firm.length > FIRM_SHOWN ? (
         <div>
           <Button variant="ghost" onClick={() => setMore(!more)} aria-expanded={more}>
-            {more ? t('people.showFewer') : t('people.same.showMore', { count: firm.length - 4 })}
+            {more ? t('people.showFewer') : t('people.same.showMore', { count: firm.length - FIRM_SHOWN })}
           </Button>
         </div>
       ) : null}
       {weak.length > 0 ? (
         <Disclosure title={t('people.same.weak', { count: weak.length })}>
+          <p className="max-w-3xl text-sm text-muted">{t('people.same.weakIntro')}</p>
           <ul className="flex flex-col gap-3">
-            {weak.map((s) => (
+            {weakShown.map((s) => (
               <li key={s.key}>
-                <SuggestionCard s={s} />
+                <SuggestionCard s={s} focusAfter={focusSuggestion(weak.find((w) => w.key !== s.key)?.key)} />
               </li>
             ))}
           </ul>
+          {weak.length > WEAK_SHOWN ? (
+            <div>
+              <Button variant="ghost" onClick={() => setMoreWeak(!moreWeak)} aria-expanded={moreWeak}>
+                {moreWeak
+                  ? t('people.showFewer')
+                  : t('people.same.showMore', { count: weak.length - WEAK_SHOWN })}
+              </Button>
+            </div>
+          ) : null}
         </Disclosure>
       ) : null}
     </Card>
@@ -431,14 +550,20 @@ function SubjectLine({ s }: { s: Subject }) {
   );
 }
 
-function SuggestionCard({ s }: { s: SuggestionView }) {
+function SuggestionCard({
+  s,
+  focusAfter,
+}: {
+  s: SuggestionView;
+  focusAfter: () => HTMLElement | null | undefined;
+}) {
   const { t } = useTranslation();
   const { act, busy } = useChanges();
   const seerr = s.left.kind === 'seerr' ? s.left : s.right.kind === 'seerr' ? s.right : null;
   const viewer = seerr ? (seerr === s.left ? s.right : s.left) : null;
   // The older person keeps their name when two become one.
   const [keep, other] = Number(s.left.id) < Number(s.right.id) ? [s.left, s.right] : [s.right, s.left];
-  // One segment per kind of evidence that counts, as wide as its points.
+  // One segment per kind of evidence that counts, as wide as its points; its row carries the same colour.
   const counted = [...new Map(s.evidence.filter((e) => e.weight > 0).map((e) => [e.kind, e])).values()].map(
     (e) => ({
       key: e.kind,
@@ -456,26 +581,31 @@ function SuggestionCard({ s }: { s: SuggestionView }) {
             externalId: Number(seerr.accounts[0]!.account),
           },
           done: t('people.toast.linkedSeerr', { seerr: seerr.name, name: viewer.name }),
+          focusAfter,
         })
       : act.mutate({
           path: '/api/people/merge',
           body: { into: Number(keep.id), from: Number(other.id) },
           done: t('people.toast.merged', { a: other.name, b: keep.name }),
+          focusAfter,
         });
   const apart = () =>
     act.mutate({
       path: '/api/people/apart',
-      body: { pairs: s.pairs, names: [s.left.name, s.right.name] },
+      body: { pairs: s.pairs },
       done: t('people.toast.apart', { a: s.left.name, b: s.right.name }),
+      focusAfter,
     });
+  const seen = new Set<string>();
   return (
     <article
-      className="flex flex-col gap-3 rounded-xl border border-border p-4"
+      data-suggestion={s.key}
+      className="flex flex-col gap-3 rounded-xl bg-surface-2 p-4"
       aria-label={t('people.same.aria', { a: s.left.name, b: s.right.name })}
     >
       <div className="flex flex-col gap-2">
         <div>
-          <Badge tone={TIER_TONE[s.tier]}>{t(`people.tier.${s.tier}`)}</Badge>
+          <Badge tone="neutral">{t(`people.tier.${s.tier}`)}</Badge>
         </div>
         <Confidence
           label={t('people.confidence.label', {
@@ -483,11 +613,7 @@ function SuggestionCard({ s }: { s: SuggestionView }) {
             parts: counted.map((p) => p.label).join(', '),
           })}
           parts={counted}
-          steps={[
-            { at: 25, label: t('people.confidence.possible') },
-            { at: 55, label: t('people.confidence.likely') },
-            { at: 85, label: t('people.confidence.strong') },
-          ]}
+          steps={[25, 55, 85]}
         />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -497,21 +623,43 @@ function SuggestionCard({ s }: { s: SuggestionView }) {
       <div>
         <h3 className="text-sm font-medium">{t('people.why')}</h3>
         <ul className="mt-1 flex flex-col gap-1">
-          {s.evidence.map((e, i) => (
-            <li key={i} className={`flex items-start gap-2 text-sm ${e.weight > 0 ? '' : 'text-muted'}`}>
-              <span aria-hidden className={`mt-0.5 shrink-0 ${e.weight > 0 ? 'text-ok' : ''}`}>
-                {e.weight > 0 ? '+' : '–'}
-              </span>
-              <span>
-                {evidenceText(t, e)}
-                {e.weight === 0 ? <span className="sr-only"> {t('people.evidence.notCounted')}</span> : null}
-              </span>
-            </li>
-          ))}
+          {s.evidence.map((e, i) => {
+            // The first finding of a kind that counts is the colour in the bar.
+            const at = e.weight > 0 && !seen.has(e.kind) ? counted.findIndex((c) => c.key === e.kind) : -1;
+            if (e.weight > 0) seen.add(e.kind);
+            return (
+              <li key={i} className={`flex items-start gap-2 text-sm ${e.weight > 0 ? '' : 'text-muted'}`}>
+                <span
+                  aria-hidden
+                  className="mt-0.5 flex w-14 shrink-0 items-center gap-1.5 text-xs tabular-nums"
+                >
+                  {at >= 0 ? (
+                    <>
+                      <span className="size-2.5 rounded-sm" style={{ background: confidenceColor(at) }} />+
+                      {e.weight}
+                    </>
+                  ) : (
+                    <span className="pl-4">–</span>
+                  )}
+                </span>
+                <span>
+                  {evidenceText(t, e)}
+                  {e.weight === 0 ? (
+                    <span className="sr-only"> {t('people.evidence.notCounted')}</span>
+                  ) : null}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="primary" onClick={accept} disabled={busy}>
+        <Button
+          variant={s.tier === 'possible' ? 'secondary' : 'primary'}
+          data-primary
+          onClick={accept}
+          disabled={busy}
+        >
           {seerr && viewer
             ? t('people.same.linkSeerr', { name: viewer.name })
             : t('people.same.merge', { name: keep.name })}
@@ -519,7 +667,6 @@ function SuggestionCard({ s }: { s: SuggestionView }) {
         <Button variant="secondary" onClick={apart} disabled={busy}>
           {t('people.same.apart')}
         </Button>
-        <span className="text-xs text-muted">{t('people.same.undoable')}</span>
       </div>
     </article>
   );
@@ -552,6 +699,7 @@ function evidenceText(t: TFunction, e: EvidenceView): string {
 function Changes() {
   const { t, i18n } = useTranslation();
   const { undo, busy } = useChanges();
+  const [all, setAll] = useState(false);
   const q = useQuery({
     queryKey: ['people', 'changes'],
     queryFn: () => api<{ changes: ChangeView[] }>('/api/people/changes'),
@@ -562,7 +710,7 @@ function Changes() {
     <Disclosure title={t('people.changes.title', { count: list.length })}>
       <p className="max-w-3xl text-sm text-muted">{t('people.changes.intro')}</p>
       <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
-        {list.slice(0, 15).map((c) => (
+        {(all ? list : list.slice(0, CHANGES_SHOWN)).map((c) => (
           <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5">
             <div className="flex min-w-0 flex-col">
               <span className={`text-sm ${c.undoneAt ? 'text-muted line-through' : ''}`}>
@@ -581,6 +729,13 @@ function Changes() {
           </li>
         ))}
       </ul>
+      {list.length > CHANGES_SHOWN && !all ? (
+        <div>
+          <Button variant="ghost" onClick={() => setAll(true)}>
+            {t('people.changes.showMore')}
+          </Button>
+        </div>
+      ) : null}
     </Disclosure>
   );
 }
@@ -648,15 +803,41 @@ function PersonPage({ id, days }: { id: number; days: number }) {
 function Header({ d }: { d: PersonData }) {
   const { t } = useTranslation();
   const { act, busy } = useChanges();
+  const client = useQueryClient();
+  const toast = useToast();
+  const navigate = useNavigate({ from: '/people' });
   const [renaming, setRenaming] = useState(false);
+  const [forgetting, setForgetting] = useState(false);
   const [name, setName] = useState(d.person.name);
+  const title = useRef<HTMLHeadingElement>(null);
   const media = d.accounts.filter((a) => a.kind === 'media');
+  // Opening a person puts the focus on their name, where the page starts.
+  useEffect(() => title.current?.focus({ preventScroll: true }), [d.person.id]);
+  const forget = useMutation({
+    mutationFn: () => api(`/api/people/${d.person.id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      setForgetting(false);
+      void client.invalidateQueries({ queryKey: ['people'] });
+      toast({ text: t('people.toast.forgotten', { name: d.person.name }) });
+      void navigate({ search: (s) => ({ ...s, person: undefined }) });
+    },
+    onError: (e) => {
+      setForgetting(false);
+      toast({ text: errorText(t, e).message, tone: 'critical' });
+    },
+  });
   return (
     <Card className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <Monogram name={d.person.name} size="size-12" />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 className="truncate text-xl font-semibold tracking-tight">{d.person.name}</h2>
+        <div className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
+          <h2
+            ref={title}
+            tabIndex={-1}
+            className="truncate text-xl font-semibold tracking-tight outline-none"
+          >
+            {d.person.name}
+          </h2>
           <p className="text-sm text-muted tabular-nums">
             {t('people.person.summary', {
               plays: t('people.playsCount', { count: d.plays }),
@@ -665,21 +846,28 @@ function Header({ d }: { d: PersonData }) {
             })}
           </p>
         </div>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setName(d.person.name);
-            setRenaming(true);
-          }}
-        >
-          {t('people.rename.button')}
-        </Button>
+        <div className="flex w-full gap-2 sm:w-auto">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setName(d.person.name);
+              setRenaming(true);
+            }}
+          >
+            {t('people.rename.button')}
+          </Button>
+          <Button variant="secondary" onClick={() => setForgetting(true)}>
+            {t('people.forget.button')}
+          </Button>
+        </div>
       </div>
       <div>
         <h3 className="text-sm font-medium">{t('people.person.accounts')}</h3>
         <ul className="mt-2 flex flex-wrap gap-2">
           {d.accounts.map((a) => {
             const canTakeOut = a.kind === 'seerr' || media.length > 1;
+            const shown = a.label ?? a.account;
+            const server = a.instanceName ?? t('people.removedServer');
             return (
               <li
                 key={a.id}
@@ -687,25 +875,27 @@ function Header({ d }: { d: PersonData }) {
               >
                 <span>
                   {a.kind === 'seerr'
-                    ? t('people.accountSeerr', { name: a.label ?? a.account })
-                    : t('people.account', {
-                        account: a.account,
-                        server: a.instanceName ?? t('people.removedServer'),
-                      })}
+                    ? t('people.accountSeerr', { name: shown })
+                    : t('people.account', { account: a.account, server })}
                 </span>
                 {canTakeOut ? (
                   <Button
                     variant="ghost"
                     disabled={busy}
-                    aria-label={t('people.person.takeOutLabel', { account: a.label ?? a.account })}
+                    aria-label={
+                      a.kind === 'seerr'
+                        ? t('people.person.takeOutSeerrLabel', { account: shown })
+                        : t('people.person.takeOutLabel', { account: shown, server })
+                    }
                     onClick={() =>
                       act.mutate({
                         path: '/api/people/unlink',
                         body: { account: a.id },
-                        done: t('people.toast.takenOut', {
-                          account: a.label ?? a.account,
+                        done: t(a.kind === 'seerr' ? 'people.toast.takenOutSeerr' : 'people.toast.takenOut', {
+                          account: shown,
                           name: d.person.name,
                         }),
+                        focusAfter: () => title.current,
                       })
                     }
                   >
@@ -716,9 +906,13 @@ function Header({ d }: { d: PersonData }) {
             );
           })}
         </ul>
-        {media.length === 1 ? (
-          <p className="mt-2 text-xs text-muted">{t('people.person.oneAccount')}</p>
-        ) : null}
+        <p className="mt-2 max-w-3xl text-xs text-muted">
+          {t(
+            media.length === 1 && d.accounts.length === 1
+              ? 'people.person.oneAccount'
+              : 'people.person.takeOutHelp',
+          )}
+        </p>
       </div>
       <Dialog
         open={renaming}
@@ -736,6 +930,7 @@ function Header({ d }: { d: PersonData }) {
               path: `/api/people/${d.person.id}/name`,
               body: { name: name.trim() },
               done: t('people.toast.renamed', { name: name.trim() }),
+              focusAfter: () => title.current,
             });
             setRenaming(false);
           }}
@@ -757,6 +952,21 @@ function Header({ d }: { d: PersonData }) {
           </DialogFooter>
         </form>
       </Dialog>
+      <Dialog
+        open={forgetting}
+        onOpenChange={setForgetting}
+        title={t('people.forget.title', { name: d.person.name })}
+        description={t('people.forget.body')}
+      >
+        <DialogFooter className="sm:justify-end">
+          <Button variant="ghost" type="button" onClick={() => setForgetting(false)} data-autofocus>
+            {t('ui.common.cancel')}
+          </Button>
+          <Button variant="danger" type="button" disabled={forget.isPending} onClick={() => forget.mutate()}>
+            {t('people.forget.confirm')}
+          </Button>
+        </DialogFooter>
+      </Dialog>
     </Card>
   );
 }
@@ -771,14 +981,17 @@ function dayList(days: number): string[] {
 
 function Where({ d, language }: { d: PersonData; language: string }) {
   const { t } = useTranslation();
-  // Past a month a column is a week, so the cells stay wide enough to read on a phone.
-  const weekly = d.days > 31;
+  const narrow = useNarrow();
+  // A column is a day, a week or four weeks, so there are never more cells than fit the card:
+  // about 20 on a phone, about 100 on a wide screen.
+  const cap = narrow ? 20 : 100;
+  const bucket = d.days <= cap ? 1 : Math.ceil(d.days / 7) <= cap ? 7 : 28;
   const all = useMemo(() => dayList(d.days), [d.days]);
-  const columns = weekly ? Math.ceil(all.length / 7) : all.length;
-  // Weekly columns count back from today, so the last column is the newest week.
+  const columns = Math.ceil(all.length / bucket);
+  // Columns count back from today, so the last column is the newest.
   const colOf = (day: string) => {
     const i = all.indexOf(day);
-    return i < 0 ? -1 : weekly ? columns - 1 - Math.floor((all.length - 1 - i) / 7) : i;
+    return i < 0 ? -1 : columns - 1 - Math.floor((all.length - 1 - i) / bucket);
   };
   const lanes = d.servers.filter(
     (s) =>
@@ -814,9 +1027,10 @@ function Where({ d, language }: { d: PersonData; language: string }) {
     new Date(Date.UTC(2024, 0, 7 + busiest)),
   );
   const fmt = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  // The first day shown in a column.
-  const dateOfCol = (c: number) =>
-    weekly ? all[Math.max(0, all.length - 1 - (columns - 1 - c) * 7 - 6)]! : all[c]!;
+  // The last day in a column, and the first.
+  const lastOfCol = (c: number) => all.length - 1 - (columns - 1 - c) * bucket;
+  const toDate = (c: number) => all[lastOfCol(c)]!;
+  const fromDate = (c: number) => all[Math.max(0, lastOfCol(c) - (bucket - 1))]!;
   const finding =
     used.length > 1
       ? t('people.finding.person.several', {
@@ -833,16 +1047,25 @@ function Where({ d, language }: { d: PersonData; language: string }) {
       <Heatmap
         rows={lanes.map((s) => s.name ?? t('people.removedServer'))}
         labelWidth="6.5rem"
+        stacked={narrow}
+        minCell={narrow ? 14 : 0}
         columns={columns}
         values={values}
         label={t('people.where.label')}
         summary={`${finding} ${t('people.finding.person.day', { day: weekday })}`}
         cellLabel={(r, c, v) =>
-          t(weekly ? 'people.where.cellWeek' : 'people.where.cell', {
-            server: lanes[r]?.name ?? '',
-            date: fmt.format(new Date(`${dateOfCol(c)}T12:00:00Z`)),
-            count: v,
-          })
+          bucket === 1
+            ? t('people.where.cell', {
+                server: lanes[r]?.name ?? '',
+                date: fmt.format(new Date(`${toDate(c)}T12:00:00Z`)),
+                count: v,
+              })
+            : t('people.where.cellRange', {
+                server: lanes[r]?.name ?? '',
+                from: fmt.format(new Date(`${fromDate(c)}T12:00:00Z`)),
+                to: fmt.format(new Date(`${toDate(c)}T12:00:00Z`)),
+                count: v,
+              })
         }
         columnTicks={[
           [0, fmt.format(new Date(`${all[0]}T12:00:00Z`))],
@@ -850,7 +1073,13 @@ function Where({ d, language }: { d: PersonData; language: string }) {
         ]}
         less={t('people.where.less')}
         more={t('people.where.more')}
-        caption={t(weekly ? 'people.where.captionWeek' : 'people.where.caption')}
+        caption={t(
+          bucket === 1
+            ? 'people.where.caption'
+            : bucket === 7
+              ? 'people.where.captionWeek'
+              : 'people.where.captionFour',
+        )}
       />
     </Card>
   );
@@ -863,6 +1092,10 @@ function Detail({ children }: { children: ReactNode }) {
 function Devices({ d }: { d: PersonData }) {
   const { t, i18n } = useTranslation();
   if (d.devices.length === 0) return null;
+  // Two players with one name ("Phone") are told apart by their server.
+  const twice = new Set(
+    d.devices.map((v) => v.name).filter((n, i, all) => all.indexOf(n) !== all.lastIndexOf(n)),
+  );
   return (
     <Card className="overflow-hidden !p-0">
       <div className="px-4 pt-4 sm:px-5">
@@ -873,7 +1106,14 @@ function Devices({ d }: { d: PersonData }) {
         {d.devices.map((v, i) => (
           <Detail key={i}>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <span className="min-w-0 truncate text-sm font-medium">{v.name}</span>
+              <span className="min-w-0 truncate text-sm font-medium">
+                {twice.has(v.name)
+                  ? t('people.devices.on', {
+                      name: v.name,
+                      server: serverName(d.servers, v.instance, t('people.removedServer')),
+                    })
+                  : v.name}
+              </span>
               <span className="text-xs text-muted tabular-nums">
                 {t('people.playsCount', { count: v.plays })} · {formatRelative(v.lastAt, i18n.language)}
               </span>
