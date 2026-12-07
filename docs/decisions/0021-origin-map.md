@@ -2,9 +2,6 @@
 
 Status: accepted
 
-The number is a placeholder: 0021 is the next free one when this was written, and whoever merges
-second renumbers (STATUS.md lists what is taken).
-
 ## The question, and where it lives
 
 Where do plays come from, and is there a person who seems to be in two places at once? It is a page
