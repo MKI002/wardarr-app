@@ -700,10 +700,13 @@ export function Choice<T extends string>({
   hideLabel,
   manual,
   revert,
+  wrap,
 }: {
   label: string;
   value: T;
   options: Array<[T, string]>;
+  /** Options that do not fit in a line go to the next one, instead of scrolling: for a few options that must all be seen. */
+  wrap?: boolean;
   /** Return false when the pick waits for a confirmation: the control then stays put. */
   onChange: (v: T) => void | boolean;
   hideLabel?: boolean;
@@ -770,7 +773,7 @@ export function Choice<T extends string>({
           target.focus();
           if (!manual) target.click();
         }}
-        className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className={`flex w-fit max-w-full gap-1 rounded-xl bg-surface-2 p-1 ${wrap ? 'flex-wrap' : 'overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'}`}
       >
         {options.map(([id, text]) => {
           const active = shown === id;

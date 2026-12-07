@@ -169,6 +169,13 @@
       "when": 1796634866848,
       "tag": "0024_catalog_genres",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796634966848,
+      "tag": "0025_signals",
+      "breakpoints": true
     }
   ]
 }

@@ -117,6 +117,17 @@ function updateAll(prefix: string, change: (body: Json) => Json) {
 // --------------------------------------------------------------------- GET
 
 function get(path: string, url: URL): Answer {
+  // Signals are recorded whole; each view, person and signal is cut out of that list as it stands now.
+  if (path === '/api/signals') return signalsList(url);
+  if (path === '/api/signals/exceptions') {
+    const person = Number(url.searchParams.get('person')) || null;
+    return ok({ exceptions: exceptionStore().filter((e) => !person || obj(e.person).id === person) });
+  }
+  const one = /^\/api\/signals\/(\d+)$/.exec(path);
+  if (one) {
+    const found = signalStore().find((s) => Number(s.id) === Number(one[1]));
+    return found ? ok(found) : notFound();
+  }
   const exact = answers.get(normalize(`${path}${url.search}`));
   if (exact) return exact;
   // The recording was made in UTC; answers asked for another time zone use it.
@@ -1076,6 +1087,7 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
   }
 
   if (path.startsWith('/api/people')) return peopleMutation(method, path, input);
+  if (path.startsWith('/api/signals')) return signalsMutation(method, path, input);
   if (path.startsWith('/api/backups')) return backupMutation(method, path, input);
   if (path.startsWith('/api/api-keys')) return apiKeyMutation(method, path, input);
   if (path.startsWith('/api/privacy') || path.startsWith('/api/geo/')) return privacyMutation(path, input);
@@ -1811,6 +1823,225 @@ function peopleMutation(method: string, path: string, input: Record<string, Json
     );
   }
 
+  return { status: 409, body: { error: 'demo' } };
+}
+
+// ----------------------------------------------------------------- signals
+
+const SIGNALS_ALL = '/api/signals?limit=200&view=all';
+const SIGNAL_RULES = '/api/signals/rules';
+type Item = Record<string, Json>;
+let signalItems: Item[] | null = null;
+/** Every recorded signal, kept in memory so a decision shows in every view at once. */
+const signalStore = (): Item[] => (signalItems ??= list(obj(body(SIGNALS_ALL)).signals).map(obj));
+let exceptionItems: Item[] | null = null;
+/** What was taught, kept in memory: a teaching shows in the person's list at once, and Remove takes it out. */
+const exceptionStore = (): Item[] =>
+  (exceptionItems ??= list(obj(body('/api/signals/exceptions')).exceptions).map(obj));
+let nextException = 9000;
+
+/** The parts of a place key (`at:CC|Region|Town`) the page words. */
+function placeParts(key: string): Json {
+  const [country, region, city] = key.slice(3).split('|').map(decodeURIComponent);
+  return { country: country ?? '', region: region || null, city: city || null };
+}
+
+/** The list line for something taught from a signal, as the server would write it. */
+function taughtFrom(s: Item, t: Item, at: string): Item {
+  const plays = list(obj(s.evidence).plays).map(obj);
+  const label =
+    t.kind === 'network'
+      ? (plays.find((p) => p.asn === t.value)?.network ?? null)
+      : t.kind === 'device'
+        ? (plays.find((p) => p.deviceId === t.value)?.device ?? null)
+        : null;
+  return {
+    id: nextException++,
+    person: s.person ?? null,
+    kind: t.kind ?? null,
+    value: t.kind === 'away' ? String(s.firstAt) : String(t.value),
+    rule: t.kind === 'limit' ? (t.rule ?? null) : null,
+    until: t.kind === 'away' ? `${String(t.until)}T23:59:59.999Z` : null,
+    expires: null,
+    ended: false,
+    label,
+    place: t.kind === 'place' ? placeParts(String(t.value)) : null,
+    signal: s.id ?? null,
+    actor: 'Demo',
+    at,
+  };
+}
+const isOpen = (s: Item) => (s.status === 'new' || s.status === 'acknowledged') && s.resolvedAt === null;
+
+/** The answer of `GET /api/signals`, from the signals as they stand: a view, one person, one kind. */
+function signalsList(url: URL): Answer {
+  const base = obj(body(SIGNALS_ALL));
+  const rules = list(obj(body(SIGNAL_RULES)).rules).map(obj);
+  const on = new Set(rules.filter((r) => r.enabled === true).map((r) => String(r.id)));
+  const view = url.searchParams.get('view') ?? 'open';
+  const person = Number(url.searchParams.get('person')) || null;
+  const kind = url.searchParams.get('rule');
+  const rank = (s: Item) => ({ high: 3, medium: 2, low: 1 })[String(s.confidence)] ?? 0;
+  const all = signalStore().filter((s) => on.has(String(s.rule)));
+  const shown = all
+    .filter(
+      (s) =>
+        (view === 'all' || (view === 'open' ? isOpen(s) : s.status === view)) &&
+        (!person || obj(s.person).id === person) &&
+        (!kind || s.rule === kind),
+    )
+    .sort(
+      (a, b) =>
+        rank(b) - rank(a) || String(b.lastAt).localeCompare(String(a.lastAt)) || Number(b.id) - Number(a.id),
+    );
+  const people = new Map<number, { id: number; name: string; rules: Record<string, number> }>();
+  for (const s of all.filter(isOpen)) {
+    const p = obj(s.person);
+    const row = people.get(Number(p.id)) ?? { id: Number(p.id), name: String(p.name), rules: {} };
+    row.rules[String(s.rule)] = (row.rules[String(s.rule)] ?? 0) + 1;
+    people.set(row.id, row);
+  }
+  const total = (p: { rules: Record<string, number> }) => Object.values(p.rules).reduce((n, v) => n + v, 0);
+  return ok({
+    ...base,
+    signals: shown.slice(0, 100),
+    more: shown.length > 100,
+    counts: {
+      open: all.filter(isOpen).length,
+      expected: all.filter((s) => s.status === 'expected').length,
+      confirmed: all.filter((s) => s.status === 'confirmed').length,
+    },
+    // What was decided by hand (not covered by another decision), and how much of it was "expected".
+    decided: {
+      total: all.filter((s) => s.status !== 'new' && s.via === null).length,
+      expected: all.filter((s) => s.status === 'expected' && s.via === null).length,
+    },
+    people: [...people.values()].sort((a, b) => total(b) - total(a) || a.name.localeCompare(b.name)),
+    rules: rules.map((r) => ({ id: r.id ?? null, enabled: r.enabled ?? false, missing: r.missing ?? [] })),
+  });
+}
+
+/**
+ * What a teaching would cover, as far as the demo can tell without the rules: another open signal of the
+ * same person that shows a place, network, country or device that was taught, or (holiday mode) a location
+ * signal that ended before the holiday does.
+ */
+function signalsCovered(s: Item, teach: Item[]): Item[] {
+  const person = obj(s.person).id;
+  const location = ['impossibleTravel', 'concurrentPlaces', 'geography'];
+  return signalStore().filter((o) => {
+    if (o === s || obj(o.person).id !== person || o.status !== 'new' || o.resolvedAt !== null) return false;
+    const plays = list(obj(o.evidence).plays).map(obj);
+    return teach.some((t) =>
+      t.kind === 'away'
+        ? location.includes(String(o.rule)) && String(o.lastAt).slice(0, 10) <= String(t.until)
+        : t.kind === 'place'
+          ? plays.some((p) => p.place === t.value)
+          : t.kind === 'network'
+            ? plays.some((p) => p.asn === t.value)
+            : t.kind === 'country'
+              ? plays.some((p) => p.country === t.value)
+              : t.kind === 'device'
+                ? plays.some((p) => p.deviceId === t.value)
+                : false,
+    );
+  });
+}
+
+function signalsMutation(method: string, path: string, input: Record<string, Json>): Answer {
+  const decide = /^\/api\/signals\/(\d+)\/status$/.exec(path);
+  if (decide) {
+    const s = signalStore().find((x) => Number(x.id) === Number(decide[1]));
+    if (!s) return notFound();
+    const status = String(input.status);
+    const teach = list(input.teach).map(obj);
+    const covered = status === 'expected' ? signalsCovered(s, teach) : [];
+    if (input.dryRun === true) return ok({ signal: s, covered: covered.map((c) => c.id as Json) });
+    const at = new Date().toISOString();
+    // Taking an "expected" back also takes back what it taught and reopens what it covered.
+    if (s.status === 'expected' && status !== 'expected') {
+      exceptionItems = exceptionStore().filter((e) => e.signal !== s.id);
+      for (const o of signalStore())
+        if (o.via === s.id)
+          Object.assign(o, { status: 'new', statusAt: null, statusBy: null, note: null, via: null });
+    }
+    for (const t of teach) exceptionStore().push(taughtFrom(s, t, at));
+    Object.assign(s, {
+      status,
+      statusAt: status === 'new' ? null : at,
+      statusBy: status === 'new' ? null : 'Demo',
+      note: status === 'new' || typeof input.note !== 'string' || input.note === '' ? null : input.note,
+      via: null,
+    });
+    for (const o of covered)
+      Object.assign(o, { status: 'expected', statusAt: at, statusBy: 'Demo', via: s.id });
+    return ok({ signal: s, covered: covered.map((c) => c.id as Json) });
+  }
+  const gone = /^\/api\/signals\/exceptions\/(\d+)$/.exec(path);
+  if (method === 'DELETE' && gone) {
+    const before = exceptionStore().length;
+    exceptionItems = exceptionStore().filter((e) => Number(e.id) !== Number(gone[1]));
+    return exceptionStore().length < before ? ok({ ok: true }) : notFound();
+  }
+  if (method === 'POST' && path === '/api/signals/exceptions') {
+    const person = signalStore()
+      .map((s) => obj(s.person))
+      .find((p) => p.id === input.person);
+    const people = obj(body('/api/people?days=365'));
+    const found =
+      person ??
+      list(people.people)
+        .map(obj)
+        .find((p) => p.id === input.person) ??
+      null;
+    if (!found || typeof input.until !== 'string') return { status: 400, body: { error: 'invalidInput' } };
+    const at = new Date().toISOString();
+    const exception: Item = {
+      id: nextException++,
+      person: { id: found.id ?? null, name: found.name ?? null },
+      kind: 'away',
+      value: typeof input.from === 'string' ? `${input.from}T00:00:00.000Z` : at,
+      rule: null,
+      until: `${input.until}T23:59:59.999Z`,
+      expires: null,
+      ended: false,
+      label: null,
+      place: null,
+      signal: null,
+      actor: 'Demo',
+      at,
+    };
+    exceptionStore().push(exception);
+    return ok({ exception });
+  }
+  const rule = /^\/api\/signals\/rules\/([A-Za-z]+)$/.exec(path);
+  if (method === 'PUT' && rule) {
+    const view = obj(body(SIGNAL_RULES));
+    let saved: Json = null;
+    const rules = list(view.rules).map((r) => {
+      if (obj(r).id !== rule[1]) return r;
+      const settings = obj(input.settings as Json);
+      saved = { ...obj(r), enabled: settings.enabled === true, settings };
+      return saved;
+    });
+    if (!saved) return notFound();
+    answers.set(SIGNAL_RULES, ok({ ...view, rules }));
+    return ok(saved);
+  }
+  if (method === 'PUT' && path === '/api/signals/general') {
+    const view = obj(body(SIGNAL_RULES));
+    const general = {
+      warmupDays: Math.min(90, Math.max(0, Number(input.warmupDays) || 0)),
+      keepDays: Math.min(1095, Math.max(30, Number(input.keepDays) || 30)),
+    };
+    answers.set(SIGNAL_RULES, ok({ ...view, general }));
+    return ok({ general });
+  }
+  if (path === '/api/signals/run') {
+    const run = obj(obj(body(SIGNALS_ALL)).run);
+    return ok({ state: { ...run, lastRunAt: new Date().toISOString(), partial: false, raised: 0 } });
+  }
+  // The test of a detection is a recording at the settings it had; changing them does not change it.
   return { status: 409, body: { error: 'demo' } };
 }
 

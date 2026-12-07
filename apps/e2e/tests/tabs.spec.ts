@@ -465,6 +465,17 @@ test('People is reachable from the sidebar and the palette, and shows who watche
   await expect(page.getByRole('option').first()).toContainText('People');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/people$/);
+
+  // Signals is the third page of People, and the palette finds it by what it is about. With one person and
+  // no detections to raise, the page says what was looked at instead of claiming a clean bill of health.
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox', { name: 'Where to?' }).fill('impossible travel');
+  await expect(page.getByRole('option').first()).toContainText('Signals');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/signals$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'People' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Signals', exact: true }).first()).toBeVisible();
+  await settled(page);
 });
 
 test('on a phone the bottom bar opens a menu with the other places and their pages', async () => {

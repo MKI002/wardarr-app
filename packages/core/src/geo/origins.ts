@@ -187,6 +187,8 @@ export function apartKm(a: Spot, b: Spot): number {
 /** One play of a person with a place the pair finder may use. Times in ms since the epoch. */
 export interface PairPlay {
   person: number;
+  /** Which stored play this is, so a pair can say which two plays overlapped longest. Optional: the map does not need it. */
+  id?: number;
   start: number;
   end: number;
   key: string;
@@ -207,6 +209,11 @@ export interface TravelPair {
   at: number;
   /** How many pairs of plays overlapped like this in the range (the numbers above are the longest). */
   overlaps: number;
+  /** When the first and the last overlap began, in ms. */
+  firstAt: number;
+  lastAt: number;
+  /** The ids of the two plays that overlapped longest (first the one that started first); only when plays carried ids. */
+  ids?: [number, number];
 }
 
 export const PAIR_LIMITS = {
@@ -285,13 +292,21 @@ export function findPairs(
             apartKm: Math.round(apart),
             overlapMs: overlap,
             at: cur.start,
+            firstAt: cur.start,
+            lastAt: cur.start,
             overlaps: 1,
+            ...(o.id !== undefined && cur.id !== undefined
+              ? { ids: [o.id, cur.id] as [number, number] }
+              : {}),
           });
         } else {
           had.overlaps++;
+          // Plays are visited by start, so the latest overlap is the one found last.
+          had.lastAt = cur.start;
           if (overlap > had.overlapMs) {
             had.overlapMs = overlap;
             had.at = cur.start;
+            if (o.id !== undefined && cur.id !== undefined) had.ids = [o.id, cur.id];
           }
         }
       }

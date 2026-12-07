@@ -19,6 +19,7 @@ import { CatalogPage } from './pages/Catalog';
 import { LibraryPage } from './pages/Library';
 import { PeoplePage } from './pages/People';
 import { DevicesPage } from './pages/Devices';
+import { SignalsPage } from './pages/Signals';
 import { RequestsPage } from './pages/Requests';
 import { QualityPage } from './pages/Quality';
 import { StoragePage } from './pages/Storage';
@@ -228,6 +229,20 @@ const devicesRoute = createRoute({
     show: s.show === 'converted' || s.show === 'new' || s.show === 'shared' ? s.show : undefined,
   }),
   component: DevicesPage,
+});
+const signalsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/signals',
+  // `view` is the list shown; `person` and `rule` narrow it; `signal` opens one signal's evidence.
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { view?: 'expected' | 'confirmed' | 'detections'; person?: number; rule?: string; signal?: number } => ({
+    view: s.view === 'expected' || s.view === 'confirmed' || s.view === 'detections' ? s.view : undefined,
+    person: Number.isInteger(Number(s.person)) && Number(s.person) > 0 ? Number(s.person) : undefined,
+    rule: typeof s.rule === 'string' && /^[A-Za-z]{1,40}$/.test(s.rule) ? s.rule : undefined,
+    signal: Number.isInteger(Number(s.signal)) && Number(s.signal) > 0 ? Number(s.signal) : undefined,
+  }),
+  component: SignalsPage,
 });
 const calendarRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -481,6 +496,7 @@ const routeTree = rootRoute.addChildren([
   streamPauseRoute,
   peopleRoute,
   devicesRoute,
+  signalsRoute,
   qualityRoute,
   settingsRoute,
   settingsInstanceRoute,

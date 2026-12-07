@@ -16,8 +16,8 @@ export const HUBS: Array<{ id: HubId; tabs: string[] }> = [
   { id: 'discover', tabs: ['discover', 'requests', 'calendar'] },
   // Who plays what, where from, how it reaches them, and what channels and music make of the week.
   { id: 'watching', tabs: ['now', 'origins', 'delivery', 'liveTv', 'music'] },
-  // Who watches, across servers, and on which devices: admins only, and only with a media server connected.
-  { id: 'people', tabs: ['people', 'devices'] },
+  // Who watches, across servers, on which devices, and what looks shared or misused: admins only, and only with a media server connected.
+  { id: 'people', tabs: ['people', 'devices', 'signals'] },
   { id: 'library', tabs: ['library', 'catalog', 'storage'] },
   // Better files: scores, searches for upgrades, profiles, conversions on disk, and conversions while playing.
   { id: 'quality', tabs: ['quality', 'hunting', 'trash', 'tdarr', 'convertedStreams'] },
@@ -35,6 +35,7 @@ export const TAB_PATHS: Record<string, string> = {
   catalog: '/catalog',
   people: '/people',
   devices: '/devices',
+  signals: '/signals',
   quality: '/quality',
   calendar: '/calendar',
   now: '/now',
@@ -220,6 +221,8 @@ const ICONS: Record<string, string> = {
   // A phone beside a screen: the devices people play on.
   devices:
     'M3 5h13v9H3zM6 18h7M9.5 14v4M19 8h-1.5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1H19a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1z',
+  // A shield with a mark: what an admin should look at.
+  signals: 'M12 3 5 6v5.5c0 4.2 2.8 7.6 7 9.5 4.2-1.9 7-5.3 7-9.5V6zM12 8.5v4M12 15.5h.01',
   users: PEOPLE_ICON,
   notifications: 'M6 17V11a6 6 0 1 1 12 0v6l2 2H4zM10 21h4',
 };

@@ -29,6 +29,15 @@ describe('places', () => {
     expect(phoneHubs(many, true).primary.map((h) => h.id)).not.toContain('people');
   });
 
+  it('gives People its three pages, Signals last, and only the ones the admin sees', () => {
+    const all = hubsFor(['overview', 'people', 'devices', 'signals']);
+    expect(all.find((h) => h.id === 'people')?.tabs).toEqual(['people', 'devices', 'signals']);
+    expect(hubsFor(['overview', 'people', 'devices']).find((h) => h.id === 'people')?.tabs).toEqual([
+      'people',
+      'devices',
+    ]);
+  });
+
   it('gives Delivery to Watching, and no longer lists Pause while streaming as a page of its own', () => {
     const hubs = hubsFor(['overview', 'now', 'origins', 'delivery', 'library']);
     expect(hubs.find((h) => h.id === 'watching')?.tabs).toEqual(['now', 'origins', 'delivery']);

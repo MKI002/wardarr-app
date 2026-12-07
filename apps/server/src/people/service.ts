@@ -87,7 +87,26 @@ export function safe(raw: string, fallback: string): string {
   return [...cleanName(raw)].slice(0, NAME_LENGTH).join('').trim() || fallback;
 }
 
+/** What changed about who is who, for the features that keep records per person (signals). */
+export type PeopleChange =
+  | { kind: 'merge'; into: number; from: number }
+  | { kind: 'forget'; id: number }
+  /** An account left its person, or a merge was undone: the people to look at again are new or different. */
+  | { kind: 'regroup' };
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
 export class PeopleService {
+  private readonly listeners: Array<(tx: Tx, change: PeopleChange) => void> = [];
+
+  /** Called inside the transaction that makes the change, so a record kept per person moves with it or not at all. */
+  onChange(listener: (tx: Tx, change: PeopleChange) => void): void {
+    this.listeners.push(listener);
+  }
+
+  private emit(tx: Tx, change: PeopleChange): void {
+    for (const l of this.listeners) l(tx, change);
+  }
+
   constructor(
     private readonly db: Db,
     private readonly runtime: InstanceRuntime,
@@ -478,6 +497,7 @@ export class PeopleService {
       if (sharedServer(kept, moved)) throw new HttpError(409, 'sameServer');
       tx.update(viewerAccounts).set({ viewerId: into }).where(eq(viewerAccounts.viewerId, from)).run();
       tx.delete(viewers).where(eq(viewers.id, from)).run();
+      this.emit(tx, { kind: 'merge', into, from });
       return this.log(tx, 'merge', actor, {
         names: [a.name, b.name],
         viewers: [into, from],
@@ -516,6 +536,7 @@ export class PeopleService {
           .returning({ id: viewers.id })
           .get();
         tx.update(viewerAccounts).set({ viewerId: v.id }).where(eq(viewerAccounts.id, a.id)).run();
+        this.emit(tx, { kind: 'regroup' });
         const made = this.log(tx, 'unlink', actor, {
           ...data,
           viewers: [a.viewerId, v.id],
@@ -753,6 +774,7 @@ export class PeopleService {
           .run();
       tx.delete(viewerAccounts).where(eq(viewerAccounts.viewerId, id)).run();
       tx.delete(viewers).where(eq(viewers.id, id)).run();
+      this.emit(tx, { kind: 'forget', id });
     });
   }
 
@@ -823,6 +845,7 @@ export class PeopleService {
         if (viewer(d.viewer)?.name !== d.to) throw conflict();
         tx.update(viewers).set({ name: d.from }).where(eq(viewers.id, d.viewer)).run();
       }
+      if (c.kind === 'merge' || c.kind === 'unlink') this.emit(tx, { kind: 'regroup' });
       // Pairs this change said are apart (a plain "not the same person", or a take-out that asked for it).
       tx.delete(viewerApart).where(eq(viewerApart.changeId, c.id)).run();
       tx.update(viewerChanges)
