@@ -189,10 +189,18 @@ test('Signals fits a phone: no sideways scrolling, in the list or in the evidenc
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
     ).toBeLessThanOrEqual(0);
   }
-  // All four views fit on the screen.
+  // Every view is whole on the screen, also with wider letters than this machine has (another system's fonts),
+  // and room is left for a fifth: the options wrap instead of running past the edge.
   await page.goto('/signals');
-  const last = await page.getByRole('radio', { name: 'Detections' }).locator('..').boundingBox();
-  expect(last!.x + last!.width).toBeLessThanOrEqual(360 - 16);
+  await expect(page.getByRole('radio', { name: 'Detections' })).toBeAttached();
+  for (const spacing of ['0', '0.12em']) {
+    await page.addStyleTag({ content: `body { letter-spacing: ${spacing} !important; }` });
+    const boxes = await page
+      .locator('fieldset label:has(input[type="radio"])')
+      .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right));
+    expect(boxes.length).toBeGreaterThanOrEqual(4);
+    for (const right of boxes) expect(right).toBeLessThanOrEqual(360 - 16);
+  }
   await page.getByRole('button', { name: /^Odile, Many streams at once\./ }).click();
   await expect(page.getByRole('dialog').getByText('The sessions')).toBeVisible();
   expect(

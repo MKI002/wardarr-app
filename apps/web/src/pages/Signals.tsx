@@ -366,6 +366,7 @@ export function SignalsPage() {
         <Choice
           label={t('signals.views.label')}
           hideLabel
+          wrap
           value={view}
           onChange={(v) => set({ view: v, person: null, signal: null })}
           options={[
