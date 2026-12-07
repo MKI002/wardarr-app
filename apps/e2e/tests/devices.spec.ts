@@ -15,6 +15,11 @@ test('Devices finds the one bad client, explains it, and opens its page', async 
     page.getByText(/^Guest room TV causes about \d+ % of the conversion load, (mostly|most often) /),
   ).toBeVisible();
 
+  // Devices that cannot be judged are not forgotten: what they hold of the load is said under the finding.
+  await expect(
+    page.getByText(/with too few plays to be judged (holds|hold) about \d+ % of the load/),
+  ).toBeVisible();
+
   // The chart: one tab stop, arrow keys move, Enter opens the device.
   const chart = page.getByRole('list', { name: /^Conversion load per week by device/ });
   const rows = chart.getByRole('button');
@@ -35,7 +40,7 @@ test('Devices finds the one bad client, explains it, and opens its page', async 
   await expect(page.getByText('What would stop it')).toBeVisible();
   // A fix is said to end a share only where it removes the cause; an unconfirmed one only says how big the cause is.
   await expect(
-    page.getByText(/A fix here would end up to \d+ % of the converted time\./).first(),
+    page.getByText(/A fix here would remove up to \d+ % of the converted time\./).first(),
   ).toBeVisible();
   await page.getByRole('button', { name: /^Show \d+ more/ }).click();
   await expect(page.getByText(/^This cause is \d+ % of the converted time\./)).toBeVisible();
@@ -80,7 +85,7 @@ test('Devices lists every device, flags new and shared ones, and judges nothing 
   await expect(list.getByText('New', { exact: true }).first()).toBeVisible();
   await page.getByText('Shared', { exact: true }).click();
   await expect(page).toHaveURL(/show=shared/);
-  await expect(page.getByText('2 of 17 devices')).toBeVisible();
+  await expect(page.getByText('2 of 2 devices')).toBeVisible();
   await expect(list.getByRole('link')).toHaveCount(2);
   // The formula is on the page, with its weights.
   await page.getByText('How the conversion load is counted').first().click();

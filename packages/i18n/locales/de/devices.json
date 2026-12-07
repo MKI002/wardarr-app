@@ -37,22 +37,27 @@
       "limit": "{{from}}, umgewandelt, obwohl das Format gleich ist",
       "unclear": "Umwandlungen, die der Server nicht erklärt hat"
     },
-    "counts": "{{devices}} haben in diesem Zeitraum abgespielt, {{converted}} davon haben einen Stream umgewandelt.",
+    "counts": "{{devices}} haben abgespielt, {{converted}} davon einen Stream umgewandelt.",
     "becauseMost": ", am häufigsten {{what}}",
     "outside_one": "1 Wiedergabe hat kein Gerät und zählt bei den Anteilen mit.",
     "outside_other": "{{count}} Wiedergaben haben kein Gerät und zählen bei den Anteilen mit.",
-    "estimated_one": "{{percent}} % dieser Last beruhen auf der ganzen Dauer der Wiedergaben, weil die Minutenaufzeichnung nur den letzten Tag umfasst.",
-    "estimated_other": "{{percent}} % dieser Last beruhen auf der ganzen Dauer der Wiedergaben, weil die Minutenaufzeichnung nur die letzten {{count}} Tage umfasst.",
+    "estimated_one": "{{percent}} % dieser Last beruhen auf der ganzen Dauer der Wiedergaben: Keine Minutenaufzeichnung deckt sie ab (sie reicht {{count}} Tag zurück).",
+    "estimated_other": "{{percent}} % dieser Last beruhen auf der ganzen Dauer der Wiedergaben: Keine Minutenaufzeichnung deckt sie ab (sie reicht {{count}} Tage zurück).",
     "estimatedNone": "{{percent}} % dieser Last beruhen auf der ganzen Dauer der Wiedergaben, weil es keine Minutenaufzeichnung gibt.",
-    "cut": "Nur die neuesten {{max}} umgewandelten Wiedergaben wurden gelesen, deshalb werden Geräte mit älteren nicht beurteilt."
+    "few_one": "{{count}} Gerät mit zu wenigen Wiedergaben zum Beurteilen trägt etwa {{percent}} % der Last.",
+    "few_other": "{{count}} Geräte mit zu wenigen Wiedergaben zum Beurteilen tragen etwa {{percent}} % der Last.",
+    "cutNone": "Nur die neuesten {{max}} umgewandelten Wiedergaben wurden gelesen, die Anteile beziehen sich auf diese.",
+    "cut_one": "Nur die neuesten {{max}} umgewandelten Wiedergaben wurden gelesen, deshalb wird {{count}} Gerät, dem ein Zehntel oder mehr der eigenen fehlt, nicht beurteilt und könnte der Verursacher sein.",
+    "cut_other": "Nur die neuesten {{max}} umgewandelten Wiedergaben wurden gelesen, deshalb werden {{count}} Geräte, denen ein Zehntel oder mehr der eigenen fehlt, nicht beurteilt und könnten die Verursacher sein."
   },
   "chart": {
     "label": "Umwandlungslast pro Woche nach Gerät, größte zuerst. Wähle ein Gerät, um es zu öffnen.",
-    "hint": "Gewichtete Umwandlungsminuten pro Woche. Jedes Muster ist eine Ursache.",
+    "hint": "Gewichtete Minuten pro Woche, eine angegebene Schätzung des Aufwands, keine CPU-Last. Jedes Muster ist eine Ursache.",
     "row": "{{name}}: {{converted}} von {{known}} Wiedergaben umgewandelt, {{share}} % der Last, {{value}} gewichtete Minuten pro Woche, {{causes}}. Öffnen.",
     "help": "Pfeiltasten wechseln zwischen den Geräten, Pos1 und Ende springen, Enter öffnet das Gerät.",
     "readout": "{{name}}: {{share}} % der Last, {{value}} gewichtete Min. pro Woche.",
-    "cause": "{{percent}} % {{cause}}"
+    "cause": "{{percent}} % {{cause}}",
+    "more": "und {{count}} weitere"
   },
   "how": {
     "title": "Wie die Umwandlungslast gezählt wird",
@@ -96,18 +101,19 @@
     "andMore": "{{names}} und {{count}} weitere",
     "open": "{{name}} öffnen",
     "partial": "Nicht beurteilt: ältere Wiedergaben wurden nicht gelesen",
-    "estimated": "geschätzt",
-    "clear": "Suche löschen"
+    "estimated": "Minuten geschätzt",
+    "clear": "Suche löschen",
+    "load": "Last {{value}}"
   },
   "detail": {
     "intro": "{{player}} auf {{server}}, zum ersten Mal gesehen am {{date}}.",
     "introServer": "Auf {{server}}, zum ersten Mal gesehen am {{date}}.",
     "lead": {
-      "converted": "{{name}} hat {{converted}} von {{known}} Wiedergaben umgewandelt ({{percent}} %){{because}}.",
-      "clean": "{{name}} hat {{known}} Wiedergaben ohne eine einzige Umwandlung abgespielt.",
+      "converted": "{{converted}} von {{known}} Wiedergaben umgewandelt{{because}}.",
+      "clean": "Keine von {{known}} Wiedergaben umgewandelt.",
       "unjudged": "Zu wenige Wiedergaben zum Beurteilen: {{known}} der {{min}} Wiedergaben mit bekannter Übertragungsart, die ein Gerät braucht.",
       "unknown": "Der Server hat nicht gemeldet, wie die Wiedergaben dieses Geräts übertragen wurden. Über Umwandlungen lässt sich deshalb nichts sagen.",
-      "idle": "{{name}} hat in diesem Zeitraum nichts abgespielt.",
+      "idle": "Es hat in diesem Zeitraum nicht abgespielt.",
       "partial": "Nicht beurteilt: Es wurden mehr Wiedergaben umgewandelt, als Wardarr liest, und die älteren dieses Geräts fehlen."
     },
     "load": "Last: {{value}} gewichtete Minuten pro Woche.",
@@ -186,13 +192,15 @@
         "hdr": "Die Datei ist HDR, und die Umwandlung kann eine Umrechnung in SDR enthalten; Wardarr sieht das nicht."
       },
       "unclear": "Der Server hat gemeldet, dass er diese Streams umgewandelt hat, aber nicht, wohin. Über die Ursache lässt sich nichts sagen.",
-      "unknownFormat": "Der Server hat das Format dieser Wiedergaben nicht gemeldet, es gibt also nichts zu vergleichen und nichts vorzuschlagen."
+      "unknownFormat": "Der Server hat das Format dieser Wiedergaben nicht gemeldet, es gibt also nichts zu vergleichen und nichts vorzuschlagen.",
+      "details": "Einzelheiten zu dieser Lösung"
     },
     "time": {
       "title": "Streamzeit pro Tag, nach Übertragungsart",
       "label": "Streamzeit pro Tag nach Übertragungsart für dieses Gerät: direkt abgespielt, direkt gestreamt und umgewandelt",
-      "lead": "{{percent}} % seiner Streamzeit in diesem Zeitraum wurden umgewandelt; der Höchststand war {{day}}.",
-      "gap": "Ein Tag ohne Farbe hat keine Aufzeichnung."
+      "lead": "Am meisten umgewandelt am {{day}}: {{time}}",
+      "gap": "Ein Tag ohne Farbe hat keine Aufzeichnung.",
+      "leadEstimated": "Am meisten umgewandelt am {{day}}: bis zu {{time}}"
     },
     "people": {
       "title": "Wer es nutzt",
@@ -203,7 +211,8 @@
       "addresses_other": "Seine Wiedergaben kamen von {{count}} Adressen; bei {{withAddress}} von {{plays}} Wiedergaben wurde eine festgehalten.",
       "addressesNet_one": "Seine Wiedergaben kamen aus einem Netzbereich; bei {{withAddress}} von {{plays}} Wiedergaben wurde er festgehalten.",
       "addressesNet_other": "Seine Wiedergaben kamen aus {{count}} Netzbereichen; bei {{withAddress}} von {{plays}} Wiedergaben wurde einer festgehalten.",
-      "noAddresses": "Für diese Wiedergaben werden keine Adressen festgehalten, über die Herkunft lässt sich also nichts sagen."
+      "noAddresses": "Für diese Wiedergaben werden keine Adressen festgehalten, über die Herkunft lässt sich also nichts sagen.",
+      "none": "Für diese Wiedergaben wurde kein Kontoname gemeldet."
     },
     "titles": {
       "title": "Titel, die es am meisten umwandelt",
@@ -217,7 +226,7 @@
     "video": "Videoformat",
     "hdr": "HDR-Format",
     "limit": "gleicher Codec",
-    "unclear": "nicht gemeldet",
+    "unclear": "Grund nicht gemeldet",
     "audio": "Ton"
   }
 }

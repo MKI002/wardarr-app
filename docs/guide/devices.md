@@ -14,8 +14,9 @@ cause is more than half of the device's load; otherwise it says "most often".
 - **Device**: one piece of hardware someone plays on (a television, a phone). It is not a **player**
   (an app on a platform), which is the unit of [Converted streams](converted-streams.md). Two
   devices running the same app are two devices here, and each is judged on its own plays. Wardarr
-  tells devices apart by name and app, so two devices with the same name and app run together as one
-  row. When names repeat, the page adds the person or app to tell them apart.
+  tells devices apart by the id the media server gives them, and only where a server gives none by
+  name and app (then two devices with the same name and app run together as one row). When names
+  repeat, the page adds the person or app to tell them apart, and a number when even that is alike.
 - **Conversion load**: how much work a device gives the server, in _weighted minutes a week_. It is
   not a measurement of processor use. Wardarr cannot see your server's processor or graphics card;
   the weights are a stated guess at relative effort, printed on the page.
@@ -27,7 +28,9 @@ cause is more than half of the device's load; otherwise it says "most often".
 For each play the server converted, Wardarr takes the minutes it converted and multiplies them by
 a weight for the play's leading reason. A device's load is that sum, per week of the days Wardarr has plays for in the time range (7, 30, 90
 or 365 days). If Wardarr has recorded for 10 days and you look at 30, it divides by 10 days (never
-less than a week), not by 30.
+less than a week), not by 30. That is the days of the install, the same for every device: a device
+first seen only last week, in a 90-day range, is counted over the whole range and so looks lighter
+than it is per week it was there.
 
 | Leading reason                                | Weight      |
 | --------------------------------------------- | ----------- |
@@ -49,23 +52,28 @@ not take.
 - **Exact minutes and estimates.** Wardarr keeps the minute-by-minute record of a play for 14 days by
   default; the admin can set 1 to 90 days. For older plays the whole play counts, at most. When a
   quarter or more of the leading device's load rests on those plays, the page says "N % of this load
-  rests on whole play times, because the minute record only covers the last D days", and the list
-  marks a device with estimated minutes.
+  rests on whole play times, because no minute record covers those plays (it reaches back D days)",
+  and the list says "minutes estimated" on a device whose load is a quarter or more estimated. A play
+  also counts as estimated when the server sent no usable per-minute data for it.
 - **What is not counted.** Picture size and bit rate are not counted, and tone mapping can cost your
   server far more than a plain conversion, so the load can understate a device that is tone mapped.
 - **A share** is the device's part of the load of every converted play, including plays whose
   device Wardarr does not know (the sentence under the chart says how many).
 - **Too many converted plays.** Wardarr reads the newest 20,000 converted plays of the range. If a
-  device has older ones beyond that, it is shown as not judged instead of with a confident zero, and
-  the page says so next to the numbers.
+  device is missing a tenth or more of its converted plays because of that, it is shown as not
+  judged instead of with a confident zero, and the page says so next to the numbers: such a device
+  could be the culprit. A few plays beyond the limit do not unjudge a device.
 
 ## The first screen
 
 - **The finding.** "X causes N % of the conversion load" when one device carries at least 40 %. When
-  none does, it says no single device stands out and names the biggest. When nothing was converted,
+  none does, it says no single device stands out and names the biggest. If devices with too few
+  plays hold some of the load, a line under it says how many and about how much: they cannot be
+  judged, and one of them could be the culprit. When nothing was converted,
   it says so. When no device has enough plays yet, it says that instead of picking one.
 - **The chart.** One row per device, longest bar first (up to eight). The bar is split by cause,
-  each with its own pattern (solid, stripes, back stripes, dots, a cross-hatch), also in the legend.
+  each with its own pattern (subtitles solid, then stripes, dots, a cross-hatch, back stripes and
+  horizontal lines for audio), also in the legend, so no cause depends on lightness alone.
   Under each name the biggest causes are written out ("95 % video format, 5 % audio"). Choose a row
   to open the device. Use the arrow keys
   to move between rows, Home and End to jump, Enter to open; the line under the chart says what the

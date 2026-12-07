@@ -50,7 +50,8 @@ const MAX_TOP = 8;
 const MAX_FIXES = 3;
 const MAX_TITLES = 8;
 const MAX_PEOPLE = 20;
-const MAX_PEOPLE_ROW = 3;
+/** People named on a row: the search of the page reads them, so it finds a person on a shared device too. */
+const MAX_PEOPLE_ROW = 10;
 const DAY_MS = 86_400_000;
 
 export const DEVICE_FILTERS = ['all', 'converted', 'new', 'shared'] as const;
@@ -84,8 +85,11 @@ export interface DeviceCluster {
 export interface DeviceRow {
   id: number;
   name: string;
-  /** Another device in the range has the same name: the page adds who or what plays on this one. */
-  sameName: boolean;
+  /**
+   * What the page calls it everywhere: the name, and when another device has the same name who plays on it (or its
+   * app), and when that still is not enough its number. Two devices never share a label.
+   */
+  label: string;
   app: string | null;
   platform: string | null;
   appVersion: string | null;
@@ -127,6 +131,13 @@ export interface DevicesReport {
     weights: Record<ConvertCause, number>;
   };
   plays: { total: number; withoutDevice: number; known: number; converted: number };
+  /** What this answer is limited to, so the page need not repeat the numbers. */
+  limits: { rows: number; plays: number };
+  /**
+   * Devices that cannot be judged and still hold some of the load: too few plays with a known delivery, or more
+   * converted plays than were read (their share is what was read, at least). Any of them could be the culprit.
+   */
+  unjudged: { devices: number; share: number | null; partialDevices: number; partialShare: number | null };
   /** Weighted conversion time over the range, all plays together (devices and plays without a device). */
   points: number;
   /** How much of that rests on whole play times (the minute record only reaches back `exactDays`). */
@@ -244,6 +255,45 @@ const clean = (v: string | null | undefined): string | null => {
 };
 
 const share = (n: number, whole: number): number | null => (whole > 0 ? n / whole : null);
+
+/** The app on its platform, unless the app's name already says the platform. */
+function playerOf(app: string | null, platform: string | null): string | null {
+  if (!app) return platform;
+  return platform && !app.toLowerCase().includes(platform.toLowerCase()) ? `${app} (${platform})` : app;
+}
+
+/**
+ * A label for every device: its name, and where several devices have one name the person who plays on it most (or
+ * else its app) behind it; where even that is the same, its number too, so no two labels are alike.
+ */
+function labelsOf(work: Map<number, Work>): Map<number, string> {
+  const groups = new Map<string, Work[]>();
+  for (const w of work.values()) {
+    const key = safe(w.base.name, 'Device').toLowerCase();
+    groups.set(key, [...(groups.get(key) ?? []), w]);
+  }
+  const out = new Map<number, string>();
+  for (const group of groups.values()) {
+    const label = (w: Work, level: number): string => {
+      const name = safe(w.base.name, 'Device');
+      if (level === 0) return name;
+      const top = [...w.people.values()].sort((x, y) => y.plays - x.plays || x.name.localeCompare(y.name))[0];
+      const app = clean(w.base.client);
+      const who = top?.name ?? playerOf(app, clean(w.base.platform));
+      const more = level === 1 ? [who] : [who, app];
+      const text = [...new Set(more.filter(Boolean))].join(', ');
+      return text ? `${name} (${text})` : name;
+    };
+    // The least that tells the group apart: the name, then who plays on it, then who and which app, then its number.
+    const level =
+      group.length === 1
+        ? 0
+        : ([1, 2].find((l) => new Set(group.map((w) => label(w, l).toLowerCase())).size === group.length) ??
+          3);
+    for (const w of group) out.set(w.base.id, level === 3 ? `${label(w, 2)} #${w.base.id}` : label(w, level));
+  }
+  return out;
+}
 
 /** Everything about every device in the range, once: the list and one device's page both read it. */
 function analyse(
@@ -478,11 +528,7 @@ function analyse(
       y.w.base.plays - x.w.base.plays ||
       x.w.base.id - y.w.base.id,
   );
-  const names = new Map<string, number>();
-  for (const w of work.values()) {
-    const n = safe(w.base.name, 'Device').toLowerCase();
-    names.set(n, (names.get(n) ?? 0) + 1);
-  }
+  const labels = labelsOf(work);
   const build = (l: Light): DeviceRow & { clusterList: DeviceCluster[] } => {
     const { w, known, score } = l;
     const b = w.base;
@@ -545,7 +591,7 @@ function analyse(
       id: b.id,
       // A name is whatever a server sent: cleaned like a person's name is.
       name: safe(b.name, 'Device'),
-      sameName: (names.get(safe(b.name, 'Device').toLowerCase()) ?? 0) > 1,
+      label: labels.get(b.id) ?? safe(b.name, 'Device'),
       app: clean(b.client),
       platform: clean(b.platform),
       appVersion: clean(b.appVersion),
@@ -588,7 +634,7 @@ function analyse(
   };
   const exactFrom = oldest === null ? null : new Date(oldest * 60_000).toISOString();
   // Whole days the minute record reaches back, so the page can say "the last N days".
-  const exactDays = oldest === null ? null : Math.max(0, Math.round((now - oldest * 60_000) / DAY_MS));
+  const exactDays = oldest === null ? null : Math.max(1, Math.round((now - oldest * 60_000) / DAY_MS));
   return {
     since,
     lights,
@@ -652,6 +698,8 @@ export function devicesReport(
     days: o.days,
     since: a.since,
     rules: rules(),
+    limits: { rows: MAX_ROWS, plays: MAX_PLAYS },
+    unjudged: unjudgedOf(L, a.points),
     plays: {
       total: sum((b) => b.plays) + a.outside.plays,
       withoutDevice: a.outside.plays,
@@ -680,6 +728,17 @@ export function devicesReport(
     truncated: matching.length > MAX_ROWS,
     cut: a.cut,
   };
+}
+
+/** What the devices that cannot be judged hold of the load (a share of the whole, 0 to 1). */
+function unjudgedOf(L: Light[], total: number): DevicesReport['unjudged'] {
+  const part = (list: Light[]) => {
+    const points = list.reduce((s, l) => s + l.score.points, 0);
+    return total > 0 && points > 0 ? Math.min(1, points / total) : null;
+  };
+  const few = L.filter((l) => !l.score.judged && !l.score.partial && l.score.points > 0);
+  const cut = L.filter((l) => l.score.partial);
+  return { devices: few.length, share: part(few), partialDevices: cut.length, partialShare: part(cut) };
 }
 
 const FIELDS = ['container', 'video', 'audio', 'resolution', 'hdr'] as const;
@@ -821,7 +880,7 @@ function emptyDetail(
     device: {
       id: o.id,
       name: safe(d.name, 'Device'),
-      sameName: false,
+      label: safe(d.name, 'Device'),
       app: clean(d.client),
       platform: clean(d.platform),
       appVersion: clean(d.appVersion),

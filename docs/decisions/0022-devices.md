@@ -1,9 +1,9 @@
-# 0021: Devices and client health
+# 0022: Devices and client health
 
 Status: accepted
 
-Numbering: 0019 is Converted streams and 0020 is Identities; this is the next free number. It
-needs no migration: it reads the tables that already hold plays, devices and per-minute samples.
+Numbering: 0019 is Converted streams, 0020 is Identities and 0021 is the origin map; this is the
+next free number. It needs no migration: it reads the tables that already hold plays, devices and per-minute samples.
 
 ## The question, and where it lives
 
@@ -35,12 +35,20 @@ The sentence has three forms, and never invents a culprit:
 - **none** (nobody converted) or **unjudged** (too few plays with a known delivery to judge any
   device) or **silent** (the servers never said how streams were delivered).
 
+The lead only considers devices that can be judged, so "no single device stands out" could be false
+when a new device with four converted plays holds most of the load. The report therefore carries
+`unjudged` (how many devices have too few plays and what share of the load they hold, and how many
+are `partial`), and the page adds one line under the finding: "2 devices have too few plays to be
+judged and hold about 38 % of the load", and for the cut devices that they could be the culprit.
+
 The chart is `LoadBars` in `charts.tsx`: one row per device, the eight
 heaviest, a bar as long as
-its load and split into the causes. Colour is the accent, and every cause has its own pattern (solid,
-stripes, back stripes, dots, a cross-hatch, and a light solid for audio), drawn from gradients wide
-enough to read in a 16 px bar and told apart in the legend in either theme, so colour is never the
-only channel. The shares are also text: each row's sub-line and accessible name carry its biggest
+its load and split into the causes. Colour is the accent, and every cause has its own pattern: subtitles are
+the only solid one, then stripes (video), dots (HDR), a cross-hatch (same codec), back stripes (not
+reported) and horizontal lines (audio). Patterns are gradients wide enough to read in a 16 px bar,
+each part is at least 14 px wide, and no ink is paler than 70 % accent (3:1 against the card in both
+themes, computed in oklab), so no cause is told apart by lightness alone. The legend uses the same
+fills, and so do the bars of "Why it converts" on a device's page. The shares are also text: each row's sub-line and accessible name carry its biggest
 causes ("57 % subtitles, 30 % same codec"), because on touch a tap opens the device and the legend
 and the pointer readout are not reachable. Below it the list of every device;
 nothing else. Two sections is the limit, so the reader is never asked to compare tables.
@@ -48,9 +56,11 @@ nothing else. Two sections is the limit, so the reader is never asked to compare
 ## The score, and why it is not a verdict
 
 The "conversion load" of a device is the sum, over the plays the server converted, of
-`minutes × weight(leading reason)`, divided by the weeks the plays cover: the range, or the days since the device's first play in it when
-Wardarr recorded for less than the range (never fewer than 7 days). A 30-day view of an install that
-has 10 days of plays is not divided by 4 weeks. The weights are a stated
+`minutes × weight(leading reason)`, divided by the weeks the plays cover: the range, or the days since the install's first play in it
+when Wardarr recorded for less than the range (never fewer than 7 days; the one divisor is the same
+for every device). A 30-day view of an install that has 10 days of plays is not divided by 4 weeks.
+A device first seen recently in a long range is therefore understated against the install's age:
+its load is its minutes over the install's days, not over its own. The weights are a stated
 guess at relative effort for the server:
 
 | Leading reason                              | Weight |
@@ -77,9 +87,12 @@ The honesty rules of 0019 carry over unchanged:
 - **Minutes are exact where Wardarr still has them.** Per-minute samples are kept 14 days by default;
   the admin can set 1 to 90. For older plays the whole play counts at most. The report carries the
   share of the load that rests on such plays (`estimated.share`, and `exactDays`, how far the record
-  reaches); the headline is hedged ("about"), the list marks a device with estimated minutes, and
-  when the leading device's load is at least 25 % estimated the page says "N % of this load rests on
-  whole play times, because the minute record only covers the last D days". It never presents an
+  reaches); the headline is hedged ("about"), the list says "minutes estimated" on a device whose load is
+  25 % or more estimated (not on every row), and when the leading device's load is that much
+  estimated the page says "N % of this load rests on whole play times, because no minute record
+  covers those plays (it reaches back D days)". A play is estimated when it is older than the
+  record, but also when it lies inside it and the server sent no usable per-minute samples, which is
+  why the wording does not claim the record is simply too short; D is at least 1. It never presents an
   estimate as a measurement.
 - **What is not counted.** Picture size and bit rate are not in the weights, and tone mapping can cost
   a server far more than a plain conversion. The page says so under "How the conversion load is
@@ -146,15 +159,20 @@ Two admin-only endpoints, both bounded:
   heaviest devices for the chart, and the list, capped at 200 rows with a count of the rest (All and
   Converted keep the 200 with the most load; New sorts by first seen and Shared by people, so the
   200 are not the heaviest there). The page says when the list is cut and that the search covers
-  only the listed rows. At most 20 000 converted plays are read (`cut`); a device with plays beyond
-  that is not judged (`partial`) rather than shown with a confident zero, and the page says so next
-  to the numbers. The
+  only the listed rows. At most 20 000 converted plays are read (`cut`); a device that lost a tenth or more of its converted
+  plays to that (it has read less than 90 % of them) is not judged (`partial`) rather than shown with
+  a confident zero, and the page says so next to the numbers and that such devices could be the
+  culprit. A few plays beyond the cut change nothing and do not unjudge a device. The answer also
+  carries `limits` (rows, plays) so the page never repeats these numbers. The
   filter is applied on the server; **the search box filters in the browser only**, because request
   URLs are written to the server log and a device is often named after a person.
 - `GET /api/devices/:id?days=&tz=`: one device. The id is the row id; 404 when it does not exist.
   It runs the same analysis as the list (the other devices' rows are built lazily and not returned),
-  so it costs the same read, not more. Devices are keyed by name and app, so two devices with the same
-  name and app merge into one row; when names repeat, the page adds the person or app.
+  so it costs the same read, not more. A device is the media server's own device id where it sends one (the recorder's `deviceKeyOf`), and
+  only without one the name and app: then two devices with the same name and app merge into one row.
+  Where names repeat the answer carries one `label` per device (the name, who plays on it most or its
+  app, and its number when even that is alike), which the page uses in the list, the chart and the
+  finding.
 
 Neither returns a player address or the media server's own device id. Addresses are only counted
 ("from 3 addresses; 12 of 14 plays kept one", or "network ranges" when the privacy setting

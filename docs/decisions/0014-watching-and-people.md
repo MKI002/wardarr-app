@@ -50,7 +50,7 @@ Two pages must never sound alike, so:
   keeps the shared view by title and shows no names. The ranking by person is in People.
 - **Why a stream converts:** the reason for a stream right now is in Now. How a client behaves
   over time (what it forces to convert, and the fix) is the page of one device, a sub-route of
-  People → Devices ([0021](0021-devices.md)), which lists every device with what it plays and
+  People → Devices ([0022](0022-devices.md)), which lists every device with what it plays and
   whether it is new or shared. Delivery keeps bandwidth and the mix of delivery methods and links
   to a device's page. Which formats cause it is in Quality → Converted streams. Each links to the
   others and none repeats the others' charts.

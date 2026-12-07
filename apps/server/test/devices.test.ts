@@ -620,15 +620,63 @@ describe('what the numbers rest on', () => {
     expect(row.shared).toBe(false);
   });
 
-  it('marks devices that share a name, so the page can say which one it means', () => {
+  it('labels devices that share a name by who plays on them, and by their number when even that is alike', () => {
     const w = world();
-    direct(w, 'Phone', 6, { app: 'One App', platform: 'Android' });
+    direct(w, 'Phone', 6, { app: 'One App', platform: 'Android', user: 'Jonas' });
     direct(w, 'Phone', 6, { app: 'Other App', platform: 'iOS' });
     direct(w, 'Tablet', 6);
-    const by = new Map(w.report().rows.map((d) => [`${d.name}|${d.app}`, d.sameName]));
-    expect(by.get('Phone|One App')).toBe(true);
-    expect(by.get('Phone|Other App')).toBe(true);
-    expect(by.get('Tablet|Example TV App')).toBe(false);
+    const by = new Map(w.report().rows.map((d) => [`${d.name}|${d.app}`, d.label]));
+    expect(by.get('Phone|One App')).toBe('Phone (Jonas)');
+    // A person on each tells them apart (this one has only the default viewer).
+    expect(by.get('Phone|Other App')).toBe('Phone (Example Viewer)');
+    expect(by.get('Tablet|Example TV App')).toBe('Tablet');
+    // The same person on both: the app tells them apart, without a number.
+    const x = world();
+    direct(x, 'Phone', 6, { app: 'One App', platform: 'Android', user: 'Jonas' });
+    direct(x, 'Phone', 6, { app: 'Other App', platform: 'iOS', user: 'Jonas' });
+    expect(
+      x
+        .report()
+        .rows.map((d) => d.label)
+        .sort(),
+    ).toEqual(['Phone (Jonas, One App)', 'Phone (Jonas, Other App)']);
+    // Nothing tells them apart but the platform: the number does, so no two labels are alike.
+    const y = world();
+    direct(y, 'Phone', 6, { app: 'App', platform: 'Android', user: 'Jonas' });
+    direct(y, 'Phone', 6, { app: 'App', platform: 'iOS', user: 'Jonas' });
+    const labels = y.report().rows.map((d) => d.label);
+    expect(new Set(labels).size).toBe(2);
+    expect(labels.every((l) => /^Phone \(Jonas, App\) #\d+$/.test(l))).toBe(true);
+  });
+
+  it('says how much of the load the devices hold that cannot be judged, so "nobody stands out" is not false', () => {
+    const w = world();
+    // A new TV: four plays, all converted, 240 weighted minutes. Too few to be judged, and it holds most of the load.
+    for (let i = 0; i < 4; i++)
+      w.add({ device: 'New TV', app: 'N', platform: 'Android TV', samples: 60, minutes: 60 });
+    // A judged device with a smaller share.
+    for (let i = 0; i < 6; i++) w.add({ device: 'Old', app: 'O', platform: 'Web', samples: 20, minutes: 20 });
+    const r = w.report();
+    expect(r.lead.device!.name).toBe('Old');
+    expect(r.unjudged.devices).toBe(1);
+    expect(r.unjudged.share).toBeCloseTo(240 / 360, 5);
+    expect(r.unjudged.partialDevices).toBe(0);
+    expect(r.limits).toEqual({ rows: MAX_ROWS, plays: MAX_PLAYS });
+    expect(world().report().unjudged).toEqual({
+      devices: 0,
+      share: null,
+      partialDevices: 0,
+      partialShare: null,
+    });
+  });
+
+  it('finds a person on a shared device by name, and says how far the minute record reaches (a day at least)', () => {
+    const w = world();
+    for (const u of ['a', 'b', 'c', 'd', 'e']) direct(w, 'Family TV', 2, { user: u });
+    expect(w.report().rows[0]!.people.list.map((p) => p.name)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    const x = world();
+    x.add({ samples: 60, minutes: 60, daysAgo: 0 });
+    expect(x.report().estimated.exactDays).toBe(1);
   });
 
   it('does not judge a device whose converted plays were cut off, instead of giving it a confident zero', () => {
@@ -658,6 +706,10 @@ describe('what the numbers rest on', () => {
     const old = r.rows.find((d) => d.name === 'Old')!;
     expect(old.score).toMatchObject({ partial: true, judged: false, perWeek: null });
     expect(r.rows.find((d) => d.name === 'Busy')!.score).toMatchObject({ partial: false, judged: true });
+    // The page is told, so it can say that the devices left out could be the culprit.
+    expect(r.unjudged).toMatchObject({ devices: 0, partialDevices: 1 });
+    // Everything of the old device was cut: what was read holds nothing, which is not what it holds.
+    expect(r.unjudged.partialShare).toBeNull();
   }, 60_000);
 });
 
@@ -712,6 +764,47 @@ describe('cost at scale', () => {
     const t2 = performance.now();
     devicesReport(db, new Map(), { days: 30, tz: 0, now });
     process.stdout.write(`devices 30 days: ${Math.round(performance.now() - t2)} ms` + '\n');
+  }, 60_000);
+
+  it('reads at most 20 000 converted plays with their minute samples, says so, and stays fast', () => {
+    const { db, sqlite } = openDatabase(':memory:');
+    sqlite
+      .prepare(
+        "insert into instances (id, adapter, name, base_url) values ('i1', 'jellyfin', 'J', 'http://x.test')",
+      )
+      .run();
+    const dev = sqlite.prepare(
+      "insert into stream_devices (instance_id, device_key, name, client, platform, first_seen_at, last_seen_at) values ('i1', ?, ?, 'App', 'Web', ?, 'a')",
+    );
+    const play = sqlite.prepare(
+      `insert into stream_history (instance_id, session_id, user, title, media_type, started_at, last_seen_at, played_ms,
+        transcoding, play_method, container, video_codec, video_codec_out, resolution, client, device_ref, source)
+       values ('i1', ?, 'u', 'T', 'movie', ?, ?, 1800000, 1, 'videoTranscode', 'mkv', 'hevc', 'h264', '1080p', 'App', ?, 'live')`,
+    );
+    const sample = sqlite.prepare(
+      'insert into stream_samples (play_id, minute, kbps, state, method) values (?, ?, 4000, 0, 3)',
+    );
+    sqlite.exec('begin');
+    for (let d = 1; d <= 400; d++) dev.run(`k${d}`, `Device ${d}`, new Date(NOW - 300 * DAY).toISOString());
+    // 25 000 converted plays over 30 days, three minutes of record each: 75 000 samples.
+    for (let i = 0; i < 25_000; i++) {
+      const started = NOW - 29 * DAY + i * 90_000;
+      const at = new Date(started).toISOString();
+      const id = Number(play.run(`s${i}`, at, at, 1 + (i % 400)).lastInsertRowid);
+      for (let m = 0; m < 3; m++) sample.run(id, Math.floor(started / 60_000) + m);
+    }
+    sqlite.exec('commit');
+    const t0 = performance.now();
+    const r = devicesReport(db, new Map(), { days: 30, tz: 0, now });
+    const ms = performance.now() - t0;
+    process.stdout.write(`devices: 25000 converted plays with 75000 samples: ${Math.round(ms)} ms` + '\n');
+    expect(r.cut).toBe(true);
+    expect(r.counts.all).toBe(400);
+    // Every device has the same share of plays: those below nine tenths of their own are left unjudged, never zero.
+    expect(r.rows.every((d) => d.score.partial === (d.score.perWeek === null))).toBe(true);
+    expect(r.unjudged.partialDevices).toBe(400);
+    expect(r.estimated.exactDays).toBeGreaterThan(0);
+    expect(ms).toBeLessThan(8000);
   }, 60_000);
 });
 

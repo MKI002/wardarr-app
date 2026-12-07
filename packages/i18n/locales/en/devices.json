@@ -37,22 +37,27 @@
       "limit": "{{from}} converted although the format is the same",
       "unclear": "conversions the server did not explain"
     },
-    "counts": "{{devices}} played in this time, {{converted}} of them converted a stream.",
+    "counts": "{{devices}} played, {{converted}} converted a stream.",
     "becauseMost": ", most often {{what}}",
     "outside_one": "1 play has no device and counts in the shares.",
     "outside_other": "{{count}} plays have no device and count in the shares.",
-    "estimated_one": "{{percent}} % of this load rests on whole play times, because the minute record only covers the last day.",
-    "estimated_other": "{{percent}} % of this load rests on whole play times, because the minute record only covers the last {{count}} days.",
+    "estimated_one": "{{percent}} % of this load rests on whole play times: no minute record covers those plays (it reaches back {{count}} day).",
+    "estimated_other": "{{percent}} % of this load rests on whole play times: no minute record covers those plays (it reaches back {{count}} days).",
     "estimatedNone": "{{percent}} % of this load rests on whole play times, because there is no minute record.",
-    "cut": "Only the newest {{max}} converted plays were read, so devices with older ones are not judged."
+    "few_one": "{{count}} device with too few plays to be judged holds about {{percent}} % of the load.",
+    "few_other": "{{count}} devices with too few plays to be judged hold about {{percent}} % of the load.",
+    "cutNone": "Only the newest {{max}} converted plays were read, so the shares are of those.",
+    "cut_one": "Only the newest {{max}} converted plays were read, so {{count}} device missing a tenth or more of its own is not judged and could be the culprit.",
+    "cut_other": "Only the newest {{max}} converted plays were read, so {{count}} devices missing a tenth or more of their own are not judged and could be the culprits."
   },
   "chart": {
     "label": "Conversion load per week by device, largest first. Choose a device to open it.",
-    "hint": "Weighted conversion minutes a week. Each pattern is one cause.",
+    "hint": "Weighted minutes a week, a stated guess at effort, not CPU use. Each pattern is one cause.",
     "row": "{{name}}: {{converted}} of {{known}} plays converted, {{share}} % of the load, {{value}} weighted minutes a week, {{causes}}. Open.",
     "help": "Arrow keys move between devices, Home and End jump, Enter opens the device.",
     "readout": "{{name}}: {{share}} % of the load, {{value}} weighted min a week.",
-    "cause": "{{percent}} % {{cause}}"
+    "cause": "{{percent}} % {{cause}}",
+    "more": "and {{count}} more"
   },
   "how": {
     "title": "How the conversion load is counted",
@@ -96,18 +101,19 @@
     "andMore": "{{names}} and {{count}} more",
     "open": "Open {{name}}",
     "partial": "Not judged: older plays were not read",
-    "estimated": "estimated",
-    "clear": "Clear search"
+    "estimated": "minutes estimated",
+    "clear": "Clear search",
+    "load": "load {{value}}"
   },
   "detail": {
     "intro": "{{player}} on {{server}}, first seen {{date}}.",
     "introServer": "On {{server}}, first seen {{date}}.",
     "lead": {
-      "converted": "{{name}} converted {{converted}} of {{known}} plays ({{percent}} %){{because}}.",
-      "clean": "{{name}} played {{known}} plays without a single conversion.",
+      "converted": "{{converted}} of {{known}} plays converted{{because}}.",
+      "clean": "None of {{known}} plays converted.",
       "unjudged": "Not enough plays to judge: {{known}} of the {{min}} plays with a known delivery that a device needs.",
       "unknown": "The server did not say how this device's plays were delivered, so nothing can be said about conversions.",
-      "idle": "{{name}} did not play in this time.",
+      "idle": "It did not play in this time.",
       "partial": "Not judged: more plays were converted than Wardarr reads, and this device's older ones were left out."
     },
     "load": "Load: {{value}} weighted minutes a week.",
@@ -146,7 +152,7 @@
       "meta": "{{plays}} · {{time}}",
       "metaEstimated": "{{plays}} · up to {{time}}",
       "share": "This cause is {{percent}} % of the converted time.",
-      "reach": "A fix here would end up to {{percent}} % of the converted time.",
+      "reach": "A fix here would remove up to {{percent}} % of the converted time.",
       "also": "Also: {{list}}",
       "more": "More on Converted streams",
       "strength": {
@@ -186,13 +192,15 @@
         "hdr": "The file is HDR, and the conversion may include tone mapping to SDR; Wardarr cannot see that."
       },
       "unclear": "The server reported that it converted these streams, but not to what. Nothing can be said about the cause.",
-      "unknownFormat": "The server did not report the format of these plays, so there is nothing to compare and nothing to suggest."
+      "unknownFormat": "The server did not report the format of these plays, so there is nothing to compare and nothing to suggest.",
+      "details": "More about this fix"
     },
     "time": {
       "title": "Stream time per day, by how it was delivered",
       "label": "Stream time per day by delivery for this device: direct play, direct stream and converted",
-      "lead": "{{percent}} % of its stream time in this period was converted; the peak was {{day}}.",
-      "gap": "A day without colour has no record."
+      "lead": "Most converted on {{day}}: {{time}}",
+      "gap": "A day without colour has no record.",
+      "leadEstimated": "Most converted on {{day}}: up to {{time}}"
     },
     "people": {
       "title": "Who uses it",
@@ -203,7 +211,8 @@
       "addresses_other": "Its plays came from {{count}} addresses; {{withAddress}} of {{plays}} plays kept one.",
       "addressesNet_one": "Its plays came from one network range; {{withAddress}} of {{plays}} plays kept it.",
       "addressesNet_other": "Its plays came from {{count}} network ranges; {{withAddress}} of {{plays}} plays kept one.",
-      "noAddresses": "Addresses are not kept for these plays, so nothing can be said about where they came from."
+      "noAddresses": "Addresses are not kept for these plays, so nothing can be said about where they came from.",
+      "none": "No account name was reported for these plays."
     },
     "titles": {
       "title": "Titles it converts most",
@@ -217,7 +226,7 @@
     "video": "video format",
     "hdr": "HDR format",
     "limit": "same codec",
-    "unclear": "not reported",
+    "unclear": "reason not reported",
     "audio": "audio"
   }
 }
