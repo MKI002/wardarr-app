@@ -1,15 +1,13 @@
-// Pause while streaming: while people watch on a media server, Wardarr pauses
-// download clients and transcode nodes (or limits a client's speed), and lets
-// them go once playback has ended. The first view answers "is anything held
-// back right now, and why?"; the Settings view says when and what.
+// Pause while streaming, a section of Watching > Delivery: while people watch on a
+// media server, Wardarr pauses download clients and transcode nodes (or limits a
+// client's speed), and lets them go once playback has ended. The first view answers
+// "is anything held back right now, and why?"; the settings say when and what.
 import type { TFunction } from 'i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
 import { motion } from 'motion/react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCalm } from '../components/charts';
-import { PageHeader } from '../components/dash';
 import { SaveBar, useSettle } from '../components/SaveBar';
 import { ServiceLogo } from '../components/ServiceLogo';
 import { LeaveGuard } from '../components/settings/LeaveGuard';
@@ -19,16 +17,16 @@ import {
   Card,
   Checkbox,
   Choice,
+  EmptyState,
   Guardian,
   InlineError,
   NumberField,
   RadioCards,
+  SectionTitle,
   Skeleton,
   StateLabel,
-  Tabs,
   Toggle,
   spring,
-  tabId,
   useLoadError,
   type Tone,
 } from '../components/ui';
@@ -141,13 +139,37 @@ function minutesText(t: TFunction, minutes: number) {
   return h ? t('streamPause.hoursMinutes', { h, m }) : t('streamPause.minutes', { count: m });
 }
 
-export function StreamPausePage() {
+/**
+ * What is held back while people watch, and the rules for it. The address's tab=settings opens the rules:
+ * they are a view of the section, as they were a view of the page before.
+ */
+export function PauseSection({
+  tab,
+  onTab,
+}: {
+  tab: 'settings' | undefined;
+  onTab: (tab: 'settings' | undefined) => void;
+}) {
   const { t } = useTranslation();
-  const search = useSearch({ from: '/stream-pause' });
-  const navigate = useNavigate({ from: '/stream-pause' });
-  const view: View = search.tab === 'settings' ? 'settings' : 'overview';
-  const setView = (v: View) =>
-    void navigate({ search: v === 'settings' ? { tab: 'settings' } : {}, replace: true });
+  const view: View = tab === 'settings' ? 'settings' : 'overview';
+  // Opening the rules moves the focus to Back, and closing them returns it to the button that opened them;
+  // coming in by the address (no click) leaves the focus alone.
+  const opener = useRef<HTMLButtonElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const moved = useRef(false);
+  // The rules are a step in the browser's history, so Back from them is the overview: when they were opened by
+  // a click here, closing them steps back instead of stacking a second overview.
+  const stepped = useRef(false);
+  const setView = (v: View) => {
+    moved.current = true;
+    if (v === 'overview' && stepped.current) {
+      stepped.current = false;
+      window.history.back();
+      return;
+    }
+    stepped.current = v === 'settings';
+    onTab(v === 'settings' ? 'settings' : undefined);
+  };
   const query = useQuery({
     queryKey: QUERY,
     queryFn: () => api<StreamPauseData>('/api/stream-pause'),
@@ -155,10 +177,14 @@ export function StreamPausePage() {
     refetchInterval: 15_000,
   });
   const failed = useLoadError(query);
+  const configured = query.data?.configured;
+  useEffect(() => {
+    if (!moved.current || !configured) return;
+    (view === 'settings' ? back : opener).current?.focus();
+  }, [view, configured]);
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={t('streamPause.title')} intro={t('streamPause.intro')} />
       {failed.error ? (
         <InlineError
           {...loadError(t, 'streamPause.err.load', failed.error)}
@@ -166,36 +192,30 @@ export function StreamPausePage() {
           busy={failed.retrying}
         />
       ) : null}
-      {query.data ? (
+      {query.data && query.data.targets.length === 0 ? (
+        // Nothing to hold back: no download client and no Tdarr is connected.
+        <Card>
+          <EmptyState title={t('streamPause.nothing.title')} body={t('streamPause.nothing.body')} />
+        </Card>
+      ) : query.data ? (
         query.data.configured ? (
           <>
-            <Tabs
-              variant="pills"
-              label={t('streamPause.views')}
-              panel="stream-pause-view"
-              value={view}
-              onChange={setView}
-              options={[
-                ['overview', t('streamPause.view.overview')],
-                ['settings', t('streamPause.view.settings')],
-              ]}
-            />
-            <div
-              role="tabpanel"
-              id="stream-pause-view"
-              aria-labelledby={tabId('stream-pause-view', view)}
-              className="flex flex-col gap-6"
-            >
-              {view === 'overview' ? (
-                <>
-                  <Answer data={query.data} onSettings={() => setView('settings')} />
-                  {query.data.streams.length ? <StreamList data={query.data} /> : null}
-                  <History data={query.data} />
-                </>
-              ) : (
+            {view === 'overview' ? (
+              <>
+                <Answer data={query.data} onSettings={() => setView('settings')} opener={opener} />
+                {query.data.streams.length ? <StreamList data={query.data} /> : null}
+                <History data={query.data} />
+              </>
+            ) : (
+              <>
+                <div>
+                  <Button ref={back} variant="ghost" className="-ml-3.5" onClick={() => setView('overview')}>
+                    {t('streamPause.back')}
+                  </Button>
+                </div>
                 <Settings data={query.data} />
-              )}
-            </div>
+              </>
+            )}
           </>
         ) : (
           // Before it is switched on, the page explains itself and shows the settings to switch it on with.
@@ -228,7 +248,7 @@ function SetupCard({ servers }: { servers: number }) {
         <Guardian size={72} glance />
       </motion.div>
       <div className="flex flex-col gap-3">
-        <h2 className="text-xl font-semibold">{t('streamPause.setup.title')}</h2>
+        <SectionTitle>{t('streamPause.setup.title')}</SectionTitle>
         <p className="max-w-prose text-sm text-muted">{t('streamPause.setup.body')}</p>
         {servers === 0 ? (
           <p className="max-w-prose text-sm text-warning">{t('streamPause.setup.noServer')}</p>
@@ -255,7 +275,15 @@ function heldText(t: TFunction, x: Target, lang: string): string {
 }
 
 /** The answer: what is held back right now and why, with the one action. */
-function Answer({ data, onSettings }: { data: StreamPauseData; onSettings: () => void }) {
+function Answer({
+  data,
+  onSettings,
+  opener,
+}: {
+  data: StreamPauseData;
+  onSettings: () => void;
+  opener: React.Ref<HTMLButtonElement>;
+}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const client = useQueryClient();
@@ -321,11 +349,15 @@ function Answer({ data, onSettings }: { data: StreamPauseData; onSettings: () =>
             <Button variant="primary" onClick={() => resume.mutate()} busy={resume.isPending}>
               {t('streamPause.resumeNow')}
             </Button>
-          ) : !data.config.enabled ? (
-            <Button variant="primary" onClick={onSettings}>
-              {t('streamPause.openSettings')}
-            </Button>
           ) : null}
+          {/* The rules and the off switch are always one click away, whatever is held right now. */}
+          <Button
+            variant={data.config.enabled || holding.length || waiting.length ? 'ghost' : 'primary'}
+            ref={opener}
+            onClick={onSettings}
+          >
+            {t('streamPause.rules')}
+          </Button>
         </div>
       </div>
       {resume.isError ? (
@@ -396,7 +428,7 @@ function StreamList({ data }: { data: StreamPauseData }) {
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <h2 className="text-base font-semibold">{t('streamPause.streams.title')}</h2>
+        <SectionTitle>{t('streamPause.streams.title')}</SectionTitle>
         <p className="text-xs text-muted">{t('streamPause.streams.help')}</p>
       </div>
       <ul className="divide-y divide-border">
@@ -409,11 +441,11 @@ function StreamList({ data }: { data: StreamPauseData }) {
             transition={{ ...spring, delay: Math.min(n, 7) * 0.03 }}
           >
             <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="truncate text-sm font-medium">
+              <span className="text-sm font-medium text-pretty">
                 {s.title}
                 {s.subtitle ? <span className="font-normal text-muted"> · {s.subtitle}</span> : null}
               </span>
-              <span className="truncate text-xs text-muted">
+              <span className="text-xs text-pretty text-muted">
                 {[
                   s.user,
                   s.state === 'paused' ? t('streamPause.streams.paused') : null,
@@ -460,7 +492,7 @@ function History({ data }: { data: StreamPauseData }) {
     new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(iso));
   return (
     <Card className="flex flex-col gap-3">
-      <h2 className="text-base font-semibold">{t('streamPause.history.title')}</h2>
+      <SectionTitle>{t('streamPause.history.title')}</SectionTitle>
       {list.length === 0 ? (
         <p className="text-sm text-muted">{t('streamPause.history.empty')}</p>
       ) : (
@@ -578,7 +610,7 @@ function Settings({ data }: { data: StreamPauseData }) {
   return (
     <div ref={scope} className="flex flex-col gap-4">
       <Card className="flex flex-col gap-4">
-        <h2 className="text-base font-semibold">{t('streamPause.settings.when')}</h2>
+        <SectionTitle>{t('streamPause.settings.when')}</SectionTitle>
         {data.configured ? (
           <Toggle
             wide
@@ -590,7 +622,7 @@ function Settings({ data }: { data: StreamPauseData }) {
         ) : null}
         <div className="flex flex-col gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0">
           <div className="flex flex-col gap-0.5">
-            <h3 className="text-sm font-semibold">{t('streamPause.settings.servers')}</h3>
+            <p className="text-sm font-semibold">{t('streamPause.settings.servers')}</p>
             <p className="text-xs text-muted">{t('streamPause.settings.serversHelp')}</p>
           </div>
           {data.servers.length === 0 ? (
@@ -651,7 +683,7 @@ function Settings({ data }: { data: StreamPauseData }) {
 
       <Card className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h2 className="text-base font-semibold">{t('streamPause.settings.what')}</h2>
+          <SectionTitle>{t('streamPause.settings.what')}</SectionTitle>
           <p className="max-w-prose text-sm text-muted">{t('streamPause.settings.whatHelp')}</p>
         </div>
         <ul className="flex flex-col divide-y divide-border">
@@ -693,7 +725,9 @@ function Settings({ data }: { data: StreamPauseData }) {
         when={edited}
         scope={scope}
         stays={(next) =>
-          next.pathname === '/stream-pause' && (!data.configured || next.search.tab === 'settings')
+          next.pathname === '/delivery' &&
+          next.search.view === 'pause' &&
+          (!data.configured || next.search.tab === 'settings')
         }
       />
     </div>

@@ -37,7 +37,9 @@ const TICK_MS = 10_000;
 export const PAUSE_MINUTES = 10;
 /** Renew the timed pause when less than this is left. */
 const RENEW_BELOW_MINUTES = 7;
-const KEEP_EPISODES = 50;
+export const KEEP_EPISODES = 50;
+/** Episodes older than this are dropped. */
+export const KEEP_EPISODE_DAYS = 90;
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 
@@ -144,6 +146,11 @@ export class PlaybackPauseService {
 
   config(): PlaybackPauseConfig {
     return normalizePlaybackConfig(this.row()?.config ?? {});
+  }
+
+  /** The times downloads were held back, newest first (the last {@link KEEP_EPISODES}), for Delivery's headroom chart. */
+  heldEpisodes(): Episode[] {
+    return this.state().episodes;
   }
 
   private state(): State {
@@ -355,7 +362,7 @@ export class PlaybackPauseService {
       open.end = at;
       open.endedBy = endedBy;
     }
-    const cutoff = new Date(this.now() - 90 * DAY).toISOString();
+    const cutoff = new Date(this.now() - KEEP_EPISODE_DAYS * DAY).toISOString();
     state.episodes = state.episodes
       .filter((ep) => ep.end === null || ep.end >= cutoff)
       .slice(0, KEEP_EPISODES);

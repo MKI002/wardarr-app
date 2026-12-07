@@ -187,9 +187,11 @@ afterEach(async () => {
 });
 
 describe('pause while streaming', () => {
-  it('shows its page where something can be paused', async () => {
+  it('shows its section in Delivery where something can be paused', async () => {
     const caps = (await t.app.inject({ url: '/api/capabilities', headers })).json();
-    expect(caps.tabs).toContain('streamPause');
+    expect(caps.tabs).toContain('delivery');
+    // It is a section of Delivery now, not a page of its own.
+    expect(caps.tabs).not.toContain('streamPause');
     const v = await view();
     expect(v.configured).toBe(false);
     expect(v.targets.map((x: { name: string }) => x.name)).toEqual(['Downloads', 'Transcoder']);

@@ -14,11 +14,11 @@ export const HUBS: Array<{ id: HubId; tabs: string[] }> = [
   { id: 'home', tabs: ['overview', 'issues', 'map'] },
   // What to add next, and when it arrives.
   { id: 'discover', tabs: ['discover', 'requests', 'calendar'] },
-  // Who plays what, and how it reaches them. Origins, Delivery and History join it with their work.
-  { id: 'watching', tabs: ['now'] },
-  // Who watches, across servers: admins only, and only with a media server connected.
-  { id: 'people', tabs: ['people'] },
-  { id: 'library', tabs: ['library', 'catalog', 'storage', 'streamPause'] },
+  // Who plays what, where from, and how it reaches them. History joins it with its work.
+  { id: 'watching', tabs: ['now', 'origins', 'delivery'] },
+  // Who watches, across servers, and on which devices: admins only, and only with a media server connected.
+  { id: 'people', tabs: ['people', 'devices'] },
+  { id: 'library', tabs: ['library', 'catalog', 'storage'] },
   // Better files: scores, searches for upgrades, profiles, conversions on disk, and conversions while playing.
   { id: 'quality', tabs: ['quality', 'hunting', 'trash', 'tdarr', 'convertedStreams'] },
   { id: 'downloads', tabs: ['cleaner', 'gatekeeper'] },
@@ -34,16 +34,18 @@ export const TAB_PATHS: Record<string, string> = {
   library: '/library',
   catalog: '/catalog',
   people: '/people',
+  devices: '/devices',
   quality: '/quality',
   calendar: '/calendar',
   now: '/now',
+  delivery: '/delivery',
+  origins: '/origins',
   cleaner: '/cleaner',
   hunting: '/hunting',
   trash: '/trash',
   tdarr: '/tdarr',
   convertedStreams: '/converted-streams',
   gatekeeper: '/gatekeeper',
-  streamPause: '/stream-pause',
   indexers: '/indexers',
   indexerInsights: '/indexer-insights',
   indexerPriorities: '/indexer-priorities',
@@ -166,6 +168,9 @@ const ICONS: Record<string, string> = {
   // A screen with a play triangle: something is playing now.
   watching: 'M3 5h18v11H3zM8 20h8M12 16v4M10.5 8.5v4.5l4-2.25z',
   now: 'M3 5h18v11H3zM8 20h8M12 16v4M10.5 8.5v4.5l4-2.25z',
+  // A pin: where plays came from.
+  origins:
+    'M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 1 1 13 0c0 5.4-6.5 11-6.5 11zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   requests: 'M8 4h8l1 3H7zM5 7h14v13H5zM9 12h6M9 16h4',
   library: 'M4 4h4v16H4zM10 4h4v16h-4zM16 5l3.5-1 2 15.5-3.5 1z',
   // Shelves with a tag on one: what is on them, and what is worth keeping.
@@ -178,8 +183,8 @@ const ICONS: Record<string, string> = {
   gatekeeper: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12l4 4M14 12l-4 4',
   // A play triangle with an arrow leaving it: what is changed while it plays.
   convertedStreams: 'M4 6v12l8-6zM14 8h6M17 5l3 3-3 3M14 16h6',
-  // A play triangle beside two pause bars: downloads wait while something plays.
-  streamPause: 'M4 6v12l7-6zM15 6v12M20 6v12',
+  // A gauge: how much of the upload the streams use.
+  delivery: 'M4 17a8 8 0 1 1 16 0M12 17l4-5M3 20.5h18',
   trash: 'M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6zM8.5 12l2.5 2.5 4.5-5',
   indexers:
     'M10.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8',
@@ -202,6 +207,9 @@ const ICONS: Record<string, string> = {
   appearance:
     'M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1.5-1.1-1.9-1.1-3 0-.9.7-1.4 1.6-1.4H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8zM7.5 12h.01M9.5 8h.01M14.5 8h.01',
   people: PEOPLE_ICON,
+  // A phone beside a screen: the devices people play on.
+  devices:
+    'M3 5h13v9H3zM6 18h7M9.5 14v4M19 8h-1.5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1H19a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1z',
   users: PEOPLE_ICON,
   notifications: 'M6 17V11a6 6 0 1 1 12 0v6l2 2H4zM10 21h4',
 };

@@ -94,9 +94,11 @@
     "tdarr": "Transkodierung",
     "convertedStreams": "Umgewandelte Streams",
     "gatekeeper": "Gesperrte Dateien",
-    "streamPause": "Pause beim Streamen",
+    "delivery": "Übertragung",
     "now": "Läuft gerade",
-    "people": "Personen"
+    "origins": "Herkunft",
+    "people": "Personen",
+    "devices": "Geräte"
   },
   "hubs": {
     "home": "Start",

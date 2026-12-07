@@ -4,6 +4,7 @@ import { Root } from './components/Root';
 import { CalendarPage } from './pages/Calendar';
 import { IssuesPage } from './pages/Issues';
 import { NowPage } from './pages/Now';
+import { OriginsPage } from './pages/Origins';
 import { OverviewPage } from './pages/Overview';
 import { CleanerPage } from './pages/Cleaner';
 import { HuntingPage } from './pages/Hunting';
@@ -15,11 +16,12 @@ import { IndexerPrioritiesPage } from './pages/IndexerPriorities';
 import { CatalogPage } from './pages/Catalog';
 import { LibraryPage } from './pages/Library';
 import { PeoplePage } from './pages/People';
+import { DevicesPage } from './pages/Devices';
 import { RequestsPage } from './pages/Requests';
 import { QualityPage } from './pages/Quality';
 import { StoragePage } from './pages/Storage';
 import { GatekeeperPage } from './pages/Gatekeeper';
-import { StreamPausePage } from './pages/StreamPause';
+import { DeliveryPage } from './pages/Delivery';
 import { TrashPage, type TrashTab } from './pages/Trash';
 import { StackMapPage } from './pages/StackMap';
 import { ConvertedStreamsPage } from './pages/ConvertedStreams';
@@ -106,6 +108,20 @@ const requestsRoute = createRoute({
   component: RequestsPage,
 });
 const nowRoute = createRoute({ getParentRoute: () => rootRoute, path: '/now', component: NowPage });
+const originsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/origins',
+  // `range`: days to look back, 30 by default. `place` and `person` narrow the whole page; `by` is how the list is grouped.
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { range?: 7 | 90 | 365; place?: string; person?: number; by?: 'people' } => ({
+    range: [7, 90, 365].includes(Number(s.range)) ? (Number(s.range) as 7 | 90 | 365) : undefined,
+    place: typeof s.place === 'string' && s.place.length > 0 && s.place.length <= 700 ? s.place : undefined,
+    person: Number.isInteger(Number(s.person)) && Number(s.person) > 0 ? Number(s.person) : undefined,
+    by: s.by === 'people' ? 'people' : undefined,
+  }),
+  component: OriginsPage,
+});
 const libraryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/library',
@@ -154,6 +170,19 @@ const peopleRoute = createRoute({
     person: Number.isInteger(Number(s.person)) && Number(s.person) > 0 ? Number(s.person) : undefined,
   }),
   component: PeoplePage,
+});
+const devicesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/devices',
+  // `device` opens one device's page; `range` is how many days the plays reach back; `show` filters the list.
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { range?: 7 | 90 | 365; device?: number; show?: 'converted' | 'new' | 'shared' } => ({
+    range: [7, 90, 365].includes(Number(s.range)) ? (Number(s.range) as 7 | 90 | 365) : undefined,
+    device: Number.isInteger(Number(s.device)) && Number(s.device) > 0 ? Number(s.device) : undefined,
+    show: s.show === 'converted' || s.show === 'new' || s.show === 'shared' ? s.show : undefined,
+  }),
+  component: DevicesPage,
 });
 const calendarRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -274,14 +303,29 @@ const gatekeeperRoute = createRoute({
   }),
   component: GatekeeperPage,
 });
+const deliveryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/delivery',
+  // `view`: bandwidth is the default; `range`: days to look back, 30 by default; `server`: one media server;
+  // `tab`: the settings of Pause while streaming, a section of this page.
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { view?: 'moved' | 'pause'; range?: 7 | 90 | 365; server?: string; tab?: 'settings' } => ({
+    view: s.view === 'moved' || s.view === 'pause' ? s.view : undefined,
+    range: [7, 90, 365].includes(Number(s.range)) ? (Number(s.range) as 7 | 90 | 365) : undefined,
+    server: str(s.server),
+    tab: s.tab === 'settings' ? 'settings' : undefined,
+  }),
+  component: DeliveryPage,
+});
+/** Pause while streaming was a page of Library: it is a section of Delivery now, and bookmarks still work. */
 const streamPauseRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/stream-pause',
-  // `tab`: the page's settings view; what is held back now is the default view.
-  validateSearch: (s: Record<string, unknown>): { tab?: 'settings' } => ({
-    tab: s.tab === 'settings' ? 'settings' : undefined,
-  }),
-  component: StreamPausePage,
+  beforeLoad: ({ search }) => {
+    const tab = (search as Record<string, unknown>).tab === 'settings' ? ('settings' as const) : undefined;
+    throw redirect({ to: '/delivery', search: { view: 'pause', tab }, replace: true });
+  },
 });
 const storageRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -362,6 +406,7 @@ const routeTree = rootRoute.addChildren([
   discoverRoute,
   requestsRoute,
   nowRoute,
+  originsRoute,
   libraryRoute,
   catalogRoute,
   calendarRoute,
@@ -373,8 +418,10 @@ const routeTree = rootRoute.addChildren([
   mapRoute,
   storageRoute,
   gatekeeperRoute,
+  deliveryRoute,
   streamPauseRoute,
   peopleRoute,
+  devicesRoute,
   qualityRoute,
   settingsRoute,
   settingsInstanceRoute,

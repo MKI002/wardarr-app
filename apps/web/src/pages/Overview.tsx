@@ -657,8 +657,8 @@ function StreamsCard({
               ),
             })}
           </span>
-          <Link to="/stream-pause" className={CARD_LINK}>
-            {t('ui.tabs.streamPause')}
+          <Link to="/delivery" search={{ view: 'pause' }} className={CARD_LINK}>
+            {t('delivery.view.pause')}
             <Chevron />
           </Link>
         </p>

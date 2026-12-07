@@ -6,6 +6,8 @@ import enCalendar from '../locales/en/calendar.json' with { type: 'json' };
 import enCleaner from '../locales/en/cleaner.json' with { type: 'json' };
 import enCommon from '../locales/en/common.json' with { type: 'json' };
 import enConverted from '../locales/en/converted.json' with { type: 'json' };
+import enDelivery from '../locales/en/delivery.json' with { type: 'json' };
+import enDevices from '../locales/en/devices.json' with { type: 'json' };
 import enGatekeeper from '../locales/en/gatekeeper.json' with { type: 'json' };
 import enCatalog from '../locales/en/catalog.json' with { type: 'json' };
 import enStreamPause from '../locales/en/streamPause.json' with { type: 'json' };
@@ -14,6 +16,7 @@ import enInsights from '../locales/en/insights.json' with { type: 'json' };
 import enIssues from '../locales/en/issues.json' with { type: 'json' };
 import enPeople from '../locales/en/people.json' with { type: 'json' };
 import enLive from '../locales/en/live.json' with { type: 'json' };
+import enOrigins from '../locales/en/origins.json' with { type: 'json' };
 import enNotifications from '../locales/en/notifications.json' with { type: 'json' };
 import enPrivacy from '../locales/en/privacy.json' with { type: 'json' };
 import enQuality from '../locales/en/quality.json' with { type: 'json' };
@@ -25,6 +28,8 @@ import deCalendar from '../locales/de/calendar.json' with { type: 'json' };
 import deCleaner from '../locales/de/cleaner.json' with { type: 'json' };
 import deCommon from '../locales/de/common.json' with { type: 'json' };
 import deConverted from '../locales/de/converted.json' with { type: 'json' };
+import deDelivery from '../locales/de/delivery.json' with { type: 'json' };
+import deDevices from '../locales/de/devices.json' with { type: 'json' };
 import deGatekeeper from '../locales/de/gatekeeper.json' with { type: 'json' };
 import deCatalog from '../locales/de/catalog.json' with { type: 'json' };
 import deStreamPause from '../locales/de/streamPause.json' with { type: 'json' };
@@ -33,6 +38,7 @@ import deInsights from '../locales/de/insights.json' with { type: 'json' };
 import deIssues from '../locales/de/issues.json' with { type: 'json' };
 import dePeople from '../locales/de/people.json' with { type: 'json' };
 import deLive from '../locales/de/live.json' with { type: 'json' };
+import deOrigins from '../locales/de/origins.json' with { type: 'json' };
 import deNotifications from '../locales/de/notifications.json' with { type: 'json' };
 import dePrivacy from '../locales/de/privacy.json' with { type: 'json' };
 import deQuality from '../locales/de/quality.json' with { type: 'json' };
@@ -63,7 +69,10 @@ export const resources = {
       catalog: enCatalog,
       people: enPeople,
       converted: enConverted,
+      delivery: enDelivery,
+      devices: enDevices,
       live: enLive,
+      origins: enOrigins,
       privacy: enPrivacy,
     },
   },
@@ -86,7 +95,10 @@ export const resources = {
       catalog: deCatalog,
       people: dePeople,
       converted: deConverted,
+      delivery: deDelivery,
+      devices: deDevices,
       live: deLive,
+      origins: deOrigins,
       privacy: dePrivacy,
     },
   },

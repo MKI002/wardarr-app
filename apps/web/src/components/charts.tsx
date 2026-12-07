@@ -578,6 +578,7 @@ export function SegmentBar({
   format = (n) => String(n),
   onSelect,
   numbers = true,
+  percent = (share) => `${Math.round(share * 100)} %`,
 }: {
   segments: Segment[];
   label: string;
@@ -586,6 +587,8 @@ export function SegmentBar({
   /** Prints each wide part's share in it; off where a legend beside the bar already says the numbers. */
   numbers?: boolean;
   format?: (n: number) => string;
+  /** A share (0 to 1) as text, in the reader's language. */
+  percent?: (share: number) => string;
   /** Makes every part (and its legend entry) a button, for example to list its items. */
   onSelect?: (key: string) => void;
 }) {
@@ -604,7 +607,7 @@ export function SegmentBar({
         {total > 0
           ? parts.map((s, i) => {
               const share = s.value / total;
-              const text = `${s.label}: ${format(s.value)} (${Math.round(share * 100)} %)`;
+              const text = `${s.label}: ${format(s.value)} (${percent(share)})`;
               return (
                 <Part
                   key={s.key}
@@ -626,7 +629,7 @@ export function SegmentBar({
                     <span
                       className={`text-xs font-semibold tabular-nums ${(s.shade ?? 1) < 0.55 ? 'text-text' : 'text-accent-contrast'}`}
                     >
-                      {Math.round(share * 100)} %
+                      {percent(share)}
                     </span>
                   ) : null}
                 </Part>
@@ -673,7 +676,7 @@ export function SegmentBar({
 // ------------------------------------------------------------------ heatmap
 
 /** Opacity steps for the sequential accent scale, light to dark. */
-const STEPS = [0.12, 0.3, 0.5, 0.72, 1];
+const STEPS = [0.22, 0.38, 0.55, 0.76, 1];
 
 /**
  * A grid of counts (rows × columns), darker for more. Each cell names its
@@ -685,6 +688,8 @@ export function Heatmap({
   values,
   label,
   cellLabel,
+  unseen,
+  unseenLegend,
   columnTicks,
   less,
   more,
@@ -696,9 +701,13 @@ export function Heatmap({
 }: {
   rows: string[];
   columns: number;
-  values: number[][];
+  /** A cell that is null was never observed: it is not a zero, and `unseen` says so. */
+  values: Array<Array<number | null>>;
   label: string;
   cellLabel: (row: number, col: number, value: number) => string;
+  unseen?: (row: number, col: number) => string;
+  /** The legend's name for a cell that was never observed (drawn as a dashed outline with no fill). */
+  unseenLegend?: string;
   /** Tick positions in columns; `columns` itself marks the right edge. */
   columnTicks: Array<[number, string]>;
   less: string;
@@ -716,7 +725,7 @@ export function Heatmap({
 }) {
   const calm = useCalm();
   const lead = stacked ? '' : `${labelWidth} `;
-  const max = Math.max(0, ...values.flat());
+  const max = Math.max(0, ...values.flat().map((v) => v ?? 0));
   const step = (v: number) =>
     v <= 0 || max === 0 ? -1 : Math.min(STEPS.length - 1, Math.floor((v / max) * STEPS.length - 1e-9));
   // One tab stop for the whole map, as in Columns; the arrow keys move between the cells, and the
@@ -749,7 +758,11 @@ export function Heatmap({
     setStop(next);
     cells.current[next[0] * columns + next[1]]?.focus();
   };
-  const shown = hover ? cellLabel(hover[0], hover[1], values[hover[0]]?.[hover[1]] ?? 0) : null;
+  const labelOf = (r: number, c: number) => {
+    const v = values[r]?.[c] ?? null;
+    return v === null && unseen ? unseen(r, c) : cellLabel(r, c, v ?? 0);
+  };
+  const shown = hover ? labelOf(hover[0], hover[1]) : null;
   return (
     <div className="flex flex-col gap-2">
       {summary ? <p className="text-sm">{summary}</p> : null}
@@ -772,8 +785,8 @@ export function Heatmap({
                 {name}
               </span>
               {Array.from({ length: columns }, (_, c) => {
-                const v = values[r]?.[c] ?? 0;
-                const s = step(v);
+                const seen = values[r]?.[c] !== null && values[r]?.[c] !== undefined;
+                const s = seen ? step(values[r]![c]!) : -1;
                 const on = hover?.[0] === r && hover[1] === c;
                 return (
                   <motion.span
@@ -782,7 +795,7 @@ export function Heatmap({
                       cells.current[r * columns + c] = el;
                     }}
                     role="img"
-                    aria-label={cellLabel(r, c, v)}
+                    aria-label={labelOf(r, c)}
                     tabIndex={stop[0] === r && stop[1] === c ? 0 : -1}
                     onPointerEnter={() => setHover([r, c])}
                     onFocus={() => {
@@ -791,7 +804,7 @@ export function Heatmap({
                     }}
                     onBlur={() => setHover(null)}
                     // A low, wide cell: the map stays a secondary block on a wide card.
-                    className={`h-3.5 rounded-[3px] outline-none sm:h-4 ${s < 0 ? 'bg-surface-2' : ''} ${
+                    className={`h-3.5 rounded-[3px] outline-none sm:h-4 ${seen ? (s < 0 ? 'bg-surface-2' : '') : 'border border-dashed border-muted'} ${
                       on ? 'ring-2 ring-text ring-offset-1 ring-offset-surface' : ''
                     } focus-visible:ring-2 focus-visible:ring-accent`}
                     style={s < 0 ? undefined : { background: tint('accent', (STEPS[s] ?? 1) * 100) }}
@@ -829,6 +842,12 @@ export function Heatmap({
         >
           {shown ?? <span className="text-muted">{caption}</span>}
         </span>
+        {unseenLegend && values.some((row) => row.some((v) => v === null)) ? (
+          <span className="flex items-center gap-1.5" aria-hidden>
+            <span className="size-2.5 rounded-[3px] border border-dashed border-muted" />
+            {unseenLegend}
+          </span>
+        ) : null}
         <span className="flex items-center gap-1.5" aria-hidden>
           {less}
           {STEPS.map((o) => (
@@ -2208,6 +2227,213 @@ export function Monogram({ name, size = 'size-8' }: { name: string; size?: strin
   );
 }
 
+// ---------------------------------------------------------------- load bars
+
+/** How a cause is drawn: each has its own pattern, so no two look alike in either theme, or in grey. */
+export type LoadPattern = 'solid' | 'lines' | 'stripes' | 'check' | 'dots' | 'cross';
+
+/** The palest ink of any pattern: 3:1 against the card in both themes (checked at 0.7: 3.2 light, 3.6 dark). */
+export const LOAD_MIN_SHADE = 0.7;
+
+export interface LoadKey {
+  key: string;
+  label: string;
+  /** Lightness of the accent, 0-1. */
+  shade: number;
+  pattern: LoadPattern;
+}
+
+export interface LoadRow {
+  key: string;
+  name: string;
+  /** A quieter line under the name. */
+  sub?: string;
+  /** The bar's parts, by key of `keys`; their sum is the bar's length. */
+  parts: Array<{ key: string; value: number }>;
+  /** The total as printed at the end of the bar. */
+  display: string;
+  /** What a screen reader hears for the row. */
+  label: string;
+  /** What the line under the chart says while the row is under the pointer or has the focus. */
+  readout: string;
+}
+
+/**
+ * A part's fill. Ink and ground are both the accent (conversion is not a fault, so no alarm colour), the ground
+ * lighter; the pattern is what tells causes apart, never the lightness alone, and no ink is paler than
+ * LOAD_MIN_SHADE. Lines are 3 px thick on a 16 px bar so they stay readable.
+ */
+export function loadFill(shade: number, pattern: LoadPattern): string {
+  const ink = tint('accent', Math.max(LOAD_MIN_SHADE, shade) * 100);
+  const ground = tint('accent', 24);
+  switch (pattern) {
+    case 'lines':
+      return `repeating-linear-gradient(0deg, ${ink} 0 3px, ${ground} 3px 6px)`;
+    case 'stripes':
+      return `repeating-linear-gradient(45deg, ${ink} 0 3px, ${ground} 3px 7px)`;
+    case 'check':
+      return `conic-gradient(${ink} 25%, ${ground} 0 50%, ${ink} 0 75%, ${ground} 0) 0 0 / 8px 8px`;
+    case 'dots':
+      return `radial-gradient(circle at 50% 50%, ${ink} 2px, transparent 2.6px) 0 0 / 7px 7px, ${ground}`;
+    case 'cross':
+      return `repeating-linear-gradient(45deg, ${ink} 0 2px, transparent 2px 7px), repeating-linear-gradient(-45deg, ${ink} 0 2px, transparent 2px 7px), ${ground}`;
+    default:
+      return ink;
+  }
+}
+
+/**
+ * Who weighs most, and why: one row per item, a bar as long as its total (the longest fills the
+ * width), split into parts by cause with a colour and a pattern each. A row is a button (opens the
+ * item). One tab stop: the arrow keys move between rows, Home and End jump, and the line under the
+ * chart says what the row under the pointer, or else the row with the focus, holds. The bars draw
+ * in unless motion is reduced.
+ */
+export function LoadBars({
+  rows,
+  keys,
+  label,
+  onPick,
+  hint,
+  help,
+}: {
+  rows: LoadRow[];
+  keys: LoadKey[];
+  label: string;
+  onPick: (row: number) => void;
+  /** What the line under the chart says while no row is under the pointer or has the focus. */
+  hint: string;
+  /** The keys, for a screen reader only: sighted users see the hint and the pointer needs none. */
+  help: string;
+}) {
+  const calm = useCalm();
+  const helpId = useId();
+  const max = Math.max(1, ...rows.map((r) => r.parts.reduce((s, p) => s + Math.max(0, p.value), 0)));
+  const [stopAt, setStop] = useState(0);
+  const [hover, setHover] = useState<number | null>(null);
+  const [focus, setFocus] = useState<number | null>(null);
+  const buttons = useRef<Array<HTMLButtonElement | null>>([]);
+  const stop = Math.max(0, Math.min(stopAt, rows.length - 1));
+  // The pointer wins while it is over a row; when it leaves, the row with the focus is shown again.
+  const active = hover ?? focus;
+  const focusRow = (r: number) => {
+    const next = Math.max(0, Math.min(rows.length - 1, r));
+    setStop(next);
+    buttons.current[next]?.focus();
+  };
+  const onKey = (e: ReactKeyboardEvent, r: number) => {
+    if (e.key === 'ArrowDown') focusRow(r + 1);
+    else if (e.key === 'ArrowUp') focusRow(r - 1);
+    else if (e.key === 'Home') focusRow(0);
+    else if (e.key === 'End') focusRow(rows.length - 1);
+    else return;
+    e.preventDefault();
+  };
+  const byKey = new Map(keys.map((k) => [k.key, k]));
+  const used = new Set(rows.flatMap((r) => r.parts.filter((p) => p.value > 0).map((p) => p.key)));
+  return (
+    <div className="flex flex-col gap-2">
+      <p id={helpId} className="sr-only">
+        {help}
+      </p>
+      <ul
+        className="flex flex-col"
+        aria-label={label}
+        aria-describedby={helpId}
+        onPointerLeave={() => setHover(null)}
+      >
+        {rows.map((row, r) => {
+          const total = row.parts.reduce((s, p) => s + Math.max(0, p.value), 0);
+          return (
+            <li key={row.key}>
+              <button
+                ref={(el) => {
+                  buttons.current[r] = el;
+                }}
+                type="button"
+                data-load-row={row.key}
+                aria-label={row.label}
+                tabIndex={r === stop ? 0 : -1}
+                onClick={() => onPick(r)}
+                onKeyDown={(e) => onKey(e, r)}
+                onFocus={() => {
+                  setStop(r);
+                  setFocus(r);
+                }}
+                onBlur={(e) => {
+                  if (!(e.relatedTarget as HTMLElement | null)?.closest('[data-load-row]')) setFocus(null);
+                }}
+                onPointerEnter={() => setHover(r)}
+                className={`grid min-h-11 w-full grid-cols-1 items-center gap-x-4 gap-y-1 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent sm:grid-cols-[minmax(8rem,14rem)_minmax(0,1fr)] ${
+                  active === r ? 'bg-surface-2' : ''
+                }`}
+              >
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-sm font-medium">{row.name}</span>
+                  {row.sub ? <span className="text-xs text-pretty text-muted">{row.sub}</span> : null}
+                </span>
+                <span className="flex min-w-0 items-center gap-3" aria-hidden>
+                  <span className="flex h-4 min-w-0 flex-1 items-center">
+                    <span
+                      className="flex h-4 max-w-full gap-0.5"
+                      style={{
+                        width: `${Math.max(3, (total / max) * 100)}%`,
+                        // Each part keeps room for its pattern to be read (14 px), whatever its share.
+                        minWidth: `${row.parts.filter((p) => p.value > 0).length * 14 + 2}px`,
+                      }}
+                    >
+                      {row.parts
+                        .filter((p) => p.value > 0)
+                        .map((p, i) => {
+                          const k = byKey.get(p.key);
+                          return (
+                            <motion.span
+                              key={p.key}
+                              className="block h-full min-w-3.5 first:rounded-l-full last:rounded-r-full"
+                              style={{
+                                flexGrow: p.value,
+                                flexBasis: 0,
+                                originX: 0,
+                                background: loadFill(k?.shade ?? 1, k?.pattern ?? 'solid'),
+                              }}
+                              initial={calm ? false : { scaleX: 0 }}
+                              animate={{ scaleX: 1 }}
+                              transition={{
+                                duration: 0.45,
+                                delay: 0.05 + r * 0.05 + i * 0.03,
+                                ease: [0.2, 0.8, 0.2, 1],
+                              }}
+                            />
+                          );
+                        })}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs text-muted tabular-nums">{row.display}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="flex flex-col gap-1">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-hidden>
+          {keys
+            .filter((k) => used.has(k.key))
+            .map((k) => (
+              <li key={k.key} className="flex items-center gap-1.5">
+                <span className="h-4 w-6 rounded-sm" style={{ background: loadFill(k.shade, k.pattern) }} />
+                {k.label}
+              </li>
+            ))}
+        </ul>
+        <p className="min-h-5 text-xs text-muted tabular-nums" aria-hidden>
+          {active !== null ? <span className="text-text">{rows[active]?.readout}</span> : hint}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 // --------------------------------------------------------------- confidence
 
 /** The colour of the i-th segment of a confidence bar, so a list row can carry the same swatch. */
@@ -2290,8 +2516,22 @@ export interface AreaDay {
   key: string;
   /** Said in the readout and to screen readers, e.g. "Sat 13 Jun". */
   label: string;
+  /** A shorter name for the time axis, when the label is long ("Sat 20:00"). */
+  tick?: string;
   /** One value per series, bottom first; null when nothing was recorded that day (not a zero). */
   values: Array<number | null>;
+}
+
+/** A line over the areas, such as the busiest moment of each day. */
+export interface AreaLine {
+  label: string;
+  /** One value per day; null where it is not known (a gap, not a zero). */
+  values: Array<number | null>;
+  /** Days to mark with a dot, and what the dot says in the legend. */
+  marks?: boolean[];
+  markLabel?: string;
+  /** What a marked day says in the readout and the table, e.g. "Nearly full: 89 % of 18 Mbit/s"; else `markLabel`. */
+  markDetail?: (i: number) => string;
 }
 
 /**
@@ -2315,6 +2555,10 @@ export function StackedArea({
   timeAxis = false,
   mark,
   gapNote,
+  line,
+  limit,
+  bands,
+  bandsLabel,
 }: {
   days: AreaDay[];
   series: AreaSeries[];
@@ -2338,6 +2582,16 @@ export function StackedArea({
   mark?: { key: string; label: string };
   /** Shown under the chart, in plain text, when some day has no record. */
   gapNote?: string;
+  /** A line over the areas; it counts for the scale and is read out with them. */
+  line?: AreaLine;
+  /**
+   * A level the data is held against (the upload speed): a dashed line. A level far above everything is not
+   * drawn, so it cannot flatten the data; the legend says so with `offScale`.
+   */
+  limit?: { value: number; label: string; offScale: string };
+  /** Runs of days (first and last index) marked under the chart, such as when downloads were held back. */
+  bands?: Array<{ from: number; to: number }>;
+  bandsLabel?: string;
 }) {
   const calm = useCalm();
   const [ref, width] = useWidth<HTMLDivElement>();
@@ -2346,17 +2600,24 @@ export function StackedArea({
   const [at, setAt] = useState<number | null>(null);
   const [keyboard, setKeyboard] = useState(false);
   const n = days.length;
-  const left = 50;
   const right = 6;
   const top = 10;
-  const axis = 22;
+  const axis = bands?.length ? 30 : 22;
   const plot = height - top - axis;
-  const innerW = Math.max(0, width - left - right);
   const totals = days.map((d) =>
     d.values.every((v) => v === null) ? null : d.values.reduce<number>((s, v) => s + (v ?? 0), 0),
   );
-  const top1 = Math.max(1, ...totals.map((t) => t ?? 0));
-  const max = timeAxis ? niceTimeMax(top1) : niceMax(top1);
+  const lineMax = Math.max(0, ...(line?.values ?? []).map((v) => v ?? 0));
+  const top1 = Math.max(1e-9, ...totals.map((t) => t ?? 0), lineMax);
+  // A level more than four times the data would flatten it: it is named in the legend instead.
+  const limitShown = !!limit && limit.value <= top1 * 4;
+  const scaleTo = limitShown ? Math.max(top1, limit.value) : top1;
+  const max = timeAxis ? niceTimeMax(scaleTo) : niceMax(scaleTo);
+  // The scale is built so the middle tick is round too: 0.5 of 1, 1 of 2, 2 of 4, 3 of 6.
+  const ticks = [0, 0.5, 1].map((f) => Math.round(max * f * 100) / 100);
+  // Room for the longest axis label (12px text), at least what a short number needs.
+  const left = Math.max(50, Math.ceil(Math.max(...ticks.map((v) => axisFormat(v).length)) * 6.6) + 12);
+  const innerW = Math.max(0, width - left - right);
   // Page Up and Page Down: a week, or a month for a long range.
   const page = n > 120 ? 30 : 7;
   const step = n > 1 ? innerW / (n - 1) : 0;
@@ -2417,10 +2678,21 @@ export function StackedArea({
   const markAt = mark ? days.findIndex((d) => d.key === mark.key) : -1;
   const hasGap = totals.some((t) => t === null);
   const day = at === null ? null : (days[at] ?? null);
+  const held = (i: number) => !!bands?.some((b) => i >= b.from && i <= b.to);
+  const lineAt = (i: number) => line?.values[i] ?? null;
   const said = day
-    ? day.values.every((v) => v === null)
+    ? day.values.every((v) => v === null) && lineAt(at!) === null
       ? `${day.label}: ${noRecord}`
-      : `${day.label}: ${series.map((s, j) => `${s.label} ${format(day.values[j] ?? 0)}`).join(', ')}`
+      : `${day.label}: ${[
+          ...(day.values.every((v) => v === null)
+            ? [noRecord]
+            : series.map((s, j) => `${s.label} ${format(day.values[j] ?? 0)}`)),
+          ...(line && lineAt(at!) !== null ? [`${line.label} ${format(lineAt(at!)!)}`] : []),
+          ...(line?.marks?.[at!] && lineAt(at!) !== null
+            ? [line.markDetail?.(at!) ?? line.markLabel ?? '']
+            : []),
+          ...(bandsLabel && held(at!) ? [bandsLabel] : []),
+        ].join(', ')}`
     : null;
   // The first reading after the keyboard arrives also says where it starts.
   const [entered, setEntered] = useState(false);
@@ -2438,8 +2710,25 @@ export function StackedArea({
           .join(' ');
       })
       .join(' ');
-  const ticks = [0, 0.5, 1].map((f) => Math.round(max * f));
-  const xTicks = n > 2 ? [0, Math.floor((n - 1) / 2), n - 1] : days.map((_, i) => i);
+  // The line, drawn in runs like the areas: an unknown value is a gap.
+  const lineRuns: Array<[number, number]> = [];
+  line?.values.forEach((v, i) => {
+    if (v === null) return;
+    const last = lineRuns[lineRuns.length - 1];
+    if (last && last[1] === i - 1) last[1] = i;
+    else lineRuns.push([i, i]);
+  });
+  const linePath = lineRuns
+    .filter(([a, b]) => a !== b)
+    .map(([a, b]) =>
+      Array.from({ length: b - a + 1 }, (_, j) => a + j)
+        .map((i, j) => `${j ? 'L' : 'M'} ${x(i)} ${y(line!.values[i]!)}`)
+        .join(' '),
+    )
+    .join(' ');
+  // Three labels fit a wide chart; under about 400 px they would run into each other, so the ends only.
+  const xTicks =
+    n > 2 ? (width < 400 ? [0, n - 1] : [0, Math.floor((n - 1) / 2), n - 1]) : days.map((_, i) => i);
   return (
     <div className="flex flex-col gap-1.5">
       <div
@@ -2482,14 +2771,7 @@ export function StackedArea({
                 patternUnits="userSpaceOnUse"
                 patternTransform="rotate(45)"
               >
-                <line
-                  x1={0}
-                  y1={0}
-                  x2={0}
-                  y2={6}
-                  strokeWidth={2.5}
-                  style={{ stroke: 'color-mix(in srgb, var(--surface) 75%, transparent)' }}
-                />
+                <line x1={0} y1={0} x2={0} y2={6} strokeWidth={2.5} style={{ stroke: 'var(--surface)' }} />
               </pattern>
               <clipPath id={clip}>
                 <motion.rect
@@ -2538,6 +2820,80 @@ export function StackedArea({
                 </g>
               ))}
             </g>
+            {bands?.map(({ from, to }, k) => {
+              const half = step ? step / 2 : 4;
+              const x0 = Math.max(left, x(from) - half);
+              const x1 = Math.min(width - right, x(to) + half);
+              return (
+                <g key={k} aria-hidden>
+                  <rect
+                    x={x0}
+                    y={top + plot + 4}
+                    width={Math.max(3, x1 - x0)}
+                    height={6}
+                    rx={2}
+                    fill="var(--muted)"
+                  />
+                  <rect
+                    x={x0}
+                    y={top + plot + 4}
+                    width={Math.max(3, x1 - x0)}
+                    height={6}
+                    rx={2}
+                    fill={`url(#${stripes})`}
+                  />
+                </g>
+              );
+            })}
+            {limit && limitShown ? (
+              <g aria-hidden>
+                <line
+                  x1={left}
+                  x2={width - right}
+                  y1={y(limit.value)}
+                  y2={y(limit.value)}
+                  stroke="var(--text)"
+                  strokeWidth={1.5}
+                  strokeDasharray="6 4"
+                />
+                {/* Said on the line itself: the gridline beside it reads 20, the line is 18. */}
+                <text
+                  x={width - right - 4}
+                  y={y(limit.value) < top + 16 ? y(limit.value) + 15 : y(limit.value) - 5}
+                  fontSize={12}
+                  textAnchor="end"
+                  fill="var(--text)"
+                  stroke="var(--surface)"
+                  strokeWidth={3}
+                  paintOrder="stroke"
+                >
+                  {limit.label}
+                </text>
+              </g>
+            ) : null}
+            {line ? (
+              <g aria-hidden>
+                <path d={linePath} fill="none" stroke="var(--text)" strokeWidth={2} strokeLinejoin="round" />
+                {lineRuns
+                  .filter(([a, b]) => a === b)
+                  .map(([a]) => (
+                    <circle key={a} cx={x(a)} cy={y(line.values[a]!)} r={2.5} fill="var(--text)" />
+                  ))}
+                {line.marks?.map((on, i) =>
+                  on && line.values[i] !== null ? (
+                    <circle
+                      key={i}
+                      cx={x(i)}
+                      cy={y(line.values[i]!)}
+                      r={4.5}
+                      fill="var(--accent)"
+                      stroke="var(--surface)"
+                      strokeWidth={2}
+                    />
+                  ) : null,
+                )}
+              </g>
+            ) : null}
             {markAt >= 0 && totals[markAt] !== null ? (
               <circle
                 cx={x(markAt)}
@@ -2558,7 +2914,7 @@ export function StackedArea({
                 textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}
                 fill="var(--muted)"
               >
-                {days[i]?.label}
+                {days[i]?.tick ?? days[i]?.label}
               </text>
             ))}
             {at !== null ? (
@@ -2601,6 +2957,44 @@ export function StackedArea({
             {s.label}
           </li>
         ))}
+        {line ? (
+          <li className="flex items-center gap-1.5">
+            <span className="h-0.5 w-3 rounded-full bg-text" aria-hidden />
+            {line.label}
+          </li>
+        ) : null}
+        {line?.marks?.some(Boolean) && line.markLabel ? (
+          <li className="flex items-center gap-1.5">
+            <span className="size-3 rounded-full border-2 border-surface bg-accent" aria-hidden />
+            {line.markLabel}
+          </li>
+        ) : null}
+        {limit ? (
+          <li className="flex items-center gap-1.5">
+            <svg width={16} height={8} className="shrink-0 text-text" aria-hidden>
+              <line
+                x1={0}
+                x2={16}
+                y1={4}
+                y2={4}
+                stroke="currentColor"
+                strokeWidth={1.5}
+                strokeDasharray="6 4"
+              />
+            </svg>
+            {limitShown ? limit.label : `${limit.label} · ${limit.offScale}`}
+          </li>
+        ) : null}
+        {bands?.length && bandsLabel ? (
+          <li className="flex items-center gap-1.5">
+            <span
+              className="h-1.5 w-3 rounded-sm"
+              style={{ background: stripedFill(toneColor('neutral'), true) }}
+              aria-hidden
+            />
+            {bandsLabel}
+          </li>
+        ) : null}
         {mark && markAt >= 0 ? (
           <li className="flex items-center gap-1.5">
             <span className="size-3 rounded-full border-2 border-surface bg-accent" aria-hidden />
@@ -2620,15 +3014,23 @@ export function StackedArea({
                 {s.label}
               </th>
             ))}
+            {line ? <th scope="col">{line.label}</th> : null}
+            {line?.marks && line.markLabel ? <th scope="col">{line.markLabel}</th> : null}
+            {bands?.length && bandsLabel ? <th scope="col">{bandsLabel}</th> : null}
           </tr>
         </thead>
         <tbody>
-          {days.map((d) => (
+          {days.map((d, i) => (
             <tr key={d.key}>
               <th scope="row">{d.label}</th>
               {series.map((s, j) => (
                 <td key={s.key}>{d.values[j] === null ? noRecord : format(d.values[j] ?? 0)}</td>
               ))}
+              {line ? <td>{lineAt(i) === null ? noRecord : format(lineAt(i)!)}</td> : null}
+              {line?.marks && line.markLabel ? (
+                <td>{line.marks[i] ? (line.markDetail?.(i) ?? line.markLabel) : ''}</td>
+              ) : null}
+              {bands?.length && bandsLabel ? <td>{held(i) ? bandsLabel : ''}</td> : null}
             </tr>
           ))}
         </tbody>
@@ -2652,11 +3054,11 @@ function niceTimeMax(minutes: number): number {
   return niceMax(hours) * 60;
 }
 
-/** A round upper end for an axis: 1, 2, 5 times a power of ten. */
+/** A round upper end for an axis whose middle tick is round too: 1, 2, 4, 6, 8 or 10 times a power of ten. */
 function niceMax(v: number): number {
   const p = 10 ** Math.floor(Math.log10(v));
   const f = v / p;
-  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 4 ? 4 : f <= 6 ? 6 : f <= 8 ? 8 : 10) * p;
 }
 
 // ------------------------------------------------------------ ranked bars
@@ -2669,6 +3071,8 @@ export interface RankedBar {
   display: string;
   /** What this bar found, in a sentence. Chart and sentence say the same thing. */
   caption: string;
+  /** A CSS background for the bar (a pattern), where the bar stands for something drawn elsewhere in that look. */
+  fill?: string;
 }
 
 /**
@@ -2681,14 +3085,17 @@ export function RankedBars({
   label,
   selected,
   onSelect,
+  max: scale,
 }: {
   bars: RankedBar[];
   label: string;
   selected?: string | null;
   onSelect?: (key: string | null) => void;
+  /** The value a full bar stands for, so two lists of one thing share a scale. */
+  max?: number;
 }) {
   const calm = useCalm();
-  const max = Math.max(1, ...bars.map((b) => b.value));
+  const max = Math.max(1, scale ?? 0, ...bars.map((b) => b.value));
   return (
     <ul className="flex flex-col gap-1" aria-label={label}>
       {bars.map((b, i) => {
@@ -2706,10 +3113,14 @@ export function RankedBars({
               </span>
               <span className="text-xs text-muted tabular-nums">{b.display}</span>
             </span>
-            <span className="block h-2 w-full rounded-full bg-surface-2" aria-hidden>
+            <span className={`block w-full rounded-full bg-surface-2 ${b.fill ? 'h-3' : 'h-2'}`} aria-hidden>
               <motion.span
-                className="block h-full rounded-full bg-accent"
-                style={{ width: `${Math.max(2, (b.value / max) * 100)}%`, originX: 0 }}
+                className={`block h-full rounded-full ${b.fill ? '' : 'bg-accent'}`}
+                style={{
+                  width: `${Math.max(2, (b.value / max) * 100)}%`,
+                  originX: 0,
+                  ...(b.fill ? { background: b.fill, minWidth: 14 } : {}),
+                }}
                 initial={calm ? false : { scaleX: 0 }}
                 animate={{ scaleX: 1 }}
                 transition={{ duration: 0.5, delay: 0.05 + i * 0.06, ease: [0.2, 0.8, 0.2, 1] }}

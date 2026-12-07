@@ -55,9 +55,9 @@ the places are heading, and why, is in
 | --------- | ------------------------------------------------- | ---------------------------------------------------------------------- |
 | Home      | Is everything fine, and what do I need to do?     | Overview, Issues, Service map                                          |
 | Discover  | What can I ask for, and when does it arrive?      | Browse, Requests, Calendar                                             |
-| Watching  | Who is watching what, and how does it reach them? | Now                                                                    |
+| Watching  | Who is watching what, and how does it reach them? | Now, Origins, Delivery (holds Pause while streaming)                   |
 | People    | Who watches, and which accounts are one person?   | People (admins, with a media server connected)                         |
-| Library   | What do I have, and is there room?                | Statistics, Catalog, Storage, Pause while streaming                    |
+| Library   | What do I have, and is there room?                | Statistics, Catalog, Storage                                           |
 | Quality   | How good are my files, and what does Wardarr do?  | File scores, Auto search, Profile sync, Transcoding, Converted streams |
 | Downloads | What is stuck, and what was kept out?             | Stuck downloads, Blocked files                                         |
 | Indexers  | Which indexers are worth it?                      | Status, Compare, Priorities                                            |
@@ -235,6 +235,7 @@ and accessibility.
 | `Columns`                   | `charts.tsx`      | counts per day or hour, with axis and tooltip                               |
 | `SegmentBar`                | `charts.tsx`      | parts of a whole (≤ 6 parts)                                                |
 | `BarRow`                    | `charts.tsx`      | a ranked list of items                                                      |
+| `StackedArea`               | `charts.tsx`      | parts of a whole over time; optional line, limit and held-back bands        |
 | `Funnel`                    | `charts.tsx`      | stages that narrow (searched → grabbed → imported)                          |
 | `Heatmap`                   | `charts.tsx`      | when something happens (weekday × hour)                                     |
 | `LiveDot`                   | `charts.tsx`      | something running right now                                                 |
@@ -254,6 +255,7 @@ repeats the answer above it. Do not add new ones.
 | compare items                   | `BarRow`, largest first, scaled to the range                   |
 | compare items on many measures  | a table with in-cell bars, each column scaled to its own range |
 | see change over time            | `Sparkline` (trend) or `Columns` (counts)                      |
+| see a load against a limit      | `StackedArea` with `line` and `limit` (the dashed upload line) |
 | see when something happens      | `Heatmap`                                                      |
 | see how many get through stages | `Funnel`                                                       |
 
@@ -276,6 +278,14 @@ More than six parts fold into "Other".
 - Progress is the accent: downloads, plays, processed files. A load meter
   (CPU, memory) is neutral; amber and red only where a rule says the value
   needs a look.
+- `StackedArea` with a `limit` draws it as a dashed line, named on the line itself and in the legend (the legend
+  swatch is dashed too). A limit more than four times the data is not drawn (it would flatten the data); the
+  legend says so. A `line` is the busiest moment of each period, with a dot where it came near the limit (said
+  in the readout and the table too); `bands` mark runs of periods under the chart (when downloads were held
+  back). A period with no record is a gap, never a zero, and the axis makes room for its longest label. The
+  axis ends on 1, 2, 4, 6, 8 or 10 times a power of ten, so its middle tick is round.
+- A `Heatmap` cell that was never observed is a dashed outline with no fill, named in the legend: it is not a
+  quiet hour.
 - A `Heatmap` cell is a low, wide block (16 px high), the map says its answer
   in a sentence above, and the cells have the same keyboard and hover
   readout as `Columns`.
@@ -288,40 +298,47 @@ More than six parts fold into "Other".
 - Name features by what they do. The same thing has the same name in every
   place, in both languages:
 
-| Say (en)                                           | Sagen (de)                                      | Not                                                    |
-| -------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------ |
-| Stuck downloads                                    | Hängende Downloads                              | Queue Cleaner, Queue                                   |
-| download cleanup (what it does)                    | Download-Bereinigung                            | Queue Cleaner                                          |
-| Auto search                                        | Auto-Suche                                      | Hunting, Find upgrades                                 |
-| Blocked files                                      | Gesperrte Dateien                               | Gatekeeper, Torwache                                   |
-| file blocking (what it does)                       | Dateisperre                                     | the gatekeeper                                         |
-| Profile sync                                       | Profilabgleich                                  | TRaSH Guides, Profiles (clashes with quality profiles) |
-| Transcoding                                        | Transkodierung                                  | Tdarr (as a title)                                     |
-| Converted streams (the page)                       | Umgewandelte Streams                            | Transcode analytics, Transkodierungen                  |
-| Pause while streaming                              | Pause beim Streamen                             | Throttling, Playback-aware throttling                  |
-| converted for playback (Jellyfin, Plex, Emby)      | für die Wiedergabe umgewandelt                  | transcoded (that word is Tdarr's)                      |
-| direct play, direct stream (what reaches a player) | direkt abgespielt, direkt gestreamt             | passthrough, remux                                     |
-| video converted, audio converted                   | Video umgewandelt, Ton umgewandelt              | video transcoded                                       |
-| HDR format not supported by the player (the cause) | HDR-Format vom Player nicht unterstützt         | HDR turned into SDR, tone-mapped, umgerechnet          |
-| player (an app on a platform, not one device)      | Player                                          | Gerät (that is the device itself), Client              |
-| how a stream was delivered                         | Übertragungsart                                 | Auslieferung                                           |
-| up to 2.8 Mbit/s (highest bit rate of a play)      | bis 2,8 Mbit/s                                  | peak, max                                              |
-| Service map                                        | Dienstekarte                                    | Stack map, Map                                         |
-| connection (a configured app)                      | Verbindung                                      | service, instance                                      |
-| link (a line on the service map)                   | Verknüpfung                                     | connection                                             |
-| See its issues                                     | Probleme ansehen                                | Show issues, Open issues                               |
-| Downloaded / Missing / Not out yet (calendar)      | Heruntergeladen / Fehlt / Noch nicht erschienen | no file yet, Geladen                                   |
-| Downloading / In queue                             | Wird geladen / In der Warteschlange             | Missing (for something in the queue)                   |
-| Slots, jobs (Tdarr)                                | Plätze, Aufträge                                | Slots, Jobs, Worker, Workern                           |
-| Needs a look                                       | Zu prüfen                                       | einen Blick brauchen                                   |
-| Issues                                             | Probleme                                        | Issue Center                                           |
-| failed attempt                                     | Fehlversuch                                     | strike                                                 |
-| Watch only                                         | Nur beobachten                                  | Dry run                                                |
-| Act                                                | Eingreifen                                      | Arm                                                    |
-| Downloads without a job                            | Downloads ohne Auftrag                          | Orphaned                                               |
-| Instant updates (a server calls Wardarr)           | Sofort-Meldungen                                | Push, live updates, notifications                      |
-| webhook (the address a server calls)               | Webhook                                         | hook, callback URL                                     |
-| call (one webhook call) / Checked every N s        | Meldung / Nachfragen alle N s                   | Polled, Abgefragt, Abfrage, Benachrichtigung           |
+| Say (en)                                           | Sagen (de)                                         | Not                                                    |
+| -------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------ |
+| Stuck downloads                                    | Hängende Downloads                                 | Queue Cleaner, Queue                                   |
+| download cleanup (what it does)                    | Download-Bereinigung                               | Queue Cleaner                                          |
+| Auto search                                        | Auto-Suche                                         | Hunting, Find upgrades                                 |
+| Blocked files                                      | Gesperrte Dateien                                  | Gatekeeper, Torwache                                   |
+| file blocking (what it does)                       | Dateisperre                                        | the gatekeeper                                         |
+| Profile sync                                       | Profilabgleich                                     | TRaSH Guides, Profiles (clashes with quality profiles) |
+| Transcoding                                        | Transkodierung                                     | Tdarr (as a title)                                     |
+| Converted streams (the page)                       | Umgewandelte Streams                               | Transcode analytics, Transkodierungen                  |
+| Pause while streaming                              | Pause beim Streamen                                | Throttling, Playback-aware throttling                  |
+| converted for playback (Jellyfin, Plex, Emby)      | für die Wiedergabe umgewandelt                     | transcoded (that word is Tdarr's)                      |
+| direct play, direct stream (what reaches a player) | direkt abgespielt, direkt gestreamt                | passthrough, remux                                     |
+| video converted, audio converted                   | Video umgewandelt, Ton umgewandelt                 | video transcoded                                       |
+| HDR format not supported by the player (the cause) | HDR-Format vom Player nicht unterstützt            | HDR turned into SDR, tone-mapped, umgerechnet          |
+| player (an app on a platform, not one device)      | Player                                             | Gerät (that is the device itself), Client              |
+| device (one piece of hardware a viewer plays on)   | Gerät                                              | Client, Endgerät                                       |
+| conversion load (weighted minutes a week)          | Umwandlungslast (gewichtete Minuten pro Woche)     | CPU load, Serverlast, score                            |
+| how a stream was delivered                         | Übertragungsart                                    | Auslieferung                                           |
+| Delivery (the page: bandwidth, data moved)         | Übertragung                                        | Auslieferung, Bandbreite (as the page name)            |
+| upload speed (what leaves your network)            | Uploadgeschwindigkeit                              | Upstream, Uplink                                       |
+| at home / outside your network / place not known   | zu Hause / außerhalb deines Netzes / Ort unbekannt | lokal, extern, WAN                                     |
+| nearly full (85 % of the upload or more)           | fast voll                                          | ausgelastet, saturiert                                 |
+| data moved (what a person streamed)                | Datenmenge                                         | Traffic, Datenverbrauch                                |
+| up to 2.8 Mbit/s (highest bit rate of a play)      | bis 2,8 Mbit/s                                     | peak, max                                              |
+| Service map                                        | Dienstekarte                                       | Stack map, Map                                         |
+| connection (a configured app)                      | Verbindung                                         | service, instance                                      |
+| link (a line on the service map)                   | Verknüpfung                                        | connection                                             |
+| See its issues                                     | Probleme ansehen                                   | Show issues, Open issues                               |
+| Downloaded / Missing / Not out yet (calendar)      | Heruntergeladen / Fehlt / Noch nicht erschienen    | no file yet, Geladen                                   |
+| Downloading / In queue                             | Wird geladen / In der Warteschlange                | Missing (for something in the queue)                   |
+| Slots, jobs (Tdarr)                                | Plätze, Aufträge                                   | Slots, Jobs, Worker, Workern                           |
+| Needs a look                                       | Zu prüfen                                          | einen Blick brauchen                                   |
+| Issues                                             | Probleme                                           | Issue Center                                           |
+| failed attempt                                     | Fehlversuch                                        | strike                                                 |
+| Watch only                                         | Nur beobachten                                     | Dry run                                                |
+| Act                                                | Eingreifen                                         | Arm                                                    |
+| Downloads without a job                            | Downloads ohne Auftrag                             | Orphaned                                               |
+| Instant updates (a server calls Wardarr)           | Sofort-Meldungen                                   | Push, live updates, notifications                      |
+| webhook (the address a server calls)               | Webhook                                            | hook, callback URL                                     |
+| call (one webhook call) / Checked every N s        | Meldung / Nachfragen alle N s                      | Polled, Abgefragt, Abfrage, Benachrichtigung           |
 
 Product names (Sonarr, Prowlarr, TRaSH Guides, Tdarr) stay where they name
 the product itself.

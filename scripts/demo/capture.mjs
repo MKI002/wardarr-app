@@ -20,7 +20,7 @@ import { DEMO_KEY, FILMS, SERIES } from './titles.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
 const MOCK_PORT = Number(process.env.DEMO_MOCK_PORT ?? 19300);
-const PORT = Number(process.env.DEMO_PORT ?? 18585);
+const PORT = Number(process.env.DEMO_CAPTURE_PORT ?? 18585);
 const MOCK = `http://127.0.0.1:${MOCK_PORT}`;
 const BASE = `http://127.0.0.1:${PORT}`;
 const OUT = path.join(root, 'apps/web/src/demo/fixtures.json');
@@ -175,9 +175,11 @@ function seedStreamHistory(instanceId) {
   );
   const now = Date.now();
   const rows = [];
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 215; i++) {
     // Most plays in recent weeks, a few going back a year.
-    const daysAgo = 1 + Math.floor(rand() * (rand() < 0.6 ? 40 : 360));
+    // The last three weeks are the busiest, so the evenings overlap now and then.
+    const daysAgo =
+      i >= 150 ? 1 + Math.floor(rand() * 21) : 1 + Math.floor(rand() * (rand() < 0.6 ? 40 : 360));
     // Evenings most, weekend afternoons too, rarely at night.
     const day = new Date(now - daysAgo * 86_400_000);
     const weekend = day.getUTCDay() === 0 || day.getUTCDay() === 6;
@@ -185,8 +187,12 @@ function seedStreamHistory(instanceId) {
       ? [11, 13, 14, 15, 16, 17, 19, 20, 20, 21, 21, 22]
       : [7, 12, 18, 19, 20, 20, 21, 21, 21, 22, 22, 23];
     day.setUTCHours(pick(hours), Math.floor(rand() * 60), 0, 0);
-    const start = Math.min(day.getTime(), now - 3_600_000);
-    const [user, client, transcoding, resolution] = pick(users);
+    // A time later today has not happened yet: the same time yesterday did, and plays do not pile up at "now".
+    const start = day.getTime() > now - 3_600_000 ? day.getTime() - 86_400_000 : day.getTime();
+    // The extra evenings are watched on the desk PC, which mostly plays directly: they add load to the evenings
+    // and leave what the Devices page finds (which client makes the server convert) as it was.
+    const chosen = pick(users);
+    const [user, client, transcoding, resolution] = i >= 150 ? users[2] : chosen;
     const isFilm = rand() < 0.45;
     let title;
     let subtitle = null;
@@ -294,6 +300,8 @@ function seedStreamHistory(instanceId) {
   // Wardarr already saw (the sessions running now) on top.
   rows.sort((a, b) => a[6].localeCompare(b[6]));
   db.prepare('UPDATE stream_history SET id = id + 100000').run();
+  // The minutes the server already measured for those sessions follow their plays.
+  db.prepare('UPDATE stream_samples SET play_id = play_id + 100000').run();
   rows.forEach((row, i) => insert.run(i + 1, ...row));
   // Four invented players, each with its own habits: what its plays are made of decides what the
   // media server has to convert for it (see `scenarioFor`).
@@ -444,16 +452,24 @@ function seedStreamHistory(instanceId) {
   const detailRow = db.prepare(
     `UPDATE stream_history SET play_method = ?, source_kbps = ?, peak_kbps = ?, container = ?, video_codec = ?,
        audio_codec = ?, audio_channels = ?, subtitles = ?, hdr = ?, library = ?, address = ?, transcoding = ?,
-       video_codec_out = ?, audio_codec_out = ?, tonemapped = ?, client = ?, device_ref = ?, item_ref = ? WHERE id = ?`,
+       video_codec_out = ?, audio_codec_out = ?, tonemapped = ?, client = ?, device_ref = ?, item_ref = ?,
+       geo_kind = ? WHERE id = ?`,
   );
   const sample = db.prepare(
     'INSERT INTO stream_samples (play_id, minute, kbps, state, method) VALUES (?, ?, ?, 0, ?)',
   );
   const CODES = { directPlay: 0, directStream: 1, audioTranscode: 2, videoTranscode: 3 };
+  let plain = 0;
   rows.forEach((row, i) => {
     const [, , user, title, subtitle, , startedAt, , , played, , , , , client] = row;
     const film = subtitle === null;
-    const s = scenarioFor(client, rand());
+    // The plays that give the catalog its history are plain direct plays. They take no part in the
+    // draws and counts below, so the conversion figures of Quality and People stay what they were.
+    const catalogPlay = /^demo-(extra|given-up)-/.test(String(row[1]));
+    const k = catalogPlay ? 0 : plain++;
+    const s = catalogPlay
+      ? { method: 'directPlay', video: 'h264', audio: 'aac', container: 'mp4' }
+      : scenarioFor(client, rand());
     const source = s.source ?? { '4K': 24000, '1080p': 8000, '720p': 4000 }[row[13]] ?? 6000;
     const converted = s.method === 'videoTranscode' || s.method === 'audioTranscode';
     const sent = s.sent ?? (s.method === 'videoTranscode' ? Math.round(source / 3) : source);
@@ -465,11 +481,11 @@ function seedStreamHistory(instanceId) {
       s.video,
       s.audio,
       s.audio === 'aac' ? 2 : 6,
-      s.subtitles ?? (i % 5 === 0 ? 'external' : 'none'),
+      s.subtitles ?? (k % 5 === 0 ? 'external' : 'none'),
       s.hdr ?? null,
       film ? 'Films' : 'Shows',
       // Documentation ranges only: one home address per viewer, one visitor.
-      user === 'Jonas' ? `198.51.100.${10 + (i % 3)}` : '192.0.2.20',
+      user === 'Jonas' ? `198.51.100.${10 + (k % 3)}` : '192.0.2.20',
       converted ? 1 : 0,
       s.videoOut ?? null,
       s.audioOut ?? null,
@@ -477,13 +493,15 @@ function seedStreamHistory(instanceId) {
       PLAYERS[client].device,
       deviceRef[client],
       item(title, film),
+      // The phone is on mobile data; every other player sits in the home network.
+      client === 'Jellyfin Android' ? 'public' : 'private',
       i + 1,
     );
     // One measurement per minute, as the recorder writes them: a converted play often starts direct
     // and is converted a few minutes in.
     const minutes = Math.round(played / 60_000);
     const first = Math.floor(Date.parse(startedAt) / 60_000);
-    const lateAt = converted && s.method === 'videoTranscode' && i % 3 === 0 ? 4 : 0;
+    const lateAt = converted && s.method === 'videoTranscode' && k % 3 === 0 ? 4 : 0;
     for (let m = 0; m < minutes; m++)
       sample.run(i + 1, first + m, m < lateAt ? source : sent, m < lateAt ? 0 : CODES[s.method]);
   });
@@ -491,14 +509,20 @@ function seedStreamHistory(instanceId) {
   const currentHour = Math.floor(now / 3_600_000);
   db.exec(`
     INSERT INTO stream_hourly (instance_id, hour, direct_play_min, direct_stream_min, transcode_min,
-      buffering_min, kbps_sum, kbps_n, peak_kbps, peak_streams)
+      buffering_min, kbps_sum, kbps_n, peak_kbps, peak_streams, peak_total_kbps, away_peak_kbps, home_kbps_sum,
+      home_kbps_n)
     SELECT instance_id, minute / 60, SUM(direct_play), SUM(direct_stream), SUM(transcode), 0, SUM(kbps_sum),
-      SUM(kbps_n), MAX(peak), MAX(streams)
+      SUM(kbps_n), MAX(peak), MAX(streams),
+      CASE WHEN SUM(kbps_n) > 0 THEN MAX(kbps_sum) END, CASE WHEN SUM(kbps_n) > 0 THEN MAX(away) END,
+      CASE WHEN SUM(kbps_n) > 0 THEN SUM(home) END, CASE WHEN SUM(kbps_n) > 0 THEN SUM(home_n) END
     FROM (
       SELECT h.instance_id AS instance_id, s.minute AS minute, COUNT(*) AS streams,
         COALESCE(SUM(s.method = 0), 0) AS direct_play, COALESCE(SUM(s.method = 1), 0) AS direct_stream,
         COALESCE(SUM(s.method >= 2), 0) AS transcode, COALESCE(SUM(s.kbps), 0) AS kbps_sum,
-        COUNT(s.kbps) AS kbps_n, COALESCE(MAX(s.kbps), 0) AS peak
+        COUNT(s.kbps) AS kbps_n, COALESCE(MAX(s.kbps), 0) AS peak,
+        COALESCE(SUM(CASE WHEN h.geo_kind IN ('private', 'loopback') THEN 0 ELSE s.kbps END), 0) AS away,
+        COALESCE(SUM(CASE WHEN h.geo_kind IN ('private', 'loopback') THEN s.kbps END), 0) AS home,
+        COUNT(CASE WHEN h.geo_kind IN ('private', 'loopback') THEN s.kbps END) AS home_n
       FROM stream_samples s JOIN stream_history h ON h.id = s.play_id
       WHERE s.minute < ${currentHour * 60}
       GROUP BY h.instance_id, s.minute
@@ -609,7 +633,8 @@ function seedPeople(jellyfinId, embyId) {
   const insert = db.prepare(
     `INSERT INTO stream_history (instance_id, session_id, user, title, subtitle, media_type, started_at,
        last_seen_at, ended_at, played_ms, duration_ms, progress, transcoding, resolution, client, address,
-       device_ref, play_method, library) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'directPlay', ?)`,
+       device_ref, play_method, library, source_kbps, geo_kind)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'directPlay', ?, ?, ?)`,
   );
   const SHOWS = ['Lanternfall', 'The Salt Archive', 'Kestrel Station'];
   // [server, user, plays, device, client, address, weekday hours, weekend hours]
@@ -709,6 +734,10 @@ function seedPeople(jellyfinId, embyId) {
           address,
           ref,
           film ? 'Films' : 'Shows',
+          // The file's own rate, which is all this server says about a play.
+          film ? 7200 : 4800,
+          // Visitors (203.0.113.x) are outside; the family's own addresses are the home network.
+          address.startsWith('203.0.113.') ? 'public' : 'private',
         );
       }
     }
@@ -718,6 +747,373 @@ function seedPeople(jellyfinId, embyId) {
     const renumber = db.prepare('UPDATE stream_history SET id = ? WHERE id = ?');
     rows.forEach((r, i) => renumber.run(i + 1, r.id + 200000));
   })();
+  db.close();
+}
+
+/**
+ * History lists newest first by id, so every play that is not running now is numbered by its start. The
+ * per-minute samples follow their play to its new number.
+ */
+function renumberPlays(db) {
+  const rows = db
+    .prepare('SELECT id FROM stream_history WHERE id < 100000 OR id >= 200000 ORDER BY started_at, id')
+    .all();
+  db.prepare('UPDATE stream_history SET id = id + 1000000 WHERE id < 100000 OR id >= 200000').run();
+  db.prepare(
+    'UPDATE stream_samples SET play_id = play_id + 1000000 WHERE play_id < 100000 OR play_id >= 200000',
+  ).run();
+  const play = db.prepare('UPDATE stream_history SET id = ? WHERE id = ?');
+  const sample = db.prepare('UPDATE stream_samples SET play_id = ? WHERE play_id = ?');
+  rows.forEach((r, i) => {
+    play.run(i + 1, r.id + 1000000);
+    sample.run(i + 1, r.id + 1000000);
+  });
+}
+
+/**
+ * Devices with a story each, for People → Devices (all invented): a television that makes the server
+ * convert most of what it plays (the one bad client), a tablet that three people use, a new device, a
+ * phone with too few plays to judge, and a screen whose server never says how it was delivered. Their
+ * plays carry the details a media server reports, and the last two weeks carry per-minute samples, so
+ * the page shows both exact minutes and estimates.
+ */
+function seedDevices(jellyfinId) {
+  const require = createRequire(path.join(root, 'apps/server/package.json'));
+  const Database = require('better-sqlite3');
+  const db = new Database(path.join(dataDir, 'wardarr.db'));
+  let seed = 23;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const pick = (list) => list[Math.floor(rand() * list.length)];
+  const now = Date.now();
+  const DAY = 86_400_000;
+  const addDevice = db.prepare(
+    `INSERT INTO stream_devices (instance_id, device_key, name, client, platform, app_version, first_seen_at, last_seen_at)
+     VALUES (?, ?, ?, ?, ?, '1.0', ?, ?)`,
+  );
+  const device = (key, name, client, platform, firstSeenDaysAgo) =>
+    Number(
+      addDevice.run(
+        jellyfinId,
+        `id:${key}`,
+        name,
+        client,
+        platform,
+        new Date(now - firstSeenDaysAgo * DAY).toISOString(),
+        new Date(now).toISOString(),
+      ).lastInsertRowid,
+    );
+  const insert = db.prepare(
+    `INSERT INTO stream_history (id, instance_id, session_id, user, title, subtitle, media_type, started_at, last_seen_at,
+       ended_at, played_ms, duration_ms, progress, transcoding, resolution, client, address, device_ref, play_method,
+       source_kbps, peak_kbps, container, video_codec, audio_codec, audio_channels, subtitles, hdr, library,
+       video_codec_out, audio_codec_out, tonemapped)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 100, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Films', ?, ?, ?)`,
+  );
+  const sample = db.prepare(
+    'INSERT INTO stream_samples (play_id, minute, kbps, state, method) VALUES (?, ?, ?, 0, ?)',
+  );
+  const CODES = { directPlay: 0, directStream: 1, audioTranscode: 2, videoTranscode: 3 };
+  let n = 0;
+  const added = [];
+  /** One play: `s` says how it was delivered, `o` who played it, when and where. */
+  const play = (ref, client, o, s) => {
+    const day = new Date(now - o.daysAgo * DAY);
+    day.setUTCHours(pick([18, 19, 20, 20, 21, 21, 22]), Math.floor(rand() * 60), 0, 0);
+    const start = Math.min(day.getTime(), now - 3_600_000);
+    const film = rand() < 0.6;
+    const minutes = s.minutes ?? (film ? 85 + Math.floor(rand() * 15) : 45 + Math.floor(rand() * 10));
+    const played = minutes * 60_000;
+    const stop = new Date(start + played).toISOString();
+    const method = s.method ?? null;
+    const converted = method === 'videoTranscode' || method === 'audioTranscode';
+    const source = s.source ?? 8000;
+    const sent = s.sent ?? (method === 'videoTranscode' ? Math.round(source / 3) : source);
+    const title = film ? pick(FILMS).title : pick(['Lanternfall', 'The Salt Archive', 'Kestrel Station']);
+    const id = 200_000 + n;
+    insert.run(
+      id,
+      jellyfinId,
+      `demo-devices-${n++}`,
+      o.user,
+      title,
+      film ? null : `S01E0${1 + Math.floor(rand() * 6)}`,
+      film ? 'movie' : 'episode',
+      new Date(start).toISOString(),
+      stop,
+      stop,
+      played,
+      played,
+      converted ? 1 : 0,
+      s.resolution ?? '1080p',
+      client,
+      o.address,
+      ref,
+      method,
+      method === null ? null : source,
+      method === null ? null : sent,
+      s.container ?? null,
+      s.video ?? null,
+      s.audio ?? null,
+      s.audio ? (s.audio === 'aac' ? 2 : 6) : null,
+      s.subtitles ?? 'none',
+      s.hdr ?? null,
+      s.videoOut ?? null,
+      s.audioOut ?? null,
+      s.tonemapped ? 1 : method === 'videoTranscode' ? 0 : null,
+    );
+    added.push({ id, start, minutes, method, source, sent, late: s.late ?? 0 });
+  };
+
+  // The bad client: an Android TV that cannot decode HEVC, used by two people.
+  const guest = device('demo-guest-tv', 'Guest room TV', 'Jellyfin for Android TV', 'Android TV', 210);
+  for (let i = 0; i < 30; i++) {
+    const o = {
+      user: i % 4 === 3 ? 'Sam' : 'Demo',
+      daysAgo: 1 + Math.floor((i * 28) / 30),
+      address: '192.0.2.31',
+    };
+    const r = i % 15;
+    if (r < 12 && i % 10 !== 9)
+      play(guest, 'Jellyfin for Android TV', o, {
+        method: 'videoTranscode',
+        video: 'hevc',
+        videoOut: 'h264',
+        audio: 'ac3',
+        container: 'mkv',
+        resolution: '4K',
+        hdr: i % 3 === 0 ? null : 'hdr10',
+        source: 22000,
+        sent: 6000,
+        late: i % 4 === 0 ? 3 : 0,
+      });
+    else if (r === 12)
+      play(guest, 'Jellyfin for Android TV', o, {
+        method: 'audioTranscode',
+        video: 'h264',
+        audio: 'truehd',
+        audioOut: 'ac3',
+        container: 'mkv',
+      });
+    else if (r === 13)
+      play(guest, 'Jellyfin for Android TV', o, {
+        method: 'directStream',
+        video: 'h264',
+        audio: 'aac',
+        container: 'mkv',
+      });
+    else
+      play(guest, 'Jellyfin for Android TV', o, {
+        method: 'directPlay',
+        video: 'h264',
+        audio: 'aac',
+        container: 'mp4',
+      });
+  }
+
+  // Used by three people from three addresses; burns subtitles in now and then.
+  const tablet = device('demo-kitchen-tablet', 'Kitchen tablet', 'Jellyfin iOS', 'iOS', 160);
+  const family = [
+    ['Mira', '192.0.2.20'],
+    ['Jonas', '198.51.100.11'],
+    ['Sam', '203.0.113.60'],
+  ];
+  for (let i = 0; i < 15; i++) {
+    const [user, address] = family[i % 3];
+    const o = { user, address, daysAgo: 1 + ((i * 7) % 26) };
+    if (i % 5 === 4)
+      play(tablet, 'Jellyfin iOS', o, {
+        method: 'videoTranscode',
+        video: 'h264',
+        videoOut: 'h264',
+        audio: 'aac',
+        container: 'mkv',
+        subtitles: 'burned',
+        source: 6000,
+        sent: 3500,
+        minutes: 42,
+      });
+    else
+      play(tablet, 'Jellyfin iOS', o, {
+        method: 'directPlay',
+        video: 'h264',
+        audio: 'aac',
+        container: 'mp4',
+      });
+  }
+
+  // New in the last days, and plays everything directly.
+  const fire = device('demo-bedroom-fire', 'Bedroom Fire TV', 'Jellyfin for Android TV', 'Fire OS', 3);
+  for (let i = 0; i < 6; i++)
+    play(
+      fire,
+      'Jellyfin for Android TV',
+      { user: 'Demo', daysAgo: i % 3, address: '192.0.2.20' },
+      {
+        method: 'directPlay',
+        video: 'hevc',
+        audio: 'eac3',
+        container: 'mkv',
+        resolution: '4K',
+        hdr: 'hdr10',
+      },
+    );
+
+  // Too few plays to judge, two of them converted.
+  const visitor = device('demo-visitor-phone', 'Visitor phone', 'Jellyfin Android', 'Android', 9);
+  for (let i = 0; i < 3; i++)
+    play(
+      visitor,
+      'Jellyfin Android',
+      { user: 'Sam', daysAgo: 5 + i, address: '203.0.113.60' },
+      i === 2
+        ? { method: 'directPlay', video: 'h264', audio: 'aac', container: 'mp4' }
+        : {
+            method: 'videoTranscode',
+            video: 'hevc',
+            videoOut: 'h264',
+            audio: 'aac',
+            container: 'mkv',
+            source: 16000,
+          },
+    );
+
+  // A player whose server never says how a stream was delivered.
+  const garage = device('demo-garage-screen', 'Garage screen', 'Jellyfin Web', 'Web', 120);
+  for (let i = 0; i < 7; i++)
+    play(
+      garage,
+      'Jellyfin Web',
+      { user: 'Demo', daysAgo: 2 + i * 3, address: '192.0.2.20' },
+      { method: null },
+    );
+
+  db.transaction(() => {
+    // Per-minute samples for the last two weeks, as the recorder writes them.
+    for (const p of added) {
+      if (p.method === null || p.start < now - 13 * DAY) continue;
+      const firstMinute = Math.floor(p.start / 60_000);
+      for (let m = 0; m < p.minutes; m++)
+        sample.run(p.id, firstMinute + m, m < p.late ? p.source : p.sent, m < p.late ? 0 : CODES[p.method]);
+    }
+    renumberPlays(db);
+    // A device was first seen when its first play started, not when the demo was recorded: only the
+    // devices made new on purpose above are new.
+    db.exec(`UPDATE stream_devices SET first_seen_at = MIN(first_seen_at, COALESCE(
+      (SELECT MIN(started_at) FROM stream_history WHERE device_ref = stream_devices.id), first_seen_at))`);
+  })();
+  db.close();
+}
+
+/**
+ * Where the plays came from, as the location lookup would have stored it: invented towns at plausible
+ * points (the documentation address ranges are in no real database), one person seen in two places at
+ * once, a play from a hosting network, from a shared address, and the oldest plays without a place.
+ * Towns are cleared after 90 days, as the daily clean-up does; the country stays. Deterministic.
+ */
+function seedPlaces(jellyfinId, embyId) {
+  const require = createRequire(path.join(root, 'apps/server/package.json'));
+  const Database = require('better-sqlite3');
+  const db = new Database(path.join(dataDir, 'wardarr.db'));
+  const now = Date.now();
+  const set = db.prepare(
+    `UPDATE stream_history SET geo_kind = 'public', country = ?, region = ?, city = ?, lat = ?, lon = ?, accuracy_km = ?,
+       asn = ?, network = ?, hosting = 0 WHERE address = ? AND (? IS NULL OR user = ?)`,
+  );
+  const at = (address, user, country, region, city, lat, lon, acc, asn, network) =>
+    set.run(country, region, city, lat, lon, acc, asn, network, address, user, user);
+  for (const a of ['198.51.100.10', '198.51.100.11', '198.51.100.12'])
+    at(a, null, 'DE', 'Example State', 'Lindenau', 52.44, 13.18, 15, 64496, 'Example Fibre GmbH');
+  at('192.0.2.20', 'Mira', 'PT', 'Example Coast', 'Port Alder', 41.14, -8.62, 20, 64497, 'Example Cable PT');
+  at(
+    '192.0.2.20',
+    'mira.k',
+    'PT',
+    'Example Coast',
+    'Port Alder',
+    41.14,
+    -8.62,
+    20,
+    64497,
+    'Example Cable PT',
+  );
+  at(
+    '203.0.113.60',
+    null,
+    'NL',
+    'Example Province',
+    'Elmhurst',
+    52.2,
+    5.2,
+    30,
+    64499,
+    'Example Broadband BV',
+  );
+  // The database knew only the country here.
+  at('203.0.113.88', null, 'FR', null, null, null, null, null, 64500, 'Example Telecom SA');
+  db.prepare(
+    `UPDATE stream_history SET geo_kind = 'public', country = 'NL', hosting = 1, asn = 64498, network = 'Example Hosting BV'
+     WHERE address = '203.0.113.99'`,
+  ).run();
+  // At home: the desk, and one viewer's own network.
+  db.prepare(
+    `UPDATE stream_history SET geo_kind = 'private' WHERE (address = '192.0.2.20' AND user = 'Demo') OR address = '198.51.100.70'`,
+  ).run();
+  // A shared address (a VPN mesh) now and then, and a public address the database did not know.
+  db.prepare(
+    `UPDATE stream_history SET geo_kind = 'cgnat', country = NULL, region = NULL, city = NULL, lat = NULL, lon = NULL,
+       accuracy_km = NULL, asn = NULL, network = NULL WHERE user IN ('Jonas', 'jonas') AND id % 7 = 0`,
+  ).run();
+  db.prepare(
+    `UPDATE stream_history SET geo_kind = 'public', country = NULL, region = NULL, city = NULL, lat = NULL, lon = NULL,
+       accuracy_km = NULL WHERE user = 'Lena' AND id % 6 = 0`,
+  ).run();
+  // Mira has a stream open from a second place while her stream at home runs: two of her plays are repeated
+  // with the same times, from an invented town in another country.
+  const base = db
+    .prepare(
+      `SELECT * FROM stream_history WHERE instance_id = ? AND user = 'Mira' AND city = 'Port Alder'
+       AND started_at < ? AND started_at > ? ORDER BY started_at DESC LIMIT 2`,
+    )
+    .all(
+      jellyfinId,
+      new Date(now - 4 * 86_400_000).toISOString(),
+      new Date(now - 60 * 86_400_000).toISOString(),
+    );
+  const dup = db.prepare(
+    `INSERT INTO stream_history (instance_id, session_id, user, title, subtitle, media_type, started_at, last_seen_at, ended_at,
+       played_ms, duration_ms, progress, resolution, client, address, library, geo_kind, country, region, city, lat, lon,
+       accuracy_km, asn, network, hosting)
+     VALUES (?, ?, 'Mira', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '203.0.113.140', ?, 'public', 'GB', 'Example Shire', 'Saltmarsh', 51.2,
+       -1.1, 25, 64501, 'Example Mobile UK', 0)`,
+  );
+  base.forEach((r, i) =>
+    dup.run(
+      jellyfinId,
+      `demo-places-${i}`,
+      r.title,
+      r.subtitle,
+      r.media_type,
+      r.started_at,
+      r.last_seen_at,
+      r.ended_at,
+      r.played_ms,
+      r.duration_ms,
+      r.progress,
+      r.resolution,
+      'Jellyfin Android',
+      r.library,
+    ),
+  );
+  // What the daily clean-up does: after 90 days only the country is kept. The oldest plays were recorded
+  // before places were looked up at all.
+  const day = 86_400_000;
+  db.prepare(
+    `UPDATE stream_history SET region = NULL, city = NULL, lat = NULL, lon = NULL, accuracy_km = NULL WHERE started_at < ?`,
+  ).run(new Date(now - 90 * day).toISOString());
+  db.prepare(
+    `UPDATE stream_history SET geo_kind = NULL, country = NULL, asn = NULL, network = NULL, hosting = NULL WHERE started_at < ?`,
+  ).run(new Date(now - 250 * day).toISOString());
+  void embyId;
   db.close();
 }
 
@@ -1033,6 +1429,8 @@ try {
   seedStreamHistory(ids.jellyfin);
   seedAnnexHistory(ids['jellyfin-annex']);
   seedPeople(ids.jellyfin, ids.emby);
+  seedDevices(ids.jellyfin);
+  seedPlaces(ids.jellyfin, ids.emby);
   await must('POST', '/api/backups', {});
   seedBackupHistory(path.join(dataDir, 'backups'));
   await must('POST', '/api/storage/refresh');
@@ -1076,6 +1474,8 @@ try {
       [ids.tdarr]: rule({ streams: 'converted' }),
     },
   });
+  // The upload the headroom is measured against: a home line with a modest upload.
+  await must('PUT', '/api/delivery/settings', { uplinkKbps: 18000, servers: {} });
   seedStreamPauseHistory({
     sab: { id: ids.sabnzbd, name: 'SABnzbd', adapter: 'sabnzbd' },
     tdarr: { id: ids.tdarr, name: 'Tdarr', adapter: 'tdarr' },
@@ -1232,6 +1632,20 @@ try {
     await get(`/api/library?days=${days}`);
     await get(`/api/stats?days=${days}`);
     await get(`/api/streams/converted?days=${days}`);
+    await get(`/api/delivery?days=${days}`);
+    await get(`/api/delivery/moved?days=${days}`);
+  }
+  await get('/api/delivery/settings');
+  for (const id of [ids.jellyfin, ids.emby]) await get(`/api/delivery?days=30&server=${id}`);
+
+  // Origins: the report of each range, and the latest plays of the biggest places of each (the page asks for 12).
+  for (const days of [7, 30, 90, 365]) {
+    const origins = await get(`/api/streams/origins?days=${days}`);
+    // The places were written straight into the history, as a location database would have left them; the demo server
+    // has no database file, so the recording says it has one (it is the recording of an invented one).
+    if (origins) origins.geo = { city: true, asn: true };
+    for (const place of (origins?.places ?? []).slice(0, 12))
+      await get(`/api/streams/origins/plays?days=${days}&place=${encodeURIComponent(place.key)}&limit=12`);
   }
 
   // The catalog: counted by the library refreshes above, rolled up in the
@@ -1288,6 +1702,15 @@ try {
     await get('/api/people/suggestions');
     await get('/api/people/changes');
     await get('/api/people/marks');
+  }
+
+  // Devices: every range and filter the page offers, and every device's own page.
+  for (const days of [7, 30, 90, 365]) {
+    for (const filter of ['all', 'converted', 'new', 'shared']) {
+      const view = await get(`/api/devices?days=${days}&filter=${filter}`);
+      if (filter !== 'all') continue;
+      for (const d of view?.rows ?? []) await get(`/api/devices/${d.id}?days=${days}`);
+    }
   }
 
   // The calendar asks for ranges around the visitor's today. The demo cuts
@@ -1430,7 +1853,15 @@ try {
   console.log(`wrote ${Object.keys(fixtures).length} answers to ${path.relative(root, OUT)}`);
 } finally {
   stop();
-  rmSync(dataDir, { recursive: true, force: true });
+  // DEMO_KEEP_DATA=1 leaves the database to look at.
+  if (process.env.DEMO_KEEP_DATA) console.log(`kept ${dataDir}`);
+  else
+    try {
+      rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch (err) {
+      // Windows keeps the database locked a moment after the server stops; the folder is in the temp directory.
+      console.warn(`could not remove ${dataDir}: ${err.code}`);
+    }
 }
 
 /**

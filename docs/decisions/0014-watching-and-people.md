@@ -45,14 +45,15 @@ Two pages must never sound alike, so:
 
 - **Pause while streaming** (a page of Library today) becomes a section of Watching → Delivery:
   bandwidth headroom and "hold downloads back while someone watches" are one idea. `/stream-pause`
-  then leads there, and its guide follows.
+  then leads there, and its guide follows. (Done in [0023](0023-delivery.md).)
 - **Plays:** Watching → History owns plays; each opens with its full detail. Library → Statistics
   keeps the shared view by title and shows no names. The ranking by person is in People.
 - **Why a stream converts:** the reason for a stream right now is in Now. How a client behaves
-  over time (what it forces to convert, and the fix) is a section of Delivery, reached from
-  People → Devices, which stays about whose devices these are and which are new or shared. Which
-  formats cause it is in Quality → Converted streams. Each links to the others and none repeats
-  the others' charts.
+  over time (what it forces to convert, and the fix) is the page of one device, a sub-route of
+  People → Devices ([0022](0022-devices.md)), which lists every device with what it plays and
+  whether it is new or shared. Delivery keeps bandwidth and the mix of delivery methods and links
+  to a device's page. Which formats cause it is in Quality → Converted streams. Each links to the
+  others and none repeats the others' charts.
 - **Something looks wrong:** Signals is the evidence and the violations log (the two sessions,
   status, who acted, what happened). Rules decide what to do and what to be told, and show what
   fired. Rules are about viewers and sessions, plus the issue stream; they appear with a media

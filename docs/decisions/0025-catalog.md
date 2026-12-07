@@ -1,4 +1,4 @@
-# 0021: Catalog, duplicates and stale content
+# 0025: Catalog, duplicates and stale content
 
 Status: accepted
 
@@ -226,7 +226,7 @@ and the position where plays stopped.
 
 So nothing here grows without bound: the titles are as many as the servers hold, the groups and
 the summary are derived and replaced. The plays themselves keep the retention they already have
-(Settings → history); the catalog adds no copy of them. The migration (`0019_catalog`) adds the four
+(Settings → history); the catalog adds no copy of them. The migration (`0021_catalog`) adds the four
 tables and their indexes and touches nothing else (no index on `stream_history`).
 
 ## Interface

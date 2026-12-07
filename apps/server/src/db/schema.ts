@@ -338,9 +338,25 @@ export const streamHourly = sqliteTable(
     peakKbps: integer('peak_kbps').notNull().default(0),
     /** The most streams at once in any minute of the hour. */
     peakStreams: integer('peak_streams').notNull().default(0),
+    /**
+     * What all streams sent together in the busiest minute of the hour, and the part of that load which
+     * was not known to stay at home (what the upload carries); and the kbit/s summed over the minutes of
+     * plays that were at home, and how many minutes of plays at home that is. Null for hours folded before Wardarr kept them: unknown, not zero.
+     */
+    peakTotalKbps: integer('peak_total_kbps'),
+    awayPeakKbps: integer('away_peak_kbps'),
+    homeKbpsSum: integer('home_kbps_sum'),
+    homeKbpsN: integer('home_kbps_n'),
   },
-  (t) => [primaryKey({ columns: [t.instanceId, t.hour] })],
+  (t) => [primaryKey({ columns: [t.instanceId, t.hour] }), index('stream_hourly_hour').on(t.hour)],
 );
+
+/** What the upload speed is, for the headroom view. A single row with id 1; kept for good. */
+export const deliverySettings = sqliteTable('delivery_settings', {
+  id: integer('id').primaryKey(),
+  config: text('config', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+  updatedAt: text('updated_at').notNull().default(now),
+});
 
 /** How long Wardarr keeps plays and measurements. A single row with id 1. */
 export const streamSettings = sqliteTable('stream_settings', {

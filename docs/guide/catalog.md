@@ -132,7 +132,7 @@ property of that server and library, so the page keeps saying so.
 
 Wardarr keeps only the titles currently on the servers, as numbers and names of titles: no viewer
 names. The reasoning, limits and what is kept are in
-[decision 0021](../decisions/0021-catalog.md).
+[decision 0025](../decisions/0025-catalog.md).
 
 ## What it does not cover
 

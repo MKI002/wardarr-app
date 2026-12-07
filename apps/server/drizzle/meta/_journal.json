@@ -138,8 +138,15 @@
     {
       "idx": 19,
       "version": "6",
-      "when": 1796608750569,
-      "tag": "0019_catalog",
+      "when": 1796608760000,
+      "tag": "0019_delivery",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1796609260000,
+      "tag": "0021_catalog",
       "breakpoints": true
     }
   ]

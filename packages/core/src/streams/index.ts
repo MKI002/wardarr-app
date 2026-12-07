@@ -60,3 +60,4 @@ export const deviceKeyOf = (s: Pick<StreamSession, 'deviceId' | 'device' | 'clie
 };
 
 export * from './conversion.js';
+export * from './devices.js';
