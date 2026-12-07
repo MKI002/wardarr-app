@@ -930,6 +930,7 @@ const TICKS = 10_000;
 const SESSIONS = [
   {
     Id: 'session-1',
+    SupportsRemoteControl: true,
     UserName: 'Mira',
     Client: 'Jellyfin Web',
     DeviceName: 'Living room TV',
@@ -954,6 +955,7 @@ const SESSIONS = [
   },
   {
     Id: 'session-2',
+    SupportsRemoteControl: true,
     UserName: 'Jonas',
     Client: 'Jellyfin Android',
     DeviceName: 'Phone',
@@ -961,8 +963,16 @@ const SESSIONS = [
     PlayMethod: 'Transcode',
     DeviceId: 'demo-device-2',
     ApplicationVersion: '2.6',
-    TranscodingInfo: { IsVideoDirect: false, IsAudioDirect: true, Bitrate: 2_800_000, VideoCodec: 'h264' },
-    PlayState: { PositionTicks: 12 * 60_000 * TICKS, IsPaused: true },
+    // A phone on a weak line, with subtitles burned in: converted by the processor.
+    TranscodingInfo: {
+      IsVideoDirect: false,
+      IsAudioDirect: true,
+      Bitrate: 2_800_000,
+      VideoCodec: 'h264',
+      HardwareAccelerationType: 'none',
+      TranscodeReasons: ['ContainerBitrateExceedsLimit', 'SubtitleCodecNotSupported'],
+    },
+    PlayState: { PositionTicks: 23 * 60_000 * TICKS, IsPaused: false, SubtitleStreamIndex: 3 },
     NowPlayingItem: {
       Id: 'lanternfall-s01e03',
       Name: 'The Long Watch',
@@ -970,36 +980,133 @@ const SESSIONS = [
       SeriesPrimaryImageTag: 'demo',
       SeriesName: lanternfall.title,
       Type: 'Episode',
+      Container: 'mkv',
       ParentIndexNumber: 1,
       IndexNumber: 3,
       RunTimeTicks: 52 * 60_000 * TICKS,
-      Height: 720,
+      Height: 1080,
+      MediaStreams: [
+        { Type: 'Video', Index: 0, Codec: 'hevc', BitRate: 8_400_000, VideoRangeType: 'HDR10' },
+        { Type: 'Audio', Index: 1, Codec: 'aac', Channels: 2, BitRate: 256_000 },
+        { Type: 'Subtitle', Index: 3, Codec: 'subrip', IsExternal: false },
+      ],
     },
   },
   {
     Id: 'session-3',
+    SupportsRemoteControl: true,
     UserName: 'Demo',
     Client: 'Jellyfin Media Player',
     DeviceName: 'Desk',
     RemoteEndPoint: '192.168.1.12', // privacy-allow
-    PlayMethod: 'DirectPlay',
+    // The desk player takes the picture as it is, in another container: cheap for the server.
+    PlayMethod: 'DirectStream',
+    DeviceId: 'demo-device-3',
+    ApplicationVersion: '1.11',
+    TranscodingInfo: { IsVideoDirect: true, IsAudioDirect: true, Bitrate: 22_000_000 },
     PlayState: { PositionTicks: 6 * 60_000 * TICKS, IsPaused: false },
     NowPlayingItem: {
       Id: film('moon').poster,
       ImageTags: { Primary: 'demo' },
       Name: film('moon').title,
       Type: 'Movie',
+      Container: 'mkv',
       RunTimeTicks: 13 * 60_000 * TICKS,
       Height: 2160,
+      MediaStreams: [
+        { Type: 'Video', Index: 0, Codec: 'hevc', BitRate: 21_500_000, VideoRangeType: 'DOVIWithHDR10' },
+        { Type: 'Audio', Index: 1, Codec: 'eac3', Channels: 6, BitRate: 640_000 },
+      ],
+    },
+  },
+  {
+    Id: 'session-4',
+    // This TV client takes no commands from the server: they would be accepted and show nothing.
+    SupportsRemoteControl: false,
+    UserName: 'Mira',
+    Client: 'Jellyfin for Android TV',
+    DeviceName: 'Kitchen TV',
+    RemoteEndPoint: '192.168.1.31', // privacy-allow
+    DeviceId: 'demo-device-4',
+    ApplicationVersion: '0.18',
+    // The TV cannot decode the surround sound, so only the audio is converted. Paused for a moment.
+    PlayMethod: 'Transcode',
+    TranscodingInfo: {
+      IsVideoDirect: true,
+      IsAudioDirect: false,
+      Bitrate: 6_100_000,
+      AudioCodec: 'aac',
+      HardwareAccelerationType: 'none',
+      TranscodeReasons: ['AudioCodecNotSupported', 'AudioChannelsNotSupported'],
+    },
+    PlayState: { PositionTicks: 14 * 60_000 * TICKS, IsPaused: true },
+    NowPlayingItem: {
+      Id: 'kestrel-s01e02',
+      Name: 'Isobars',
+      SeriesId: kestrel.poster,
+      SeriesPrimaryImageTag: 'demo',
+      SeriesName: kestrel.title,
+      Type: 'Episode',
+      Container: 'mkv',
+      ParentIndexNumber: 1,
+      IndexNumber: 2,
+      RunTimeTicks: 49 * 60_000 * TICKS,
+      Height: 1080,
+      MediaStreams: [
+        { Type: 'Video', Index: 0, Codec: 'h264', BitRate: 5_800_000 },
+        { Type: 'Audio', Index: 1, Codec: 'truehd', Channels: 8, BitRate: 3_900_000 },
+      ],
+    },
+  },
+  // A short extra stream that only exists so the demo capture can end it: the
+  // mock below removes a stream when it is told to stop.
+  {
+    Id: 'session-5',
+    SupportsRemoteControl: true,
+    UserName: 'Jonas',
+    Client: 'Jellyfin Web',
+    DeviceName: 'Tablet',
+    RemoteEndPoint: '203.0.113.25',
+    DeviceId: 'demo-device-5',
+    ApplicationVersion: '10.10',
+    PlayMethod: 'DirectPlay',
+    PlayState: { PositionTicks: 2 * 60_000 * TICKS, IsPaused: false },
+    NowPlayingItem: {
+      Id: film('train').poster,
+      ImageTags: { Primary: 'demo' },
+      Name: film('train').title,
+      Type: 'Movie',
+      Container: 'mkv',
+      RunTimeTicks: 12 * 60_000 * TICKS,
+      Height: 1080,
+      MediaStreams: [
+        { Type: 'Video', Index: 0, Codec: 'h264', BitRate: 6_000_000 },
+        { Type: 'Audio', Index: 1, Codec: 'aac', Channels: 2, BitRate: 160_000 },
+      ],
     },
   },
 ];
 
+/** What the demo capture asked of the control endpoints, for checking and for the log of the mock. */
+const CONTROL_CALLS = [];
+
 /** The main Jellyfin and the Annex answer the same way, with their own titles (see catalog.mjs). */
-function jellyfin(server, path, url, res) {
+async function jellyfin(server, path, url, req, res) {
   const { libraries, items } = MEDIA_SERVERS[server];
   if (path === '/System/Info') return json(res, { Version: '10.10.7', ProductName: 'Jellyfin Server' });
   if (path === '/Sessions') return json(res, server === 'main' ? SESSIONS : []);
+  // Stream control: the calls are recorded, and a stop ends the stream.
+  const control = /^\/Sessions\/([A-Za-z0-9._:=-]+)\/(Message|Playing\/Stop)$/.exec(path);
+  if (control && req.method === 'POST') {
+    const index = server === 'main' ? SESSIONS.findIndex((s) => s.Id === control[1]) : -1;
+    if (index < 0) return json(res, {}, 404);
+    const body = await readBody(req);
+    CONTROL_CALLS.push({ session: control[1], what: control[2], body });
+    if (control[2] === 'Playing/Stop') SESSIONS.splice(index, 1);
+    res.writeHead(204);
+    return res.end();
+  }
+  if (path === '/__calls') return json(res, CONTROL_CALLS);
   if (path === '/Library/VirtualFolders') return json(res, libraries);
   if (path === '/Items') {
     const list =
@@ -1277,8 +1384,8 @@ http
     if (prefix === 'hook' || prefix === 'ntfy') return readBody(req).then(() => json(res, {}));
     if (prefix === 'qbittorrent') return qbittorrent(path, req, res);
     if (prefix === 'sabnzbd') return sabnzbd(url, res);
-    if (prefix === 'jellyfin') return jellyfin('main', path, url, res);
-    if (prefix === 'jellyfin-annex') return jellyfin('annex', path, url, res);
+    if (prefix === 'jellyfin') return jellyfin('main', path, url, req, res);
+    if (prefix === 'jellyfin-annex') return jellyfin('annex', path, url, req, res);
     if (prefix === 'prowlarr') return prowlarr(path, req, res);
     if (prefix === 'seerr') return seerr(path, url, req, res);
     if (prefix === 'tdarr') return tdarr(path, req, res);

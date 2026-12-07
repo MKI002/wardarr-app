@@ -36,6 +36,7 @@ import { LibraryService } from './library/service.js';
 import { registerRequestRoutes } from './requests/routes.js';
 import { RequestService } from './requests/service.js';
 import { StreamHistoryService } from './streams/history.js';
+import { LiveService, registerLiveRoutes } from './streams/live.js';
 import { registerAuthRoutes, type CookieOptions } from './auth/routes.js';
 import { SessionStore } from './auth/sessions.js';
 import { registerSetupRoutes } from './auth/setup.js';
@@ -116,6 +117,7 @@ export interface App {
   library: LibraryService;
   catalog: CatalogService;
   history: StreamHistoryService;
+  live: LiveService;
   requests: RequestService;
   indexers: IndexerService;
   topology: TopologyService;
@@ -220,6 +222,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   const cleaner = new CleanerService(opts.db, features, runtime, bus, app.log);
   const hunting = new HuntingService(opts.db, features, runtime, bus);
   const history = new StreamHistoryService(opts.db, runtime);
+  const live = new LiveService(opts.db, runtime, bus);
   const library = new LibraryService(features, runtime, bus, app.log);
   const requests = new RequestService(opts.db, runtime, users, bus);
   const indexers = new IndexerService(runtime, { features, bus });
@@ -324,6 +327,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   registerRequestRoutes(app, { requests });
   registerLibraryRoutes(app, { library, history });
   registerCatalogRoutes(app, { catalog });
+  registerLiveRoutes(app, { live });
   registerIndexerRoutes(app, { indexers });
   registerTopologyRoutes(app, { topology });
   registerIndexerInsightRoutes(app, { insights: indexerInsights, priorities: indexerPriorities });
@@ -386,6 +390,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     library,
     catalog,
     history,
+    live,
     requests,
     indexers,
     topology,

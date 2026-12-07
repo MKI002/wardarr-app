@@ -6,7 +6,13 @@
 // talked to invented services (scripts/demo/capture.mjs). Timestamps are
 // moved forward to today, so "3 minutes ago" stays 3 minutes ago. Changes a
 // visitor makes live in memory and are gone after a reload.
-import { classifyAddress, planRetention, retentionPolicy, type BackupKind } from '@wardarr/core';
+import {
+  classifyAddress,
+  cleanMessage,
+  planRetention,
+  retentionPolicy,
+  type BackupKind,
+} from '@wardarr/core';
 import i18n from '../lib/i18n';
 import { setDemoPosters } from '../lib/media';
 import recording from './fixtures.json';
@@ -63,7 +69,6 @@ for (const [key, answer] of Object.entries(data.fixtures)) {
   answers.set(normalize(key), shiftTimes(answer as unknown as Json, shift, capturedAt) as unknown as Answer);
 }
 const recordedMutations = data.mutations;
-
 /** Path plus sorted query, so the order of parameters does not matter. */
 function normalize(pathAndQuery: string): string {
   const url = new URL(pathAndQuery, 'http://demo.invalid');
@@ -78,6 +83,26 @@ const body = (key: string): Json | undefined => answers.get(key)?.body;
 const obj = (v: Json | undefined): Record<string, Json> =>
   v && typeof v === 'object' && !Array.isArray(v) ? v : {};
 const list = (v: Json | undefined): Json[] => (Array.isArray(v) ? v : []);
+
+// The minutes of each running stream are whole minutes since 1970, not text, so they move with the rest.
+const liveRecording = answers.get('/api/streams/live');
+if (liveRecording) {
+  const minutes = Math.round(shift / 60_000);
+  const live = obj(liveRecording.body);
+  answers.set('/api/streams/live', {
+    ...liveRecording,
+    body: {
+      ...live,
+      sessions: list(live.sessions).map((s) => ({
+        ...obj(s),
+        timeline: list(obj(s).timeline).map((p) => {
+          const point = list(p);
+          return [Number(point[0]) + minutes, ...point.slice(1)];
+        }),
+      })),
+    },
+  });
+}
 
 /** Applies `change` to every recorded answer under a path prefix. */
 function updateAll(prefix: string, change: (body: Json) => Json) {
@@ -732,6 +757,69 @@ function holdingOnHome(targets: Json[]) {
   answers.set('/api/overview', ok({ ...overview, streamPause: { holding } }));
 }
 
+/**
+ * A message or an ended stream, in memory: the action joins the log, and an
+ * ended stream leaves the live view and Home, as it would after the next read.
+ */
+function streamAction(
+  instanceId: string,
+  sessionId: string,
+  action: string,
+  input: Record<string, Json>,
+): Answer {
+  const live = obj(body('/api/streams/live'));
+  const session = list(live.sessions)
+    .map(obj)
+    .find((s) => s.instanceId === instanceId && s.id === sessionId);
+  if (!session) return { status: 409, body: { error: 'sessionGone' } };
+  if (
+    session.title !== input.expectedTitle ||
+    (session.subtitle ?? null) !== (input.expectedSubtitle ?? null) ||
+    session.user !== input.expectedUser
+  )
+    return { status: 409, body: { error: 'sessionChanged' } };
+  const raw = action === 'message' ? input.text : input.reason;
+  const text = raw === undefined || raw === '' ? null : cleanMessage(raw);
+  if (input.confirm !== true) return { status: 400, body: { error: 'invalidInput' } };
+  if (typeof raw === 'string' && raw !== '' && text === null)
+    return { status: 400, body: { error: 'invalidText' } };
+  if (action === 'message' && text === null) return { status: 400, body: { error: 'invalidText' } };
+  const actions = list(live.actions).map(obj);
+  const entry: Json = {
+    id: Math.max(0, ...actions.map((a) => Number(a.id))) + 1,
+    at: new Date().toISOString(),
+    actor: 'Demo Admin',
+    instanceName: session.instanceName ?? '',
+    action,
+    viewer: session.user ?? '',
+    title: session.title ?? '',
+    text,
+    result: 'sent',
+    error: null,
+    partial: false,
+  };
+  const ends = action === 'end';
+  const sessions = list(live.sessions).filter((s) => !(ends && obj(s) === session));
+  const servers = list(live.servers).map((s) =>
+    obj(s).id === instanceId && ends ? { ...obj(s), streams: Math.max(0, Number(obj(s).streams) - 1) } : s,
+  );
+  answers.set(
+    '/api/streams/live',
+    ok({ ...live, sessions, servers, actions: [entry, ...actions].slice(0, 10) }),
+  );
+  if (ends) {
+    const overview = obj(body('/api/overview'));
+    const streams = list(overview.streams).filter(
+      (s) => !(obj(s).instanceId === instanceId && obj(s).id === sessionId),
+    );
+    answers.set(
+      '/api/overview',
+      ok({ ...overview, streams, stats: { ...obj(overview.stats), activeStreams: streams.length } }),
+    );
+  }
+  return ok({ ok: true });
+}
+
 async function mutate(method: string, path: string, init: RequestInit | undefined): Promise<Answer> {
   const input = obj(typeof init?.body === 'string' ? (JSON.parse(init.body) as Json) : null);
   // A test of a saved connection answers with that connection's own version.
@@ -745,6 +833,9 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
   if (recorded) return recorded;
 
   if (path === '/api/auth/logout') return ok(null, 204);
+  const control = /^\/api\/streams\/sessions\/([^/]+)\/([^/]+)\/(message|end)$/.exec(path);
+  if (control)
+    return streamAction(decodeURIComponent(control[1]!), decodeURIComponent(control[2]!), control[3]!, input);
   if (path === '/api/quality/search') return qualitySearch(input);
   // A made-up link: the demo has no server that could answer it.
   if (path === '/api/calendar/feed') {

@@ -113,6 +113,20 @@
       "when": 1796601078135,
       "tag": "0015_privacy",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1796603305291,
+      "tag": "0016_stream_control",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1796605526932,
+      "tag": "0019_catalog",
+      "breakpoints": true
     }
   ]
 }

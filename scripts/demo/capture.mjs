@@ -347,6 +347,65 @@ function seedAnnexHistory(instanceId) {
 }
 
 /**
+ * The minutes of the streams running now, written straight into the database
+ * like the plays before them: Wardarr only measures while it runs, and the
+ * Now page should show strips with something in them. Each stream has a short
+ * invented story (a stall, then a switch to converting; a pause).
+ */
+function seedLiveSamples(instanceId) {
+  const require = createRequire(path.join(root, 'apps/server/package.json'));
+  const Database = require('better-sqlite3');
+  const db = new Database(path.join(dataDir, 'wardarr.db'));
+  const wobble = (i, base, spread) => base + Math.round(Math.sin(i * 1.7) * spread);
+  // [minutes so far, what minute i looked like]
+  const stories = {
+    'session-1': [41, (i) => ({ kbps: wobble(i, 7500, 220), state: 0, method: 0 })],
+    // A weak line: the rate drops, then the server converts the video. (Jellyfin cannot report
+    // a stall, so no minute here is "buffering".)
+    'session-2': [
+      23,
+      (i) =>
+        i < 11
+          ? { kbps: wobble(i, 8300, 300), state: 0, method: 0 }
+          : i < 13
+            ? { kbps: wobble(i, 2200, 400), state: 0, method: 0 }
+            : { kbps: wobble(i, 2800, 120), state: 0, method: 3 },
+    ],
+    'session-3': [6, (i) => ({ kbps: wobble(i, 22000, 400), state: 0, method: 1 })],
+    // Audio converted from the start; paused for the last three minutes.
+    'session-4': [
+      14,
+      (i) =>
+        i >= 11 ? { kbps: null, state: 1, method: 2 } : { kbps: wobble(i, 6100, 150), state: 0, method: 2 },
+    ],
+    'session-5': [2, (i) => ({ kbps: wobble(i, 6000, 100), state: 0, method: 0 })],
+  };
+  const open = db
+    .prepare('SELECT id, session_id FROM stream_history WHERE instance_id = ? AND ended_at IS NULL')
+    .all(instanceId);
+  const now = Math.floor(Date.now() / 60_000);
+  const insert = db.prepare(
+    `INSERT OR REPLACE INTO stream_samples (play_id, minute, kbps, state, method, position_s)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  );
+  const started = db.prepare('UPDATE stream_history SET started_at = ?, played_ms = ? WHERE id = ?');
+  db.transaction(() => {
+    for (const play of open) {
+      const story = stories[play.session_id];
+      if (!story) continue;
+      const [minutes, at] = story;
+      // The current minute is the server's own measurement: only the minutes before it are invented.
+      for (let i = 0; i < minutes - 1; i++) {
+        const m = at(i);
+        insert.run(play.id, now - (minutes - 1 - i), m.kbps, m.state, m.method, i * 60);
+      }
+      started.run(new Date((now - (minutes - 1)) * 60_000).toISOString(), (minutes - 1) * 60_000, play.id);
+    }
+  })();
+  db.close();
+}
+
+/**
  * A backup history like a few months of the default retention level: copies
  * of one real backup with earlier dates in their header and file name.
  */
@@ -679,6 +738,36 @@ try {
   });
   await sleep(3000);
 
+  // Watching → Now: minutes behind the streams that run, then two admin actions
+  // (a message, and ending a short extra stream), so the log has entries and
+  // the mock server's control endpoints are used the way Wardarr uses them.
+  seedLiveSamples(ids.jellyfin);
+  // The dialog sends back what it showed; the server acts only if the stream still is that.
+  const shown = (await must('GET', '/api/streams/live')).sessions;
+  const expecting = (id) => {
+    const s = shown.find((x) => x.id === id);
+    return {
+      expectedTitle: s.title,
+      expectedUser: s.user,
+      expectedSubtitle: s.subtitle ?? null,
+      expectedStartedAt: s.startedAt,
+    };
+  };
+  await must('POST', `/api/streams/sessions/${ids.jellyfin}/session-2/message`, {
+    text: 'Your connection is slow right now. Lowering the quality in the app should stop the stalls.',
+    confirm: true,
+    ...expecting('session-2'),
+  });
+  await must('POST', `/api/streams/sessions/${ids.jellyfin}/session-5/end`, {
+    reason: 'This server restarts for an update in five minutes.',
+    confirm: true,
+    ...expecting('session-5'),
+  });
+  const calls = await (await fetch(`${MOCK}/jellyfin/__calls`)).json();
+  if (calls.length !== 3) throw new Error(`expected 3 control calls, saw ${JSON.stringify(calls)}`);
+  await call('POST', `/api/instances/${ids.jellyfin}/poll`);
+  await sleep(2000);
+
   // ----------------------------------------------------------- capture
   const fixtures = {};
   const get = async (p) => {
@@ -706,6 +795,7 @@ try {
     '/api/stream-pause',
     '/api/privacy',
     '/api/streams/history?limit=25',
+    '/api/streams/live',
     '/api/discover/instances',
     '/api/discover/options',
     '/api/requests/links',
@@ -937,6 +1027,8 @@ try {
     return uuids.get(id);
   });
   out = out.replace(/"csrfToken": ?"[^"]*"/g, '"csrfToken": "demo"');
+  // Players in the home network show their address in the live view: a documentation range, never a real one.
+  out = out.split('192.168.1.').join('192.0.2.');
   if (out.includes('127.0.0.1')) console.warn('warning: a local address is left in the fixtures');
   if (out.includes(dataDir) || out.includes(tmpdir()))
     throw new Error('a local path is left in the fixtures');

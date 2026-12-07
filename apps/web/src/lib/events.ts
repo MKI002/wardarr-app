@@ -5,7 +5,7 @@ const INVALIDATES: Record<string, string[][]> = {
   'issues.updated': [['issues'], ['overview']],
   'overview.updated': [['overview'], ['queue'], ['indexers'], ['topology']],
   // Every few seconds while something plays: only the streams.
-  'streams.updated': [['overview'], ['streamPause']],
+  'streams.updated': [['overview'], ['streamPause'], ['live']],
   'cleaner.updated': [['cleaner'], ['cleaner-history'], ['cleaner-preview']],
   'hunting.updated': [['hunting']],
   'library.updated': [['library'], ['stats'], ['catalog']],
