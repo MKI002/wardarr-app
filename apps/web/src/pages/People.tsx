@@ -989,7 +989,7 @@ function Header({ d }: { d: PersonData }) {
             })}
           </p>
         </div>
-        <div className="flex w-full gap-2 sm:w-auto">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           <Button
             variant="secondary"
             onClick={() => {
@@ -1278,7 +1278,7 @@ function Devices({ d }: { d: PersonData }) {
         {d.devices.map((v, i) => (
           <Detail key={i}>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <span className="min-w-0 truncate text-sm font-medium">
+              <span className="min-w-0 text-sm font-medium break-words">
                 {twice.has(v.name)
                   ? t('people.devices.on', {
                       name: v.name,
@@ -1321,7 +1321,7 @@ function Recent({ d }: { d: PersonData }) {
         {d.recent.map((p) => (
           <Detail key={p.id}>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <span className="min-w-0 truncate text-sm font-medium">
+              <span className="min-w-0 text-sm font-medium break-words">
                 {p.title}
                 {p.subtitle ? <span className="font-normal text-muted"> · {p.subtitle}</span> : null}
               </span>
