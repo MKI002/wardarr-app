@@ -18,6 +18,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
+    "screenshots": "pnpm --filter @wardarr/web build:demo && node scripts/screenshots/capture.mjs && node scripts/screenshots/compose.mjs",
     "test:e2e": "pnpm --filter @wardarr/e2e test",
     "privacy:check": "node scripts/privacy/artifact-check.mjs --all && node scripts/privacy/denylist-check.mjs --all && scripts/privacy/gitleaks.sh history"
   },

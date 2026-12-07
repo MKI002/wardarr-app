@@ -33,3 +33,6 @@ Thumbs.db
 !.vscode/extensions.json
 *.swp
 dist-demo/
+
+# Raw screenshots for the README pictures (scripts/screenshots)
+/.screenshots/
