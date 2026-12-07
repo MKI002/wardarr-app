@@ -1289,6 +1289,299 @@ function backdateStanding(lineId, atDaysAgo, happenedDaysAgo, withdrawnDaysAgo =
 }
 
 /**
+ * The weeks before the demo: a few invented cases with their whole history (found, asked about, decided,
+ * taken back), written straight into the log with earlier dates, because Wardarr only writes it while it runs.
+ * Their signals are long gone (pruned), so these show what the log keeps: a short record, and for a
+ * confirmed case a copy of its evidence. Two live signals get a note. Names, towns and networks are invented.
+ */
+function seedViolations() {
+  const require = createRequire(path.join(root, 'apps/server/package.json'));
+  const Database = require('better-sqlite3');
+  const db = new Database(path.join(dataDir, 'wardarr.db'));
+  const now = Date.now();
+  const DAY = 86_400_000;
+  const HOUR = 3_600_000;
+  const iso = (ago) => new Date(now - ago).toISOString();
+  const viewer = (name) => db.prepare('SELECT id FROM viewers WHERE name = ?').get(name)?.id;
+  const insert = db.prepare(
+    `INSERT INTO violation_events (at, kind, viewer_id, signal_id, rule, from_status, to_status,
+       actor_id, actor_name, note, brief, detail, snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  const END = (country, region, city) => ({
+    place: `at:${country}|${region}|${city}`,
+    level: 'city',
+    country,
+    region,
+    city,
+    network: null,
+  });
+  const play = (id, title, startAgo, minutes, e, device, asn, network) => ({
+    id,
+    start: iso(startAgo),
+    end: iso(startAgo - minutes * 60_000),
+    title,
+    server: 'Jellyfin',
+    device,
+    deviceId: null,
+    asn,
+    place: e.place,
+    level: e.level,
+    country: e.country,
+    region: e.region,
+    city: e.city,
+    network,
+  });
+  const HOME = END('DE', 'Example State', 'Lindenau');
+  const COAST = END('PT', 'Example Coast', 'Port Alder');
+  const FJORD = END('NO', 'Example Fjord', 'Kvalvik');
+  const BAY = END('ES', 'Example Bay', 'Santa Mirra');
+  const brief = (confidence, count, firstAgo, lastAgo, facts, ends) => ({
+    confidence,
+    count,
+    firstAt: iso(firstAgo),
+    lastAt: iso(lastAgo),
+    facts,
+    caveats: [],
+    // As the log keeps them: the country, never the town (the sessions of a confirmed case do have it).
+    ends: ends.map((e) => ({
+      place: `at:${e.country ?? ''}||`,
+      level: 'country',
+      country: e.country,
+      region: null,
+      city: null,
+      network: null,
+    })),
+  });
+  const snapshot = (rule, key, person, b, plays) => ({
+    rule,
+    key,
+    person,
+    firstAt: b.firstAt,
+    lastAt: b.lastAt,
+    count: b.count,
+    confidence: b.confidence,
+    evidence: { plays, facts: b.facts, caveats: b.caveats },
+  });
+  const add = (ago, kind, who, signal, rule, from, to, by, note, b, detail, snap) =>
+    insert.run(
+      iso(ago),
+      kind,
+      who ?? null,
+      signal ?? null,
+      rule ?? null,
+      from ?? null,
+      to ?? null,
+      by ? 'demo' : null,
+      by ?? null,
+      note ?? null,
+      b ? JSON.stringify(b) : null,
+      detail ? JSON.stringify(detail) : null,
+      snap ? JSON.stringify(snap) : null,
+    );
+  const jonas = viewer('Jonas');
+  const sam = viewer('Sam');
+  const mira = viewer('Mira');
+  const odile = viewer('Odile');
+  db.transaction(() => {
+    // A confirmed case that was reopened after a talk and then marked expected.
+    if (jonas) {
+      const b = brief(
+        'high',
+        3,
+        74 * DAY,
+        74 * DAY,
+        { gapMinutes: 38, apartKm: 1840, speedKmh: 2900, maxSpeedKmh: 900 },
+        [HOME, FJORD],
+      );
+      const plays = [
+        play(1, 'Kestrel Station', 74 * DAY + 3 * HOUR, 52, HOME, 'Jonas phone', 64496, 'Example Fibre GmbH'),
+        play(
+          2,
+          'Lanternfall',
+          74 * DAY + 2 * HOUR - 20 * 60_000,
+          40,
+          FJORD,
+          'Jonas phone',
+          64498,
+          'Example Mobile NO',
+        ),
+      ];
+      add(74 * DAY, 'raised', jonas, 9001, 'impossibleTravel', null, null, null, null, b);
+      add(
+        73 * DAY,
+        'status',
+        jonas,
+        9001,
+        'impossibleTravel',
+        'new',
+        'acknowledged',
+        'Demo Admin',
+        'Asked him about it.',
+        b,
+      );
+      add(
+        71 * DAY,
+        'status',
+        jonas,
+        9001,
+        'impossibleTravel',
+        'acknowledged',
+        'confirmed',
+        'Demo Admin',
+        'He lent the account to a cousin for a week.',
+        b,
+        { covered: [] },
+        snapshot(
+          'impossibleTravel',
+          'at:DE|Example State|Lindenau>at:NO|Example Fjord|Kvalvik',
+          'Jonas',
+          b,
+          plays,
+        ),
+      );
+      add(
+        52 * DAY,
+        'status',
+        jonas,
+        9001,
+        'impossibleTravel',
+        'confirmed',
+        'new',
+        'Demo Admin',
+        'Reopened: the cousin is family and lives in the household.',
+        b,
+      );
+      add(
+        51 * DAY,
+        'status',
+        jonas,
+        9001,
+        'impossibleTravel',
+        'new',
+        'expected',
+        'Demo Admin',
+        'Family visits. Fine.',
+        b,
+        { taught: [{ kind: 'place', value: 'at:NO||' }], covered: [] },
+      );
+    }
+    if (sam) {
+      // Two streams too many, seen on two evenings and over by itself.
+      const b = brief('medium', 2, 40 * DAY, 33 * DAY, { peak: 4, minutes: 76, limit: 3 }, [HOME, HOME]);
+      add(40 * DAY, 'raised', sam, 9002, 'concurrentStreams', null, null, null, null, b);
+      add(33 * DAY, 'again', sam, 9002, 'concurrentStreams', null, null, null, null, b);
+      add(31 * DAY, 'ended', sam, 9002, 'concurrentStreams', null, null, null, null, b);
+      // Confirmed this month, with the evidence kept.
+      const b2 = brief('high', 2, 13 * DAY, 12 * DAY, { apartKm: 1260, overlapMinutes: 44 }, [HOME, BAY]);
+      const plays = [
+        play(3, 'The Salt Archive', 13 * DAY + 2 * HOUR, 90, HOME, 'Sam laptop', 64496, 'Example Fibre GmbH'),
+        play(
+          4,
+          'Nosferatu',
+          13 * DAY + 2 * HOUR - 30 * 60_000,
+          80,
+          BAY,
+          'Sam tablet',
+          64499,
+          'Example Cable ES',
+        ),
+      ];
+      add(13 * DAY, 'raised', sam, 9005, 'concurrentPlaces', null, null, null, null, b2);
+      add(
+        12 * DAY,
+        'status',
+        sam,
+        9005,
+        'concurrentPlaces',
+        'new',
+        'confirmed',
+        'Demo Admin',
+        'Two households on one account. Told them about the extra seat.',
+        b2,
+        { covered: [] },
+        snapshot(
+          'concurrentPlaces',
+          'at:DE|Example State|Lindenau>at:ES|Example Bay|Santa Mirra',
+          'Sam',
+          b2,
+          plays,
+        ),
+      );
+    }
+    if (mira) {
+      const b = brief('medium', 4, 20 * DAY, 18 * DAY, { newDevices: 5, windowDays: 14, threshold: 4 }, [
+        HOME,
+        HOME,
+      ]);
+      add(20 * DAY, 'raised', mira, 9003, 'deviceChurn', null, null, null, null, b);
+      add(
+        18 * DAY,
+        'status',
+        mira,
+        9003,
+        'deviceChurn',
+        'new',
+        'expected',
+        'Demo Admin',
+        'New phone and two tablets for the move.',
+        b,
+        { taught: [{ kind: 'device' }], covered: [] },
+      );
+      const g = brief(
+        'low',
+        3,
+        58 * DAY,
+        56 * DAY,
+        {
+          // A brief keeps no network, name or number: only what the sentence counts.
+          reason: 'hosting',
+          plays: 3,
+          days: 2,
+          country: 'PT',
+        },
+        [COAST, COAST],
+      );
+      add(58 * DAY, 'raised', mira, 9004, 'geography', null, null, null, null, g);
+      add(
+        57 * DAY,
+        'status',
+        mira,
+        9004,
+        'geography',
+        'new',
+        'acknowledged',
+        'Demo Admin',
+        'Probably her VPN. Watching.',
+        g,
+      );
+    }
+    // Changes to how detection works.
+    add(86 * DAY, 'settings', null, null, 'geography', null, null, 'Demo Admin', null, null, null);
+    add(24 * DAY, 'exception', odile ?? null, null, null, null, null, 'Demo Admin', null, null, {
+      kind: 'away',
+      op: 'add',
+      until: iso(-6 * DAY).slice(0, 10),
+    });
+    add(9 * DAY, 'export', null, null, null, null, null, 'Demo Admin', null, null, {
+      format: 'csv',
+      rows: 23,
+      truncated: false,
+    });
+    // Notes on signals that are still open.
+    for (const [name, text, ago] of [
+      ['Odile', 'Hotel TV and the tablet are hers: she is away until Friday.', 20 * HOUR],
+      ['Pavel', 'Has not watched since spring. Ask before removing the account.', 6 * DAY],
+    ]) {
+      const v = viewer(name);
+      const s =
+        v && db.prepare('SELECT id, rule FROM signals WHERE viewer_id = ? ORDER BY id LIMIT 1').get(v);
+      if (s) add(ago, 'note', v, s.id, s.rule, null, null, 'Demo Admin', text, null, null);
+    }
+  })();
+  db.close();
+}
+
+/**
  * The minutes of the streams running now, written straight into the database
  * like the plays before them: Wardarr only measures while it runs, and the
  * Now page should show strips with something in them. Each stream has a short
@@ -2577,6 +2870,20 @@ try {
       });
       mutations[`POST /api/automations/preview#${trigger}`] = { status: 200, body: answer };
     }
+  }
+
+  // The log: its history (seeded with earlier dates), the whole list (the demo cuts each view out of it),
+  // the timelines, and the case file of every entry.
+  {
+    seedViolations();
+    const log = await get('/api/violations?limit=100');
+    for (const range of [30, 90, 365]) await get(`/api/violations/timeline?range=${range}`);
+    const people = new Set(log.events.map((e) => e.person?.id).filter(Boolean));
+    for (const id of people) {
+      for (const range of [30, 90, 365]) await get(`/api/violations/timeline?person=${id}&range=${range}`);
+    }
+    await get('/api/violations/settings');
+    for (const e of log.events) await get(`/api/violations/${e.id}`);
   }
 
   // ----------------------------------------------------------- clean up

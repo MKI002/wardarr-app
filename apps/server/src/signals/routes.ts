@@ -51,7 +51,7 @@ export function registerSignalRoutes(app: FastifyInstance, deps: { signals: Sign
   app.put<{ Params: { rule: string } }>('/api/signals/rules/:rule', admin, async (req) => {
     const r = parse(rule, req.params.rule);
     const b = parse(z.object({ settings: z.record(z.string(), z.unknown()) }), req.body);
-    return signals.saveRule(r, b.settings);
+    return signals.saveRule(r, b.settings, actor(req));
   });
 
   /** What these settings would have raised over the last days. Writes nothing. */
@@ -112,7 +112,7 @@ export function registerSignalRoutes(app: FastifyInstance, deps: { signals: Sign
   });
 
   app.delete<{ Params: { id: string } }>('/api/signals/exceptions/:id', admin, async (req) => {
-    signals.removeException(parse(id, req.params.id));
+    signals.removeException(parse(id, req.params.id), actor(req));
     return { ok: true };
   });
 

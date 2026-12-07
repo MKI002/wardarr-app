@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, createRoute, createRouter, redirect } from '@tanstack/react-router';
+import { GROUPS, type Group } from '@wardarr/core';
 import { Root } from './components/Root';
 import { CalendarPage } from './pages/Calendar';
 import { IssuesPage } from './pages/Issues';
@@ -231,18 +232,49 @@ const devicesRoute = createRoute({
   }),
   component: DevicesPage,
 });
+const positive = (v: unknown) => (Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : undefined);
+const stamp = (v: unknown) =>
+  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(v) ? v : undefined;
 const signalsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/signals',
-  // `view` is the list shown; `person` and `rule` narrow it; `signal` opens one signal's evidence.
+  // `view` is the list shown; `person` and `rule` narrow it; `signal` opens one signal's evidence. The log
+  // adds what it is narrowed to (`group`, `q`, `range`, and `from` to `to` for one week or month) and `event`,
+  // the entry that is open. `confirmed` was a view of its own and is now a way of looking at the log.
   validateSearch: (
     s: Record<string, unknown>,
-  ): { view?: 'expected' | 'confirmed' | 'detections'; person?: number; rule?: string; signal?: number } => ({
-    view: s.view === 'expected' || s.view === 'confirmed' || s.view === 'detections' ? s.view : undefined,
-    person: Number.isInteger(Number(s.person)) && Number(s.person) > 0 ? Number(s.person) : undefined,
-    rule: typeof s.rule === 'string' && /^[A-Za-z]{1,40}$/.test(s.rule) ? s.rule : undefined,
-    signal: Number.isInteger(Number(s.signal)) && Number(s.signal) > 0 ? Number(s.signal) : undefined,
-  }),
+  ): {
+    view?: 'expected' | 'log' | 'detections';
+    person?: number;
+    rule?: string;
+    signal?: number;
+    group?: Group;
+    q?: string;
+    range?: 30 | 365;
+    from?: string;
+    to?: string;
+    event?: number;
+  } => {
+    const old = s.view === 'confirmed';
+    return {
+      view:
+        old || s.view === 'log'
+          ? 'log'
+          : s.view === 'expected' || s.view === 'detections'
+            ? s.view
+            : undefined,
+      person: positive(s.person),
+      rule: typeof s.rule === 'string' && /^[A-Za-z]{1,40}$/.test(s.rule) ? s.rule : undefined,
+      signal: positive(s.signal),
+      group: old ? 'confirmed' : GROUPS.find((g) => g !== 'all' && g === s.group),
+      q: typeof s.q === 'string' && s.q.trim() ? s.q.trim().slice(0, 60) : undefined,
+      // 90 days is the default, and so is not kept in the address.
+      range: Number(s.range) === 30 || Number(s.range) === 365 ? (Number(s.range) as 30 | 365) : undefined,
+      from: stamp(s.from),
+      to: stamp(s.to),
+      event: positive(s.event),
+    };
+  },
   component: SignalsPage,
 });
 const automationsRoute = createRoute({

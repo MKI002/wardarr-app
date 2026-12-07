@@ -53,6 +53,8 @@ be undone from the toast: it says that what it kept quiet can be raised again on
 teaching with a Remove on each. There you can also set **holiday mode ahead of a trip**, without
 waiting for a signal.
 
+Every decision is written to the [Log](violations-log.md) with who made it and when.
+
 ## Detections
 
 The Detections view holds every detection's settings. You can **try on the last 90 days** before

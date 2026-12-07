@@ -4,8 +4,8 @@
     "label": "Show",
     "open": "Open",
     "expected": "Expected",
-    "confirmed": "Confirmed",
-    "detections": "Detections"
+    "detections": "Detections",
+    "log": "Log"
   },
   "loading": "Loading signals…",
   "errors": {
@@ -54,7 +54,6 @@
   "list": {
     "title": "To look at",
     "titleExpected": "Marked as expected",
-    "titleConfirmed": "Confirmed",
     "showing": "Showing {{name}}",
     "clear": "Show everyone",
     "nothing": "Nothing here.",
@@ -66,7 +65,6 @@
     "open": "Open the evidence",
     "by": "{{status}} by {{name}} {{when}}",
     "covered": "Covered when another signal was marked as expected.",
-    "emptyConfirmed": "Nothing has been confirmed. Confirm a signal when you have checked it and it is real: it is then kept, however old.",
     "order": "Highest confidence first, then the newest.",
     "reopened": "Opened again"
   },
@@ -117,7 +115,10 @@
     "geography": {
       "deny": "Played from {{subject}}, which you do not allow. {{plays}} plays on {{days}} days.",
       "allow": "Played from {{subject}}, outside the countries you allow. {{plays}} plays on {{days}} days.",
-      "hosting": "Played from a hosting network ({{subject}}). {{plays}} plays on {{days}} days."
+      "hosting": "Played from a hosting network ({{subject}}). {{plays}} plays on {{days}} days.",
+      "denyBare": "Played from a place you do not allow. {{plays}} plays on {{days}} days.",
+      "allowBare": "Played from outside the countries you allow. {{plays}} plays on {{days}} days.",
+      "hostingBare": "Played from a hosting network. {{plays}} plays on {{days}} days."
     },
     "dormancy": "No play for {{days}} days. The limit is {{limit}}."
   },
@@ -164,7 +165,8 @@
       "new": "Reopened. What it taught is taken back."
     },
     "lanesCaption": "Each bar is one session. Point at a bar, or use the arrow keys, to read it.",
-    "reopenedExpired": "Wardarr opened this again {{when}}: what you taught for it had ended, and it kept happening."
+    "reopenedExpired": "Wardarr opened this again {{when}}: what you taught for it had ended, and it kept happening.",
+    "history": "History of {{name}}"
   },
   "lane": {
     "unknown": "Unknown place"
@@ -321,5 +323,203 @@
   "rate": {
     "line": "Of {{total}} decided so far, {{expected}} were marked as expected.",
     "few": "Too few to say how often a detection is wrong."
+  },
+  "log": {
+    "loading": "Loading the log…",
+    "errors": {
+      "load": "The log could not be loaded.",
+      "case": "This entry could not be loaded.",
+      "note": "The note could not be saved.",
+      "save": "The settings could not be saved.",
+      "export": "The export did not work."
+    },
+    "range": {
+      "30": "30 days",
+      "90": "90 days",
+      "365": "One year",
+      "label": "Time range"
+    },
+    "person": {
+      "label": "Person",
+      "everyone": "Everyone"
+    },
+    "lead": {
+      "found_one": "Wardarr found {{count}} signal in the last {{days}} days.",
+      "found_other": "Wardarr found {{count}} signals in the last {{days}} days.",
+      "foundPerson_one": "For {{name}}, Wardarr found {{count}} signal in the last {{days}} days.",
+      "foundPerson_other": "For {{name}}, Wardarr found {{count}} signals in the last {{days}} days.",
+      "foundYear_one": "Wardarr found {{count}} signal in the last twelve months.",
+      "foundYear_other": "Wardarr found {{count}} signals in the last twelve months.",
+      "foundYearPerson_one": "For {{name}}, Wardarr found {{count}} signal in the last twelve months.",
+      "foundYearPerson_other": "For {{name}}, Wardarr found {{count}} signals in the last twelve months.",
+      "decided": "Admins {{parts}}.",
+      "confirmed": "confirmed {{count}}",
+      "expected": "marked {{count}} as expected",
+      "acknowledged": "acknowledged {{count}}",
+      "reopened": "reopened {{count}}",
+      "empty": "Nothing has been recorded yet. Every signal that is found and every decision about it will be written here, with who decided and when.",
+      "quiet": "Nothing was found or decided in this time.",
+      "none": "Nothing new was found in the last {{days}} days.",
+      "nonePerson": "For {{name}}, nothing new was found in the last {{days}} days.",
+      "noneYear": "Nothing new was found in the last twelve months.",
+      "noneYearPerson": "For {{name}}, nothing new was found in the last twelve months."
+    },
+    "chart": {
+      "byPerson": "When signals were found and decided, by person",
+      "byRule": "When signals were found and decided, by detection",
+      "hint": "Choose a mark to list what happened then.",
+      "help": "One tab stop. Left and Right move between marks in a row, Up and Down between rows, Home and End to the first and last. Enter lists what happened.",
+      "cell": "{{name}}, {{period}}: {{parts}}",
+      "week": "week of {{date}}",
+      "now": "now",
+      "more_one": "{{count}} more person has entries. Choose them from the list to see them.",
+      "more_other": "{{count}} more people have entries. Choose them from the list to see them.",
+      "older": "Months before {{date}} are counts only: the entries themselves were folded into months.",
+      "laneEntries_one": "{{count}} entry",
+      "laneEntries_other": "{{count}} entries",
+      "scope": "The chart ignores the type and the search: they narrow the list below it."
+    },
+    "marks": {
+      "raised": "Found",
+      "reopened": "Reopened",
+      "acknowledged": "Acknowledged",
+      "expected": "Expected",
+      "confirmed": "Confirmed"
+    },
+    "list": {
+      "title": "Log",
+      "group": "Show",
+      "search": "Search",
+      "searchHint": "Notes, names, who decided",
+      "showing": "Showing {{what}}",
+      "window": "{{from}} to {{to}}",
+      "clear": "Show everything",
+      "more": "Show more",
+      "loadingMore": "Loading…",
+      "open": "Open this entry",
+      "empty": "Nothing in the log yet",
+      "emptyBody": "Every signal that is found and every decision about it will be listed here.",
+      "nothing": "No entries match these filters",
+      "rolled": "Entries before {{date}} are only kept as counts per month.",
+      "since": "Since then: {{status}}",
+      "gone": "The signal itself has been removed. This record stays.",
+      "stillEnded": "It has stopped being true since.",
+      "showingAll": "Showing every entry",
+      "count_one": "{{count}} entry",
+      "count_other": "{{count}} entries",
+      "nothingBody": "Entries that fit them will be listed here as they happen.",
+      "rolledTitle": "Only counts are left for this time",
+      "rule": "Detection",
+      "anyRule": "All detections"
+    },
+    "groups": {
+      "all": "Everything",
+      "decisions": "Decisions",
+      "confirmed": "Confirmed",
+      "expected": "Expected",
+      "detections": "Found and ended",
+      "notes": "Notes",
+      "changes": "Changes and exports"
+    },
+    "event": {
+      "system": "Wardarr",
+      "raised": "Found",
+      "again": "Found again after it had stopped",
+      "ended": "Stopped being true",
+      "note": "{{name}} added a note",
+      "status": {
+        "acknowledged": "Acknowledged by {{name}}",
+        "confirmed": "Confirmed by {{name}}",
+        "expected": "Marked as expected by {{name}}",
+        "new": "Reopened by {{name}}"
+      },
+      "via": {
+        "expected": "Marked as expected through another decision by {{name}}",
+        "new": "Reopened because {{name}} took that decision back"
+      },
+      "taught": "Taught: {{what}}.",
+      "covered_one": "It covered {{count}} other signal.",
+      "covered_other": "It covered {{count}} other signals.",
+      "away": {
+        "add": "{{name}} set holiday mode until {{until}}",
+        "remove": "{{name}} ended holiday mode"
+      },
+      "exceptionRemove": "{{name}} took back what was taught: {{what}}",
+      "settings": "{{name}} changed the settings of {{rule}}",
+      "settingsLog": "{{name}} changed how long the log is kept",
+      "export": "{{name}} exported {{rows}} entries as {{format}}",
+      "exportFilters": "The list was narrowed first.",
+      "exportTruncated": "The file stopped at its limit.",
+      "action": "{{name}}: {{action}}",
+      "actionOk": "It worked.",
+      "actionFailed": "It did not work.",
+      "reopenedBy": {
+        "worse": "Opened again by Wardarr: it got stronger than it was when it was marked as expected",
+        "returned": "Opened again by Wardarr: it came back after a quiet month",
+        "expired": "Opened again by Wardarr: what was taught for it had ended, and it kept happening"
+      }
+    },
+    "teach": {
+      "place": "a place ({{value}})",
+      "network": "a network",
+      "country": "a country ({{value}})",
+      "device": "a device",
+      "limit": "their own limit ({{value}})",
+      "away": "holiday mode"
+    },
+    "case": {
+      "saw": "What Wardarr saw",
+      "history": "What happened",
+      "sessions": "The sessions",
+      "frozen": "Kept when it was confirmed on {{date}}. They stay even when the plays and the signal are gone.",
+      "live": "As the signal shows them now. They are kept for good only once the signal is confirmed.",
+      "none": "The sessions are not kept: the signal is gone and it was never confirmed.",
+      "brief": "The signal is gone, so only its numbers are left.",
+      "note": "Add a note",
+      "noteHelp": "Notes are added to the log. They cannot be edited or deleted: add another to correct one. Ctrl+Enter adds it.",
+      "noteSubmit": "Add note",
+      "noteSaving": "Adding…",
+      "noteAdded": "Note added.",
+      "open": "Open the signal",
+      "openHelp": "To confirm, expect or reopen it.",
+      "copy": "Copy as text",
+      "copied": "Copied.",
+      "copyFailed": "Could not copy.",
+      "gone": "This entry is gone.",
+      "textTitle": "{{rule}}, {{person}}",
+      "textStatus": "Now: {{status}}",
+      "textEvidenceFrozen": "Sessions, kept when confirmed on {{date}}:",
+      "textEvidenceLive": "Sessions, as the signal shows them now:",
+      "noteLeft_one": "{{count}} character left",
+      "noteLeft_other": "{{count}} characters left",
+      "noNote": "Notes can be added only while the signal exists."
+    },
+    "export": {
+      "csv": "Export as CSV",
+      "json": "Export as JSON",
+      "busy": "Exporting…",
+      "done": "Exported {{count}} entries. The export is noted in the log.",
+      "truncated": "The file holds the newest {{count}} entries. Narrow the list to export the rest.",
+      "scope_one": "Exports the {{count}} entry matching the filters above, from all pages.",
+      "scope_other": "Exports the {{count}} entries matching the filters above, from all pages.",
+      "scopeMore": "Exports the newest {{count}} of the entries matching the filters above, from all pages."
+    },
+    "kept": {
+      "title": "What is kept",
+      "body": "Entries are kept {{days}} days, then only counted by month. An entry names a country or a kind of place, never a town, a network (name or number) or a player address. What you taught Wardarr in a decision is kept as a kind of thing, and a country for a place, not the town, network or device. A confirmed signal is the exception: all its entries are kept {{confirmed}}, and its sessions keep their towns and networks. Forgetting a person deletes all their entries. Notes cannot be edited. Every export is noted here (who, when, how many), not what was searched for.",
+      "confirmedForever": "until the person is forgotten",
+      "confirmedDays": "for {{count}} days"
+    },
+    "settings": {
+      "title": "Log",
+      "intro": "Entries older than this are folded into counts per month and deleted. The history of a confirmed signal is not, unless you set a limit for it.",
+      "keep": "Keep entries for",
+      "keepHelp": "Days. At least 90, at most 3650.",
+      "confirmed": "Keep confirmed signals for",
+      "confirmedHelp": "Days. 0 keeps them until the person is forgotten. A number below the days for entries is raised to it.",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved."
+    }
   }
 }

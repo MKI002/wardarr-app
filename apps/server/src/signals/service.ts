@@ -201,10 +201,45 @@ export interface ExceptionView {
   at: string;
 }
 
-interface Actor {
+export interface Actor {
   id: string | null;
   name: string;
 }
+
+/** What a sink may write with: the database, or the transaction a change is made in. */
+export type Writer = Pick<Db, 'insert' | 'select' | 'update' | 'delete' | 'run' | 'all' | 'get'>;
+
+/**
+ * Everything that happens to a signal or to how they are found, for the violations log. A sink is
+ * called inside the transaction of a decision (so the record and the decision stand or fall together),
+ * and after the write for what a pass finds.
+ */
+export type SignalEvent =
+  | { kind: 'raised' | 'again' | 'ended'; at: string; signal: SignalView }
+  | {
+      kind: 'status';
+      at: string;
+      signal: SignalView;
+      from: SignalStatus;
+      /** Null when Wardarr took the decision back itself (see `why`). */
+      actor: Actor | null;
+      note: string | null;
+      /** The signal whose decision (or taking back) this one follows from. */
+      via: number | null;
+      teach: Teach[];
+      covered: number[];
+      /** Why Wardarr opened an "expected" signal again: it got worse, came back after a quiet month, or what was taught ran out. */
+      why?: 'worse' | 'returned' | 'expired';
+    }
+  | { kind: 'settings'; at: string; rule: RuleId; actor: Actor | null }
+  | {
+      kind: 'exception';
+      at: string;
+      person: number;
+      op: 'add' | 'remove';
+      what: { kind: string; value: string; rule: string | null; until: string | null };
+      actor: Actor | null;
+    };
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type SignalRow = typeof signals.$inferSelect;
@@ -213,7 +248,7 @@ type Listener<T> = (event: T) => void;
 const rank = (c: Confidence) => CONFIDENCES.indexOf(c);
 /** What a decision weighs when two signals of one pattern meet (two people merged): a violation is never the one lost. */
 const STATUS_WEIGHT: Record<SignalStatus, number> = { new: 0, expected: 1, acknowledged: 2, confirmed: 3 };
-const cleanNote = (raw: string | undefined | null): string | null => {
+export const cleanNote = (raw: string | undefined | null): string | null => {
   const text = (raw ?? '')
     .replace(/[\p{Cc}\p{Cf}]+/gu, ' ')
     .replace(/\s+/g, ' ')
@@ -266,6 +301,7 @@ export class SignalsService {
   private readonly raised: Array<Listener<SignalView>> = [];
   private readonly decided: Array<Listener<SignalView>> = [];
   private readonly ended: Array<Listener<SignalView>> = [];
+  private readonly sinks: Array<(w: Writer, e: SignalEvent) => void> = [];
 
   constructor(
     private readonly db: Db,
@@ -306,6 +342,30 @@ export class SignalsService {
     this.ended.push(listener);
   }
 
+  /**
+   * Called for everything that happens to a signal (see `SignalEvent`): the violations log writes it down.
+   * A sink runs inside the transaction that made the change, so it may only write through the `Writer` it is
+   * given: no I/O, no message, no call that can wait. If it throws, a decision is not made. Anything that
+   * reacts to a change from outside (a message, a stream ended) belongs on `onStatus` / `onRaised`, which run
+   * after the commit.
+   */
+  onEvent(sink: (w: Writer, e: SignalEvent) => void): void {
+    this.sinks.push(sink);
+  }
+
+  /** A sink that fails in a pass must not stop the pass; one that fails in a decision stops the decision. */
+  private emit(w: Writer, e: SignalEvent, strict: boolean): void {
+    for (const sink of this.sinks) {
+      if (strict) sink(w, e);
+      else
+        try {
+          sink(w, e);
+        } catch {
+          // The record of a detection is lost this once; the signal itself is kept and the next pass goes on.
+        }
+    }
+  }
+
   // --------------------------------------------------------------- settings
 
   general(): GeneralSettings {
@@ -327,11 +387,12 @@ export class SignalsService {
    * (`resolvedAt`) the undecided signals the new settings no longer raise, and leaves the others as they
    * are, without raising them a second time. Signals from before the look-back cannot be judged again and stay.
    */
-  saveRule(id: RuleId, raw: unknown): RuleView {
+  saveRule(id: RuleId, raw: unknown, actor: Actor | null = null): RuleView {
     const next = normalizeRule(id, raw);
     this.db.transaction((tx) => {
       this.writeConfig(id, { ...next }, tx);
       this.markSweep(tx);
+      this.emit(tx, { kind: 'settings', at: this.now().toISOString(), rule: id, actor }, true);
     });
     return this.ruleViews().find((r) => r.id === id)!;
   }
@@ -907,6 +968,7 @@ export class SignalsService {
         .returning()
         .get();
       this.notify(this.raised, row);
+      this.emitSignal('raised', row, nowIso);
       return true;
     }
     const again = had.resolvedAt !== null;
@@ -1006,6 +1068,8 @@ export class SignalsService {
     const row = this.db.update(signals).set(set).where(eq(signals.id, had.id)).returning().get();
     if (again || reopenWhy) {
       this.notify(this.raised, row);
+      if (reopenWhy) this.emitReopened(row, had.status, reopenWhy, nowIso);
+      else this.emitSignal('again', row, nowIso);
       return true;
     }
     return false;
@@ -1032,6 +1096,48 @@ export class SignalsService {
     return latest;
   }
 
+  /** The log hears that Wardarr took an "expected" decision back, and why. */
+  private emitReopened(
+    row: SignalRow,
+    from: SignalStatus,
+    why: 'worse' | 'returned' | 'expired',
+    at: string,
+  ): void {
+    if (this.sinks.length === 0) return;
+    const name = this.db
+      .select({ n: viewers.name })
+      .from(viewers)
+      .where(eq(viewers.id, row.viewerId))
+      .get()?.n;
+    this.emit(
+      this.db,
+      {
+        kind: 'status',
+        at,
+        signal: view(row, name ?? ''),
+        from,
+        actor: null,
+        note: null,
+        via: null,
+        teach: [],
+        covered: [],
+        why,
+      },
+      false,
+    );
+  }
+
+  /** The log hears of a detection with the signal as it now stands. */
+  private emitSignal(kind: 'raised' | 'again' | 'ended', row: SignalRow, at: string): void {
+    if (this.sinks.length === 0) return;
+    const name = this.db
+      .select({ n: viewers.name })
+      .from(viewers)
+      .where(eq(viewers.id, row.viewerId))
+      .get()?.n;
+    this.emit(this.db, { kind, at, signal: view(row, name ?? '') }, false);
+  }
+
   /** A signal of a rule that is true or not now ends when it stops being true. */
   private resolve(viewerId: number, rule: RuleId, still: Set<string>, nowIso: string): void {
     const open = this.db
@@ -1041,7 +1147,7 @@ export class SignalsService {
       .all();
     const gone = open.filter((o) => !still.has(o.key));
     if (gone.length === 0) return;
-    this.db
+    const rows = this.db
       .update(signals)
       .set({ resolvedAt: nowIso, updatedAt: nowIso })
       .where(
@@ -1050,8 +1156,10 @@ export class SignalsService {
           gone.map((g) => g.id),
         ),
       )
-      .run();
+      .returning()
+      .all();
     for (const g of gone) this.notify(this.ended, { ...g, resolvedAt: nowIso });
+    for (const row of rows) this.emitSignal('ended', row, nowIso);
   }
 
   // ------------------------------------------------------------------- reading
@@ -1225,8 +1333,15 @@ export class SignalsService {
       ? new Date(this.now().getTime() + opts.expireDays * DAY).toISOString()
       : null;
     this.db.transaction((tx) => {
+      let reopened: number[] = [];
       if (row.status === 'expected' && status !== 'expected') {
         // Taking an "expected" back takes back what it taught, and reopens what that covered.
+        reopened = tx
+          .select({ id: signals.id })
+          .from(signals)
+          .where(eq(signals.viaSignalId, id))
+          .all()
+          .map((r) => r.id);
         tx.delete(signalExceptions).where(eq(signalExceptions.signalId, id)).run();
         tx.update(signals)
           .set({ status: 'new', statusAt: null, statusBy: null, statusById: null, viaSignalId: null })
@@ -1283,6 +1398,29 @@ export class SignalsService {
           })
           .where(inArray(signals.id, covered))
           .run();
+      // The log hears of every status that changed, in this transaction: the decision and its record stand or fall together.
+      const one = (sid: number, from: SignalStatus, via: number | null, main: boolean) => {
+        const s = this.get(sid);
+        if (s)
+          this.emit(
+            tx,
+            {
+              kind: 'status',
+              at,
+              signal: s,
+              from,
+              actor,
+              note: main ? note : null,
+              via,
+              teach: main ? teach : [],
+              covered: main ? covered : [],
+            },
+            true,
+          );
+      };
+      one(id, row.status, null, true);
+      for (const c of covered) one(c, 'new', id, false);
+      for (const r of reopened) one(r, 'expected', id, false);
     });
     const signal = this.get(id)!;
     this.notify(this.decided, undefined, signal);
@@ -1437,29 +1575,56 @@ export class SignalsService {
       .all().length;
     if (count >= MAX_EXCEPTIONS_PER_PERSON) throw new HttpError(409, 'tooManyExceptions');
     const at = new Date(now).toISOString();
-    const row = this.db
-      .insert(signalExceptions)
-      .values({
-        viewerId,
-        kind: 'away',
-        value: new Date(start).toISOString(),
-        until: new Date(end).toISOString(),
-        actorId: actor.id,
-        actorName: actor.name,
-        at,
-      })
-      .returning()
-      .get();
-    this.markSweep();
+    const row = this.db.transaction((tx) => {
+      const made = tx
+        .insert(signalExceptions)
+        .values({
+          viewerId,
+          kind: 'away',
+          value: new Date(start).toISOString(),
+          until: new Date(end).toISOString(),
+          actorId: actor.id,
+          actorName: actor.name,
+          at,
+        })
+        .returning()
+        .get();
+      this.markSweep(tx);
+      this.emit(
+        tx,
+        {
+          kind: 'exception',
+          at,
+          person: viewerId,
+          op: 'add',
+          what: { kind: 'away', value: made.value, rule: null, until: made.until },
+          actor,
+        },
+        true,
+      );
+      return made;
+    });
     return this.exceptions(viewerId).find((e) => e.id === row.id)!;
   }
 
-  removeException(id: number): void {
+  removeException(id: number, actor: Actor | null = null): void {
     const row = this.db.select().from(signalExceptions).where(eq(signalExceptions.id, id)).get();
     if (!row) throw new HttpError(404, 'notFound');
     this.db.transaction((tx) => {
       tx.delete(signalExceptions).where(eq(signalExceptions.id, id)).run();
       this.markSweep(tx);
+      this.emit(
+        tx,
+        {
+          kind: 'exception',
+          at: this.now().toISOString(),
+          person: row.viewerId,
+          op: 'remove',
+          what: { kind: row.kind, value: row.value, rule: row.rule, until: row.until },
+          actor,
+        },
+        true,
+      );
     });
   }
 

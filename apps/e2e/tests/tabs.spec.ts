@@ -465,6 +465,10 @@ test('People is reachable from the sidebar and the palette, and shows who watche
   await expect(page.getByRole('option').first()).toContainText('People');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/people$/);
+  // The address changes before the page does, and the palette closes when the page changes: on a slow
+  // machine a palette opened now is closed under the typing. Wait until the page is there.
+  await expect(page.getByRole('heading', { level: 1, name: 'People' })).toBeVisible();
+  await settled(page);
 
   // Signals is the third page of People, and the palette finds it by what it is about. With one person and
   // no detections to raise, the page says what was looked at instead of claiming a clean bill of health.

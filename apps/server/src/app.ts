@@ -49,6 +49,8 @@ import { registerSignalRoutes } from './signals/routes.js';
 import { SignalsService } from './signals/service.js';
 import { registerStandingRoutes } from './standing/routes.js';
 import { StandingService } from './standing/service.js';
+import { registerViolationRoutes } from './violations/routes.js';
+import { ViolationsService } from './violations/service.js';
 import { StreamHistoryService } from './streams/history.js';
 import { LiveService, registerLiveRoutes } from './streams/live.js';
 import { registerAuthRoutes, type CookieOptions } from './auth/routes.js';
@@ -150,6 +152,7 @@ export interface App {
   signals: SignalsService;
   standing: StandingService;
   automations: AutomationsService;
+  violations: ViolationsService;
 }
 
 function isFile(p: string): boolean {
@@ -313,6 +316,8 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     serverNames: () => new Map(runtime.snapshots().map((s) => [s.row.id, s.row.name])),
   });
   automations.listen(signals, history);
+  // What happens to a signal, written down as it happens (and kept when the signal is pruned).
+  const violations = new ViolationsService(opts.db, signals, people);
   requests.onCreated(
     (req, user) => void notifications.requestPending(req, user.displayName ?? user.username),
   );
@@ -393,6 +398,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   registerSignalRoutes(app, { signals });
   registerStandingRoutes(app, { standing });
   registerAutomationRoutes(app, { automations });
+  registerViolationRoutes(app, { violations, signals });
   registerLiveRoutes(app, { live });
   registerIndexerRoutes(app, { indexers });
   registerTopologyRoutes(app, { topology });
@@ -485,5 +491,6 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     signals,
     standing,
     automations,
+    violations,
   };
 }
