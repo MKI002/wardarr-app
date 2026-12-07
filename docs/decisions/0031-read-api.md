@@ -70,15 +70,15 @@ routes that exist.
 ### Keys
 
 - `wdr_<12 hex>_<43 characters>`: the first part names the row and is what the list and the logs show;
-  the second is 256 random bits. The row holds **hash version 1: HMAC-SHA256 of the secret under a
-  key of the install**. That key is derived (HMAC with the label `wardarr:api-key:v1`) from the key the
-  address fingerprints use, which itself comes from the server's secret key, so there is no second secret
-  to keep and it is not the key that encrypts credentials. A fast hash is right for a value that is random
-  and long: there is nothing to guess, and a slow one (scrypt, pbkdf2) would only make every request
-  slower, while a password hash is for passwords people choose. The key adds that a copy of the database
-  alone cannot even confirm a guessed key. The first draft stored a plain SHA-256; no release has ever
-  held a key, so there are no stored hashes to migrate, and the table has no hash-version column: a later
-  change of the hash is a new key format (the prefix would change), not a silent rehash. The comparison is
+  the second is 256 random bits. The row holds **hash version 2: scrypt (N=1024, r=8, p=1, 32 bytes)
+  with a random 16-byte salt per key**, kept in its own column. A fixed low cost on purpose: it runs on
+  every request and measures about 2 ms here. It can be low because the input is 256 random bits, not a
+  password a person chose: a leaked database cannot be brute-forced whatever the cost, and what the
+  scrypt adds is only that the table is not a list of fast hashes. A server-key pepper (an HMAC of the
+  secret) was tried as version 1 and dropped: it added nothing against 256 random bits, and scrypt over an
+  HMAC-derived input is a second layer to explain for no gain. No release has ever held a key, so nothing
+  is migrated: migration 0023 itself carries the salt column, and a later change of the hash is a new key
+  format (the prefix would change), not a silent rehash. The comparison is
   constant time and a key that does not exist costs the same as a wrong secret.
 - The secret is returned once, by the request that made the key, with `Cache-Control: no-store`. The
   list, the logs and the demo never hold it (the request logger already redacts `Authorization` and
@@ -129,7 +129,7 @@ plays and at 1 000 000 (invented plays over a year, 40 accounts, 300 devices), o
 
 | Call                  | 100 000 plays | 1 000 000 plays |
 | --------------------- | ------------- | --------------- |
-| key check             | 2 ms          | 1 ms            |
+| key check (scrypt)    | about 2 ms    | about 2 ms      |
 | `/plays` (100 rows)   | 5 ms          | 3 ms            |
 | `/people` (30 days)   | 78 ms         | 1.1 s           |
 | `/origins` 30 / 365   | 34 / 178 ms   | 0.44 / 2.4 s    |
@@ -142,7 +142,7 @@ All of them run on the server's one thread. A page is opened by a person; a scri
 that asks for the year view every second would keep a large install busy for good. So the limit is a
 budget, not a count: the reports cost 10, and the lowest limit a key may have (10) allows one a minute.
 The first two lines and the live streams are indexed reads and cost 1. The key check is one primary-key
-lookup and one hash. Two more rules keep a newcomer and the server both safe. The cost is taken in two
+lookup and one scrypt (about 2 ms of the one thread, the same for an id that does not exist, so the time tells nothing; a flood of wrong keys costs that much each before the address limit answers 429, so a front proxy's own rate limit is the place to cap a flood). Two more rules keep a newcomer and the server both safe. The cost is taken in two
 steps: one request when the key is checked (so a 403 for a missing scope costs 1), the rest once the
 input is known to be valid (so a mistyped `days` costs 1, not a report). And because 50 keys at 600 a
 minute and a cost of 10 could still keep the one thread busy for a minute at a time (1.07 s a

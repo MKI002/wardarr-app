@@ -1000,6 +1000,8 @@ export const apiKeys = sqliteTable(
     id: text('id').primaryKey(),
     name: text('name').notNull(),
     secretHash: text('secret_hash').notNull(),
+    /** Random per key; the hash is scrypt of the secret under it. */
+    secretSalt: text('secret_salt').notNull(),
     /** The admin who made it: a key never sees more than this user may, and stops when the user does. */
     userId: text('user_id')
       .notNull()

@@ -2,6 +2,7 @@ CREATE TABLE `api_keys` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
 	`secret_hash` text NOT NULL,
+	`secret_salt` text NOT NULL,
 	`user_id` text NOT NULL,
 	`scopes` text DEFAULT '[]' NOT NULL,
 	`rate_per_minute` integer DEFAULT 60 NOT NULL,

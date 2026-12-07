@@ -10,7 +10,7 @@ import { buildOpenApi } from './openapi.js';
 import { SCOPES } from './scopes.js';
 import { MODULES, type ApiDeps } from './v1/index.js';
 
-export { ApiKeyStore, deriveApiKeyKey } from './keys.js';
+export { ApiKeyStore } from './keys.js';
 export { keyAuth } from './auth.js';
 
 const keyId = z

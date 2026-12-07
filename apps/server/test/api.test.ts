@@ -1,6 +1,6 @@
 // The read API: keys (made once, stored hashed, scoped, revocable, limited), what each scope reaches, that
 // every /api/v1 route needs a key and refuses a key without its scope, paging, and the OpenAPI document.
-import { createHash } from 'node:crypto';
+import { createHash, scryptSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineAdapter, type StreamSession } from '@wardarr/core';
@@ -181,9 +181,15 @@ describe('keys', () => {
     expect(k.secret).toMatch(/^wdr_[0-9a-f]{12}_[A-Za-z0-9_-]{43}$/);
     const row = client(t.db).prepare('select * from api_keys').get() as Record<string, string>;
     expect(JSON.stringify(row)).not.toContain(k.secret.slice(-43));
-    // Keyed with the install's own key: a plain hash of the secret, which a copy of the database could check a
-    // guessed key against, is not what is stored.
-    expect(row.secret_hash).toMatch(/^[0-9a-f]{64}$/);
+    // Salted scrypt of the secret: a copy of the database holds no plain or fast hash to check a guess against.
+    expect(row.secret_salt).toMatch(/^[0-9a-f]{32}$/);
+    expect(row.secret_hash).toBe(
+      scryptSync(k.secret.slice(-43), Buffer.from(row.secret_salt!, 'hex'), 32, {
+        N: 1024,
+        r: 8,
+        p: 1,
+      }).toString('hex'),
+    );
     expect(row.secret_hash).not.toBe(createHash('sha256').update(k.secret.slice(-43)).digest('hex'));
     const list = await t.app.inject({ url: '/api/api-keys', headers: admin });
     expect(list.body).not.toContain(k.secret.slice(-43));
@@ -463,6 +469,26 @@ describe('keys', () => {
     expect(days).toBeLessThan(366);
     const never = await makeKey(['usage:read']);
     expect((await call('/api/v1/key', never.secret)).json().data.expiresAt).toBeNull();
+  });
+
+  it('checks a key in about a millisecond, whether the id exists or not', async () => {
+    const k = await makeKey(['usage:read'], { ratePerMinute: 600 });
+    const time = async (secret: string, n: number) => {
+      const start = performance.now();
+      for (let i = 0; i < n; i++)
+        await t.app.inject({
+          url: '/api/v1/key',
+          headers: { authorization: `Bearer ${secret}` },
+          remoteAddress: `10.9.${i >> 8}.${i & 255}`,
+        });
+      return (performance.now() - start) / n;
+    };
+    await time(k.secret, 5);
+    const right = await time(k.secret, 40);
+    const unknown = await time('wdr_ffffffffffff_' + 'a'.repeat(43), 40);
+    // A request through the whole server, scrypt included: a few milliseconds at most, and no cheaper for an unknown id.
+    expect(right).toBeLessThan(15);
+    expect(unknown).toBeGreaterThan(right / 3);
   });
 
   it('says where a key goes when it is sent in the wrong place, without repeating it', async () => {

@@ -1,9 +1,9 @@
 // API keys. A key looks like `wdr_<12 hex>_<43 characters>`: the first part names the row (and is what the list
 // and the logs show), the second is a random secret that exists in clear text only in the answer that made it.
-// The row holds an HMAC-SHA256 of the secret under a key of the install (derived from the server's secret key, the
-// way the address fingerprints' key is). A secret is 256 random bits, so a fast hash is enough: there is nothing to
-// guess, and the key means a copy of the database alone cannot even confirm a guessed key.
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+// The row holds a salted scrypt hash of the secret (fixed low cost, see `hash`). A secret is 256 random bits, so
+// there is nothing to guess and the cost is only there so that a copy of the database is not a list of fast
+// hashes; the check stays at about a millisecond on the request path.
+import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { apiKeys, users } from '../db/schema.js';
@@ -31,12 +31,16 @@ export const HEAVY_UNITS_PER_MINUTE = 120;
 const TOUCH_MS = 60_000;
 
 /**
- * The key that keys the hash of every secret: derived from the key the address fingerprints use (which comes from
- * the server's secret key), so there is no second secret to store, and it is not that key itself.
+ * Hash version 2: scrypt, N=1024, r=8, p=1, 32 bytes, a random salt per key. A fixed low cost on purpose: it runs
+ * on every request (about 1 ms), and the input is 256 random bits, so what it adds is only that a leaked database
+ * is no list of fast hashes. There is no pepper from the server key: the input is already unguessable.
  */
-export function deriveApiKeyKey(addressKey: Buffer): Buffer {
-  return createHmac('sha256', addressKey).update('wardarr:api-key:v1').digest();
+function hash(secret: string, salt: string): Buffer {
+  return scryptSync(secret, Buffer.from(salt, 'hex'), 32, { N: 1024, r: 8, p: 1 });
 }
+/** What a key that does not exist is compared with, so a wrong id costs as much as a wrong secret. */
+const NOTHING_SALT = '00'.repeat(16);
+const NOTHING = hash('no such key', NOTHING_SALT);
 
 /** A key as the list shows it: never the secret and never its hash. */
 export interface ApiKeyView {
@@ -90,20 +94,10 @@ export class ApiKeyStore {
     wrong: new WindowLimiter(),
   };
 
-  /** What a key that does not exist is compared with, so a wrong id takes as long as a wrong secret. */
-  private readonly nothing: Buffer;
-
   constructor(
     private readonly db: Db,
-    private readonly hashKey: Buffer,
     private readonly now: () => Date = () => new Date(),
-  ) {
-    this.nothing = this.digest('no such key');
-  }
-
-  private digest(secret: string): Buffer {
-    return createHmac('sha256', this.hashKey).update(secret).digest();
-  }
+  ) {}
 
   list(): ApiKeyView[] {
     return this.db
@@ -139,13 +133,15 @@ export class ApiKeyStore {
       throw new HttpError(409, 'tooManyKeys');
     const id = randomBytes(ID_LENGTH / 2).toString('hex');
     const secret = randomBytes(32).toString('base64url');
+    const salt = randomBytes(16).toString('hex');
     const at = this.now();
     this.db
       .insert(apiKeys)
       .values({
         id,
         name: input.name.trim(),
-        secretHash: this.digest(secret).toString('hex'),
+        secretHash: hash(secret, salt).toString('hex'),
+        secretSalt: salt,
         userId,
         scopes,
         ratePerMinute: input.ratePerMinute ?? RATE_DEFAULT,
@@ -190,8 +186,8 @@ export class ApiKeyStore {
       .innerJoin(users, eq(users.id, apiKeys.userId))
       .where(eq(apiKeys.id, id))
       .get();
-    const stored = row ? Buffer.from(row.k.secretHash, 'hex') : this.nothing;
-    const same = timingSafeEqual(stored, this.digest(secret));
+    const stored = row ? Buffer.from(row.k.secretHash, 'hex') : NOTHING;
+    const same = timingSafeEqual(stored, hash(secret, row ? row.k.secretSalt : NOTHING_SALT));
     if (!row || !same) return 'unauthenticated';
     if (row.k.revokedAt) return 'keyRevoked';
     const at = this.now();

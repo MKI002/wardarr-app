@@ -6,7 +6,7 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { ApiKeyStore, deriveApiKeyKey, keyAuth, registerApi } from './api/index.js';
+import { ApiKeyStore, keyAuth, registerApi } from './api/index.js';
 import { authGuard, type RegisteredRoute } from './auth/guard.js';
 import { registerBackupRoutes } from './backups/routes.js';
 import type { BackupService } from './backups/service.js';
@@ -308,7 +308,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     hsts: { maxAge: 31536000, includeSubDomains: false },
   });
   await app.register(fastifyRateLimit, { global: false });
-  const apiKeys = new ApiKeyStore(opts.db, deriveApiKeyKey(opts.addressKey));
+  const apiKeys = new ApiKeyStore(opts.db);
   await app.register(authGuard, { sessions, routes, keyAuth: keyAuth(apiKeys) });
 
   app.setErrorHandler((err, req, reply) => {
