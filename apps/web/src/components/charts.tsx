@@ -622,7 +622,7 @@ export function SegmentBar({
                   animate={{ scaleX: 1 }}
                   transition={{ duration: 0.45, delay: 0.05 + i * 0.05, ease: [0.2, 0.8, 0.2, 1] }}
                 >
-                  {tall && numbers && share >= 0.1 ? (
+                  {tall && numbers && share >= 0.1 && !s.hatched ? (
                     <span
                       className={`text-xs font-semibold tabular-nums ${(s.shade ?? 1) < 0.55 ? 'text-text' : 'text-accent-contrast'}`}
                     >
