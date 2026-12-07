@@ -4,6 +4,7 @@ import { AdapterError, type LibraryStats, type Signal } from '@wardarr/core';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EventBus } from '../events/bus.js';
 import type { FeatureStore } from '../features/store.js';
+import type { CatalogService } from '../catalog/service.js';
 import { HttpError } from '../http/validate.js';
 import type { InstanceRuntime } from '../instances/runtime.js';
 
@@ -34,6 +35,8 @@ export interface LibraryView {
 
 export class LibraryService {
   private readonly running = new Map<string, Promise<void>>();
+  /** Receives the titles met while counting, so the catalog fills from the same read. Set by the app. */
+  catalog?: CatalogService;
 
   constructor(
     private readonly features: FeatureStore,
@@ -65,7 +68,9 @@ export class LibraryService {
     for (const { row } of this.runtime.snapshots()) scheduler.cancel(`library:${row.id}`);
     for (const { row } of this.eligible()) {
       const state = this.cache(row.id);
-      const last = state.attemptedAt ? Date.parse(state.attemptedAt) : 0;
+      // A server whose titles are not in the catalog yet (the first count after an update) is read soon.
+      const last =
+        state.attemptedAt && this.catalog?.has(row.id) !== false ? Date.parse(state.attemptedAt) : 0;
       const wait = Math.max(30_000, last + REFRESH_MS - this.now().getTime());
       scheduler.schedule(`library:${row.id}`, REFRESH_MS, () => this.refresh(row.id), wait);
     }
@@ -104,7 +109,42 @@ export class LibraryService {
       const at = this.now().toISOString();
       try {
         // A full count can take a while on big libraries; it does not use the gate.
-        const libraries = await entry.adapter.libraries!();
+        const catalog = this.catalog;
+        let gen: number | undefined;
+        try {
+          gen = catalog?.begin(instanceId);
+        } catch (err) {
+          this.log.warn({ instance: instanceId, err }, 'catalog could not begin a count');
+        }
+        // Trouble in the catalog must never spoil the statistics: it is logged and the count goes on.
+        // A batch that could not be stored is a hole: the count then must not delete what it did not meet.
+        let dropped = false;
+        const libraries = await entry.adapter.libraries!(
+          catalog && gen !== undefined
+            ? (titles) => {
+                try {
+                  catalog.add(instanceId, gen, titles);
+                } catch (err) {
+                  dropped = true;
+                  this.log.warn({ instance: instanceId, err }, 'catalog could not take titles');
+                }
+              }
+            : undefined,
+        );
+        try {
+          const truncated = libraries.some((l) => l.truncated);
+          const state =
+            catalog && gen !== undefined
+              ? await catalog.finish(instanceId, gen, { failed: dropped, truncated }, at)
+              : 'ok';
+          if (state !== 'ok')
+            this.log.warn(
+              { instance: instanceId, state },
+              'catalog count not taken over: the titles stay as they were',
+            );
+        } catch (err) {
+          this.log.warn({ instance: instanceId, err }, 'catalog rollup failed');
+        }
         this.features.saveState(instanceId, FEATURE, {
           libraries,
           refreshedAt: at,
@@ -114,6 +154,7 @@ export class LibraryService {
       } catch (err) {
         const kind = err instanceof AdapterError ? err.kind : 'badResponse';
         this.log.warn({ instance: instanceId, kind }, 'library refresh failed');
+        this.catalog?.failed(instanceId);
         this.features.saveState(instanceId, FEATURE, { ...prev, attemptedAt: at, error: kind });
       }
     })().finally(() => {

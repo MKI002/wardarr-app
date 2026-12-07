@@ -20,6 +20,7 @@ import {
 import { createProfileStore } from '../../apps/e2e/mocks/profiles.mjs';
 import { DEMO_DISKS } from './disks.mjs';
 import { episodeFiles, movieFiles, seedQualityFormats } from './quality.mjs';
+import { MEDIA_SERVERS } from './catalog.mjs';
 import { createTdarr } from './tdarr.mjs';
 import { DEMO_KEY, FILMS, SERIES } from './titles.mjs';
 
@@ -1085,43 +1086,19 @@ const SESSIONS = [
     },
   },
 ];
+
 /** What the demo capture asked of the control endpoints, for checking and for the log of the mock. */
 const CONTROL_CALLS = [];
-const LIBRARIES = [
-  {
-    Name: 'Films',
-    CollectionType: 'movies',
-    ItemId: 'lib-films',
-    Locations: ['/media/movies', '/media/movies-4k'],
-  },
-  { Name: 'Series', CollectionType: 'tvshows', ItemId: 'lib-series', Locations: ['/media/tv'] },
-];
-const media = (size, height, codec) => ({
-  MediaSources: [{ Size: size, MediaStreams: [{ Type: 'Video', Height: height, Codec: codec }] }],
-});
-const repeat = (n, make) => Array.from({ length: n }, (_, i) => make(i));
-const ITEMS = {
-  'lib-films:Movie': [
-    ...repeat(6, () => media(22e9, 2160, 'hevc')),
-    ...repeat(31, (i) => media(6e9 + i * 1e8, 1080, i % 3 ? 'h264' : 'hevc')),
-    ...repeat(9, () => media(1.4e9, 720, 'h264')),
-    ...repeat(4, () => media(7e8, 480, 'mpeg2video')),
-  ],
-  'lib-series:Series': repeat(7, () => ({})),
-  'lib-series:Episode': [
-    ...repeat(118, (i) => media(1.6e9 + (i % 5) * 1e8, 1080, i % 4 ? 'h264' : 'hevc')),
-    ...repeat(46, () => media(7e8, 720, 'h264')),
-    ...repeat(12, () => media(5.2e9, 2160, 'hevc')),
-  ],
-};
 
-async function jellyfin(path, url, req, res) {
+/** The main Jellyfin and the Annex answer the same way, with their own titles (see catalog.mjs). */
+async function jellyfin(server, path, url, req, res) {
+  const { libraries, items } = MEDIA_SERVERS[server];
   if (path === '/System/Info') return json(res, { Version: '10.10.7', ProductName: 'Jellyfin Server' });
-  if (path === '/Sessions') return json(res, SESSIONS);
+  if (path === '/Sessions') return json(res, server === 'main' ? SESSIONS : []);
   // Stream control: the calls are recorded, and a stop ends the stream.
   const control = /^\/Sessions\/([A-Za-z0-9._:=-]+)\/(Message|Playing\/Stop)$/.exec(path);
   if (control && req.method === 'POST') {
-    const index = SESSIONS.findIndex((s) => s.Id === control[1]);
+    const index = server === 'main' ? SESSIONS.findIndex((s) => s.Id === control[1]) : -1;
     if (index < 0) return json(res, {}, 404);
     const body = await readBody(req);
     CONTROL_CALLS.push({ session: control[1], what: control[2], body });
@@ -1130,10 +1107,10 @@ async function jellyfin(path, url, req, res) {
     return res.end();
   }
   if (path === '/__calls') return json(res, CONTROL_CALLS);
-  if (path === '/Library/VirtualFolders') return json(res, LIBRARIES);
+  if (path === '/Library/VirtualFolders') return json(res, libraries);
   if (path === '/Items') {
     const list =
-      ITEMS[`${url.searchParams.get('ParentId')}:${url.searchParams.get('IncludeItemTypes')}`] ?? [];
+      items[`${url.searchParams.get('ParentId')}:${url.searchParams.get('IncludeItemTypes')}`] ?? [];
     const start = Number(url.searchParams.get('StartIndex') ?? 0);
     const limit = Number(url.searchParams.get('Limit') ?? 100);
     return json(res, {
@@ -1146,7 +1123,19 @@ async function jellyfin(path, url, req, res) {
 
 // ---------------------------------------------------------------------- Emby
 
-const EMBY_ITEMS = repeat(24, (i) => media(4e9 + i * 1e8, 1080, i % 3 ? 'h264' : 'hevc'));
+const EMBY_ITEMS = Array.from({ length: 24 }, (_, i) => ({
+  Id: `emby-film-${i}`,
+  Name: `Family Film ${i + 1}`,
+  Type: 'Movie',
+  ProductionYear: 1990 + i,
+  Container: 'mkv',
+  MediaSources: [
+    {
+      Size: 4e9 + i * 1e8,
+      MediaStreams: [{ Type: 'Video', Height: 1080, Codec: i % 3 ? 'h264' : 'hevc' }],
+    },
+  ],
+}));
 
 /** A second media server, so the demo has people who watch in two places. It has no live sessions. */
 function emby(path, url, res) {
@@ -1433,7 +1422,8 @@ http
     if (prefix === 'hook' || prefix === 'ntfy') return readBody(req).then(() => json(res, {}));
     if (prefix === 'qbittorrent') return qbittorrent(path, req, res);
     if (prefix === 'sabnzbd') return sabnzbd(url, res);
-    if (prefix === 'jellyfin') return jellyfin(path, url, req, res);
+    if (prefix === 'jellyfin') return jellyfin('main', path, url, req, res);
+    if (prefix === 'jellyfin-annex') return jellyfin('annex', path, url, req, res);
     if (prefix === 'emby') return emby(path, url, res);
     if (prefix === 'prowlarr') return prowlarr(path, req, res);
     if (prefix === 'seerr') return seerr(path, url, req, res);

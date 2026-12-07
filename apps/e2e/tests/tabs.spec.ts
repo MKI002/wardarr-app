@@ -208,6 +208,20 @@ test('the storage page shows each disk once, with the apps that use it, and sett
   await settled(page);
 });
 
+// Library has a Catalog tab, between the statistics and the storage page.
+test('the catalog is a tab of Library, opens, and settles', async () => {
+  await page.goto('/');
+  const nav = page.getByRole('navigation', { name: 'Main navigation' }).first();
+  await nav.getByRole('link', { name: 'Library', exact: true }).click();
+  const tabs = page.getByRole('navigation', { name: 'Pages in Library' });
+  await expect(tabs.getByRole('link')).toHaveText(['Statistics', 'Catalog', 'Storage']);
+  await tabs.getByRole('link', { name: 'Catalog', exact: true }).click();
+  await expect(page).toHaveURL(/\/catalog/);
+  await expect(page.getByRole('heading', { name: 'Library', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Worth a look', level: 2 })).toBeVisible();
+  await settled(page);
+});
+
 // Before it is switched on the gatekeeper explains itself, suggests the
 // download clients and lets the list be edited; switching it on saves.
 test('the gatekeeper page offers presets, suggests the download clients and switches on', async () => {

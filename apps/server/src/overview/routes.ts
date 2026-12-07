@@ -24,6 +24,7 @@ const TABS: Array<{ id: string; needs: Capability | Capability[] | null; role: '
   { id: 'cleaner', needs: 'queueActions', role: 'admin' },
   { id: 'hunting', needs: 'search', role: 'admin' },
   { id: 'library', needs: 'library', role: 'user' },
+  { id: 'catalog', needs: 'library', role: 'admin' },
   // Who watches, across servers: it exists once a media server is connected, and only for admins.
   { id: 'people', needs: 'sessions', role: 'admin' },
   // The devices behind those people, and which ones make a server convert.

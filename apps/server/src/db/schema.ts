@@ -798,6 +798,124 @@ export const gatekeeperCatches = sqliteTable(
   (t) => [index('gatekeeper_catches_at').on(t.at)],
 );
 
+/**
+ * What each media server holds, one row per title and server (a movie, or a
+ * series with its episodes added up). Filled by the library count, never read
+ * from the server on a request. Rows the server stops reporting go with the
+ * next complete count; the columns from `groupKey` on are derived by the
+ * hourly rollup from plays and are rebuilt, not kept.
+ */
+export const catalogTitles = sqliteTable(
+  'catalog_titles',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    instanceId: text('instance_id').notNull(),
+    itemKey: text('item_key').notNull(),
+    kind: text('kind').notNull(),
+    title: text('title').notNull(),
+    /** The title as two servers agree on it (no case, accents or punctuation). */
+    norm: text('norm').notNull(),
+    year: integer('year'),
+    imdb: text('imdb'),
+    tmdb: text('tmdb'),
+    tvdb: text('tvdb'),
+    library: text('library'),
+    seasons: integer('seasons'),
+    episodes: integer('episodes'),
+    files: integer('files').notNull().default(1),
+    /** Null when the server did not say how big it is. */
+    sizeBytes: integer('size_bytes'),
+    /** Of it, what lies outside the best version. */
+    extraBytes: integer('extra_bytes'),
+    /** Some of its files had no size: `sizeBytes` is a floor. */
+    sizePartial: integer('size_partial', { mode: 'boolean' }).notNull().default(false),
+    resolution: text('resolution'),
+    videoCodec: text('video_codec'),
+    addedAt: text('added_at'),
+    /** The count (a per-server counter, never a clock) that last saw it; an older one is gone from the server. */
+    seenGen: integer('seen_gen').notNull().default(0),
+    // ---- derived by the rollup
+    groupKey: text('group_key'),
+    plays: integer('plays').notNull().default(0),
+    /** Distinct viewers, as a number only. */
+    viewers: integer('viewers').notNull().default(0),
+    lastPlayedAt: text('last_played_at'),
+    /** Viewers who tried it, left, and never finished it (nor did they finish it another time). */
+    quitViewers: integer('quit_viewers').notNull().default(0),
+    finishedViewers: integer('finished_viewers').notNull().default(0),
+    quitPlays: integer('quit_plays').notNull().default(0),
+    /** Average position (percent) of the plays that were left. */
+    quitAt: integer('quit_at'),
+    /** More than one title of this name on the server: its plays cannot be told apart. */
+    ambiguous: integer('ambiguous', { mode: 'boolean' }).notNull().default(false),
+    /** The latest of last play, arrival and the day Wardarr began watching; null when it cannot say. */
+    idleSince: text('idle_since'),
+    /** A later play of the same title on another server of its group (the server's id), where this copy has none as late. */
+    elsewherePlayedAt: text('elsewhere_played_at'),
+    elsewherePlayedOn: text('elsewhere_played_on'),
+    /** Whether the idle statement rests on a known arrival date and a server whose plays match well. */
+    idleSure: integer('idle_sure', { mode: 'boolean' }).notNull().default(false),
+  },
+  (t) => [
+    uniqueIndex('catalog_titles_item').on(t.instanceId, t.itemKey),
+    index('catalog_titles_group').on(t.groupKey),
+    index('catalog_titles_idle').on(t.idleSince),
+    index('catalog_titles_size').on(t.sizeBytes),
+    index('catalog_titles_norm').on(t.norm),
+    index('catalog_titles_quit').on(t.quitViewers),
+  ],
+);
+
+/** The titles held more than once (on several servers, or in several versions), one row per group. */
+export const catalogGroups = sqliteTable(
+  'catalog_groups',
+  {
+    groupKey: text('group_key').primaryKey(),
+    kind: text('kind').notNull(),
+    title: text('title').notNull(),
+    year: integer('year'),
+    copies: integer('copies').notNull(),
+    servers: integer('servers').notNull(),
+    keeperId: integer('keeper_id').notNull(),
+    /** What deleting the surplus copies in the same library of one server would free; a lower bound when `exact` is off. */
+    redundantBytes: integer('redundant_bytes').notNull(),
+    /** What the best copies elsewhere (another server or library) take: the same files, if they are shared. */
+    elsewhereBytes: integer('elsewhere_bytes').notNull().default(0),
+    exact: integer('exact', { mode: 'boolean' }).notNull(),
+  },
+  (t) => [index('catalog_groups_bytes').on(t.redundantBytes)],
+);
+
+/** How far Wardarr can vouch for each server's plays, and how well they match its titles. One row per server. */
+export const catalogServers = sqliteTable('catalog_servers', {
+  instanceId: text('instance_id').primaryKey(),
+  /** Since when Wardarr has seen plays on the server. */
+  observedSince: text('observed_since'),
+  plays: integer('plays').notNull().default(0),
+  matched: integer('matched').notNull().default(0),
+  /** Titles on this server that have neither an id nor a year, so they cannot be matched. */
+  unmatchable: integer('unmatchable').notNull().default(0),
+  /** Counts begun on this server; titles carry the one that last saw them. */
+  generation: integer('generation').notNull().default(0),
+  /** When Wardarr first read this server's libraries: the start of what it can vouch for. */
+  firstCountedAt: text('first_counted_at'),
+  /** When the titles were last taken over as a whole count. */
+  countedAt: text('counted_at'),
+  /** Titles the last accepted count held; the next count is judged against it. */
+  lastCount: integer('last_count'),
+  /** How many titles the last count found when that was far fewer than before and not believed yet; the next count within about a fifth of it is. */
+  shortCount: integer('short_count'),
+  /** What the latest count was: ok, partial (the list was cut short), short (far fewer titles, not believed yet) or failed. */
+  countState: text('count_state').notNull().default('ok'),
+});
+
+/** The numbers of the report page, worked out once per rollup so the page reads one row. */
+export const catalogSummary = sqliteTable('catalog_summary', {
+  id: integer('id').primaryKey(),
+  at: text('at').notNull(),
+  data: text('data', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+});
+
 /** Pause while streaming: the rules, and what Wardarr holds paused or limited now. */
 export const playbackPause = sqliteTable('playback_pause', {
   id: integer('id').primaryKey(),

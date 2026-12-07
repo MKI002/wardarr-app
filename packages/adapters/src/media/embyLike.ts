@@ -11,16 +11,22 @@ import {
   type SessionItem,
   type SubtitleMode,
   type AdapterInstance,
+  type CatalogEntry,
   type LibraryStats,
   type StreamSession,
 } from '@wardarr/core';
 import { folder } from '../shared/topology.js';
 import { ARTWORK_HEIGHT, ensureOk, imageOf, jsonOf } from '../shared/http.js';
 import {
+  CATALOG_BATCH,
   ItemCache,
   MAX_LIBRARY_PAGES,
+  ShowTally,
   accumulate,
   count,
+  isoDate,
+  movieEntry,
+  type FileFacts,
   eachDistinct,
   firstThatWorks,
   emptyLibrary,
@@ -288,10 +294,46 @@ interface VirtualFolder {
 }
 
 interface LibraryItem {
+  Id?: string;
+  Name?: string;
+  ProductionYear?: number;
+  DateCreated?: string;
+  ProviderIds?: Record<string, string>;
+  /** Episodes: the series and the season they belong to. */
+  SeriesId?: string;
+  ParentIndexNumber?: number;
   MediaSources?: Array<{
     Size?: number;
     MediaStreams?: Array<{ Type?: string; Height?: number; Codec?: string }>;
   }>;
+}
+
+type LibraryPage = { Items?: LibraryItem[]; TotalRecordCount?: number };
+
+/** What a library item says about itself, as far as the catalog needs it. */
+function catalogBase(item: LibraryItem, library: string) {
+  const ids = Object.fromEntries(
+    Object.entries(item.ProviderIds ?? {}).map(([k, v]) => [k.toLowerCase(), v]),
+  );
+  return {
+    key: item.Id ?? '',
+    title: item.Name ?? '',
+    year: count(item.ProductionYear),
+    imdb: externalId(ids.imdb),
+    tmdb: externalId(ids.tmdb),
+    tvdb: externalId(ids.tvdb),
+    library,
+    addedAt: isoDate(item.DateCreated),
+  };
+}
+
+function fileFacts(src: NonNullable<LibraryItem['MediaSources']>[number] | undefined): FileFacts {
+  const video = src?.MediaStreams?.find((m) => m.Type === 'Video');
+  return {
+    sizeBytes: typeof src?.Size === 'number' ? src.Size : null,
+    resolution: resolutionLabel(video?.Height),
+    codec: normalizeCodec(video?.Codec),
+  };
 }
 
 const PAGE = 500;
@@ -421,9 +463,31 @@ export function createEmbyLike(
       });
       return imageOf(res);
     },
-    async libraries() {
+    async libraries(onTitles) {
       const folders = await get<VirtualFolder[]>('/Library/VirtualFolders');
       const out: LibraryStats[] = [];
+      /** Pages through the items of one library; stops at the last page. */
+      async function* pages(parentId: string, type: string, fields: string, lib: LibraryStats) {
+        for (let page = 0; ; page++) {
+          // Out of pages while the server still has more: the list is cut short, and says so.
+          if (page >= MAX_LIBRARY_PAGES) {
+            lib.truncated = true;
+            return;
+          }
+          const res = await get<LibraryPage>('/Items', {
+            ParentId: parentId,
+            Recursive: 'true',
+            IncludeItemTypes: type,
+            Fields: fields,
+            EnableImages: 'false',
+            EnableUserData: 'false',
+            StartIndex: page * PAGE,
+            Limit: PAGE,
+          });
+          yield res.Items ?? [];
+          if ((res.Items ?? []).length < PAGE || (page + 1) * PAGE >= (res.TotalRecordCount ?? 0)) return;
+        }
+      }
       for (const f of folders) {
         if (!f.ItemId) continue;
         const lib = emptyLibrary(f.ItemId, f.Name ?? '', libraryKind(f.CollectionType));
@@ -439,28 +503,44 @@ export function createEmbyLike(
           lib.items = count.TotalRecordCount ?? 0;
         }
         if (fileType) {
-          for (let page = 0; page < MAX_LIBRARY_PAGES; page++) {
-            const res = await get<{ Items?: LibraryItem[]; TotalRecordCount?: number }>('/Items', {
-              ParentId: f.ItemId,
-              Recursive: 'true',
-              IncludeItemTypes: fileType,
-              Fields: 'MediaSources',
-              EnableImages: 'false',
-              EnableUserData: 'false',
-              StartIndex: page * PAGE,
-              Limit: PAGE,
-            });
-            for (const item of res.Items ?? []) {
-              const src = item.MediaSources?.[0];
-              const video = src?.MediaStreams?.find((m) => m.Type === 'Video');
-              accumulate(lib, {
-                sizeBytes: typeof src?.Size === 'number' ? src.Size : null,
-                resolution: resolutionLabel(video?.Height),
-                codec: normalizeCodec(video?.Codec),
-              });
-            }
-            if ((res.Items ?? []).length < PAGE || (page + 1) * PAGE >= (res.TotalRecordCount ?? 0)) break;
+          // Series are read first (their ids and year), then their episodes add up to them.
+          const shows = new Map<string, { base: ReturnType<typeof catalogBase>; tally: ShowTally }>();
+          if (onTitles && lib.kind === 'show') {
+            for await (const items of pages(
+              f.ItemId,
+              'Series',
+              'ProviderIds,ProductionYear,DateCreated',
+              lib,
+            ))
+              for (const it of items)
+                if (it.Id) shows.set(it.Id, { base: catalogBase(it, lib.name), tally: new ShowTally() });
           }
+          for await (const items of pages(
+            f.ItemId,
+            fileType,
+            onTitles && lib.kind === 'movie'
+              ? 'MediaSources,ProviderIds,ProductionYear,DateCreated'
+              : 'MediaSources',
+            lib,
+          )) {
+            const movies: CatalogEntry[] = [];
+            for (const item of items) {
+              accumulate(lib, fileFacts(item.MediaSources?.[0]));
+              if (lib.kind === 'movie' && item.Id)
+                movies.push(
+                  movieEntry(catalogBase(item, lib.name), (item.MediaSources ?? [undefined]).map(fileFacts)),
+                );
+              else if (item.SeriesId)
+                shows
+                  .get(item.SeriesId)
+                  ?.tally.add(fileFacts(item.MediaSources?.[0]), item.ParentIndexNumber);
+            }
+            if (movies.length) onTitles?.(movies);
+          }
+          // A cut-short list adds up to less than the series hold: a tally from it is not given, so it
+          // cannot replace a good one (size, episodes) with a smaller one.
+          const all = lib.truncated ? [] : [...shows.values()].map((s) => s.tally.entry(s.base));
+          for (let i = 0; i < all.length; i += CATALOG_BATCH) onTitles?.(all.slice(i, i + CATALOG_BATCH));
         }
         out.push(lib);
       }

@@ -944,6 +944,7 @@ export function BarRow({
   display,
   tone = 'accent',
   delay = 0,
+  stack = false,
 }: {
   label: ReactNode;
   value: number;
@@ -951,13 +952,17 @@ export function BarRow({
   display: ReactNode;
   tone?: ChartTone;
   delay?: number;
+  /** A long label and a long value: one above the other on a phone, side by side from `sm`. */
+  stack?: boolean;
 }) {
   const calm = useCalm();
   const share = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
   return (
     // Relative: a link in the label may cover the whole row (see ROW_TARGET).
     <div className="relative flex flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-3 text-sm">
+      <div
+        className={`flex justify-between gap-x-3 text-sm ${stack ? 'flex-col gap-y-0.5 sm:flex-row sm:items-baseline' : 'items-baseline'}`}
+      >
         <span className="min-w-0 truncate">{label}</span>
         <span className="text-xs text-muted tabular-nums">{display}</span>
       </div>
@@ -1143,6 +1148,433 @@ export function DotStrip({
           <span className="text-muted">{note}</span>
         ) : null}
       </p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- coverage
+
+/** A small tick that marks the chosen one (a state is never shown by the accent ring, which is for keyboard focus). */
+function Check() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="size-3.5 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="m5 12 5 5 9-10" />
+    </svg>
+  );
+}
+
+export interface CoverageRow {
+  key: string;
+  label: string;
+  /** How far back the data reaches; null when there is none yet. */
+  days: number | null;
+  /** What this reach allows, in a sentence. */
+  text: string;
+  selected?: boolean;
+  /** Too little to judge anything (no plays, or almost none match): the bar is drawn dashed, not filled. */
+  thin?: boolean;
+}
+
+/**
+ * How far back each source reaches, as a bar per source against the periods a
+ * report needs (the ticks). A filled dot on a tick says the bar got there, a hollow one
+ * that it did not (no colour: a healthy state carries none). A source that is too thin to
+ * judge has a dashed bar. The sentence under every bar says the same in words, so nothing
+ * depends on the picture; with `onSelect` a row is a button that picks that source (an open
+ * circle says it can be picked, a tick that it is).
+ */
+export function CoverageStrip({
+  rows,
+  marks,
+  max,
+  label,
+  markLabel,
+  onSelect,
+}: {
+  rows: CoverageRow[];
+  marks: number[];
+  max: number;
+  label: string;
+  /** The text of a tick, for example "180 d". */
+  markLabel: (days: number) => string;
+  onSelect?: (key: string) => void;
+}) {
+  const at = (d: number) => `${Math.min(100, (d / max) * 100)}%`;
+  return (
+    <div role="group" aria-label={label} className="flex flex-col gap-3">
+      {/* The ticks sit above the bars, on the same scale as the track. */}
+      <div className="grid gap-x-4 sm:grid-cols-[minmax(0,9rem)_1fr]" aria-hidden>
+        <span className="hidden sm:block" />
+        <div className="relative h-4 text-xs text-muted tabular-nums">
+          {marks.map((d, i) => (
+            <span
+              key={d}
+              className={`absolute whitespace-nowrap ${i === marks.length - 1 ? '-translate-x-full' : '-translate-x-1/2'}`}
+              style={{ left: at(d) }}
+            >
+              {markLabel(d)}
+            </span>
+          ))}
+        </div>
+      </div>
+      {rows.map((r) => {
+        const Row = onSelect ? 'button' : 'div';
+        return (
+          <Row
+            key={r.key}
+            {...(onSelect
+              ? {
+                  type: 'button' as const,
+                  'aria-pressed': !!r.selected,
+                  onClick: () => onSelect(r.key),
+                }
+              : {})}
+            className={`-mx-2 grid gap-x-4 gap-y-1.5 rounded-lg px-2 py-1.5 text-left sm:grid-cols-[minmax(0,9rem)_1fr] ${
+              onSelect
+                ? 'cursor-pointer hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11'
+                : ''
+            } ${r.selected ? 'bg-surface-2' : ''}`}
+          >
+            <span
+              className={`flex min-w-0 items-center gap-1.5 text-sm ${r.selected ? 'font-semibold' : 'font-medium'}`}
+            >
+              {r.selected ? (
+                <Check />
+              ) : onSelect ? (
+                <span className="size-3.5 shrink-0 rounded-full border border-muted" aria-hidden />
+              ) : null}
+              <span className="truncate">{r.label}</span>
+            </span>
+            <span className="flex min-w-0 flex-col gap-1.5">
+              <svg className="block h-3 w-full overflow-visible" aria-hidden>
+                <rect width="100%" height="12" rx="6" style={{ fill: 'var(--surface-2)' }} />
+                {r.days === null || r.thin ? (
+                  <rect
+                    x="0.75"
+                    y="0.75"
+                    width={r.days === null ? '100%' : at(r.days)}
+                    height="10.5"
+                    rx="5"
+                    fill="none"
+                    strokeWidth="1.5"
+                    strokeDasharray="4 3"
+                    style={{ stroke: r.days === null ? 'var(--border)' : 'var(--muted)' }}
+                  />
+                ) : (
+                  <rect width={at(r.days)} height="12" rx="6" style={{ fill: 'var(--accent)' }} />
+                )}
+                {marks.map((d) => {
+                  const reached = r.days !== null && !r.thin && r.days >= d;
+                  return (
+                    <circle
+                      key={d}
+                      cx={at(d)}
+                      cy="6"
+                      r="4.25"
+                      strokeWidth="2"
+                      style={
+                        reached
+                          ? { fill: 'var(--text)', stroke: 'var(--surface)' }
+                          : { fill: 'var(--surface)', stroke: 'var(--muted)' }
+                      }
+                    />
+                  );
+                })}
+              </svg>
+              <span className="text-xs text-muted">{r.text}</span>
+            </span>
+          </Row>
+        );
+      })}
+    </div>
+  );
+}
+
+// ----------------------------------------------------------------- treemap
+
+export interface TreemapItem {
+  key: string;
+  label: string;
+  value: number;
+  /** How many titles it holds. */
+  count: number;
+}
+
+/**
+ * Tiles differ by more than a shade: each has its own step of the accent and its own hatch, so two
+ * neighbours are told apart without colour. A tile's name sits on a chip of the card's own surface, so
+ * the text is the page's text colour on the page's surface (the same contrast as any text) whatever
+ * the tile under it looks like.
+ */
+const TILE_STEPS = [62, 40, 52, 34, 46, 30];
+const HATCHES = ['none', 'stripes', 'dots', 'grid'] as const;
+/** Parts under this share of the whole are not drawn (a sliver cannot hold a name or a finger); the legend lists them. */
+const MIN_SHARE = 0.03;
+/** A tile this wide holds its second line as well as its name. */
+const WIDE_TILE = 120;
+/** The width of a character of the chip's text, near enough to cut a name that does not fit. */
+const CHAR_W = 7.4;
+
+interface Tile {
+  item: TreemapItem;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Splits a rectangle between items (largest first) into two halves of about equal weight, again and again. */
+function tiles(items: TreemapItem[], x: number, y: number, w: number, h: number): Tile[] {
+  if (items.length === 0) return [];
+  if (items.length === 1) return [{ item: items[0]!, x, y, w, h }];
+  const total = items.reduce((s, i) => s + i.value, 0);
+  let cut = 1;
+  let acc = items[0]!.value;
+  while (cut < items.length - 1 && acc + items[cut]!.value <= total / 2) acc += items[cut++]!.value;
+  const share = acc / total;
+  const [a, b] = [items.slice(0, cut), items.slice(cut)];
+  return w >= h
+    ? [...tiles(a, x, y, w * share, h), ...tiles(b, x + w * share, y, w * (1 - share), h)]
+    : [...tiles(a, x, y, w, h * share), ...tiles(b, x, y + h * share, w, h * (1 - share))];
+}
+
+/** Most tiles drawn; the rest are folded into one "other" tile that is not a choice. */
+const MAX_TILES = 6;
+
+/**
+ * Area for share, drawn as SVG: one tile per part, the biggest first, at most six (the rest fold into
+ * "other"; parts too small to draw are only in the legend). Under it a legend names every part with its
+ * number of titles, each a button doing what its tile does: tiles too small for a label (or a finger)
+ * lose nothing. `pressed` is the part the list is filtered by. Parts without a value are left out.
+ */
+export function Treemap({
+  items,
+  label,
+  otherLabel,
+  pressed,
+  height = 220,
+  short,
+  legend,
+  describe,
+  onSelect,
+}: {
+  items: TreemapItem[];
+  label: string;
+  /** The name of the folded tile; without it nothing is folded. */
+  otherLabel?: string;
+  /** The key of the part that is chosen now. */
+  pressed?: string;
+  height?: number;
+  /** A tile's second line: the size and share of a part. */
+  short: (value: number) => string;
+  /** The legend's line after the name: how many titles. */
+  legend: (count: number) => string;
+  /** The whole description of a part, for readers that cannot see the tile. */
+  describe: (item: TreemapItem) => string;
+  onSelect?: (key: string) => void;
+}) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const uid = useId().replace(/:/g, '');
+  const all = items.filter((i) => i.value > 0).sort((a, b) => b.value - a.value);
+  const parts =
+    otherLabel && all.length > MAX_TILES
+      ? [
+          ...all.slice(0, MAX_TILES - 1),
+          {
+            key: '\u0000other',
+            label: otherLabel,
+            value: all.slice(MAX_TILES - 1).reduce((n, i) => n + i.value, 0),
+            count: all.slice(MAX_TILES - 1).reduce((n, i) => n + i.count, 0),
+          },
+        ]
+      : all;
+  const sum = parts.reduce((n, i) => n + i.value, 0);
+  const drawn = parts.filter((i) => i.value / sum >= MIN_SHARE);
+  const laid = width > 0 ? tiles(drawn, 0, 0, width, height) : [];
+  const stepOf = (key: string) => drawn.findIndex((i) => i.key === key);
+  const choice = (key: string) => !!onSelect && key !== '\u0000other';
+  const hatch = (i: number) => HATCHES[i % HATCHES.length]!;
+  return (
+    <div className="flex flex-col gap-3">
+      <div ref={ref} className="w-full" style={{ height }}>
+        <svg
+          width={width}
+          height={height}
+          role="group"
+          aria-label={label}
+          className="block overflow-hidden rounded-md"
+        >
+          <defs>
+            <pattern
+              id={`${uid}-stripes`}
+              width="8"
+              height="8"
+              patternUnits="userSpaceOnUse"
+              patternTransform="rotate(45)"
+            >
+              <rect width="3" height="8" fill="var(--surface)" opacity="0.35" />
+            </pattern>
+            <pattern id={`${uid}-dots`} width="8" height="8" patternUnits="userSpaceOnUse">
+              <circle cx="4" cy="4" r="1.6" fill="var(--surface)" opacity="0.45" />
+            </pattern>
+            <pattern id={`${uid}-grid`} width="10" height="10" patternUnits="userSpaceOnUse">
+              <path d="M10 0H0V10" fill="none" stroke="var(--surface)" strokeWidth="1.5" opacity="0.4" />
+            </pattern>
+          </defs>
+          {laid.map(({ item, x, y, w, h }) => {
+            const i = stepOf(item.key);
+            const on = pressed === item.key;
+            const text = describe(item);
+            const name = `${on ? '✓ ' : ''}${item.label}`;
+            const second = short(item.value);
+            const wide = w >= WIDE_TILE && h >= 56;
+            const fits = w >= 56 && h >= 34;
+            const room = Math.floor((w - 24) / CHAR_W);
+            const shown = name.length > room ? `${name.slice(0, Math.max(1, room - 1))}…` : name;
+            const lines = wide ? 2 : 1;
+            const chipW = Math.min(
+              w - 12,
+              Math.max(shown.length, wide ? Math.min(second.length, room) : 0) * CHAR_W + 14,
+            );
+            const chipH = lines === 2 ? 40 : 24;
+            const body = (
+              <>
+                <title>{text}</title>
+                <rect
+                  x={x + 1}
+                  y={y + 1}
+                  width={Math.max(0, w - 2)}
+                  height={Math.max(0, h - 2)}
+                  rx="4"
+                  style={{ fill: tint('accent', TILE_STEPS[i % TILE_STEPS.length]!) }}
+                />
+                {hatch(i) !== 'none' ? (
+                  <rect
+                    x={x + 1}
+                    y={y + 1}
+                    width={Math.max(0, w - 2)}
+                    height={Math.max(0, h - 2)}
+                    rx="4"
+                    fill={`url(#${uid}-${hatch(i)})`}
+                  />
+                ) : null}
+                {fits ? (
+                  <>
+                    <rect
+                      x={x + 6}
+                      y={y + h - 6 - chipH}
+                      width={Math.max(0, chipW)}
+                      height={chipH}
+                      rx="4"
+                      style={{ fill: 'var(--surface)' }}
+                      opacity="0.94"
+                    />
+                    <text
+                      x={x + 13}
+                      y={y + h - 6 - chipH + (lines === 2 ? 16 : 16)}
+                      fontSize="13"
+                      fontWeight={on ? 700 : 600}
+                      style={{ fill: 'var(--text)' }}
+                    >
+                      {shown}
+                    </text>
+                    {lines === 2 ? (
+                      <text
+                        x={x + 13}
+                        y={y + h - 6 - chipH + 32}
+                        fontSize="12"
+                        style={{ fill: 'var(--text)' }}
+                        className="tabular-nums"
+                      >
+                        {second.length > room ? `${second.slice(0, Math.max(1, room - 1))}…` : second}
+                      </text>
+                    ) : null}
+                  </>
+                ) : null}
+              </>
+            );
+            return choice(item.key) ? (
+              <g
+                key={item.key}
+                role="button"
+                aria-label={text}
+                aria-pressed={on}
+                // The legend below is the way in for the keyboard and for a finger.
+                tabIndex={-1}
+                className="cursor-pointer outline-none hover:opacity-90"
+                onClick={() => onSelect?.(item.key)}
+              >
+                {body}
+              </g>
+            ) : (
+              <g key={item.key} role="img" aria-label={text}>
+                {body}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <ul className="flex flex-col gap-0.5 text-sm">
+        {parts.map((item) => {
+          const i = stepOf(item.key);
+          const small = i < 0;
+          const body = (
+            <>
+              <svg width="14" height="14" className="shrink-0" aria-hidden>
+                <rect
+                  width="14"
+                  height="14"
+                  rx="3"
+                  style={{
+                    fill: small ? 'var(--surface)' : tint('accent', TILE_STEPS[i % TILE_STEPS.length]!),
+                    stroke: 'var(--muted)',
+                  }}
+                  strokeWidth="1"
+                  strokeDasharray={small ? '2 2' : undefined}
+                />
+                {!small && hatch(i) !== 'none' ? (
+                  <rect width="14" height="14" rx="3" fill={`url(#${uid}-${hatch(i)})`} />
+                ) : null}
+              </svg>
+              <span className="min-w-0 flex-1">
+                <span className={pressed === item.key ? 'font-semibold' : 'font-medium'}>{item.label}</span>
+                <span className="text-muted">
+                  {' · '}
+                  {legend(item.count)}
+                  {/* A part too small to draw carries its figures here. */}
+                  {small ? ` · ${short(item.value)}` : ''}
+                </span>
+              </span>
+              {pressed === item.key ? <Check /> : null}
+            </>
+          );
+          return (
+            <li key={item.key}>
+              {choice(item.key) ? (
+                <button
+                  type="button"
+                  aria-pressed={pressed === item.key}
+                  onClick={() => onSelect?.(item.key)}
+                  className={`-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11 ${pressed === item.key ? 'bg-surface-2' : ''}`}
+                >
+                  {body}
+                </button>
+              ) : (
+                <div className="-mx-2 flex items-center gap-2 px-2 py-1 pointer-coarse:min-h-11">{body}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

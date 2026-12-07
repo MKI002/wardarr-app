@@ -9,6 +9,7 @@ import enConverted from '../locales/en/converted.json' with { type: 'json' };
 import enDelivery from '../locales/en/delivery.json' with { type: 'json' };
 import enDevices from '../locales/en/devices.json' with { type: 'json' };
 import enGatekeeper from '../locales/en/gatekeeper.json' with { type: 'json' };
+import enCatalog from '../locales/en/catalog.json' with { type: 'json' };
 import enStreamPause from '../locales/en/streamPause.json' with { type: 'json' };
 import enHunting from '../locales/en/hunting.json' with { type: 'json' };
 import enInsights from '../locales/en/insights.json' with { type: 'json' };
@@ -30,6 +31,7 @@ import deConverted from '../locales/de/converted.json' with { type: 'json' };
 import deDelivery from '../locales/de/delivery.json' with { type: 'json' };
 import deDevices from '../locales/de/devices.json' with { type: 'json' };
 import deGatekeeper from '../locales/de/gatekeeper.json' with { type: 'json' };
+import deCatalog from '../locales/de/catalog.json' with { type: 'json' };
 import deStreamPause from '../locales/de/streamPause.json' with { type: 'json' };
 import deHunting from '../locales/de/hunting.json' with { type: 'json' };
 import deInsights from '../locales/de/insights.json' with { type: 'json' };
@@ -64,6 +66,7 @@ export const resources = {
       quality: enQuality,
       gatekeeper: enGatekeeper,
       streamPause: enStreamPause,
+      catalog: enCatalog,
       people: enPeople,
       converted: enConverted,
       delivery: enDelivery,
@@ -89,6 +92,7 @@ export const resources = {
       quality: deQuality,
       gatekeeper: deGatekeeper,
       streamPause: deStreamPause,
+      catalog: deCatalog,
       people: dePeople,
       converted: deConverted,
       delivery: deDelivery,

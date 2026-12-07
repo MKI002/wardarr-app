@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { indexerStatusChanges } from '../../apps/e2e/mocks/indexers.mjs';
+import { ANNEX_PLAYED } from './catalog.mjs';
 import { DEMO_DISKS } from './disks.mjs';
 import { DEMO_KEY, FILMS, SERIES } from './titles.mjs';
 
@@ -34,6 +35,7 @@ const HOSTS = [
   [`${MOCK}/prowlarr`, 'http://prowlarr:9696'],
   [`${MOCK}/qbittorrent`, 'http://qbittorrent:8080'],
   [`${MOCK}/sabnzbd`, 'http://sabnzbd:8080'],
+  [`${MOCK}/jellyfin-annex`, 'http://jellyfin-annex:8096'],
   [`${MOCK}/jellyfin`, 'http://jellyfin:8096'],
   [`${MOCK}/emby`, 'http://emby:8096'],
   [`${MOCK}/seerr`, 'http://seerr:5055'],
@@ -53,6 +55,7 @@ const INSTANCES = [
   ['qbittorrent', 'qBittorrent', 'qbittorrent', { username: 'demo', password: 'demo-password' }],
   ['sabnzbd', 'SABnzbd', 'sabnzbd', { apiKey: DEMO_KEY }],
   ['jellyfin', 'Jellyfin', 'jellyfin', { apiKey: DEMO_KEY }],
+  ['jellyfin', 'Jellyfin Annex', 'jellyfin-annex', { apiKey: DEMO_KEY }],
   ['emby', 'Emby', 'emby', { apiKey: DEMO_KEY }],
   ['seerr', 'Seerr', 'seerr', { apiKey: DEMO_KEY }],
   ['tdarr', 'Tdarr', 'tdarr', {}],
@@ -225,6 +228,74 @@ function seedStreamHistory(instanceId) {
       client,
     ]);
   }
+  // Titles that were started and never finished by anyone: the catalog's
+  // third report. [title, episode, viewer, percent watched, minutes in all, days ago]
+  const GIVEN_UP = [
+    ['Hollow Meridian', null, 'Mira', 22, 112, 61],
+    ['Hollow Meridian', null, 'Jonas', 31, 112, 34],
+    ['The Copper Orchard', null, 'Jonas', 12, 124, 18],
+    ['Paper Lanterns', null, 'Demo', 48, 98, 95],
+    ['Harbour Lights', 'S01E01 · Pilot', 'Mira', 40, 44, 52],
+    ['Harbour Lights', 'S01E01 · Pilot', 'Jonas', 25, 44, 47],
+    ['Harbour Lights', 'S01E01 · Pilot', 'Demo', 35, 44, 29],
+    ['Meridian Row', 'S01E02 · Second Bell', 'Mira', 55, 51, 120],
+    ['The Quiet Cartographers', 'S01E01 · Blank Margins', 'Jonas', 18, 56, 76],
+  ];
+  GIVEN_UP.forEach(([title, subtitle, user, progress, minutes, daysAgo], i) => {
+    const start = now - daysAgo * 86_400_000 - 20 * 3_600_000 - i * 600_000;
+    const played = Math.round((minutes * 60_000 * progress) / 100);
+    const end = new Date(start + played).toISOString();
+    rows.push([
+      instanceId,
+      `demo-given-up-${i}`,
+      user,
+      title,
+      subtitle,
+      subtitle ? 'episode' : 'movie',
+      new Date(start).toISOString(),
+      end,
+      end,
+      played,
+      minutes * 60_000,
+      progress,
+      0,
+      '1080p',
+      'Jellyfin Web',
+    ]);
+  });
+  // More plays of titles the catalog holds, spread over more than a year: the longest report needs a
+  // history to stand on, and nearly every play must find its title (95% for "certain").
+  let lcg = 11;
+  const spread = () => ((lcg = (lcg * 48271) % 2147483647) - 1) / 2147483646;
+  const EXTRA = [
+    ...Array.from({ length: 260 }, () => ['The Salt Archive', 2 + Math.floor(spread() * 290)]),
+    ...Array.from({ length: 24 }, () => ['Lanternfall', 2 + Math.floor(spread() * 62)]),
+    ['Nosferatu', 410],
+  ];
+  EXTRA.forEach(([title, daysAgo], i) => {
+    const film = title === 'Nosferatu';
+    const n = i % 6;
+    const start = now - daysAgo * 86_400_000 - 19 * 3_600_000 - i * 60_000;
+    const minutes = film ? 94 : 50;
+    const end = new Date(start + minutes * 60_000).toISOString();
+    rows.push([
+      instanceId,
+      `demo-extra-${i}`,
+      film ? 'Jonas' : ['Mira', 'Jonas', 'Demo'][i % 3],
+      title,
+      film ? null : `S01E0${n + 1} · ${EPISODES[title][n]}`,
+      film ? 'movie' : 'episode',
+      new Date(start).toISOString(),
+      end,
+      end,
+      minutes * 60_000,
+      minutes * 60_000,
+      100,
+      0,
+      '1080p',
+      'Jellyfin Web',
+    ]);
+  });
   // History lists newest first by id: insert oldest first and keep the plays
   // Wardarr already saw (the sessions running now) on top.
   rows.sort((a, b) => a[6].localeCompare(b[6]));
@@ -262,10 +333,21 @@ function seedStreamHistory(instanceId) {
     `INSERT INTO stream_items (instance_id, item_key, media_type, title, grandparent_title) VALUES (?, ?, ?, ?, ?)`,
   );
   const itemRef = {};
+  // A film is the same item to the history as to the catalog: the media server's own id.
+  const FILM_KEYS = {
+    Nosferatu: 'film-nosferatu',
+    'A Trip to the Moon': 'film-moon',
+    Intolerance: 'film-intolerance',
+  };
   const item = (title, film) =>
     (itemRef[title] ??= Number(
-      addItem.run(instanceId, `demo-${title}`, film ? 'movie' : 'episode', title, film ? null : title)
-        .lastInsertRowid,
+      addItem.run(
+        instanceId,
+        film ? (FILM_KEYS[title] ?? `demo-${title}`) : `demo-${title}`,
+        film ? 'movie' : 'episode',
+        title,
+        film ? null : title,
+      ).lastInsertRowid,
     ));
   // What each play was and how it reached the player, as the media server would have told it (invented).
   const scenarioFor = (client, r) => {
@@ -377,10 +459,17 @@ function seedStreamHistory(instanceId) {
     'INSERT INTO stream_samples (play_id, minute, kbps, state, method) VALUES (?, ?, ?, 0, ?)',
   );
   const CODES = { directPlay: 0, directStream: 1, audioTranscode: 2, videoTranscode: 3 };
+  let plain = 0;
   rows.forEach((row, i) => {
     const [, , user, title, subtitle, , startedAt, , , played, , , , , client] = row;
     const film = subtitle === null;
-    const s = scenarioFor(client, rand());
+    // The plays that give the catalog its history are plain direct plays. They take no part in the
+    // draws and counts below, so the conversion figures of Quality and People stay what they were.
+    const catalogPlay = /^demo-(extra|given-up)-/.test(String(row[1]));
+    const k = catalogPlay ? 0 : plain++;
+    const s = catalogPlay
+      ? { method: 'directPlay', video: 'h264', audio: 'aac', container: 'mp4' }
+      : scenarioFor(client, rand());
     const source = s.source ?? { '4K': 24000, '1080p': 8000, '720p': 4000 }[row[13]] ?? 6000;
     const converted = s.method === 'videoTranscode' || s.method === 'audioTranscode';
     const sent = s.sent ?? (s.method === 'videoTranscode' ? Math.round(source / 3) : source);
@@ -392,11 +481,11 @@ function seedStreamHistory(instanceId) {
       s.video,
       s.audio,
       s.audio === 'aac' ? 2 : 6,
-      s.subtitles ?? (i % 5 === 0 ? 'external' : 'none'),
+      s.subtitles ?? (k % 5 === 0 ? 'external' : 'none'),
       s.hdr ?? null,
       film ? 'Films' : 'Shows',
       // Documentation ranges only: one home address per viewer, one visitor.
-      user === 'Jonas' ? `198.51.100.${10 + (i % 3)}` : '192.0.2.20',
+      user === 'Jonas' ? `198.51.100.${10 + (k % 3)}` : '192.0.2.20',
       converted ? 1 : 0,
       s.videoOut ?? null,
       s.audioOut ?? null,
@@ -412,7 +501,7 @@ function seedStreamHistory(instanceId) {
     // and is converted a few minutes in.
     const minutes = Math.round(played / 60_000);
     const first = Math.floor(Date.parse(startedAt) / 60_000);
-    const lateAt = converted && s.method === 'videoTranscode' && i % 3 === 0 ? 4 : 0;
+    const lateAt = converted && s.method === 'videoTranscode' && k % 3 === 0 ? 4 : 0;
     for (let m = 0; m < minutes; m++)
       sample.run(i + 1, first + m, m < lateAt ? source : sent, m < lateAt ? 0 : CODES[s.method]);
   });
@@ -441,6 +530,64 @@ function seedStreamHistory(instanceId) {
   db.prepare('DELETE FROM stream_samples WHERE minute < ?').run(
     Math.floor((now - 14 * 86_400_000) / 3_600_000) * 60,
   );
+  db.close();
+}
+
+/**
+ * A second, young media server: connected 41 days ago, with a few weeks of
+ * plays of its own. Wardarr has not watched it long enough for the longer
+ * reports, and the catalog says so instead of judging it.
+ */
+function seedAnnexHistory(instanceId) {
+  const require = createRequire(path.join(root, 'apps/server/package.json'));
+  const Database = require('better-sqlite3');
+  const db = new Database(path.join(dataDir, 'wardarr.db'));
+  const now = Date.now();
+  db.prepare('UPDATE instances SET created_at = ? WHERE id = ?').run(
+    new Date(now - 41 * 86_400_000).toISOString(),
+    instanceId,
+  );
+  const insert = db.prepare(
+    `INSERT INTO stream_history (instance_id, session_id, user, title, subtitle, media_type, started_at,
+       last_seen_at, ended_at, played_ms, duration_ms, progress, transcoding, resolution, client)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  // One account of its own: the People page matches names across servers, and this one stays apart.
+  const people = ['Guest'];
+  const plays = [
+    ...ANNEX_PLAYED.films.flatMap((title, f) => [0, 1, 2].map((k) => [title, null, 'movie', f * 3 + k])),
+    ...[0, 1, 2, 3, 4, 5].map((n) => [
+      ANNEX_PLAYED.shows[0],
+      `S01E0${n + 1} · Episode ${n + 1}`,
+      'episode',
+      20 + n,
+    ]),
+  ];
+  plays.forEach(([title, subtitle, type, n], i) => {
+    const minutes = type === 'movie' ? 95 + (n % 5) * 8 : 50;
+    // One play in four is given up halfway; the rest are watched to the end.
+    const progress = i % 4 === 3 ? 35 + (i % 3) * 15 : 100;
+    const start = now - (1 + ((n * 7 + i * 3) % 37)) * 86_400_000 - (i % 5) * 3_600_000;
+    const played = Math.round((minutes * 60_000 * progress) / 100);
+    const end = new Date(start + played).toISOString();
+    insert.run(
+      instanceId,
+      `annex-${i}`,
+      people[(n + i) % people.length],
+      title,
+      subtitle,
+      type,
+      new Date(start).toISOString(),
+      end,
+      end,
+      played,
+      minutes * 60_000,
+      progress,
+      0,
+      '1080p',
+      'Jellyfin Web',
+    );
+  });
   db.close();
 }
 
@@ -1280,6 +1427,7 @@ try {
   for (const key of Object.keys(trashTemplates)) await must('POST', `/api/trash/instances/${ids[key]}/check`);
 
   seedStreamHistory(ids.jellyfin);
+  seedAnnexHistory(ids['jellyfin-annex']);
   seedPeople(ids.jellyfin, ids.emby);
   seedDevices(ids.jellyfin);
   seedPlaces(ids.jellyfin, ids.emby);
@@ -1290,6 +1438,7 @@ try {
   await must('POST', '/api/storage/refresh');
   seedTranscodeHistory(ids.tdarr);
   await must('POST', `/api/library/${ids.jellyfin}/refresh`);
+  await must('POST', `/api/library/${ids['jellyfin-annex']}/refresh`);
   await must('POST', `/api/library/${ids.emby}/refresh`);
 
   // Read 30 days of invented indexer statistics and grab history.
@@ -1497,6 +1646,46 @@ try {
     if (origins) origins.geo = { city: true, asn: true };
     for (const place of (origins?.places ?? []).slice(0, 12))
       await get(`/api/streams/origins/plays?days=${days}&place=${encodeURIComponent(place.key)}&limit=12`);
+  }
+
+  // The catalog: counted by the library refreshes above, rolled up in the
+  // background. Wait for both, then record each list once: the demo cuts
+  // filters and pages out of these recordings.
+  for (let i = 0; i < 120; i++) {
+    const c = await must('GET', '/api/catalog');
+    if (!c.building && c.servers.length >= 2 && c.servers.every((x) => x.countState === 'ok') && c.at) break;
+    await sleep(500);
+  }
+  await sleep(2500);
+  await get('/api/catalog');
+  const everything = async (route) => {
+    const rows = [];
+    let total;
+    for (let offset = 0; ; offset += 100) {
+      const r = await call('GET', `/api/catalog/${route}?limit=100&offset=${offset}`);
+      const list = r.data?.titles ?? r.data?.groups ?? [];
+      total = r.data?.total ?? 0;
+      rows.push(...list);
+      if (!list.length || rows.length >= total) break;
+    }
+    return { total, rows };
+  };
+  const all = await everything('titles');
+  fixtures['/api/catalog/titles'] = { status: 200, body: { total: all.total, titles: all.rows } };
+  const dups = await everything('duplicates');
+  fixtures['/api/catalog/duplicates'] = { status: 200, body: { total: dups.total, groups: dups.rows } };
+  const quit = await everything('unfinished');
+  fixtures['/api/catalog/unfinished'] = { status: 200, body: { total: quit.total, titles: quit.rows } };
+  for (const days of [90, 180, 365]) {
+    await get(`/api/catalog/stale?days=${days}&limit=100`);
+    fixtures[`/api/catalog/stale?days=${days}`] = fixtures[`/api/catalog/stale?days=${days}&limit=100`];
+    delete fixtures[`/api/catalog/stale?days=${days}&limit=100`];
+    for (const id of [ids.jellyfin, ids['jellyfin-annex']]) {
+      await get(`/api/catalog/stale?days=${days}&limit=100&server=${id}`);
+      fixtures[`/api/catalog/stale?days=${days}&server=${id}`] =
+        fixtures[`/api/catalog/stale?days=${days}&limit=100&server=${id}`];
+      delete fixtures[`/api/catalog/stale?days=${days}&limit=100&server=${id}`];
+    }
   }
 
   // People: Jonas has two accounts and one person is merged on purpose, so the page shows a

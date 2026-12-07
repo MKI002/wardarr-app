@@ -128,6 +128,33 @@ test('the library shows statistics of the test setup', async () => {
   await expect(admin.locator('section', { hasText: 'Last plays' })).toContainText('Example Viewer');
 });
 
+// The same count fills the catalog: titles, a film held twice, and a play history too short to judge.
+test('the catalog lists the titles, finds the duplicate and says what it cannot judge', async () => {
+  await admin.goto('/catalog');
+  await expect(admin.getByRole('heading', { name: 'Worth a look', level: 2 })).toBeVisible();
+  await expect(admin.getByRole('heading', { name: 'Extra copies', level: 2 })).toBeVisible();
+  await expect(admin.getByText(/sit in extra copies of titles held twice in one library/)).toBeVisible();
+  await expect(admin.getByRole('button', { name: 'Check now' })).toBeVisible();
+  // The group of extra copies sits one step down.
+  await admin.getByText(/^Show the (\d+ )?titles?$/).click();
+  await expect(admin.getByText('Example Harbor (2019)').first()).toBeVisible();
+  // Nothing was watched for 90 days, and the page says so instead of reporting a zero.
+  await expect(admin.getByText(/No server has seen 90 days of history yet/)).toBeVisible();
+  await expect(admin.getByText('Example Valley')).toBeVisible();
+  await expect(admin.getByText('1 season, 2 episodes')).toBeVisible();
+  // The legend under the treemap names every part and does what its tile does; it sits one step down.
+  await admin.getByText('Where the space goes', { exact: true }).click();
+  const legend = admin.locator('li > button[aria-pressed]', { hasText: '4K' });
+  await legend.click();
+  await expect(admin).toHaveURL(/resolution=4K/);
+  await expect(legend).toHaveAttribute('aria-pressed', 'true');
+  await legend.click();
+  await expect(admin).not.toHaveURL(/resolution=4K/);
+  await admin.getByLabel('Search by title').fill('meadow');
+  await expect(admin.getByText('Example Valley')).toHaveCount(0);
+  await expect(admin.getByText('Example Meadow')).toBeVisible();
+});
+
 test('indexers show statistics and the apps that use them', async () => {
   await admin.goto('/indexers');
   // Read the numbers now instead of waiting for the next collection run.

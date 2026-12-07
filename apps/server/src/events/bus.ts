@@ -19,7 +19,8 @@ export interface WardarrEvent {
     | 'storage.updated'
     | 'quality.updated'
     | 'gatekeeper.updated'
-    | 'playback.updated';
+    | 'playback.updated'
+    | 'catalog.updated';
   audience: Audience;
   data?: unknown;
 }

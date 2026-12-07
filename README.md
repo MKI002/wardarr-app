@@ -349,6 +349,8 @@ Found a vulnerability? Please read [SECURITY.md](SECURITY.md).
 - [Quality score](docs/guide/quality-score.md): how the perfect file of a profile is built and
   what the page counts.
 - [Library and indexers](docs/guide/library.md): what is counted and how often.
+- [Catalog](docs/guide/catalog.md): what the media servers hold, titles held twice, titles nobody
+  plays and titles people give up on, with how sure Wardarr is.
 - [Indexer insights](docs/guide/indexer-insights.md): sources, the score and what is stored.
 - [Gatekeeper](docs/guide/gatekeeper.md): blocking dangerous file types and how blocked downloads
   count against an indexer.

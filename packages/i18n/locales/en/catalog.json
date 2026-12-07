@@ -1,0 +1,226 @@
+{
+  "title": "Catalog",
+  "intro": "What your media servers hold. Wardarr only suggests: it never deletes anything.",
+  "count": "Check now",
+  "checking": "Checking…",
+  "noServers": "No media server connected",
+  "noServersBody": "Connect Plex, Jellyfin or Emby under Settings and the catalog fills in from their libraries.",
+  "noTitles": "Nothing checked yet",
+  "noTitlesBody": "The catalog is filled while the libraries are checked. Check them now, or wait for the next automatic check.",
+  "building": "Reading your libraries",
+  "buildingBody": "A big library takes a few minutes. This page updates by itself, and the titles appear as soon as they are read.",
+  "atLeast": "At least",
+  "unknown": "unknown",
+  "sizeUnknown": "Size unknown",
+  "more": "Show more",
+  "shown": "Showing {{shown}} of {{total}}",
+  "kind": {
+    "movie": "Movie",
+    "show": "Series",
+    "moviePlural": "Movies",
+    "showPlural": "Series"
+  },
+  "picture": {
+    "unknown": "Unknown"
+  },
+  "hero": {
+    "notPlayed": "Nobody has played these {{formatted}} titles in {{days}} days, as far as Wardarr saw.",
+    "floor": "Titles without a known size are not in this number.",
+    "none": "Wardarr found no title that nobody played in {{days}} days.",
+    "total_one": "{{size}} held in {{formatted}} title across your media servers.",
+    "total_other": "{{size}} held in {{formatted}} titles across your media servers."
+  },
+  "coverage": {
+    "label": "Play history per media server, against the 90, 180 and 365 day periods",
+    "mark": "{{count}} d",
+    "all": "Every server has seen enough history for all three periods.",
+    "none": "No server has seen {{count}} days of history yet, so nothing can be called unplayed.",
+    "noPlaysYet": "Not seen yet",
+    "noPlays": "No plays in {{count}} days",
+    "reach_one": "1 day of plays seen",
+    "reach_other": "{{count}} days of plays seen",
+    "partial_one": "Only {{list}} has history for all {{days}} days.",
+    "partial_other": "Only {{list}} have history for all {{days}} days.",
+    "notAll": "No server has history for all {{days}} days yet.",
+    "pick": "Select a server to show only it in the lists below.",
+    "unmatched": "Only {{percent}}% of its plays match a title, too few to judge",
+    "unmatchedLow": "Under 1% of its plays match a title, too few to judge"
+  },
+  "sure": {
+    "title": "How sure is this?",
+    "what": "“Not played” means no play was recorded in the history Wardarr saw. It does not mean a title is safe to delete: think of children’s and seasonal titles, and other apps that use the server.",
+    "rests": "A server is judged only for the periods its history covers. A title is called not played with more confidence only when at least {{bar}}% of that server’s plays over the last year matched a title and its date added is known. A title on several servers needs every one of them to pass.",
+    "dup": "Extra copies count as freed only when they share an id in the same library of one server, where they are files of their own. Editions and languages share an id, so check first, and two entries in one library may be hardlinks of one file, which frees nothing. A title can be in several lists: the figures overlap and are not added up.",
+    "whereLabel": "Space by play status for the {{count}} day period",
+    "fields": "What each server tells Wardarr"
+  },
+  "fields": {
+    "empty": "Nothing checked from this server yet.",
+    "reports": "Reports {{list}}.",
+    "lacks": "Missing or partial: {{list}}.",
+    "partial": "{{field}} ({{percent}}% of titles)",
+    "unmatchable_one": "1 title has no id and no year, so it cannot be compared with other copies.",
+    "unmatchable_other": "{{count}} titles have no id and no year, so they cannot be compared with other copies.",
+    "size": "size",
+    "picture": "picture quality",
+    "year": "year",
+    "ids": "ids",
+    "added": "date added"
+  },
+  "freed": {
+    "title": "Worth a look"
+  },
+  "dup": {
+    "title": "Extra copies",
+    "head": "About {{size}} sit in extra copies of titles held twice in one library.",
+    "headAtLeast": "At least {{size}} sit in extra copies of titles held twice in one library.",
+    "headNone": "No extra copy was found in one library.",
+    "notCounted": "Not counted: {{list}}.",
+    "nc": {
+      "elsewhere": "{{size}} in copies on other servers or libraries, or in series whose episodes differ (a saving only if they are separate files)",
+      "check": "{{size}} found by name and year only, or kept as versions of one film"
+    },
+    "show_one": "Show the title",
+    "show_other": "Show the {{formatted}} titles",
+    "ifSeparate": "{{size}} if separate files",
+    "none_one": "No title is held twice. Wardarr compared the one title it can match.",
+    "none_other": "No title is held twice. Wardarr compared {{formatted}} titles by id, or by name and year.",
+    "copies_other": "{{count}} copies on {{servers}} servers",
+    "copiesHere_other": "{{count}} copies on one server",
+    "role": {
+      "keep": "Keep",
+      "extra": "Extra copy",
+      "elsewhere": "Best copy elsewhere"
+    },
+    "basis": {
+      "id": "Matched by id: the same title, but possibly another edition or language.",
+      "name": "Matched by name and year only. Check that they are really the same.",
+      "versions": "One film held in several versions on one server, often on purpose."
+    },
+    "elsewhereNote": "A copy on another server or in another library may be the same files seen twice, and a series with other episodes may hold some the best copy lacks.",
+    "overlap": "Some of these may also be among the unplayed titles, so the two figures are not added up.",
+    "lastPlayed": "last played {{when}}"
+  },
+  "look": {
+    "title": "Titles to check",
+    "label": "Which list of titles",
+    "stale": "Not played",
+    "quit": "Not finished"
+  },
+  "stale": {
+    "title": "Not played",
+    "period": "Time range",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "plus": "{{formatted}} more ({{size}}) look unplayed too, but Wardarr is less sure of them.",
+    "also": "Another {{size}} sits in other copies of these titles. That frees space only if they are separate files.",
+    "notYet": "No media server has {{count}} days of play history yet, so there is nothing to judge.",
+    "nothing": "Everything on {{servers}} was played in the last {{count}} days.",
+    "seg": {
+      "recent": "Played in the last {{count}} days",
+      "tooNew": "Added too recently to judge",
+      "sure": "Not played",
+      "likely": "Not played, less sure",
+      "unknown": "Cannot judge"
+    },
+    "probably": "less sure",
+    "lastPlayed": "last played {{when}}",
+    "playedOn": "played on {{server}} {{when}}",
+    "alsoOn": "also on {{servers}}",
+    "alsoBytes": "{{size}} in the other copy",
+    "lead": "Biggest first. Wardarr saw no play of these in the {{count}} days it has watched."
+  },
+  "quit": {
+    "title": "Started, not finished",
+    "head_one": "1 title was given up on by more than one person.",
+    "head_other": "{{formatted}} titles were given up on by more than one person.",
+    "headSingle_one": "1 title was given up on, by one person only. That is one viewer's taste, not a verdict.",
+    "headSingle_other": "{{formatted}} titles were given up on, each by one person only. That is one viewer's taste, not a verdict.",
+    "rest_one": "Plus 1 more given up on by one person.",
+    "rest_other": "Plus {{formatted}} more given up on by one person each.",
+    "advice": "Worth a look before you add more like them. Only the number of people is counted, never who.",
+    "noPlays": "No plays recorded yet, so nothing can be said about abandoned titles.",
+    "none_one": "Nothing abandoned in the 1 play Wardarr has.",
+    "none_other": "Nothing abandoned in the {{formatted}} plays Wardarr has.",
+    "row_one": "{{count}} viewer stopped at about {{percent}}%",
+    "row_other": "{{count}} viewers stopped at about {{percent}}%",
+    "rowShow_one": "{{count}} viewer started it, no episode finished",
+    "rowShow_other": "{{count}} viewers started it, no episode finished"
+  },
+  "space": {
+    "title": "Where the space goes",
+    "head": "{{name}} takes {{share}} of the space.",
+    "label": "Space by picture quality",
+    "other": "Other",
+    "tile": "{{size}}, {{share}} of the space, {{count}} titles",
+    "hint": "Select a part to list those titles below.",
+    "unsized_one": "1 title has no size from its server and is not in these numbers.",
+    "unsized_other": "{{formatted}} titles have no size from their server and are not in these numbers.",
+    "empty": "No sizes known yet",
+    "emptyBody": "None of your media servers reports file sizes for its titles.",
+    "under": "under 1%",
+    "titles_one": "{{count}} title",
+    "titles_other": "{{count}} titles"
+  },
+  "played": {
+    "never": "No play recorded",
+    "recent": "Played in the last {{count}} days",
+    "stale": "Not played in {{count}} days",
+    "unfinished": "Started, not finished",
+    "duplicate": "Held twice"
+  },
+  "sort": {
+    "title": "Title",
+    "size": "Size",
+    "added": "Date added",
+    "played": "Last played",
+    "year": "Year"
+  },
+  "browse": {
+    "title": "All titles",
+    "search": "Search by title",
+    "filters": "Filters",
+    "filtersActive": "Filters ({{count}} in use)",
+    "server": "Server",
+    "kind": "Type",
+    "picture": "Picture quality",
+    "library": "Library",
+    "played": "Played",
+    "sort": "Sort by",
+    "all": "All",
+    "ascending": "Ascending. Select to sort descending.",
+    "descending": "Descending. Select to sort ascending.",
+    "noMatch": "No title matches",
+    "noMatchBody": "Nothing fits these filters. Loosen one of them.",
+    "noTitles": "No titles",
+    "noTitlesBody": "The media servers have not reported any titles yet.",
+    "clear": "Clear filters",
+    "active": "Filters in use",
+    "activeFilter": "{{name}}: {{value}}",
+    "removeFilter": "Remove the filter {{name}}: {{value}}",
+    "loading": "Updating the list",
+    "seasons_one": "{{count}} season",
+    "seasons_other": "{{count}} seasons",
+    "episodes_one": "{{count}} episode",
+    "episodes_other": "{{count}} episodes",
+    "heldTwice": "Held twice",
+    "ambiguous": "Two titles share this name, so their plays cannot be told apart.",
+    "score": "Score {{percent}}"
+  },
+  "err": {
+    "overview": "Could not load the catalog.",
+    "dup": "Could not load the extra copies.",
+    "stale": "Could not load the unplayed titles.",
+    "quit": "Could not load the unfinished titles.",
+    "list": "Could not load the titles."
+  },
+  "showAll": "Show all in the list",
+  "partial": "{{list}} was not read in full at the last check, so copies may be missing here.",
+  "showing": "Showing: {{name}}",
+  "showingRemove": "Show all servers",
+  "state": {
+    "partial": "read only in part, as of {{when}}",
+    "short": "far fewer titles than before, as of {{when}}",
+    "failed": "check failed, as of {{when}}"
+  }
+}

@@ -82,6 +82,7 @@
     "discover": "Browse",
     "requests": "Requests",
     "library": "Statistics",
+    "catalog": "Catalog",
     "quality": "File scores",
     "indexers": "Status",
     "indexerInsights": "Compare",

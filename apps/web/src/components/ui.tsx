@@ -241,10 +241,28 @@ export function ListCard({ children, className = '' }: { children: ReactNode; cl
 }
 export const listRow = 'px-4 py-3 sm:px-5';
 
-export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+export function SectionTitle({
+  children,
+  action,
+  id,
+  tight,
+}: {
+  children: ReactNode;
+  action?: ReactNode;
+  /** Makes the heading a place to jump to: it takes the keyboard focus when a link moves here. */
+  id?: string;
+  /** No space under it: the card around it spaces its parts itself. */
+  tight?: boolean;
+}) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className="text-base font-semibold">{children}</h2>
+    <div className={`flex items-center justify-between gap-3 ${tight ? '' : 'mb-3'}`}>
+      <h2
+        id={id}
+        tabIndex={id ? -1 : undefined}
+        className={`text-base font-semibold ${id ? 'scroll-mt-24 outline-none' : ''}`}
+      >
+        {children}
+      </h2>
       {action}
     </div>
   );
@@ -1021,25 +1039,37 @@ export function NumberField({
   );
 }
 
-/** Folds less important settings away under "Advanced". A held-back save unfolds it (see SaveBar). */
+/**
+ * Folds less important content away. A quiet line with a caret, the content under it. With
+ * `row`, the title is a whole row (a chart row, say) and the caret sits at its end.
+ * A held-back save unfolds it (see SaveBar).
+ */
 export function Disclosure({
   title,
   children,
   defaultOpen,
+  row,
 }: {
-  title: string;
+  title: ReactNode;
   children: ReactNode;
   /** Opens it on the first render, e.g. while it holds unsaved changes. */
   defaultOpen?: boolean;
+  /** The title is a full-width row that holds more than a line of text. */
+  row?: boolean;
 }) {
-  // The one way to fold something away: a quiet line with a caret, the content under it.
   return (
     <details className="group" open={defaultOpen || undefined}>
-      <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 rounded-md text-sm font-medium text-muted hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
-        {title}
+      <summary
+        className={`cursor-pointer list-none rounded-md focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden ${
+          row
+            ? 'flex min-h-8 w-full items-center gap-3 text-sm'
+            : 'inline-flex min-h-8 items-center gap-1 text-sm font-medium text-muted hover:text-text'
+        }`}
+      >
+        {row ? <span className="min-w-0 flex-1">{title}</span> : title}
         <svg
           viewBox="0 0 24 24"
-          className="size-4 transition-transform group-open:rotate-180"
+          className={`size-4 shrink-0 transition-transform group-open:rotate-180 ${row ? 'text-muted' : ''}`}
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
@@ -1048,7 +1078,7 @@ export function Disclosure({
           <path d="m6 9 6 6 6-6" />
         </svg>
       </summary>
-      <div className="mt-3 flex flex-col gap-4">{children}</div>
+      <div className={row ? 'mt-2 flex flex-col gap-2' : 'mt-3 flex flex-col gap-4'}>{children}</div>
     </details>
   );
 }

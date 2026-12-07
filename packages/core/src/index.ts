@@ -19,6 +19,7 @@ export * from './gatekeeper/index.js';
 export * from './playback/index.js';
 export * from './playback/cadence.js';
 export * from './streams/index.js';
+export * from './catalog/index.js';
 export * from './people/index.js';
 export * from './streams/control.js';
 export * from './streams/delivery.js';

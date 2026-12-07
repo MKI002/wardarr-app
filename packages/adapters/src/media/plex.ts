@@ -5,6 +5,7 @@ import {
   defineAdapter,
   isSessionId,
   normalizeAddress,
+  type CatalogEntry,
   type LibraryStats,
   type PlayMethod,
   type SessionItem,
@@ -15,10 +16,15 @@ import { z } from 'zod';
 import { ARTWORK_HEIGHT, ensureOk, imageOf, jsonOf } from '../shared/http.js';
 import { folder } from '../shared/topology.js';
 import {
+  CATALOG_BATCH,
   ItemCache,
   MAX_LIBRARY_PAGES,
+  ShowTally,
   accumulate,
   count,
+  isoDate,
+  movieEntry,
+  type FileFacts,
   eachDistinct,
   firstThatWorks,
   emptyLibrary,
@@ -277,7 +283,37 @@ interface PlexSection {
 }
 
 interface PlexItem {
+  ratingKey?: string;
+  title?: string;
+  year?: number;
+  /** Unix seconds. */
+  addedAt?: number;
+  Guid?: Array<{ id?: string }>;
+  /** Episodes: the series and the season number. */
+  grandparentRatingKey?: string;
+  parentIndex?: number;
   Media?: Array<{ videoResolution?: string; videoCodec?: string; Part?: Array<{ size?: number }> }>;
+}
+
+/** The file a Plex item's media entry describes. */
+function plexFile(media: NonNullable<PlexItem['Media']>[number] | undefined): FileFacts {
+  const size = media?.Part?.reduce((sum, p) => sum + (p.size ?? 0), 0);
+  return {
+    sizeBytes: media?.Part?.length ? (size ?? null) : null,
+    resolution: resolution(media?.videoResolution),
+    codec: normalizeCodec(media?.videoCodec),
+  };
+}
+
+function plexBase(item: PlexItem, library: string) {
+  return {
+    key: String(item.ratingKey ?? ''),
+    title: item.title ?? '',
+    year: count(item.year),
+    ...plexIds((item.Guid ?? []).map((g) => g.id ?? '')),
+    library,
+    addedAt: isoDate(item.addedAt),
+  };
 }
 
 /** Plex type numbers: 1 movie, 2 show, 4 episode, 9 album. */
@@ -418,9 +454,32 @@ export const plex = defineAdapter({
           ),
         };
       },
-      async libraries() {
+      async libraries(onTitles) {
         const sections = (await get<Container>('/library/sections')).MediaContainer?.Directory ?? [];
         const out: LibraryStats[] = [];
+        /** Pages through one type of item of a section; stops at the last page. */
+        async function* pages(
+          sec: string,
+          type: number,
+          lib: LibraryStats,
+          extra: Record<string, string | number> = {},
+        ) {
+          for (let page = 0; ; page++) {
+            // Out of pages while the server still has more: the list is cut short, and says so.
+            if (page >= MAX_LIBRARY_PAGES) {
+              lib.truncated = true;
+              return;
+            }
+            const res = await get<Container>(
+              `/library/sections/${sec}/all`,
+              { type, ...extra },
+              { 'X-Plex-Container-Start': String(page * PAGE), 'X-Plex-Container-Size': String(PAGE) },
+            );
+            const items = res.MediaContainer?.Metadata ?? [];
+            yield items;
+            if (items.length < PAGE || (page + 1) * PAGE >= (res.MediaContainer?.totalSize ?? 0)) return;
+          }
+        }
         for (const sec of sections) {
           if (!sec.key) continue;
           const t = PLEX_TYPES[sec.type ?? ''];
@@ -437,28 +496,32 @@ export const plex = defineAdapter({
             lib.items = count.MediaContainer?.totalSize ?? count.MediaContainer?.size ?? 0;
           }
           if (t?.files) {
-            for (let page = 0; page < MAX_LIBRARY_PAGES; page++) {
-              const res = await get<Container>(
-                `/library/sections/${sec.key}/all`,
-                { type: t.files },
-                {
-                  'X-Plex-Container-Start': String(page * PAGE),
-                  'X-Plex-Container-Size': String(PAGE),
-                },
-              );
-              const items = res.MediaContainer?.Metadata ?? [];
+            // Series are read first (their ids and year), then their episodes add up to them.
+            const shows = new Map<string, { base: ReturnType<typeof plexBase>; tally: ShowTally }>();
+            if (onTitles && lib.kind === 'show')
+              for await (const items of pages(sec.key, t.titles, lib, { includeGuids: 1 }))
+                for (const it of items)
+                  if (it.ratingKey)
+                    shows.set(String(it.ratingKey), { base: plexBase(it, lib.name), tally: new ShowTally() });
+            const extra: Record<string, number> = onTitles && lib.kind === 'movie' ? { includeGuids: 1 } : {};
+            for await (const items of pages(sec.key, t.files, lib, extra)) {
+              const movies: CatalogEntry[] = [];
               for (const item of items) {
-                const media = item.Media?.[0];
-                const size = media?.Part?.reduce((sum, p) => sum + (p.size ?? 0), 0);
-                accumulate(lib, {
-                  sizeBytes: media?.Part?.length ? (size ?? null) : null,
-                  resolution: resolution(media?.videoResolution),
-                  codec: normalizeCodec(media?.videoCodec),
-                });
+                accumulate(lib, plexFile(item.Media?.[0]));
+                if (lib.kind === 'movie' && item.ratingKey)
+                  movies.push(
+                    movieEntry(plexBase(item, lib.name), (item.Media ?? [undefined]).map(plexFile)),
+                  );
+                else if (item.grandparentRatingKey)
+                  shows
+                    .get(String(item.grandparentRatingKey))
+                    ?.tally.add(plexFile(item.Media?.[0]), item.parentIndex);
               }
-              const total = res.MediaContainer?.totalSize ?? 0;
-              if (items.length < PAGE || (page + 1) * PAGE >= total) break;
+              if (movies.length) onTitles?.(movies);
             }
+            // A cut-short list adds up to less than the series hold: no tally is given from it.
+            const all = lib.truncated ? [] : [...shows.values()].map((x) => x.tally.entry(x.base));
+            for (let i = 0; i < all.length; i += CATALOG_BATCH) onTitles?.(all.slice(i, i + CATALOG_BATCH));
           }
           out.push(lib);
         }
