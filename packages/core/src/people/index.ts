@@ -231,15 +231,17 @@ export function suggest(candidates: readonly Candidate[], facts: Facts): Suggest
     }),
   )) {
     if (group.length > MAX_GROUP) continue;
-    each(group, (x, y) =>
+    each(group, (x, y) => {
+      // Two account names that happen to be an address are the same fact as the name: no more than a name is worth.
+      const fromName = emailOf(x)!.fromName && emailOf(y)!.fromName;
       add(x, y, {
         kind: 'email',
-        weight: WEIGHTS.email,
+        weight: fromName ? WEIGHTS.name : WEIGHTS.email,
         detail: email,
-        fromName: emailOf(x)!.fromName || emailOf(y)!.fromName,
+        fromName,
         basis: [norm.get(x.key)!, norm.get(y.key)!],
-      }),
-    );
+      });
+    });
   }
 
   // The same name on two servers. One-letter names and "admin" say nothing, and two

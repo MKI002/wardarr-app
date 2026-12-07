@@ -21,6 +21,17 @@ export function registerPeopleRoutes(app: FastifyInstance, deps: { people: Peopl
   // Apart from the list: reading the Seerr users and the recent plays can take a moment.
   app.get('/api/people/suggestions', admin, async () => people.suggestions());
 
+  app.get('/api/people/marks', admin, async () => people.marks());
+
+  app.post('/api/people/marks/remove', admin, async (req) => {
+    const b = parse(
+      z.object({ pair: z.tuple([z.string().min(1).max(400), z.string().min(1).max(400)]) }),
+      req.body,
+    );
+    people.removeMark(b.pair[0], b.pair[1]);
+    return { ok: true };
+  });
+
   app.get('/api/people/changes', admin, async () => ({ changes: people.changes() }));
 
   app.get<{ Params: { id: string } }>('/api/people/:id', admin, async (req) => {

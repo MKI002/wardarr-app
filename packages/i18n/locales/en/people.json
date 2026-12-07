@@ -1,6 +1,5 @@
 {
-  "intro": "Who watches, and on which servers. These are the accounts that play on your media servers, joined when they belong to one person; a Seerr user can be attached to them. Wardarr logins (Settings → Users) and the servers themselves are not touched.",
-  "introPerson": "One person: where and when they watched, and the players known from their plays.",
+  "intro": "Who plays on your media servers, and which accounts are the same person.",
   "range": "Time range",
   "days_one": "1 day",
   "days_other": "{{count}} days",
@@ -15,8 +14,8 @@
   "finding": {
     "nobody": "Nobody watched in the last {{count}} days.",
     "oneEach": "Everyone watched on one server only.",
-    "pending_one": "{{count}} firm match is waiting for your decision.",
-    "pending_other": "{{count}} firm matches are waiting for your decision.",
+    "pending_one": "{{count}} likely match is waiting for your decision.",
+    "pending_other": "{{count}} likely matches are waiting for your decision.",
     "linked_one": "1 person has several accounts merged.",
     "linked_other": "{{count}} people have several accounts merged.",
     "person": {
@@ -57,17 +56,16 @@
   "same": {
     "title": "These may be the same person",
     "titleOne": "More accounts that may belong to this person",
-    "intro": "Wardarr only suggests, and shows what each suggestion rests on. Nothing is merged until you say so, and every change can be undone from the message that follows or from Last changes. A Seerr user who never watched is not listed.",
+    "intro": "Wardarr only suggests. Nothing is merged until you say so, and every change can be undone.",
     "aria": "{{a}} and {{b}} may be the same person",
     "noneFirm": "Only weak matches for now.",
     "showMore_one": "Show 1 more",
     "showMore_other": "Show {{count}} more",
-    "weak_one": "{{count}} weak match (one clue only: a name, a player or an address)",
-    "weak_other": "{{count}} weak matches (one clue only: a name, a player or an address)",
+    "weak_one": "{{count}} weak match (one clue only: a name, a device or an address)",
+    "weak_other": "{{count}} weak matches (one clue only: a name, a device or an address)",
     "merge": "Merge into “{{name}}”",
     "linkSeerr": "Attach Seerr user to “{{name}}”",
     "apart": "Not the same person",
-    "points": "Findings add up in points: from 25 possible, from 55 likely, from 85 very likely. Each coloured part of the bar is one finding.",
     "weakIntro": "These rest on a single clue. Merge only if you know them."
   },
   "tier": {
@@ -80,20 +78,21 @@
     "notCounted": "(not counted)",
     "email": "Both accounts use the email address {{email}}.",
     "name": "The same name on two servers: “{{a}}” on {{sa}} and “{{b}}” on {{sb}}.",
-    "device": "The same player was used recently on both servers, and by no one else we saw.",
+    "device": "The same device was used recently on both servers, and by no one else we saw.",
     "address": "Both played recently from the same public address, and no one else did.",
     "seerrAlias": "The Seerr user “{{seerr}}” is known as “{{name}}” on {{server}}.",
     "seerrBoth": "The Seerr user “{{seerr}}” lists both names, “{{a}}” and “{{b}}”.",
     "ignored": {
       "sameServer": "Both are accounts on {{server}}: the server already treats them as two people.",
-      "sharedDevice": "More than two people used this player, so it proves nothing.",
+      "sharedDevice": "More than two people used this device, so it proves nothing.",
       "sharedAddress": "This address is a home network or was used by several people, so it proves nothing.",
       "tooShort": "The name “{{a}}” is too short to tell people apart.",
       "generic": "A name like “{{a}}” is too common to mean anything.",
       "ambiguous": "The name fits accounts on several servers, so it does not say which one is the Seerr user’s.",
       "addressKept": "Wardarr keeps this address only as a fingerprint or shortened, so it cannot tell a home network from a person.",
       "counted": "This rests on the same name as another finding, so it is not counted twice."
-    }
+    },
+    "once": "(counted once)"
   },
   "toast": {
     "undone": "Undone.",
@@ -103,11 +102,10 @@
     "takenOut": "{{account}} is now a person of its own, and will not be suggested with {{name}} again.",
     "renamed": "Renamed to {{name}}.",
     "takenOutSeerr": "Seerr user “{{account}}” is no longer attached to {{name}}.",
-    "forgotten": "{{name}} was forgotten."
+    "forgotten": "{{name}} was forgotten.",
+    "takenOutOpen": "{{account}} is now a person of its own."
   },
   "changes": {
-    "title_one": "Last change (1)",
-    "title_other": "Recent changes ({{count}})",
     "intro": "Everything you decided here, newest first. A change can be undone as long as nothing was built on it since.",
     "undone": "undone",
     "kind": {
@@ -117,7 +115,8 @@
       "rename": "{{a}} was renamed to {{b}}",
       "apart": "{{a}} and {{b}} marked as different people"
     },
-    "showMore": "Show older changes"
+    "showMore": "Show older changes",
+    "title": "Last changes ({{count}})"
   },
   "person": {
     "summary": "{{plays}}, {{time}} watched in the last {{days}} days",
@@ -126,7 +125,8 @@
     "takeOutLabel": "Take out {{account}} ({{server}})",
     "oneAccount": "This person has one account. Merge another account into them from the suggestions, and it can be taken out again.",
     "takeOutSeerrLabel": "Take out Seerr user {{account}}",
-    "takeOutHelp": "Take out makes an account a person of its own again. Wardarr then does not suggest that account with this person again."
+    "takeOutHelp": "Take out makes an account a person of its own again.",
+    "dontSuggest": "Do not suggest it with this person again"
   },
   "rename": {
     "button": "Rename",
@@ -151,8 +151,8 @@
     "captionFour": "One column per four weeks"
   },
   "devices": {
-    "title": "Players",
-    "intro": "Known from their plays. A player that others used too is marked, because it may belong to the household.",
+    "title": "Devices",
+    "intro": "Known from their plays. A device that others used too is marked, because it may belong to the household.",
     "unknownApp": "App not reported",
     "shared_one": "also used by 1 other account",
     "shared_other": "also used by {{count}} other accounts",
@@ -160,7 +160,8 @@
   },
   "recent": {
     "title": "Latest plays",
-    "where": "{{account}} on {{server}}"
+    "where": "{{account}} on {{server}}",
+    "note": "The last 10 plays, whatever the time range."
   },
   "err": {
     "load": "Could not load the people.",
@@ -183,20 +184,48 @@
       "email": "Same email",
       "seerr": "Seerr",
       "name": "Same name",
-      "device": "Same player",
+      "device": "Same device",
       "address": "Same address"
     }
   },
   "needsTwo": "Suggestions need two media servers, or a Seerr that knows the same person under both names.",
   "filter": {
     "label": "Find a person",
-    "none": "No one matches “{{q}}”."
+    "none": "No one matches “{{q}}”.",
+    "showAll": "Show everyone"
   },
   "showMoreCount": "Show {{count}} more",
   "forget": {
     "button": "Forget",
     "title": "Forget {{name}}?",
-    "body": "Wardarr deletes this person, their accounts here, the “not the same person” marks and the log entries about them. This cannot be undone. Past plays stay in the history, no longer tied to anyone, and nothing on a server changes. If one of the accounts plays again, it appears as a new person.",
+    "body": "Wardarr deletes this person, their accounts here, the “not the same person” marks and the log entries about them. This cannot be undone. The plays are not deleted: they stay in the history and belong to an account by its name, so if one of these accounts plays again it appears as a new person with all its old plays, devices and latest plays. To delete plays themselves, lower how long the history is kept (PUT /api/streams/settings, see the Session capture guide).",
     "confirm": "Forget this person"
+  },
+  "terms": {
+    "viewer": {
+      "name": "Viewer",
+      "text": "whoever plays on your media servers. Their accounts on each server are joined here when they belong together."
+    },
+    "seerr": {
+      "name": "Seerr user",
+      "text": "a request account. You can attach it to a viewer; one that never watched is not listed."
+    },
+    "login": {
+      "name": "Login",
+      "text": "who signs in to Wardarr, under Settings → Users. Nothing here changes a login or a server."
+    }
+  },
+  "tierShort": {
+    "possible": "possible",
+    "likely": "likely",
+    "strong": "very likely"
+  },
+  "marks": {
+    "title": "Kept apart ({{count}})",
+    "intro": "Pairs you said are not the same person. They are not suggested together again, until you take them off this list.",
+    "pair": "{{a}} and {{b}}",
+    "remove": "Suggest again",
+    "removeLabel": "Suggest {{a}} and {{b}} together again",
+    "removed": "{{a}} and {{b}} can be suggested together again."
   }
 }

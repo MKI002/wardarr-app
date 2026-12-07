@@ -930,6 +930,7 @@ try {
     }
     await get('/api/people/suggestions');
     await get('/api/people/changes');
+    await get('/api/people/marks');
   }
 
   // The calendar asks for ranges around the visitor's today. The demo cuts

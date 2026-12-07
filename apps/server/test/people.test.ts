@@ -138,7 +138,7 @@ type Person = {
   id: number;
   name: string;
   plays: number;
-  accounts: Array<{ id: number; account: string; kind: string }>;
+  accounts: Array<{ id: number; account: string; kind: string; label?: string | null }>;
   perServer: Record<string, { plays: number }>;
 };
 const byName = (people: Person[], name: string) => people.find((p) => p.name === name)!;
@@ -455,6 +455,39 @@ describe('the join stays an index range', () => {
     expect(one.ms).toBeLessThan(1500);
     await s.close();
   }, 60_000);
+
+  it('lists 5000 people in well under a second: people are grouped once, not searched per person', async () => {
+    const s = await createTestApp({ adapters: [fakeMedia] });
+    const h = await setupAdmin(s);
+    const inst = (
+      await s.app.inject({
+        method: 'POST',
+        url: '/api/instances',
+        headers: h,
+        payload: {
+          adapter: 'fakemedia',
+          name: 'Wide',
+          baseUrl: 'http://wide.example.test',
+          fields: { apiKey: FAKE_KEY },
+        },
+      })
+    ).json().id as string;
+    s.db.run(sql`
+      with recursive n(i) as (select 1 union all select i + 1 from n where i < 10000)
+      insert into stream_history (instance_id, session_id, user, title, media_type, started_at, last_seen_at, played_ms)
+      select ${inst}, 's' || i, 'viewer' || (i % 5000), 'Example Film', 'movie',
+        strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-' || (i % 20) || ' days'),
+        strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), 3600000
+      from n
+    `);
+    await s.app.inject({ url: '/api/people?days=30', headers: h }); // the one-time sync
+    const t0 = performance.now();
+    const res = await s.app.inject({ url: '/api/people?days=30', headers: h });
+    const ms = performance.now() - t0;
+    expect(res.json().people).toHaveLength(5000);
+    expect(ms).toBeLessThan(600);
+    await s.close();
+  }, 60_000);
 });
 
 describe('what the routes refuse', () => {
@@ -564,7 +597,8 @@ describe('what the routes refuse', () => {
       name: '\u202Ekcid\u200B   Ex\u0007ample \n  Name\u2066',
     });
     expect(res.statusCode).toBe(200);
-    expect(byName(await people(), 'kcid Ex ample Name'.replace('Ex ample', 'Example'))).toBeTruthy();
+    // The control character is a space, not nothing.
+    expect(byName(await people(), 'kcid Ex ample Name')).toBeTruthy();
     for (const bad of ['\u200B\u202E', '\u0007\u0007', '   ']) {
       expect((await call(admin, 'PUT', `/api/people/${id}/name`, { name: bad })).statusCode).toBe(400);
     }
@@ -658,9 +692,118 @@ describe('what the routes refuse', () => {
       plays,
     );
     expect((await call(admin, 'DELETE', `/api/people/${fg.id}`)).statusCode).toBe(404);
-    // The account is a new person once it plays again.
+    // The account is a new person once it plays again, and the plays that stayed are joined to it.
     play(ids.plex!, 'Forgettable');
-    expect(byName(await people(), 'Forgettable').plays).toBeGreaterThanOrEqual(0);
+    const back = byName(await people(), 'Forgettable');
+    expect(back.id).not.toBe(fg.id);
+    // The play from before it was forgotten is joined to it again: plays are tied to the account name.
+    expect(back.plays).toBe(2);
+    expect(back.accounts).toHaveLength(1);
+  });
+
+  it('forgets the merges that made a person too, however deep, and leaves no pair behind', async () => {
+    const third = await add('fakemedia', 'Third Floor');
+    play(ids.plex!, 'Alvaro');
+    play(ids.jf!, 'alvaro');
+    play(third, 'ALVARO');
+    play(ids.jf!, 'Bystander');
+    const ps = await people();
+    const [a, b, c] = [byName(ps, 'Alvaro'), byName(ps, 'alvaro'), byName(ps, 'ALVARO')];
+    // B into A, then A into C: change 1 names A and B, change 2 names C and A.
+    expect((await call(admin, 'POST', '/api/people/merge', { into: a.id, from: b.id })).statusCode).toBe(200);
+    expect((await call(admin, 'POST', '/api/people/merge', { into: c.id, from: a.id })).statusCode).toBe(200);
+    await call(admin, 'POST', '/api/people/apart', {
+      pairs: [[`media:${third}:ALVARO`, `media:${ids.jf}:Bystander`]],
+    });
+    const mark = (await get('/api/people/changes')).changes.length;
+    expect(mark).toBeGreaterThanOrEqual(3);
+    expect((await call(admin, 'DELETE', `/api/people/${c.id}`)).statusCode).toBe(200);
+    const left = JSON.stringify((await get('/api/people/changes')).changes);
+    for (const name of ['Alvaro', 'alvaro', 'ALVARO']) expect(left).not.toContain(name);
+    expect((await get('/api/people/changes')).changes).toHaveLength(mark - 3);
+    expect(
+      t.db.all(sql`select 1 from viewer_apart where change_id not in (select id from viewer_changes)`),
+    ).toEqual([]);
+    expect(t.db.all(sql`select 1 from viewer_apart where a like '%ALVARO%' or b like '%ALVARO%'`)).toEqual(
+      [],
+    );
+    // Someone else's lines stay.
+    expect(byName(await people(), 'Bystander')).toBeTruthy();
+  });
+
+  it('forgets nothing but what it names: a merge undone before is not a link to the person', async () => {
+    play(ids.plex!, 'Ilse');
+    play(ids.jf!, 'ilse');
+    play(ids.plex!, 'Jorun');
+    const ps = await people();
+    const m = await call(admin, 'POST', '/api/people/merge', {
+      into: byName(ps, 'Ilse').id,
+      from: byName(ps, 'ilse').id,
+    });
+    await call(admin, 'POST', `/api/people/changes/${m.json().change.id}/undo`, {});
+    const keep = (await get('/api/people/changes')).changes.length;
+    await call(admin, 'DELETE', `/api/people/${byName(await people(), 'Jorun').id}`);
+    expect((await get('/api/people/changes')).changes).toHaveLength(keep);
+  });
+
+  it('turns every name into something readable, whoever sent it', async () => {
+    // A tab is a space, not nothing.
+    const id = byName(await people(), 'Bystander').id;
+    const r = await call(admin, 'PUT', `/api/people/${id}/name`, { name: 'John\tSmith' });
+    expect(r.statusCode).toBe(200);
+    expect(byName(await people(), 'John Smith')).toBeTruthy();
+    // Fillers that draw nothing are nothing; a name of only those is refused.
+    for (const bad of ['\u3164\u3164', '\u2800', '\u115F\u1160 \uFFA0']) {
+      expect((await call(admin, 'PUT', `/api/people/${id}/name`, { name: bad })).statusCode).toBe(400);
+    }
+    // 80 characters, counted by code point: no surrogate pair is cut.
+    const long = await call(admin, 'PUT', `/api/people/${id}/name`, { name: '😀'.repeat(100) });
+    expect(long.statusCode).toBe(200);
+    const stored = byName(await people(), [...'😀'.repeat(80)].join('')).name;
+    expect([...stored]).toHaveLength(80);
+    expect(() => encodeURIComponent(stored)).not.toThrow(); // a lone surrogate would throw
+    // A server that sends nothing readable gets a fixed name, never the raw string.
+    play(ids.plex!, '\u202E\u200B');
+    const odd = (await people()).find((p) => p.accounts.some((a) => a.account === '\u202E\u200B'))!;
+    expect(odd.name).toMatch(/^Account [0-9a-z]+$/);
+    for (const acc of odd.accounts) expect(acc.label ?? '').not.toMatch(/[\u202E\u200B]/);
+  });
+
+  it('lists the pairs said apart, and lets one be suggested again', async () => {
+    play(ids.plex!, 'Marks One');
+    play(ids.jf!, 'marks one');
+    await people();
+    const pair: [string, string] = [`media:${ids.plex}:Marks One`, `media:${ids.jf}:marks one`];
+    expect(await offered('Marks One', 'marks one')).toBeDefined();
+    await call(admin, 'POST', '/api/people/apart', { pairs: [pair] });
+    expect(await offered('Marks One', 'marks one')).toBeUndefined();
+    const marks = (await get('/api/people/marks')).marks as Array<{ pair: string[]; left: { name: string } }>;
+    expect(marks.find((m) => m.left.name.startsWith('Marks') || m.left.name === 'marks one')).toBeTruthy();
+    expect((await call(admin, 'POST', '/api/people/marks/remove', { pair })).statusCode).toBe(200);
+    expect(await offered('Marks One', 'marks one')).toBeDefined();
+    expect((await call(viewer, 'GET', '/api/people/marks')).statusCode).toBe(403);
+  });
+
+  it('drops the pairs said apart for accounts of a connection that was deleted', async () => {
+    const gone = await add('fakemedia', 'Annex');
+    play(gone, 'annex_user');
+    play(ids.plex!, 'Annex Friend');
+    await people();
+    await call(admin, 'POST', '/api/people/apart', {
+      pairs: [[`media:${gone}:annex_user`, `media:${ids.plex}:Annex Friend`]],
+    });
+    expect(
+      t.db.all(
+        sql`select 1 from viewer_apart where a like ${'%' + gone + '%'} or b like ${'%' + gone + '%'}`,
+      ),
+    ).toHaveLength(1);
+    await call(admin, 'DELETE', `/api/instances/${gone}`);
+    await people();
+    expect(
+      t.db.all(
+        sql`select 1 from viewer_apart where a like ${'%' + gone + '%'} or b like ${'%' + gone + '%'}`,
+      ),
+    ).toEqual([]);
   });
 
   it('drops the accounts of a connection that was deleted, and anyone left without a media account', async () => {

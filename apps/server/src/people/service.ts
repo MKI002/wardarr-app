@@ -11,7 +11,7 @@ import {
   type Evidence,
   type Suggestion,
 } from '@wardarr/core';
-import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { viewerAccounts, viewerApart, viewerChanges, viewerState, viewers } from '../db/schema.js';
 import { HttpError } from '../http/validate.js';
@@ -53,15 +53,35 @@ const accountKey = (a: { kind: string; instanceId: string; account: string }) =>
   `${a.kind}:${a.instanceId}:${a.account}`;
 
 /**
- * A name a person can read and an admin typed or a server sent: no control, format
- * (bidi, zero-width) or separator characters, one space between words.
+ * A name a person can read, whoever sent it: controls and whitespace become one space first (so
+ * "John\tSmith" stays two words), then format characters (bidi, zero-width) and fillers that draw
+ * nothing are dropped.
  */
 export function cleanName(raw: string): string {
   return raw
     .normalize('NFC')
-    .replace(/[\p{C}\u2028\u2029]/gu, '')
+    .replace(/[\p{Cc}\s\u2028\u2029]+/gu, ' ')
+    .replace(/[\p{Cf}\p{Co}\p{Cs}\p{Cn}\u034f\u115f\u1160\u3164\uffa0\u2800]/gu, '')
     .replace(/\s+/gu, ' ')
     .trim();
+}
+
+const NAME_LENGTH = 80;
+
+/** What an account is called when its name is nothing readable: fixed text and a short number, never the raw string. */
+function fallbackName(raw: string): string {
+  let h = 2166136261;
+  for (const ch of raw) h = Math.imul(h ^ ch.codePointAt(0)!, 16777619);
+  return `Account ${(h >>> 0).toString(36).slice(0, 5)}`;
+}
+
+/**
+ * The one way a name enters Wardarr (from a server, Seerr or an admin): cleaned, at most 80
+ * characters (code points, so no pair is cut), and a fixed fallback, never the raw string, when
+ * nothing readable is left.
+ */
+export function safe(raw: string, fallback: string): string {
+  return [...cleanName(raw)].slice(0, NAME_LENGTH).join('').trim() || fallback;
 }
 
 export class PeopleService {
@@ -114,7 +134,7 @@ export class PeopleService {
         const at = this.now().toISOString();
         const v = tx
           .insert(viewers)
-          .values({ name: cleanName(user) || user.trim(), createdAt: at })
+          .values({ name: safe(user, fallbackName(user)), createdAt: at })
           .returning({ id: viewers.id })
           .get();
         tx.insert(viewerAccounts)
@@ -133,6 +153,21 @@ export class PeopleService {
    * media account. Plays stay in the history; only who they belonged to is forgotten.
    */
   private tidy(): void {
+    const gone = this.db.all(
+      sql`select kind, instance_id as instanceId, account from viewer_accounts
+        where instance_id not in (select id from instances)`,
+    ) as Array<{ kind: string; instanceId: string; account: string }>;
+    if (gone.length) {
+      // The pairs said apart that name those accounts go with them. The log keeps its lines.
+      const keys = gone.map(accountKey);
+      for (let i = 0; i < keys.length; i += 400) {
+        const chunk = keys.slice(i, i + 400);
+        this.db
+          .delete(viewerApart)
+          .where(or(inArray(viewerApart.a, chunk), inArray(viewerApart.b, chunk)))
+          .run();
+      }
+    }
     this.db.run(sql`delete from viewer_accounts where instance_id not in (select id from instances)`);
     this.db.run(sql`delete from viewer_accounts where viewer_id not in
       (select viewer_id from viewer_accounts where kind = 'media')`);
@@ -159,8 +194,10 @@ export class PeopleService {
     const byViewer = new Map<number, AccountView[]>();
     for (const a of accounts)
       (byViewer.get(a.viewerId) ?? byViewer.set(a.viewerId, []).get(a.viewerId)!).push(a.view);
+    const perViewer = new Map<number, typeof per>();
+    for (const r of per) (perViewer.get(r.viewer) ?? perViewer.set(r.viewer, []).get(r.viewer)!).push(r);
     const out = people.map((p) => {
-      const mine = per.filter((r) => r.viewer === p.id);
+      const mine = perViewer.get(p.id) ?? [];
       const accs = byViewer.get(p.id) ?? [];
       const last =
         accs
@@ -267,7 +304,11 @@ export class PeopleService {
         plays: Number(d.plays),
         sharedWith: Math.max(0, Number(others.find((o) => o.ref === ref)?.users ?? 1) - 1),
       })),
-      recent: recent.map((r) => ({ ...r, playedMs: Number(r.playedMs) })),
+      recent: recent.map((r) => ({
+        ...r,
+        playedMs: Number(r.playedMs),
+        user: safe(r.user, fallbackName(r.user)),
+      })),
     };
   }
 
@@ -312,17 +353,18 @@ export class PeopleService {
       const key = accountKey({ kind: 'seerr', instanceId: s.instanceId, account: String(s.id) });
       if (linked.has(key)) continue;
       const person = `seerr:${s.instanceId}:${s.id}`;
+      const shown = safe(s.name, fallbackName(String(s.id)));
       refs.set(key, {
         id: 0,
         kind: 'seerr',
         instanceId: s.instanceId,
         instanceName: this.nameOf(s.instanceId),
         account: String(s.id),
-        label: s.name,
+        label: shown,
         lastPlayAt: null,
         person,
       });
-      names.set(person, s.name);
+      names.set(person, shown);
       candidates.push({
         key,
         kind: 'seerr',
@@ -438,7 +480,7 @@ export class PeopleService {
       // A person keeps at least one media account: a Seerr user alone is not a person.
       if (a.kind === 'media' && mine.filter((m) => m.kind === 'media').length < 2)
         throw new HttpError(409, 'alone');
-      const label = a.label ?? a.account;
+      const label = a.label ?? safe(a.account, fallbackName(a.account));
       const others = mine.filter((m) => m.id !== a.id);
       const data = { names: [owner?.name ?? '', label], from: a.viewerId };
       const change =
@@ -447,7 +489,7 @@ export class PeopleService {
           : null;
       if (a.kind === 'seerr') tx.delete(viewerAccounts).where(eq(viewerAccounts.id, a.id)).run();
       else {
-        const name = cleanName(a.account) || a.account;
+        const name = safe(a.account, fallbackName(a.account));
         const v = tx
           .insert(viewers)
           .values({ name, createdAt: this.now().toISOString() })
@@ -490,6 +532,7 @@ export class PeopleService {
       (s) => s.instanceId === instanceId && s.id === externalId,
     );
     if (!user) throw new HttpError(404, 'notFound');
+    const shownName = safe(user.name, fallbackName(String(externalId)));
     return this.db.transaction((tx) => {
       const v = tx.select().from(viewers).where(eq(viewers.id, viewerId)).get();
       if (!v) throw new HttpError(404, 'notFound');
@@ -515,13 +558,13 @@ export class PeopleService {
           kind: 'seerr',
           instanceId,
           account: String(externalId),
-          label: user.name,
+          label: shownName,
           createdAt: this.now().toISOString(),
         })
         .returning({ id: viewerAccounts.id })
         .get();
       return this.log(tx, 'linkSeerr', actor, {
-        names: [v.name, user.name],
+        names: [v.name, shownName],
         viewers: [viewerId],
         account: row.id,
         to: viewerId,
@@ -530,7 +573,7 @@ export class PeopleService {
   }
 
   rename(id: number, raw: string, actor: string | null) {
-    const name = cleanName(raw).slice(0, 80).trim();
+    const name = safe(raw, '');
     if (!name) throw new HttpError(400, 'invalidInput');
     return this.db.transaction((tx) => {
       const v = tx.select().from(viewers).where(eq(viewers.id, id)).get();
@@ -565,7 +608,11 @@ export class PeopleService {
     if (pairs.some((p) => p.some((k) => k.startsWith('seerr:') && !known.has(k)))) {
       for (const u of await this.seerrUsers().catch(() => [] as SeerrUser[])) {
         const key = accountKey({ kind: 'seerr', instanceId: u.instanceId, account: String(u.id) });
-        if (!known.has(key)) known.set(key, { person: `seerr:${u.instanceId}:${u.id}`, name: u.name });
+        if (!known.has(key))
+          known.set(key, {
+            person: `seerr:${u.instanceId}:${u.id}`,
+            name: safe(u.name, fallbackName(String(u.id))),
+          });
       }
     }
     for (const [x, y] of pairs) {
@@ -589,11 +636,61 @@ export class PeopleService {
   }
 
   /**
+   * The pairs said to be apart that still stand, with the names they were about. A pair whose
+   * accounts are gone is not listed (and is cleaned up when it is).
+   */
+  async marks() {
+    const rows = this.db.selectDistinct({ a: viewerApart.a, b: viewerApart.b }).from(viewerApart).all();
+    if (rows.length === 0) return { marks: [] };
+    const names = new Map(
+      this.db
+        .select()
+        .from(viewers)
+        .all()
+        .map((v) => [v.id, v.name]),
+    );
+    const known = new Map<string, { name: string; account: string; server: string | null }>();
+    for (const a of this.accountViews())
+      known.set(accountKey(a.view), {
+        name: a.view.kind === 'media' ? (names.get(a.viewerId) ?? '') : (a.view.label ?? ''),
+        account: a.view.label ?? a.view.account,
+        server: a.view.instanceName,
+      });
+    if (rows.some((r) => [r.a, r.b].some((k) => k.startsWith('seerr:') && !known.has(k)))) {
+      for (const u of await this.seerrUsers().catch(() => [] as SeerrUser[])) {
+        const key = accountKey({ kind: 'seerr', instanceId: u.instanceId, account: String(u.id) });
+        if (!known.has(key)) {
+          const name = safe(u.name, fallbackName(String(u.id)));
+          known.set(key, { name, account: name, server: this.nameOf(u.instanceId) });
+        }
+      }
+    }
+    return {
+      marks: rows.flatMap((r) => {
+        const [x, y] = [known.get(r.a), known.get(r.b)];
+        return x && y ? [{ pair: [r.a, r.b] as [string, string], left: x, right: y }] : [];
+      }),
+    };
+  }
+
+  /** Lets two accounts be suggested together again. Not logged: "not the same person" can be said again. */
+  removeMark(a: string, b: string): void {
+    const [x, y] = a < b ? [a, b] : [b, a];
+    this.db
+      .delete(viewerApart)
+      .where(and(eq(viewerApart.a, x), eq(viewerApart.b, y)))
+      .run();
+  }
+
+  /**
    * Forgets a person: the person, their accounts, the pairs said to be apart that name them and
-   * the log entries about them. This cannot be undone. Plays stay in the history; if the
-   * account plays again it comes back as a new person.
+   * the log entries about them, including the merges that made them (a person merged into one who
+   * was merged into this one is still named by an older line). This cannot be undone, and it does
+   * not touch the plays: they are joined to people by account name, so if one of the accounts plays
+   * again, it comes back as a new person with the whole old history.
    */
   forget(id: number): void {
+    this.sync();
     this.db.transaction((tx) => {
       if (!tx.select().from(viewers).where(eq(viewers.id, id)).get()) throw new HttpError(404, 'notFound');
       const keys = tx
@@ -602,12 +699,38 @@ export class PeopleService {
         .where(eq(viewerAccounts.viewerId, id))
         .all()
         .map(accountKey);
+      // The people this one was made of: walk the merges that were not undone, into and from.
+      const merges = tx
+        .select()
+        .from(viewerChanges)
+        .where(and(eq(viewerChanges.kind, 'merge'), isNull(viewerChanges.undoneAt)))
+        .all();
+      const named = new Set([id]);
+      for (let grew = true; grew;) {
+        grew = false;
+        for (const c of merges) {
+          const [into, from] = [c.data.into as number, c.data.from as number];
+          if ((named.has(into) || named.has(from)) && !(named.has(into) && named.has(from))) {
+            named.add(into).add(from);
+            grew = true;
+          }
+        }
+      }
+      const doomed = tx
+        .select({ id: viewerChanges.id, data: viewerChanges.data })
+        .from(viewerChanges)
+        .all()
+        .filter((c) => ((c.data.viewers as number[] | undefined) ?? []).some((v) => named.has(v)))
+        .map((c) => c.id);
+      for (let i = 0; i < doomed.length; i += 400) {
+        const chunk = doomed.slice(i, i + 400);
+        tx.delete(viewerApart).where(inArray(viewerApart.changeId, chunk)).run();
+        tx.delete(viewerChanges).where(inArray(viewerChanges.id, chunk)).run();
+      }
       if (keys.length)
         tx.delete(viewerApart)
           .where(or(inArray(viewerApart.a, keys), inArray(viewerApart.b, keys)))
           .run();
-      tx.run(sql`delete from viewer_changes where exists
-        (select 1 from json_each(viewer_changes.data, '$.viewers') where value = ${id})`);
       tx.delete(viewerAccounts).where(eq(viewerAccounts.viewerId, id)).run();
       tx.delete(viewers).where(eq(viewers.id, id)).run();
     });
@@ -722,7 +845,12 @@ export class PeopleService {
     return rows.map(({ viewerId, email, ...view }) => ({
       viewerId,
       email,
-      view: { ...view, instanceName: names.get(view.instanceId) ?? null },
+      view: {
+        ...view,
+        // What the page shows for a media account is the cleaned name, never the raw string.
+        label: view.label ?? (view.kind === 'media' ? safe(view.account, fallbackName(view.account)) : null),
+        instanceName: names.get(view.instanceId) ?? null,
+      },
     }));
   }
 }

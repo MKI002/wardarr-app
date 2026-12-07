@@ -573,7 +573,7 @@
     "notifications": "Benachrichtigungen",
     "instanceMissing": "Diese Verbindung gibt es nicht mehr.",
     "instanceMissingNext": "Sie wurde gelöscht, oder der Link stimmt nicht.",
-    "usersIntro": "Alle, die sich bei Wardarr anmelden können, und was sie dürfen.",
+    "usersIntro": "Alle, die sich bei Wardarr anmelden können, und was sie dürfen. Das sind Anmeldungen; die Menschen, die auf deinen Servern schauen, findest du unter Personen.",
     "roleUserHelp": "Sieht jede Seite und stellt die eigene Darstellung ein.",
     "roleAdminHelp": "Verwaltet zusätzlich Verbindungen, Benutzer, Benachrichtigungen und Backups.",
     "err": {

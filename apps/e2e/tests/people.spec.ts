@@ -11,6 +11,9 @@ test('People shows who watches on which server and opens a person', async ({ pag
   await nav.getByRole('link', { name: 'People', exact: true }).click();
   await expect(page).toHaveURL(/\/people$/);
   await expect(page.getByRole('heading', { level: 1, name: 'People' })).toBeVisible();
+  // What the words mean, once, in three lines.
+  await expect(page.getByText('Login', { exact: true })).toBeVisible();
+  await expect(page.getByText('Viewer', { exact: true })).toBeVisible();
 
   // The first screen is the answer: a row per person, a dot per server.
   const chart = page.getByRole('group', { name: 'Plays per person and server' });
@@ -44,7 +47,7 @@ test('a suggestion shows why, merges on a click, and can be undone', async ({ pa
   // The reasons are listed, including what was left out and why.
   await expect(card.getByText('Why these two')).toBeVisible();
   await expect(card.getByText(/The Seerr user “Mira” lists both names/)).toBeVisible();
-  await expect(card.getByText(/The same player was used recently on both servers/)).toBeVisible();
+  await expect(card.getByText(/The same device was used recently on both servers/)).toBeVisible();
   await expect(card.getByText(/proves nothing/)).toBeVisible();
   await expect(card.getByText('Likely the same person')).toBeVisible();
 
@@ -77,6 +80,20 @@ test('a name alone is only a weak match, kept apart from the rest', async ({ pag
   // "Not the same person" is remembered, and it is undoable too.
   await weak.getByRole('button', { name: 'Not the same person' }).click();
   await expect(weak).toHaveCount(0);
+  // The mark is listed, and can be taken off: the pair is suggested again.
+  await page.getByText(/^Kept apart \(1\)/).click();
+  await page.getByRole('button', { name: /^Suggest Sam .* together again$/ }).click();
+  await expect(page.getByText(/^1 weak match \(one clue only/)).toBeVisible();
+});
+
+test('forgetting a person says what stays, and moves the focus to the list', async ({ page }) => {
+  await page.goto('/people?person=1');
+  await page.getByRole('button', { name: 'Forget', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/appears as a new person with all its old plays/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Forget this person' }).click();
+  await expect(page).toHaveURL(/\/people$/);
+  await expect(page.locator('[data-dot-row]').first()).toBeFocused();
 });
 
 test('the page fits a phone: no sideways scrolling, chart and cards readable', async ({ page }) => {
@@ -91,11 +108,13 @@ test('the page fits a phone: no sideways scrolling, chart and cards readable', a
   for (const range of [30, 365]) {
     await page.goto(`/people?person=1&range=${range}`);
     await expect(page.getByRole('heading', { level: 2, name: 'Jonas' })).toBeFocused();
-    // About 20 columns at most: cells stay wide enough to see.
+    // At most 30 columns (the 30-day view is in days), and cells stay wide enough to see.
     const cells = page.getByRole('group', { name: 'Plays per day and server' }).getByRole('img');
-    expect(await cells.count()).toBeLessThanOrEqual(2 * 20);
+    expect(await cells.count()).toBeLessThanOrEqual(2 * 30);
     // The layout width, not the one a spring is still scaling.
-    expect(await cells.first().evaluate((el) => (el as HTMLElement).offsetWidth)).toBeGreaterThanOrEqual(12);
+    expect(await cells.first().evaluate((el) => (el as HTMLElement).offsetWidth)).toBeGreaterThanOrEqual(7);
+    // The ticks carry the year once the range is longer than three months.
+    if (range > 90) await expect(page.getByText(/\b20\d\d$/).first()).toBeVisible();
   }
   await page.goto('/people?person=1&range=90');
   await expect(page.getByRole('heading', { level: 2, name: 'Jonas' })).toBeVisible();

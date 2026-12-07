@@ -100,14 +100,15 @@ describe('evidence that adds up', () => {
   it('counts an account name that is an email once: the email is the name, not a second fact', () => {
     const a = media('plex', 'someone@example.com');
     const b = media('jf', 'Someone@Example.com');
-    expect(suggest([a, b], facts())[0]).toMatchObject({ tier: 'likely', score: 60 });
+    // Two names that are addresses are a name: worth no more than one.
+    expect(suggest([a, b], facts())[0]).toMatchObject({ tier: 'possible', score: 30 });
     const dev = facts({
       devices: [
         { account: a.key, device: 'id:phone-1' },
         { account: b.key, device: 'id:phone-1' },
       ],
     });
-    expect(suggest([a, b], dev)[0]).toMatchObject({ tier: 'strong', score: 85 });
+    expect(suggest([a, b], dev)[0]).toMatchObject({ tier: 'likely', score: 55 });
     // The name is listed, at no weight, with the reason.
     const names = suggest([a, b], facts())[0]!.evidence.filter((e) => e.kind === 'name');
     expect(names).toEqual([expect.objectContaining({ weight: 0, ignored: 'counted' })]);
@@ -349,8 +350,8 @@ describe('tiers and order', () => {
     expect(tierOf(85)).toBe('strong');
   });
   it('lists the strongest first and is stable', () => {
-    const a = media('plex', 'x@example.com');
-    const b = media('jf', 'x@example.com');
+    const a = media('plex', 'Xavier', { email: 'x@example.com' });
+    const b = media('jf', 'Xander', { email: 'x@example.com' });
     const c = media('plex', 'Bernadette');
     const d = media('jf', 'bernadette');
     const out = suggest([c, d, a, b], facts());

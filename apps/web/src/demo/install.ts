@@ -1275,8 +1275,18 @@ function banner() {
 // ------------------------------------------------------------------ people
 
 const peopleLog = new Map<number, Map<string, Answer>>();
+const MARKS = '/api/people/marks';
 const peopleKeys = () =>
-  [...answers.keys()].filter((k) => k.startsWith('/api/people') && k !== '/api/people/changes');
+  [...answers.keys()].filter(
+    (k) => k.startsWith('/api/people') && k !== '/api/people/changes' && k !== MARKS,
+  );
+/** The suggestion each "not the same person" hid, and the change that said it, so both can come back. */
+const hiddenSuggestions = new Map<string, Json>();
+const markOf = new Map<number, string>();
+const withoutMark = (pairs: string) => {
+  const rest = list(obj(body(MARKS)).marks).filter((m) => JSON.stringify([obj(m).pair]) !== pairs);
+  answers.set(MARKS, ok({ marks: rest }));
+};
 const isPersonPage = (k: string) => /^\/api\/people\/\d+\?/.test(k);
 
 /**
@@ -1313,6 +1323,26 @@ function peopleMutation(method: string, path: string, input: Record<string, Json
     const earlier = changes.filter((c) => num(c.id) < id);
     answers.set(changesKey, ok({ changes: [{ ...entry, undoneAt: new Date().toISOString() }, ...earlier] }));
     for (const later of [...peopleLog.keys()]) if (later >= id) peopleLog.delete(later);
+    const marked = markOf.get(id);
+    if (marked) {
+      withoutMark(marked);
+      hiddenSuggestions.delete(marked);
+      markOf.delete(id);
+    }
+    return ok();
+  }
+
+  // A pair taken off the list of those kept apart is suggested again.
+  if (path === '/api/people/marks/remove') {
+    const pair = JSON.stringify([input.pair]);
+    withoutMark(pair);
+    const back = hiddenSuggestions.get(pair);
+    if (back) {
+      hiddenSuggestions.delete(pair);
+      for (const [id, key] of [...markOf]) if (key === pair) markOf.delete(id);
+      const at = '/api/people/suggestions';
+      answers.set(at, ok({ suggestions: [back, ...list(obj(body(at)).suggestions)] }));
+    }
     return ok();
   }
 
@@ -1415,13 +1445,28 @@ function peopleMutation(method: string, path: string, input: Record<string, Json
       .map(obj)
       .find((x) => JSON.stringify(x.pairs) === pairs);
     const given = [String(obj(hit?.left).name ?? ''), String(obj(hit?.right).name ?? '')];
-    return record('apart', given, () =>
+    const side = (subject: Json | undefined) => {
+      const first = obj(list(obj(subject).accounts)[0]);
+      return {
+        name: String(obj(subject).name ?? ''),
+        account: String(first.label ?? first.account ?? ''),
+        server: (first.instanceName as string | null | undefined) ?? null,
+      };
+    };
+    return record('apart', given, () => {
       edit((key, b) =>
         key === '/api/people/suggestions'
           ? { suggestions: list(b.suggestions).filter((x) => JSON.stringify(obj(x).pairs) !== pairs) }
           : b,
-      ),
-    );
+      );
+      const pair = list(input.pairs)[0];
+      if (!hit || !pair) return;
+      const entry = { pair, left: side(hit.left), right: side(hit.right) };
+      const key = JSON.stringify([pair]);
+      answers.set(MARKS, ok({ marks: [...list(obj(body(MARKS)).marks), entry] }));
+      hiddenSuggestions.set(key, hit);
+      markOf.set(nextId, key);
+    });
   }
 
   const rename = /^\/api\/people\/(\d+)\/name$/.exec(path);

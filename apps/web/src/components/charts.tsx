@@ -746,7 +746,7 @@ export function Heatmap({
           aria-label={label}
           onKeyDown={onKey}
           onPointerLeave={() => setHover(null)}
-          className={`grid items-center gap-[3px] ${stacked ? 'gap-y-1' : ''}`}
+          className={`grid items-center ${stacked ? 'gap-x-0.5 gap-y-1' : 'gap-[3px]'}`}
           style={{ gridTemplateColumns: `${lead}repeat(${columns}, minmax(${minCell}px, 1fr))` }}
         >
           {rows.map((name, r) => (
@@ -1582,8 +1582,9 @@ export function DotGrid({
   const calm = useCalm();
   const n = columns.length;
   const max = Math.max(1, ...rows.flatMap((r) => r.values));
-  // Area follows the count, so a dot twice as big means about four times as many plays.
-  const size = (v: number) => (v <= 0 ? 6 : Math.round(8 + 18 * Math.sqrt(v / max)));
+  // Area follows the count (the diameter goes with its square root), down to a smallest dot that
+  // stays visible: one play is a dot, not a speck, so the smallest counts are drawn a little large.
+  const size = (v: number) => (v <= 0 ? 6 : Math.max(8, Math.round(26 * Math.sqrt(v / max))));
   const [stopAt, setStop] = useState(0);
   const [active, setActive] = useState<[number, number | null] | null>(null);
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
@@ -1611,7 +1612,10 @@ export function DotGrid({
       : valueLabel(active[0], active[1], rows[active[0]]?.values[active[1]] ?? 0)
     : null;
   // The dots keep to a few rem per column, so two servers do not spread over the whole card.
-  const template = { gridTemplateColumns: `minmax(6.5rem, 12rem) minmax(0, ${Math.max(n, 2) * 7}rem) auto` };
+  const template = {
+    gridTemplateColumns: `minmax(6.5rem, 12rem) minmax(0, ${Math.max(n, 2) * 7}rem) auto`,
+    justifyContent: 'start',
+  };
   const inner = { gridTemplateColumns: `repeat(${n}, minmax(2.75rem, 1fr))` };
   return (
     <div className="flex flex-col gap-1">
@@ -1648,7 +1652,9 @@ export function DotGrid({
                   setStop(r);
                   setActive((a) => (a && a[0] === r ? a : [r, null]));
                 }}
-                onBlur={() => setActive(null)}
+                onBlur={(e) => {
+                  if (!(e.relatedTarget as HTMLElement | null)?.closest('[data-dot-row]')) setActive(null);
+                }}
                 onPointerEnter={() => setActive((a) => (a && a[0] === r ? a : [r, null]))}
                 className={`group grid min-h-11 w-full items-center gap-x-3 rounded-lg px-1 py-1 text-left outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent ${
                   active?.[0] === r ? 'bg-surface-2' : ''
@@ -1706,7 +1712,10 @@ export function DotGrid({
                     </span>
                   ))}
                 </span>
-                <span className="hidden text-right text-xs text-muted tabular-nums sm:block" aria-hidden>
+                <span
+                  className="hidden pl-2 text-xs whitespace-nowrap text-muted tabular-nums sm:block"
+                  aria-hidden
+                >
                   {row.meta}
                 </span>
               </button>
@@ -1749,7 +1758,7 @@ export function Monogram({ name, size = 'size-8' }: { name: string; size?: strin
 // --------------------------------------------------------------- confidence
 
 /** The colour of the i-th segment of a confidence bar, so a list row can carry the same swatch. */
-export const confidenceColor = (i: number) => tint('accent', 100 - i * 24);
+export const confidenceColor = (i: number) => tint('accent', Math.max(45, 100 - i * 20));
 
 /**
  * How sure a suggestion is, as the evidence it is made of: one segment per
@@ -1763,8 +1772,8 @@ export function Confidence({
   label,
 }: {
   parts: Array<{ key: string; label: string; weight: number }>;
-  /** Where each tier starts, in points out of 100. */
-  steps: number[];
+  /** Where each tier starts, in points out of 100, and what it is called. */
+  steps: Array<[number, string]>;
   /** What a screen reader hears; the findings themselves are listed as text beside it. */
   label: string;
 }) {
@@ -1789,17 +1798,25 @@ export function Confidence({
           />
         ))}
       </div>
-      <div className="relative h-5 text-xs text-muted tabular-nums" aria-hidden>
-        {steps.map((at) => (
-          <span
-            key={at}
-            className="absolute top-0 flex -translate-x-1/2 flex-col items-center"
-            style={{ left: `${at}%` }}
-          >
-            <span className="mb-0.5 h-1.5 w-px bg-border" />
-            {at}
-          </span>
+      <div className="relative h-9 text-xs text-muted" aria-hidden>
+        {steps.map(([at]) => (
+          <span key={at} className="absolute top-0 h-1.5 w-px bg-border" style={{ left: `${at}%` }} />
         ))}
+        {steps.map(([at, name], i) =>
+          i === steps.length - 1 ? (
+            <span key={at} className="absolute top-2 right-0 max-w-[5.5rem] text-right leading-tight">
+              {name}
+            </span>
+          ) : (
+            <span
+              key={at}
+              className="absolute top-2 max-w-[5.5rem] -translate-x-1/2 text-center leading-tight"
+              style={{ left: `${at}%` }}
+            >
+              {name}
+            </span>
+          ),
+        )}
       </div>
     </div>
   );

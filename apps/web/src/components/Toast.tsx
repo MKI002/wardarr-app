@@ -187,6 +187,9 @@ export function ToastProvider({
               onPointerLeave={resume}
               onFocus={hold}
               onBlur={resume}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') leave(shown);
+              }}
               className="pointer-events-auto flex max-w-md items-center gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm text-text shadow-lg"
             >
               <ToastMark tone={shown.tone} />

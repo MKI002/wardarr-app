@@ -13,31 +13,34 @@ user, after looking at why Wardarr thinks they belong together. Wardarr never do
 not even for a very sure match, because a wrong merge hides what one person did behind another
 person's name, and that is hard to notice afterwards.
 
-Vocabulary, said on the page and in the guide: People are the accounts that play on media
-servers, joined when they are one person. A Seerr user can be attached; one that never watched is
-not listed. None of this touches Wardarr logins (Settings → Users) or anything on a server. The
-verb for a Seerr user is "attach" (German "zuordnen"), because "link" already means login to Seerr
-user in Settings.
+Vocabulary, said on the page in three lines and in the guide: a **viewer** is whoever plays on
+a media server, with their accounts on each server joined when they are one person; a **Seerr
+user** is a request account that can be attached to a viewer (one that never watched is not
+listed); a **login** is who signs in to Wardarr (Settings → Users), and Settings → Users says so
+in one line. None of this touches a login or anything on a server. The verb for a Seerr user is
+"attach" (German "anhängen"), because "link" and "zuordnen" already mean login to Seerr user in
+Settings. German calls a Seerr user "Seerr-Benutzer", as the rest of the app does, and a media
+account "Konto".
 
 **One person has one account per server.** Two accounts of the same connection (media server or
-Seerr) are two people, because the server told them apart. This is checked in three places with
-one predicate (`sharedServer` in `packages/core/src/people`): the engine drops a pair of
+Seerr) are two people, because the server told them apart. One predicate
+(`sharedServer` in `packages/core/src/people`) is used by the engine, which drops a pair of
 **people** when any of their accounts share a server (not only the two accounts that matched), and
-merge and "attach Seerr user" refuse with 409 `sameServer` when called directly. Undo of a take-out
-refuses for the same reason.
+by merge and "attach Seerr user", which refuse with 409 `sameServer` when called directly. Undo of
+a take-out checks it again before it puts an account back.
 
 ## The evidence, and what is left out
 
 Suggestions come from a pure function in `packages/core/src/people`. It compares accounts that
 are on different servers and not yet one person, and adds up points per kind of evidence:
 
-| Evidence     | Points | Meant as                                                                                                                      |
-| ------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| Same email   | 60     | Only where a server exposes one; none does today, and an account name that is an email counts as the name, not a second fact. |
-| Seerr user   | 55     | The Seerr user lists both names (or one name and an attached account).                                                        |
-| Same name    | 30     | Weak. A name alone is never more than "possible".                                                                             |
-| Same player  | 25     | Same device id on both servers, by no one else seen recently.                                                                 |
-| Same address | 15     | Same public address kept in full, on both servers, by no one else.                                                            |
+| Evidence     | Points | Meant as                                                                                                                |
+| ------------ | ------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Same email   | 60     | Only an email a server reports; none does today. Two account names that happen to be an address are the name, worth 30. |
+| Seerr user   | 55     | The Seerr user lists both names (or one name and an attached account).                                                  |
+| Same name    | 30     | Weak. A name alone is never more than "possible".                                                                       |
+| Same device  | 25     | Same device id on both servers, by no one else seen recently.                                                           |
+| Same address | 15     | Same public address kept in full, on both servers, by no one else.                                                      |
 
 Tiers: strong from 85, likely from 55, possible from 25. The tier is the answer; the number only
 orders the list. **Strong needs two independent kinds of evidence.** Evidence that rests on the
@@ -47,7 +50,7 @@ alias of that name. What is left out of the count stays in the list at no weight
 
 Every suggestion shows "Why these two" as a list, with the points each finding adds in the colour
 of its part in the bar, and also the evidence that was seen and **given no weight**, with the
-reason: the same server, a player or an address used by more than two people (a household, a living
+reason: the same server, a device or an address used by more than two people (a household, a living
 room TV), an address that is a home network, a name that is one letter or generic, a Seerr name that
 fits accounts on several servers, an address that is kept only as a fingerprint or shortened.
 A suggestion made only of ignored evidence is not offered.
@@ -90,14 +93,30 @@ A merge keeps the older person's name. History is never rewritten: plays stay wi
 and a person's history is joined at read time, so undoing a merge moves no data. A person always
 keeps at least one media account: a Seerr user alone is not a person.
 
-**Forgetting.** An admin can forget a person: the viewer, its accounts, its "apart" pairs and the
-log entries naming it are deleted. This is not undoable, and the dialog says what stays: past
-plays remain in the history, tied to no one. They are not looked at again (accounts are read from
-new plays only), but if the account plays again it appears as a new person. Nothing on a server
-changes.
+**Forgetting.** An admin can forget a person: the viewer, its accounts, its "apart" pairs and
+the log entries naming it are deleted. The log entries include the merges that made the person:
+the set of people it was made of is followed through merges that were not undone (B merged into
+A, then A into C, forget C: both lines go), and only through merges, never through "not the same
+person" lines. This is not undoable, and the dialog says so. It also says what it does **not** do:
+plays are not deleted. They stay in the history and belong to an account by its name (that is how
+they are joined at read time), so if one of the accounts plays again it comes back as a new
+person with all its old plays, devices and latest plays. Plays themselves go only through how
+long the history is kept (`PUT /api/streams/settings`, `historyKeepDays`, in the Session capture
+guide; there is no settings page for it yet). Nothing on a server changes.
 
 Accounts of a connection that was deleted are dropped at the next read, and so is anyone left
-without a media account.
+without a media account, and so are the pairs said apart that name those accounts. Log lines
+about them stay as history; they can no longer be undone, and Undo says so.
+
+Names enter in one way (`safe`): tabs, newlines and other whitespace become one space first, then
+format characters (bidi, zero-width) and fillers that draw nothing (U+3164 and its kin) are
+dropped, the result is cut at 80 characters by code point (no surrogate pair is split), and when
+nothing readable is left the name is a fixed "Account" with a short number, never the raw string.
+This holds for names from a server, from Seerr and from an admin.
+
+**Kept apart.** The pairs said apart are listed on the page ("Kept apart"), each with a button
+that lets the two be suggested again. Taking an account out asks whether to keep it from being
+suggested with the person it left; the box is ticked by default and the message says what was done.
 
 ## Storage and speed
 
@@ -108,7 +127,8 @@ It does not touch `stream_history`, and nothing is backfilled in the migration.
 Accounts are read from `stream_history` in steps: `viewer_state.synced_play_id` remembers the last
 play seen, and each sync reads only newer plays with a user name, grouped by server and account.
 A person's plays are then found with the account link and the existing `(user, started_at)` index
-on the history, and totals use a `started_at >= cutoff` range. Nothing scans the whole history.
+on the history, and totals use a `started_at >= cutoff` range. The first sync reads every play
+once, grouped by account; after that only newer plays are read, and no read scans the history.
 Measured with 200 000 plays and 600 accounts: first request about 200 ms (includes the first
 sync), repeated 12 ms, one person 3 ms, suggestions 24 ms.
 
@@ -123,9 +143,9 @@ sessions is connected; without one there is no People. With a server but no play
 will appear instead of an empty table. It is registered in `components/nav/model.tsx` (place,
 path, phone ranking: last, so it is the first to move into Menu), in the server's tab list in
 `overview/routes.ts` (`needs: 'sessions'`, `role: 'admin'`), in the command palette (with synonyms
-in both languages), in the tabs end-to-end spec and in the places table of `docs/DESIGN.md` (seven
-places). Every route is `access: 'admin'`; addresses and device ids stay on the server and are never
-sent to the browser. A player is shown by name, with how many others used it.
+in both languages), in the tabs end-to-end spec and in the places table of `docs/DESIGN.md` (eight
+places, after Watching). Every route is `access: 'admin'`; addresses and device ids stay on the server and are never
+sent to the browser. A device is shown by name, with how many others used it.
 
 ## What the page shows
 
@@ -133,11 +153,14 @@ The first screen answers "who watches where": one row per person, one dot per se
 plays, a line joining the servers of one person; on a phone the numbers sit under the name. The
 caption carries the finding. It is a hand-built chart (`DotGrid`), reachable by keyboard (arrows,
 Home and End), calm without motion. Each suggestion has a bar that shows its evidence as segments
-against the three tier marks (`Confidence`), with the tier shown as a word and the bar in
-the accent colour: confidence is not a status. A person's page shows where and when they watched
-(one column per day, week or four weeks, so there are about 20 cells on a phone and about 100 on a
-wide screen), their players and their latest plays. It shows only what is recorded today. More than
-10 people get a filter box and "show more"; two firm suggestions are shown before "show more".
+against the three tier marks (`Confidence`), with the tier shown as a word, the three tier marks named (possible, likely, very likely) and
+the bar in the accent colour, no segment lighter than 45 %: confidence is not a status. A person's page shows where and when they watched
+(one column per day, week or four weeks: up to 30 narrow cells on a phone, so the 30-day view is
+in days, and about 100 on a wide screen; only whole columns are drawn, so the oldest days that do
+not fill one are left off and the ticks say where the map starts, with the year past three
+months), their devices and their latest 10 plays, whatever the range. It shows only what is recorded today. More than
+10 people get a filter box and "show more"; two likely suggestions are shown before "show more". The page says "likely" for the matches
+that wait for a decision and on each card, and "weak" for the ones with a single clue.
 
 Focus: after Merge, Attach, "Not the same person" or Take out the focus goes to Undo in the message,
 and when that leaves, to the next suggestion; opening a person focuses their name, and "All people"
