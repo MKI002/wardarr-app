@@ -224,7 +224,7 @@ test('The log, its drawer and the settings card fit a phone, also with wider let
     ).toBeLessThanOrEqual(0);
     expect(await outsideCards(page)).toEqual([]);
   };
-  for (const spacing of ['0', '0.12em', '0.4em']) {
+  for (const spacing of ['0', '0.12em', '0.4em', '0.8em']) {
     const letters = () => page.addStyleTag({ content: `body { letter-spacing: ${spacing} !important; }` });
     // The view picker keeps room for every pill, Log included.
     await page.goto('/signals');
