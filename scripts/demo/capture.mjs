@@ -255,6 +255,39 @@ function seedStreamHistory(instanceId) {
       'Jellyfin Web',
     ]);
   });
+  // More plays of titles the catalog holds, spread over more than a year: the longest report needs a
+  // history to stand on, and nearly every play must find its title (95% for "certain").
+  let lcg = 11;
+  const spread = () => ((lcg = (lcg * 48271) % 2147483647) - 1) / 2147483646;
+  const EXTRA = [
+    ...Array.from({ length: 80 }, () => ['The Salt Archive', 2 + Math.floor(spread() * 290)]),
+    ...Array.from({ length: 24 }, () => ['Lanternfall', 2 + Math.floor(spread() * 62)]),
+    ['Nosferatu', 410],
+  ];
+  EXTRA.forEach(([title, daysAgo], i) => {
+    const film = title === 'Nosferatu';
+    const n = i % 6;
+    const start = now - daysAgo * 86_400_000 - 19 * 3_600_000 - i * 60_000;
+    const minutes = film ? 94 : 50;
+    const end = new Date(start + minutes * 60_000).toISOString();
+    rows.push([
+      instanceId,
+      `demo-extra-${i}`,
+      ['Mira', 'Jonas', 'Demo'][i % 3],
+      title,
+      film ? null : `S01E0${n + 1} · ${EPISODES[title][n]}`,
+      film ? 'movie' : 'episode',
+      new Date(start).toISOString(),
+      end,
+      end,
+      minutes * 60_000,
+      minutes * 60_000,
+      100,
+      0,
+      '1080p',
+      'Jellyfin Web',
+    ]);
+  });
   // History lists newest first by id: insert oldest first and keep the plays
   // Wardarr already saw (the sessions running now) on top.
   rows.sort((a, b) => a[6].localeCompare(b[6]));

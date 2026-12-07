@@ -335,7 +335,7 @@ export function StaleCard({
     <Card className="flex min-w-0 flex-col gap-5">
       <Head title={t('catalog.stale.title')}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="min-w-0 flex-1 text-sm text-muted">{t('catalog.stale.intro')}</p>
+          <p className="w-full min-w-0 text-sm text-muted sm:w-auto sm:flex-1">{t('catalog.stale.intro')}</p>
           <Choice
             label={t('catalog.stale.period')}
             hideLabel
