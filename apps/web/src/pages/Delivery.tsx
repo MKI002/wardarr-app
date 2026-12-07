@@ -702,6 +702,8 @@ function WeekCard({ r }: { r: Report }) {
     new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'long' }),
   );
   const hour = (h: number) => formatClock(new Date(2024, 0, 1, h % 24), lang);
+  // Labels like "12:00 AM" need room: a phone gets one every eight hours.
+  const narrow = typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches;
   const streams = (n: number) => t('delivery.week.streams', { count: n, formatted: number(n, lang) });
   return (
     <Card className="flex min-w-0 flex-col gap-3">
@@ -727,13 +729,10 @@ function WeekCard({ r }: { r: Report }) {
             streams: streams(value),
           })
         }
-        columnTicks={[
-          [0, hour(0)],
-          [6, hour(6)],
-          [12, hour(12)],
-          [18, hour(18)],
-          [24, hour(24)],
-        ]}
+        columnTicks={(narrow ? [0, 8, 16, 24] : [0, 6, 12, 18, 24]).map((h): [number, string] => [
+          h,
+          hour(h),
+        ])}
         less={t('delivery.week.less')}
         more={t('delivery.week.more')}
       />
