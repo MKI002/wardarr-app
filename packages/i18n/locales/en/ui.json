@@ -100,7 +100,8 @@
     "people": "People",
     "devices": "Devices",
     "liveTv": "Live TV",
-    "music": "Music"
+    "music": "Music",
+    "signals": "Signals"
   },
   "hubs": {
     "home": "Home",

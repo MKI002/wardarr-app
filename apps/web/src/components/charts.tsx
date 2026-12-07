@@ -3581,3 +3581,117 @@ export function DotHistogram({
     </div>
   );
 }
+
+// -------------------------------------------------------------------- lanes
+
+export interface LaneBar {
+  key: string;
+  /** The lane it sits in: a place or a device. */
+  lane: string;
+  /** Milliseconds since 1970. */
+  start: number;
+  end: number;
+  /** What the bar says when it is pointed at or reached with the arrow keys: the session in words. */
+  readout?: string;
+}
+
+/**
+ * When a few sessions ran, one lane per place or device, so two bars over the same stretch of time in
+ * different lanes read as "at once". Each lane is named in text and the caller lists the sessions as
+ * text too, so nothing here depends on colour or on seeing the bars. The chart is one tab stop: the
+ * arrow keys (and Home and End) move between the bars, and the line under it reads the one reached,
+ * or the caption when none is.
+ */
+export function Lanes({
+  bars,
+  lanes,
+  label,
+  locale,
+  caption,
+}: {
+  bars: LaneBar[];
+  lanes: Array<{ key: string; label: string }>;
+  label: string;
+  locale: string;
+  /** What the chart shows, in a sentence; read when no bar is chosen. */
+  caption?: string;
+}) {
+  const calm = useCalm();
+  const [at, setAt] = useState<number | null>(null);
+  if (bars.length === 0) return null;
+  const move = (key: string) => {
+    const last = bars.length - 1;
+    const step =
+      key === 'ArrowRight' || key === 'ArrowDown' ? 1 : key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 0;
+    if (key === 'Home') return 0;
+    if (key === 'End') return last;
+    if (step === 0) return undefined;
+    return at === null ? (step > 0 ? 0 : last) : Math.max(0, Math.min(last, at + step));
+  };
+  const from = Math.min(...bars.map((b) => b.start));
+  const to = Math.max(...bars.map((b) => b.end), from + 60_000);
+  const span = to - from;
+  const stamp = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  return (
+    <div className="flex flex-col gap-1">
+      <ul
+        role="group"
+        aria-label={label}
+        tabIndex={0}
+        className="flex flex-col gap-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        onBlur={() => setAt(null)}
+        onPointerLeave={() => setAt(null)}
+        onKeyDown={(e) => {
+          const next = move(e.key);
+          if (next === undefined) return;
+          e.preventDefault();
+          setAt(next);
+        }}
+      >
+        {lanes.map((lane) => (
+          <li
+            key={lane.key}
+            className="grid grid-cols-1 items-center gap-x-3 gap-y-0.5 sm:grid-cols-[minmax(6rem,10rem)_minmax(0,1fr)]"
+          >
+            <span className="truncate text-xs text-muted">{lane.label}</span>
+            <span className="relative block h-5 rounded-full bg-surface-2">
+              {bars
+                .filter((b) => b.lane === lane.key)
+                .map((b, i) => (
+                  <motion.span
+                    key={b.key}
+                    onPointerEnter={() => setAt(bars.indexOf(b))}
+                    className={`absolute inset-y-0.5 rounded-full ${bars[at ?? -1] === b ? 'bg-text' : 'bg-accent'}`}
+                    style={{
+                      left: `${((b.start - from) / span) * 100}%`,
+                      width: `max(6px, ${((b.end - b.start) / span) * 100}%)`,
+                      originX: 0,
+                    }}
+                    initial={calm ? false : { scaleX: 0 }}
+                    animate={{ scaleX: 1 }}
+                    transition={{ duration: 0.4, delay: i * 0.04, ease: [0.2, 0.8, 0.2, 1] }}
+                  />
+                ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="flex justify-between gap-3 text-xs text-muted tabular-nums" aria-hidden>
+        <span>{stamp.format(from)}</span>
+        <span>{stamp.format(to)}</span>
+      </p>
+      <p className="min-h-4 text-xs text-pretty" aria-live="polite">
+        {at !== null && bars[at]?.readout ? (
+          bars[at].readout
+        ) : caption ? (
+          <span className="text-muted">{caption}</span>
+        ) : null}
+      </p>
+    </div>
+  );
+}

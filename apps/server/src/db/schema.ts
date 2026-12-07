@@ -1018,3 +1018,100 @@ export const apiKeys = sqliteTable(
   },
   (t) => [index('api_keys_user').on(t.userId)],
 );
+
+// ------------------------------------------------- sharing and misuse signals
+
+/**
+ * A reason to look at a person: one pattern a detection rule found (a pair of places, a limit, a
+ * network), not one play. The row is the record other features build on: standing reads the
+ * `confirmed` ones, the violations log reads the status fields, rules read what was raised.
+ *
+ * `evidence` is copied into the row so it stays readable after the plays are deleted. It holds places,
+ * network names and device names, never an address, whatever the address setting keeps: the signal
+ * outlives the address. `viewerId` is a person of People; a merge moves it, forgetting deletes it.
+ */
+export const signals = sqliteTable(
+  'signals',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    /** A rule id of the registry (`RULE_IDS` in core). */
+    rule: text('rule').notNull(),
+    viewerId: integer('viewer_id').notNull(),
+    /** What makes the pattern the same one next time: with the rule and the person it is unique. */
+    key: text('key').notNull(),
+    /** The window the pattern was seen in. */
+    firstAt: text('first_at').notNull(),
+    lastAt: text('last_at').notNull(),
+    /** How often it was seen: at least this often. */
+    count: integer('count').notNull().default(1),
+    confidence: text('confidence', { enum: ['low', 'medium', 'high'] }).notNull(),
+    /** How strong the kept example is; a stronger one replaces it. */
+    score: real('score').notNull().default(0),
+    evidence: text('evidence', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+    status: text('status', { enum: ['new', 'acknowledged', 'confirmed', 'expected'] })
+      .notNull()
+      .default('new'),
+    /** Who set the status and when; null while it is new. The name is kept as it was then. */
+    statusAt: text('status_at'),
+    statusById: text('status_by_id'),
+    statusBy: text('status_by'),
+    note: text('note'),
+    /** Set when another signal's decision (what it taught) covered this one: reopening that one reopens this. */
+    viaSignalId: integer('via_signal_id'),
+    detectedAt: text('detected_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+    /**
+     * A rule of the kind "state" (dormancy) sets this when it stopped being true, and a pass sets it on an
+     * undecided signal the rules would no longer raise (new settings, a taught place); null while it holds.
+     */
+    resolvedAt: text('resolved_at'),
+    /** When Wardarr took an "expected" back on its own, and why: the finding got stronger, or came back after a quiet month. */
+    reopenedAt: text('reopened_at'),
+    reopenedWhy: text('reopened_why', { enum: ['worse', 'returned'] }),
+  },
+  (t) => [
+    uniqueIndex('signals_pattern').on(t.rule, t.viewerId, t.key),
+    index('signals_viewer').on(t.viewerId, t.lastAt),
+    index('signals_status').on(t.status, t.lastAt),
+  ],
+);
+
+/**
+ * Settings of the detection rules, one row per rule id (`config` holds `enabled` and the rule's own
+ * fields), `general` for settings that are not a rule's, and `state` for the last run and where the
+ * next one resumes. A rule with no row uses its defaults.
+ */
+export const signalSettings = sqliteTable('signal_settings', {
+  id: text('id').primaryKey(),
+  config: text('config', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+  updatedAt: text('updated_at').notNull().default(now),
+});
+
+/**
+ * What an admin has said is expected for one person: a place, a network, a country, a device, a limit
+ * of their own, or holiday mode until a date. Rules read these while detecting. Each remembers the
+ * signal it was taught from, so the page can say why, and each can be taken back.
+ */
+export const signalExceptions = sqliteTable(
+  'signal_exceptions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    viewerId: integer('viewer_id').notNull(),
+    kind: text('kind', { enum: ['place', 'network', 'country', 'device', 'limit', 'away'] }).notNull(),
+    /** A place key, an ASN, a country code, a device row id, a number (limit) or the start of holiday mode (away). */
+    value: text('value').notNull(),
+    /** The rule a limit belongs to. */
+    rule: text('rule'),
+    /** When it stops applying (holiday mode); null means until taken back. */
+    until: text('until'),
+    /** When the teaching stops applying, for the kinds that have no end of their own; null means until taken back. */
+    expiresAt: text('expires_at'),
+    /** What a number stands for, kept so the list reads without a lookup: the network's or the device's name. */
+    label: text('label'),
+    signalId: integer('signal_id'),
+    actorId: text('actor_id'),
+    actorName: text('actor_name'),
+    at: text('at').notNull(),
+  },
+  (t) => [index('signal_exceptions_viewer').on(t.viewerId)],
+);

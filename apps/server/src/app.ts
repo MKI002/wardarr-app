@@ -43,6 +43,8 @@ import { registerConvertedRoutes } from './streams/convertedRoutes.js';
 import { registerListeningRoutes } from './streams/listeningRoutes.js';
 import { registerDevicesRoutes } from './streams/devicesRoutes.js';
 import { originsAnswerer, registerOriginRoutes } from './streams/originsRoutes.js';
+import { registerSignalRoutes } from './signals/routes.js';
+import { SignalsService } from './signals/service.js';
 import { StreamHistoryService } from './streams/history.js';
 import { LiveService, registerLiveRoutes } from './streams/live.js';
 import { registerAuthRoutes, type CookieOptions } from './auth/routes.js';
@@ -141,6 +143,7 @@ export interface App {
   quality: QualityService;
   geo: GeoService;
   privacy: PrivacyService;
+  signals: SignalsService;
 }
 
 function isFile(p: string): boolean {
@@ -281,6 +284,19 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   history.protectAddress = (address) => privacy.protect(address);
   history.locate = (address) => geoFields(geo.lookup(address));
   history.privacyCutoffs = () => privacy.cutoffs();
+  // Detection rules for sharing and misuse: they read the plays and places the recorder keeps, and people for who is who.
+  const signals = new SignalsService(opts.db, people, {
+    serverNames: () => new Map(runtime.snapshots().map((s) => [s.row.id, s.row.name])),
+    historyKeepDays: () => history.settings().historyKeepDays,
+    available: () => {
+      const dbs = geo.status().databases;
+      return {
+        places: dbs.some((d) => d.kind === 'city' && d.type !== null),
+        networks: dbs.some((d) => d.kind === 'asn' && d.type !== null),
+      };
+    },
+    cityDays: () => privacy.settings().cityDays,
+  });
   requests.onCreated(
     (req, user) => void notifications.requestPending(req, user.displayName ?? user.username),
   );
@@ -358,6 +374,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   registerDevicesRoutes(app, { db: opts.db, people });
   registerOriginRoutes(app, { db: opts.db, people, geo, privacy });
   registerListeningRoutes(app, { db: opts.db, runtime });
+  registerSignalRoutes(app, { signals });
   registerLiveRoutes(app, { live });
   registerIndexerRoutes(app, { indexers });
   registerTopologyRoutes(app, { topology });
@@ -447,5 +464,6 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     quality,
     geo,
     privacy,
+    signals,
   };
 }

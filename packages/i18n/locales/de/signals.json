@@ -1,0 +1,316 @@
+{
+  "intro": "Konten, die geteilt oder missbraucht wirken, zum Ansehen für dich. Wardarr zeigt nur, was es gesehen hat: Es beendet nie einen Stream und ändert niemandes Zugang.",
+  "views": {
+    "label": "Anzeigen",
+    "open": "Offen",
+    "expected": "Erwartet",
+    "confirmed": "Bestätigt",
+    "detections": "Erkennung"
+  },
+  "loading": "Auffälligkeiten werden geladen …",
+  "errors": {
+    "load": "Die Auffälligkeiten konnten nicht geladen werden.",
+    "save": "Die Einstellungen konnten nicht gespeichert werden.",
+    "preview": "Der Test konnte nicht laufen.",
+    "run": "Wardarr konnte nicht jetzt nachsehen."
+  },
+  "lead": {
+    "none": "Gerade gibt es nichts anzusehen.",
+    "noneNote": "{{count}} Erkennungen sind an und haben in den gelesenen Wiedergaben nichts gefunden.",
+    "some_one": "{{count}} Auffälligkeit zum Ansehen, bei {{people}}.",
+    "some_other": "{{count}} Auffälligkeiten zum Ansehen, bei {{people}}.",
+    "allOff": "Alle Erkennungen sind aus, es wird also nach nichts gesucht.",
+    "allOffNote": "Schalte unter „Erkennung“ einige ein.",
+    "noPlays": "Es sind noch keine Wiedergaben aufgezeichnet, also gibt es nichts zu vergleichen.",
+    "never": "Wardarr hat noch nicht nachgesehen. Das passiert kurz nach dem Start und dann alle zehn Minuten.",
+    "people_one": "{{count}} Person",
+    "people_other": "{{count}} Personen"
+  },
+  "notes": {
+    "lastRun": "Zuletzt nachgesehen {{when}}.",
+    "partial": "Das letzte Nachsehen hat früher aufgehört, um den Server zu schonen. Das nächste macht weiter.",
+    "missing": "{{rules}} brauchen eine Standortdatenbank und können deshalb noch nicht urteilen.",
+    "held": "Beiseitegelegt, nicht gemeldet: {{parts}}.",
+    "off": "Aus: {{rules}}.",
+    "lookNow": "Jetzt nachsehen",
+    "looking": "Wird nachgesehen …"
+  },
+  "held": {
+    "known": "als erwartet beigebracht {{count}}",
+    "away": "Urlaubsmodus {{count}}",
+    "household": "ein Heimatort {{count}}",
+    "warmup": "neue Konten {{count}}",
+    "cannotJudge": "Wiedergaben nicht lange genug aufbewahrt {{count}}",
+    "neverPlayed": "Konten ohne jede Wiedergabe {{count}}"
+  },
+  "chart": {
+    "label": "Offene Auffälligkeiten nach Person und Art",
+    "hint": "Wähle eine Person, um nur ihre Auffälligkeiten zu sehen.",
+    "help": "Pfeil nach oben und unten wechseln zwischen Personen, Pos1 und Ende springen zur ersten und letzten, Enter zeigt die Auffälligkeiten dieser Person.",
+    "row": "{{name}}: {{count}} zum Ansehen, {{kinds}}",
+    "readout": "{{name}}: {{kinds}}",
+    "more": "{{count}} weitere Personen stehen in der Liste darunter."
+  },
+  "list": {
+    "title": "Zum Ansehen",
+    "titleExpected": "Als erwartet markiert",
+    "titleConfirmed": "Bestätigt",
+    "showing": "Du siehst {{name}}",
+    "clear": "Alle zeigen",
+    "nothing": "Hier ist nichts.",
+    "nothingFiltered": "{{name}} hat in dieser Liste nichts.",
+    "more": "Nur die ersten {{count}} werden gezeigt. Wähle eine Person, um die Liste einzugrenzen.",
+    "seen": "zuletzt gesehen {{when}}",
+    "times_one": "mindestens {{count}} Mal gesehen",
+    "times_other": "mindestens {{count}} Mal gesehen",
+    "open": "Belege öffnen",
+    "by": "{{status}} von {{name}} {{when}}",
+    "covered": "Mit erfasst, als eine andere Auffälligkeit als erwartet markiert wurde.",
+    "emptyConfirmed": "Es wurde nichts bestätigt. Bestätige eine Auffälligkeit, wenn du sie geprüft hast und sie stimmt: Sie wird dann aufbewahrt, egal wie alt.",
+    "order": "Höchste Zuverlässigkeit zuerst, dann die neueste.",
+    "reopened": "Wieder geöffnet"
+  },
+  "status": {
+    "new": "Neu",
+    "acknowledged": "Zur Kenntnis genommen",
+    "confirmed": "Bestätigt",
+    "expected": "Erwartet"
+  },
+  "confidence": {
+    "label": "Zuverlässigkeit: {{level}}",
+    "low": "gering",
+    "medium": "mittel",
+    "high": "hoch",
+    "help": "Wie zuverlässig das ist, was Wardarr gesehen hat: Mehr Sitzungen, klarere Orte und eine längere Aufzeichnung erhöhen sie. Ein Urteil ist das nie."
+  },
+  "rules": {
+    "impossibleTravel": {
+      "name": "Unmögliche Reise",
+      "what": "Wiedergaben an zwei Orten, die zu weit auseinander liegen, um in der Zeit dazwischen von einem zum anderen zu kommen."
+    },
+    "concurrentPlaces": {
+      "name": "Zwei Orte gleichzeitig",
+      "what": "Streams, die gleichzeitig an weit entfernten Orten laufen."
+    },
+    "concurrentStreams": {
+      "name": "Viele Streams gleichzeitig",
+      "what": "Mehr Streams gleichzeitig, als ein Konto normalerweise laufen lässt."
+    },
+    "deviceChurn": {
+      "name": "Viele neue Geräte",
+      "what": "Ein Konto, das plötzlich auf vielen Geräten spielt, die es vorher nie benutzt hat."
+    },
+    "geography": {
+      "name": "Länder und Netzwerke",
+      "what": "Wiedergaben aus einem Land oder Netzwerk, das du ausgewählt hast, von außerhalb der erlaubten Länder oder aus einem Hosting-Netzwerk."
+    },
+    "dormancy": {
+      "name": "Ungenutzte Konten",
+      "what": "Konten, die lange nichts abgespielt haben. Das dient dem Aufräumen, nicht der Missbrauchserkennung."
+    }
+  },
+  "summary": {
+    "impossibleTravel": "Wiedergabe in {{a}}, {{minutes}} Minuten später in {{b}}: {{km}} km Abstand, das sind {{speed}} km/h. Die Grenze liegt bei {{max}} km/h.",
+    "concurrentPlaces": "Gleichzeitig offene Streams in {{a}} und {{b}}, {{km}} km voneinander entfernt, für {{minutes}} Minuten.",
+    "concurrentStreams": "{{peak}} Streams gleichzeitig für {{minutes}} Minuten. Die Grenze liegt bei {{limit}}.",
+    "deviceChurn": "{{count}} Geräte, die für diese Person neu sind, innerhalb von {{days}} Tagen. Die Grenze liegt bei {{limit}}.",
+    "geography": {
+      "deny": "Wiedergabe aus {{subject}}, das du nicht erlaubst. {{plays}} Wiedergaben an {{days}} Tagen.",
+      "allow": "Wiedergabe aus {{subject}}, außerhalb der erlaubten Länder. {{plays}} Wiedergaben an {{days}} Tagen.",
+      "hosting": "Wiedergabe aus einem Hosting-Netzwerk ({{subject}}). {{plays}} Wiedergaben an {{days}} Tagen."
+    },
+    "dormancy": "Seit {{days}} Tagen nichts abgespielt. Die Grenze liegt bei {{limit}}."
+  },
+  "caveats": {
+    "countryOnly": "Bei manchen Wiedergaben ist nur das Land bekannt, deshalb ist der Abstand grob.",
+    "vpnPossible": "In einem Hosting-Netzwerk sitzt auch ein VPN. Das kann also eine Person mit VPN sein.",
+    "pausedNotCounted": "Ein Stream zählt so lange, wie er gespielt hat, nicht so lange, wie er offen war.",
+    "lowerBound": "Der gezeigte Abstand ist der kleinste, der möglich ist."
+  },
+  "drawer": {
+    "empty": "Diese Auffälligkeit gibt es nicht mehr.",
+    "saw": "Was Wardarr gesehen hat",
+    "sessions": "Die Sitzungen",
+    "noSessions": "Diese Auffälligkeit besteht nicht aus Sitzungen: Es geht darum, dass es keine gibt.",
+    "lanes": "Wann diese Sitzungen liefen, nach {{by}}",
+    "lanesPlace": "Ort",
+    "lanesDevice": "Gerät",
+    "lanesHelp": "Dieselben Sitzungen stehen darunter als Liste.",
+    "session": "{{title}}, {{where}}, {{from}} bis {{to}}",
+    "on": "auf {{device}}",
+    "caveats": "Gut zu wissen",
+    "decision": "Was entschieden wurde",
+    "markExpected": "Als erwartet markieren …",
+    "confirm": "Bestätigen",
+    "acknowledge": "Zur Kenntnis nehmen",
+    "reopen": "Wieder öffnen",
+    "resolved": "Das traf seit {{when}} nicht mehr zu.",
+    "note": "Notiz: {{note}}",
+    "taught": "Was das Markieren beigebracht hat",
+    "reopenedWorse": "Wardarr hat das {{when}} wieder geöffnet: Es wurde deutlicher als beim Markieren als erwartet.",
+    "reopenedReturned": "Wardarr hat das {{when}} wieder geöffnet: Es kam nach einem ruhigen Monat zurück.",
+    "next": "Nächste Auffälligkeit",
+    "undo": "Rückgängig",
+    "decisionHelp": {
+      "expected": "Als erwartet markieren: ein Fehlalarm. Sie verschwindet aus der Liste, und du kannst Wardarr beibringen, was normal ist.",
+      "acknowledge": "Zur Kenntnis nehmen: Du hast sie gesehen. Sie bleibt in der Liste und in der Zahl.",
+      "confirm": "Bestätigen: Sie stimmt. Sie wird dauerhaft aufbewahrt, egal wie alt."
+    },
+    "reopenHelp": "Wieder öffnen legt sie zurück in die Liste und nimmt zurück, was sie beigebracht hat.",
+    "done": {
+      "expected": "Als erwartet markiert. Wardarr meldet sich wieder, wenn es deutlicher wird oder nach einem Monat zurückkommt.",
+      "confirmed": "Bestätigt. Sie wird dauerhaft aufbewahrt.",
+      "acknowledged": "Zur Kenntnis genommen. Sie bleibt in der Liste und in der Zahl.",
+      "new": "Wieder geöffnet. Was sie beigebracht hat, ist zurückgenommen."
+    },
+    "lanesCaption": "Jeder Balken ist eine Sitzung. Zeige auf einen Balken oder nimm die Pfeiltasten, um sie zu lesen."
+  },
+  "lane": {
+    "unknown": "Unbekannter Ort"
+  },
+  "dialog": {
+    "teach": "Was für {{person}} normal ist",
+    "teachNone": "Aus dieser Auffälligkeit lässt sich nichts beibringen. Sie wird nur markiert.",
+    "place": "Die Person ist öfter in {{place}}",
+    "network": "{{network}} ist ein Netzwerk, das die Person nutzt",
+    "country": "{{country}} ist ein Land, in dem die Person ist",
+    "device": "{{device}} ist ein Gerät der Person",
+    "limit": {
+      "concurrentStreams": "Bis zu {{value}} Streams gleichzeitig sind für die Person normal",
+      "deviceChurn": "Bis zu {{value}} neue Geräte im Zeitraum sind für die Person normal"
+    },
+    "away": "Die Person ist weg bis",
+    "awayHelp": "Solange sie weg ist, wird für sie keine Auffälligkeit zu Orten oder Netzwerken gemeldet.",
+    "awayInvalid": "Wähle einen Tag in der Zukunft, innerhalb des nächsten Jahres.",
+    "note": "Notiz",
+    "noteHelp": "Nur Admins sehen sie.",
+    "covers_one": "Damit wird auch {{count}} weitere Auffälligkeit dieser Person als erwartet markiert.",
+    "covers_other": "Damit werden auch {{count}} weitere Auffälligkeiten dieser Person als erwartet markiert.",
+    "coversNone": "Keine weitere Auffälligkeit dieser Person hängt daran.",
+    "coversLoading": "Es wird geprüft, was das noch abdeckt …",
+    "submit": "Als erwartet markieren",
+    "cancel": "Abbrechen",
+    "nothingTicked": "Kreuzt du nichts an, wird die Auffälligkeit nur als erwartet markiert. Wardarr meldet sich wieder, wenn sie deutlicher wird oder nach einem Monat zurückkommt.",
+    "expire": "Beigebrachtes vergessen nach (Tagen)",
+    "expireHelp": "Leer lassen, dann gilt es, bis du es entfernst.",
+    "awayDate": "Letzter Tag weg",
+    "expireInvalid": "Gib eine ganze Zahl von 1 bis 730 Tagen ein oder lass das Feld leer."
+  },
+  "toast": {
+    "saved": "Gespeichert. Wardarr sieht neu nach: Auffälligkeiten, über die niemand entschieden hat und die diese Einstellungen nicht mehr melden, werden zurückgenommen."
+  },
+  "detections": {
+    "intro": "Lege fest, wonach Wardarr sucht. Du kannst eine Erkennung vor dem Speichern an den Wiedergaben der letzten {{days}} Tage ausprobieren und siehst, wie oft sie angeschlagen hätte.",
+    "enabled": "An",
+    "counts": "{{open}} zum Ansehen, {{expected}} erwartet, {{confirmed}} bestätigt",
+    "needs": {
+      "places": "Braucht eine Standortdatenbank.",
+      "networks": "Braucht eine Netzwerkdatenbank."
+    },
+    "test": "An den letzten {{days}} Tagen ausprobieren",
+    "testing": "Wird ausprobiert …",
+    "save": "Speichern",
+    "saving": "Wird gespeichert …",
+    "reset": "Zurück zu den Standardwerten",
+    "unsaved": "Noch nicht gespeichert",
+    "result": {
+      "title": "Was gemeldet worden wäre",
+      "none": "In den letzten {{days}} Tagen hätte das bei den {{people}} Personen, die angesehen wurden, nichts gemeldet.",
+      "noPeople": "In den letzten {{days}} Tagen hat niemand etwas abgespielt, also gibt es nichts zum Ausprobieren.",
+      "perWeek": "Pro Woche, älteste zuerst: {{weeks}}.",
+      "partial": "In der erlaubten Zeit konnte nicht jede Person angesehen werden, die echte Zahl kann also höher sein.",
+      "towns": "Orte werden {{count}} Tage aufbewahrt, ältere Wiedergaben werden deshalb nur nach dem Land beurteilt.",
+      "some_one": "In den letzten {{days}} Tagen hätte das {{count}} Auffälligkeit gemeldet, bei {{flagged}} von {{people}} Personen.",
+      "some_other": "In den letzten {{days}} Tagen hätte das {{count}} Auffälligkeiten gemeldet, bei {{flagged}} von {{people}} Personen.",
+      "openNow": "Jetzt offen mit den gespeicherten Einstellungen: {{count}}.",
+      "weeks": "Auffälligkeiten pro Woche, älteste zuerst: {{weeks}}",
+      "example": "{{name}}: {{what}} (Zuverlässigkeit {{confidence}}, {{when}})",
+      "examples": "Beispiele"
+    },
+    "geography": {
+      "flagHosting": "Wiedergaben aus Hosting-Netzwerken melden",
+      "flagHostingHelp": "In Hosting-Netzwerken sitzen VPNs und Server. Die Meldung sagt das dazu, denn es kann eine Person mit VPN sein.",
+      "deny": "Nie erlaubt",
+      "denyHelp": "Länder, Regionen oder Netzwerke, durch Kommas getrennt: DE, DE:Bayern, AS64496.",
+      "allow": "Nur erlaubt",
+      "allowHelp": "Wenn du hier Länder einträgst, wird jede Wiedergabe aus einem anderen Land gemeldet. Leer lassen erlaubt alle.",
+      "invalid": "Wardarr konnte „{{entry}}“ nicht lesen. Nimm einen Ländercode (DE), ein Land mit Region (DE:Bayern) oder eine Netzwerknummer (AS64496)."
+    },
+    "general": {
+      "title": "Allgemein",
+      "warmup": "Neuen Konten Zeit geben",
+      "warmupHelp": "Tage, die ein neues Konto bekommt, bevor viele neue Geräte zählen: Jeder fängt mit neuen Geräten an.",
+      "keep": "Auffälligkeiten aufbewahren",
+      "keepHelp": "Tage, nachdem eine Auffälligkeit zuletzt gesehen wurde. Bestätigte werden länger aufbewahrt.",
+      "save": "Speichern"
+    },
+    "rate": "Bisher entschieden: {{expected}} von {{total}} wurden als erwartet markiert.",
+    "saveHint": "Beim Speichern sieht Wardarr neu nach. Auffälligkeiten, über die niemand entschieden hat und die diese Einstellungen nicht mehr melden, werden zurückgenommen; die übrigen bleiben, wie sie sind.",
+    "off": "Aus",
+    "tidying": "Aufräumen",
+    "tidyingHelp": "Hier geht es nicht um Missbrauch: Konten, die du vielleicht aufräumen möchtest."
+  },
+  "fields": {
+    "minApartKm": "Mindestabstand",
+    "maxSpeedKmh": "Schnellste glaubhafte Geschwindigkeit",
+    "extraPlaces": "Weitere Orte, die als Heimat zählen",
+    "minOverlapMinutes": "Mindestüberlappung",
+    "limit": "Streams gleichzeitig",
+    "minMinutes": "Mindestdauer",
+    "windowDays": "Innerhalb von",
+    "newDevices": "Neue Geräte",
+    "days": "Tage ohne Wiedergabe"
+  },
+  "fieldHelp": {
+    "minApartKm": "Orte, die näher beieinander liegen, werden nie gemeldet.",
+    "maxSpeedKmh": "Schneller als das zwischen zwei Wiedergaben ist nicht glaubhaft.",
+    "extraPlaces": "Orte, die eine Person an vielen Tagen nutzt, werden neben dem Hauptort nicht gemeldet.",
+    "minOverlapMinutes": "Kürzere Überlappungen werden ignoriert.",
+    "limit": "Mehr als das gleichzeitig wird gemeldet.",
+    "minMinutes": "Kürzere Spitzen werden ignoriert.",
+    "windowDays": "Wie weit zurück neue Geräte gezählt werden.",
+    "newDevices": "So viele neue Geräte oder mehr werden gemeldet.",
+    "days": "Wardarr kann nur so weit zurück urteilen, wie Wiedergaben aufbewahrt werden."
+  },
+  "units": {
+    "km": "km",
+    "kmh": "km/h",
+    "minutes": "Minuten",
+    "days": "Tage"
+  },
+  "learned": {
+    "title": "Was Wardarr über {{name}} gelernt hat",
+    "intro": "Jedes davon hält Wardarr davon ab, für {{name}} eine Auffälligkeit zu melden. Entfernst du eins, sieht Wardarr neu nach.",
+    "none": "Noch nichts. Wenn du eine Auffälligkeit als erwartet markierst und ankreuzt, was normal ist, erscheint es hier.",
+    "remove": "Entfernen",
+    "removeFor": "Entfernen: {{what}}",
+    "removed": "Entfernt. Wardarr sieht neu nach.",
+    "ended": "beendet {{when}}",
+    "expires": "gilt bis {{when}}",
+    "by": "beigebracht von {{name}} {{when}}",
+    "everything": "Alles, was Wardarr über {{name}} gelernt hat",
+    "pick": "Sieh nach, was Wardarr gelernt hat über",
+    "pickNone": "Person wählen",
+    "kinds": {
+      "place": "Die Person ist öfter in {{place}}",
+      "network": "{{network}} ist ein Netzwerk der Person",
+      "country": "{{country}} ist ein Land, in dem die Person ist",
+      "device": "{{device}} ist ein Gerät der Person",
+      "limit": {
+        "concurrentStreams": "Bis zu {{value}} Streams gleichzeitig sind normal",
+        "deviceChurn": "Bis zu {{value}} neue Geräte im Zeitraum sind normal"
+      },
+      "away": "Weg von {{from}} bis {{until}}",
+      "awayOpen": "Weg bis {{until}}"
+    },
+    "holiday": {
+      "title": "Urlaubsmodus vor einer Reise einstellen",
+      "help": "Solange die Person weg ist, wird für sie keine Auffälligkeit zu Orten oder Netzwerken gemeldet.",
+      "from": "Erster Tag weg",
+      "until": "Letzter Tag weg",
+      "add": "Urlaubsmodus einstellen",
+      "invalid": "Wähle Tage innerhalb des nächsten Jahres, der letzte Tag nicht vor dem ersten.",
+      "added": "Urlaubsmodus eingestellt."
+    }
+  }
+}

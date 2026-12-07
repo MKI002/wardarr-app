@@ -100,7 +100,8 @@
     "people": "Personen",
     "devices": "Geräte",
     "liveTv": "Live-TV",
-    "music": "Musik"
+    "music": "Musik",
+    "signals": "Auffälligkeiten"
   },
   "hubs": {
     "home": "Start",

@@ -1,0 +1,316 @@
+{
+  "intro": "Accounts that look shared or misused, for you to look at. Wardarr only shows what it saw: it never ends a stream or changes anyone's access.",
+  "views": {
+    "label": "Show",
+    "open": "Open",
+    "expected": "Expected",
+    "confirmed": "Confirmed",
+    "detections": "Detections"
+  },
+  "loading": "Loading signals…",
+  "errors": {
+    "load": "Signals could not be loaded.",
+    "save": "The settings could not be saved.",
+    "preview": "The test could not run.",
+    "run": "Wardarr could not look now."
+  },
+  "lead": {
+    "none": "Nothing to look at right now.",
+    "noneNote": "{{count}} detections are on and found nothing in the plays they read.",
+    "some_one": "{{count}} signal to look at, for {{people}}.",
+    "some_other": "{{count}} signals to look at, for {{people}}.",
+    "allOff": "Every detection is off, so nothing is being looked for.",
+    "allOffNote": "Turn some on under Detections.",
+    "noPlays": "No plays are recorded yet, so there is nothing to compare.",
+    "never": "Wardarr has not looked yet. It does so shortly after it starts, and then every ten minutes.",
+    "people_one": "{{count}} person",
+    "people_other": "{{count}} people"
+  },
+  "notes": {
+    "lastRun": "Last looked {{when}}.",
+    "partial": "The last look stopped early to spare the server, and the next one carries on.",
+    "missing": "{{rules}} need a location database, so they cannot judge yet.",
+    "held": "Set aside, not raised: {{parts}}.",
+    "off": "Off: {{rules}}.",
+    "lookNow": "Look now",
+    "looking": "Looking…"
+  },
+  "held": {
+    "known": "taught as expected {{count}}",
+    "away": "holiday mode {{count}}",
+    "household": "a home place {{count}}",
+    "warmup": "new accounts {{count}}",
+    "cannotJudge": "plays not kept long enough {{count}}",
+    "neverPlayed": "accounts with no play on record {{count}}"
+  },
+  "chart": {
+    "label": "Open signals by person and kind",
+    "hint": "Choose a person to see only their signals.",
+    "help": "Arrow up and down move between people, Home and End jump to the first and last, Enter shows that person's signals.",
+    "row": "{{name}}: {{count}} to look at, {{kinds}}",
+    "readout": "{{name}}: {{kinds}}",
+    "more": "{{count}} more people are in the list below."
+  },
+  "list": {
+    "title": "To look at",
+    "titleExpected": "Marked as expected",
+    "titleConfirmed": "Confirmed",
+    "showing": "Showing {{name}}",
+    "clear": "Show everyone",
+    "nothing": "Nothing here.",
+    "nothingFiltered": "{{name}} has nothing in this list.",
+    "more": "Only the first {{count}} are shown. Choose a person to narrow the list.",
+    "seen": "last seen {{when}}",
+    "times_one": "seen at least {{count}} time",
+    "times_other": "seen at least {{count}} times",
+    "open": "Open the evidence",
+    "by": "{{status}} by {{name}} {{when}}",
+    "covered": "Covered when another signal was marked as expected.",
+    "emptyConfirmed": "Nothing has been confirmed. Confirm a signal when you have checked it and it is real: it is then kept, however old.",
+    "order": "Highest confidence first, then the newest.",
+    "reopened": "Opened again"
+  },
+  "status": {
+    "new": "New",
+    "acknowledged": "Acknowledged",
+    "confirmed": "Confirmed",
+    "expected": "Expected"
+  },
+  "confidence": {
+    "label": "{{level}} confidence",
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "help": "How sure Wardarr is: more sessions, clearer places and a longer record raise it. It is never a verdict."
+  },
+  "rules": {
+    "impossibleTravel": {
+      "name": "Impossible travel",
+      "what": "Plays in two places too far apart to get from one to the other in the time between them."
+    },
+    "concurrentPlaces": {
+      "name": "Two places at once",
+      "what": "Streams open at the same time in places far apart."
+    },
+    "concurrentStreams": {
+      "name": "Many streams at once",
+      "what": "More streams open at the same time than one account would normally run."
+    },
+    "deviceChurn": {
+      "name": "Many new devices",
+      "what": "An account that suddenly plays on many devices it never used before."
+    },
+    "geography": {
+      "name": "Countries and networks",
+      "what": "Plays from a country or network you chose, from outside the countries you allow, or from a hosting network."
+    },
+    "dormancy": {
+      "name": "Unused accounts",
+      "what": "Accounts that have not played for a long time. This is for tidying up, not for misuse."
+    }
+  },
+  "summary": {
+    "impossibleTravel": "Played in {{a}}, then in {{b}} {{minutes}} minutes later: {{km}} km apart, which is {{speed}} km/h. The limit is {{max}} km/h.",
+    "concurrentPlaces": "Streams open at once in {{a}} and {{b}}, {{km}} km apart, for {{minutes}} minutes.",
+    "concurrentStreams": "{{peak}} streams at once for {{minutes}} minutes. The limit is {{limit}}.",
+    "deviceChurn": "{{count}} devices new to this person within {{days}} days. The limit is {{limit}}.",
+    "geography": {
+      "deny": "Played from {{subject}}, which you do not allow. {{plays}} plays on {{days}} days.",
+      "allow": "Played from {{subject}}, outside the countries you allow. {{plays}} plays on {{days}} days.",
+      "hosting": "Played from a hosting network ({{subject}}). {{plays}} plays on {{days}} days."
+    },
+    "dormancy": "No play for {{days}} days. The limit is {{limit}}."
+  },
+  "caveats": {
+    "countryOnly": "For some plays only the country is known, so the distance is rough.",
+    "vpnPossible": "A hosting network is also where a VPN sits, so this can be one person using a VPN.",
+    "pausedNotCounted": "A stream counts for as long as it played, not for as long as it stayed open.",
+    "lowerBound": "The distance shown is the least it could be."
+  },
+  "drawer": {
+    "empty": "This signal is gone.",
+    "saw": "What Wardarr saw",
+    "sessions": "The sessions",
+    "noSessions": "This signal is not made of sessions: it is about the lack of them.",
+    "lanes": "When these sessions ran, by {{by}}",
+    "lanesPlace": "place",
+    "lanesDevice": "device",
+    "lanesHelp": "The same sessions are listed below.",
+    "session": "{{title}}, {{where}}, {{from}} to {{to}}",
+    "on": "on {{device}}",
+    "caveats": "Worth knowing",
+    "decision": "What was decided",
+    "markExpected": "Mark as expected…",
+    "confirm": "Confirm",
+    "acknowledge": "Acknowledge",
+    "reopen": "Reopen",
+    "resolved": "This stopped being true {{when}}.",
+    "note": "Note: {{note}}",
+    "taught": "What marking this taught",
+    "reopenedWorse": "Wardarr opened this again {{when}}: it got stronger than it was when you marked it as expected.",
+    "reopenedReturned": "Wardarr opened this again {{when}}: it came back after a quiet month.",
+    "next": "Next signal",
+    "undo": "Undo",
+    "decisionHelp": {
+      "expected": "Mark as expected: a false alarm. It leaves the list, and you can teach Wardarr what is normal.",
+      "acknowledge": "Acknowledge: you have seen it. It stays in the list and in the count.",
+      "confirm": "Confirm: it is real. It is kept for good, however old."
+    },
+    "reopenHelp": "Reopen puts it back in the list and takes back what it taught.",
+    "done": {
+      "expected": "Marked as expected. Wardarr tells you again if it gets stronger or comes back after a month.",
+      "confirmed": "Confirmed. It is kept for good.",
+      "acknowledged": "Acknowledged. It stays in the list and in the count.",
+      "new": "Reopened. What it taught is taken back."
+    },
+    "lanesCaption": "Each bar is one session. Point at a bar, or use the arrow keys, to read it."
+  },
+  "lane": {
+    "unknown": "Unknown place"
+  },
+  "dialog": {
+    "teach": "What is normal for {{person}}",
+    "teachNone": "Nothing to teach from this signal. It is only marked.",
+    "place": "{{place}} is a place they use",
+    "network": "{{network}} is a network they use",
+    "country": "{{country}} is a country they are in",
+    "device": "{{device}} is their device",
+    "limit": {
+      "concurrentStreams": "Up to {{value}} streams at once are normal for them",
+      "deviceChurn": "Up to {{value}} new devices within the window are normal for them"
+    },
+    "away": "They are away until",
+    "awayHelp": "While they are away, no place or network signal is raised for them.",
+    "awayInvalid": "Choose a day in the future, within the next year.",
+    "note": "Note",
+    "noteHelp": "Only admins see it.",
+    "covers_one": "This also marks {{count}} other signal of theirs as expected.",
+    "covers_other": "This also marks {{count}} other signals of theirs as expected.",
+    "coversNone": "No other signal of theirs depends on this.",
+    "coversLoading": "Checking what else this covers…",
+    "submit": "Mark as expected",
+    "cancel": "Cancel",
+    "nothingTicked": "Tick nothing and the signal is only marked as expected. Wardarr tells you again if it gets stronger or comes back after a month.",
+    "expire": "Forget what is taught after (days)",
+    "expireHelp": "Leave empty to keep it until you remove it.",
+    "awayDate": "Last day away",
+    "expireInvalid": "Enter a whole number of days from 1 to 730, or leave it empty."
+  },
+  "toast": {
+    "saved": "Saved. Wardarr looks again: signals nobody decided about that these settings no longer raise are taken back."
+  },
+  "detections": {
+    "intro": "Choose what Wardarr looks for. You can try a detection on the last {{days}} days of plays before you save it, to see how often it would have raised a signal.",
+    "enabled": "On",
+    "counts": "{{open}} to look at, {{expected}} expected, {{confirmed}} confirmed",
+    "needs": {
+      "places": "Needs a location database.",
+      "networks": "Needs a network database."
+    },
+    "test": "Try on the last {{days}} days",
+    "testing": "Trying…",
+    "save": "Save",
+    "saving": "Saving…",
+    "reset": "Back to defaults",
+    "unsaved": "Not saved yet",
+    "result": {
+      "title": "What it would have raised",
+      "none": "Over the last {{days}} days this would not have raised anything for the {{people}} people it looked at.",
+      "noPeople": "No one played in the last {{days}} days, so there is nothing to try it on.",
+      "perWeek": "By week, oldest first: {{weeks}}.",
+      "partial": "Not every person could be looked at in the time allowed, so the real number may be higher.",
+      "towns": "Towns are kept for {{count}} days, so older plays are judged by their country only.",
+      "some_one": "Over the last {{days}} days this would have raised {{count}} signal, for {{flagged}} of {{people}} people.",
+      "some_other": "Over the last {{days}} days this would have raised {{count}} signals, for {{flagged}} of {{people}} people.",
+      "openNow": "Open now with the saved settings: {{count}}.",
+      "weeks": "Signals by week, oldest first: {{weeks}}",
+      "example": "{{name}}: {{what}} ({{confidence}} confidence, {{when}})",
+      "examples": "Examples"
+    },
+    "geography": {
+      "flagHosting": "Flag plays from hosting networks",
+      "flagHostingHelp": "Hosting networks are where VPNs and servers sit. A signal says so, because it may be one person on a VPN.",
+      "deny": "Never allowed",
+      "denyHelp": "Countries, regions or networks, separated by commas: DE, DE:Bavaria, AS64496.",
+      "allow": "Only allowed",
+      "allowHelp": "If you list countries here, plays from any other country are flagged. Leave it empty to allow all.",
+      "invalid": "Wardarr could not read “{{entry}}”. Use a country code (DE), a country and region (DE:Bavaria) or a network number (AS64496)."
+    },
+    "general": {
+      "title": "General",
+      "warmup": "Give new accounts",
+      "warmupHelp": "Days a new account is given before many new devices count: everyone starts with new devices.",
+      "keep": "Keep signals for",
+      "keepHelp": "Days after a signal was last seen. Confirmed signals are kept longer.",
+      "save": "Save"
+    },
+    "rate": "Decided so far: {{expected}} of {{total}} were marked as expected.",
+    "saveHint": "Saving makes Wardarr look again. Signals nobody decided about that these settings no longer raise are taken back; the others stay as they are.",
+    "off": "Off",
+    "tidying": "Tidying up",
+    "tidyingHelp": "Not about misuse: accounts you may want to clean up."
+  },
+  "fields": {
+    "minApartKm": "Least distance apart",
+    "maxSpeedKmh": "Fastest believable speed",
+    "extraPlaces": "More places counted as home",
+    "minOverlapMinutes": "Least overlap",
+    "limit": "Streams at once",
+    "minMinutes": "Least time",
+    "windowDays": "Within",
+    "newDevices": "New devices",
+    "days": "Days without a play"
+  },
+  "fieldHelp": {
+    "minApartKm": "Places closer than this are never flagged.",
+    "maxSpeedKmh": "Faster than this, between two plays, is not believable.",
+    "extraPlaces": "Places a person uses on many days, besides their main one, are not flagged.",
+    "minOverlapMinutes": "Shorter overlaps are ignored.",
+    "limit": "More than this at once is flagged.",
+    "minMinutes": "Shorter peaks are ignored.",
+    "windowDays": "How far back to count new devices.",
+    "newDevices": "This many new devices or more is flagged.",
+    "days": "Wardarr can only judge as far back as plays are kept."
+  },
+  "units": {
+    "km": "km",
+    "kmh": "km/h",
+    "minutes": "minutes",
+    "days": "days"
+  },
+  "learned": {
+    "title": "What Wardarr has learned about {{name}}",
+    "intro": "Each of these keeps Wardarr from raising a signal for {{name}}. Remove one and Wardarr looks again.",
+    "none": "Nothing yet. When you mark a signal as expected and tick what is normal, it shows up here.",
+    "remove": "Remove",
+    "removeFor": "Remove: {{what}}",
+    "removed": "Removed. Wardarr looks again.",
+    "ended": "ended {{when}}",
+    "expires": "applies until {{when}}",
+    "by": "taught by {{name}} {{when}}",
+    "everything": "Everything Wardarr has learned about {{name}}",
+    "pick": "See what Wardarr has learned about",
+    "pickNone": "Choose a person",
+    "kinds": {
+      "place": "{{place}} is a place they use",
+      "network": "{{network}} is a network they use",
+      "country": "{{country}} is a country they are in",
+      "device": "{{device}} is their device",
+      "limit": {
+        "concurrentStreams": "Up to {{value}} streams at once are normal",
+        "deviceChurn": "Up to {{value}} new devices within the window are normal"
+      },
+      "away": "Away from {{from}} until {{until}}",
+      "awayOpen": "Away until {{until}}"
+    },
+    "holiday": {
+      "title": "Set holiday mode ahead of a trip",
+      "help": "While they are away, no place or network signal is raised for them.",
+      "from": "First day away",
+      "until": "Last day away",
+      "add": "Set holiday mode",
+      "invalid": "Choose days within the next year, and a last day that is not before the first.",
+      "added": "Holiday mode set."
+    }
+  }
+}

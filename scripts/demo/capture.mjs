@@ -1147,6 +1147,119 @@ function seedPlaces(jellyfinId, embyId) {
 }
 
 /**
+ * Two invented accounts for the Signals page, on top of what the places already hold (Mira in two countries at
+ * once, Tobi on a hosting network). Odile has an established home and then, in one afternoon, four devices she
+ * never used, all streaming at once; the evening before she was in two countries 45 minutes apart on the same
+ * device. Pavel played a few times half a year ago and not since. Documentation addresses and invented towns only.
+ */
+function seedSignals(jellyfinId) {
+  const require = createRequire(path.join(root, 'apps/server/package.json'));
+  const Database = require('better-sqlite3');
+  const db = new Database(path.join(dataDir, 'wardarr.db'));
+  const now = Date.now();
+  const DAY = 86_400_000;
+  const MIN = 60_000;
+  const HOURS = (h) => h * 3_600_000;
+  const addDevice = db.prepare(
+    `INSERT INTO stream_devices (instance_id, device_key, name, client, platform, app_version, first_seen_at, last_seen_at)
+     VALUES (?, ?, ?, ?, ?, '1.0', ?, ?)`,
+  );
+  const device = (key, name, client, platform, firstSeenAgo) =>
+    Number(
+      addDevice.run(
+        jellyfinId,
+        `id:${key}`,
+        name,
+        client,
+        platform,
+        new Date(now - firstSeenAgo).toISOString(),
+        new Date(now).toISOString(),
+      ).lastInsertRowid,
+    );
+  const insert = db.prepare(
+    `INSERT INTO stream_history (instance_id, session_id, user, title, media_type, started_at, last_seen_at, ended_at,
+       played_ms, duration_ms, progress, transcoding, resolution, client, address, device_ref, play_method, library,
+       geo_kind, country, region, city, lat, lon, accuracy_km, asn, network, hosting)
+     VALUES (?, ?, ?, ?, 'movie', ?, ?, ?, ?, ?, 100, 0, '1080p', ?, ?, ?, 'directPlay', 'Films', 'public', ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+  );
+  const HOME = ['DE', 'Example State', 'Lindenau', 52.44, 13.18, 15, 64496, 'Example Fibre GmbH'];
+  const AWAY = ['PT', 'Example Coast', 'Port Alder', 41.14, -8.62, 20, 64497, 'Example Cable PT'];
+  const OLD = ['DE', null, null, null, null, null, null, null];
+  let n = 0;
+  const play = (user, ago, minutes, ref, client, address, where, title) => {
+    const start = now - ago;
+    const played = minutes * MIN;
+    const iso = (t) => new Date(t).toISOString();
+    insert.run(
+      jellyfinId,
+      `demo-signals-${n++}`,
+      user,
+      title,
+      iso(start),
+      iso(start + played),
+      iso(start + played),
+      played,
+      played,
+      client,
+      address,
+      ref,
+      ...where,
+    );
+  };
+  const FILMS_SEEN = ['The Salt Archive', 'Nosferatu', 'Kestrel Station', 'Lanternfall'];
+  db.transaction(() => {
+    const tv = device('demo-odile-tv', 'Living room TV', 'Jellyfin Android TV', 'Android TV', 46 * DAY);
+    for (let i = 0; i < 14; i++)
+      play(
+        'Odile',
+        (44 - i * 3) * DAY + (i % 3) * HOURS(1),
+        80,
+        tv,
+        'Jellyfin Android TV',
+        '198.51.100.40',
+        HOME,
+        FILMS_SEEN[i % 4],
+      );
+    // The evening before: Lindenau on the TV, then the same TV in Port Alder 45 minutes after it stopped.
+    play('Odile', DAY + 5 * HOURS(1), 60, tv, 'Jellyfin Android TV', '198.51.100.40', HOME, FILMS_SEEN[0]);
+    play(
+      'Odile',
+      DAY + 3 * HOURS(1) + 15 * MIN,
+      45,
+      tv,
+      'Jellyfin Android TV',
+      '192.0.2.77',
+      AWAY,
+      FILMS_SEEN[1],
+    );
+    // This afternoon: four devices she has not used before, all streaming at once from home.
+    [
+      ['Tablet', 'Jellyfin iOS', 'iOS'],
+      ['Laptop', 'Jellyfin Web', 'Web'],
+      ['Hotel TV', 'Jellyfin Android TV', 'Android TV'],
+      ['Kitchen display', 'Jellyfin Web', 'Web'],
+    ].forEach(([name, client, platform], i) => {
+      const ref = device(`demo-odile-${name}`, name, client, platform, 3 * HOURS(1));
+      play(
+        'Odile',
+        2 * HOURS(1) + i * 4 * MIN,
+        95,
+        ref,
+        client,
+        '198.51.100.40',
+        HOME,
+        FILMS_SEEN[(i + 2) % 4],
+      );
+    });
+    // Pavel: a handful of plays 140 to 175 days ago (only the country is kept for those), nothing since.
+    const pad = device('demo-pavel', 'Desktop', 'Jellyfin Media Player', 'Windows', 176 * DAY);
+    for (const days of [140, 148, 155, 163, 175])
+      play('Pavel', days * DAY, 70, pad, 'Jellyfin Media Player', '198.51.100.55', OLD, FILMS_SEEN[days % 4]);
+  })();
+  db.close();
+}
+
+/**
  * The minutes of the streams running now, written straight into the database
  * like the plays before them: Wardarr only measures while it runs, and the
  * Now page should show strips with something in them. Each stream has a short
@@ -1848,6 +1961,7 @@ try {
   seedPlaces(ids.jellyfin, ids.emby);
   seedListening(ids.jellyfin, ids.emby);
   await seedApiKeys();
+  seedSignals(ids.jellyfin);
   await must('POST', '/api/backups', {});
   seedBackupHistory(path.join(dataDir, 'backups'));
   await must('POST', '/api/storage/refresh');
@@ -2284,6 +2398,36 @@ try {
   await record('POST', `/api/trash/instances/${encodeURIComponent(ids.radarr)}/release-test`, {
     title: 'Nosferatu.1922.1080p.BluRay.x264-EXAMPLE',
   });
+
+  // Signals: the two detections that are off by default are turned on and a pass runs. Mira's second place is
+  // marked as expected (teaching it), so the Expected list has something in it. The list is recorded whole
+  // (the demo cuts each view out of it) with each detection's test at its own settings.
+  {
+    await must('PUT', '/api/signals/rules/geography', {
+      settings: { enabled: true, flagHosting: true, deny: [], allow: [] },
+    });
+    await must('PUT', '/api/signals/rules/dormancy', { settings: { enabled: true, days: 120 } });
+    await must('POST', '/api/signals/run', { full: true });
+    const open = await must('GET', '/api/signals?view=open');
+    const mira = open.signals.find((s) => s.person.name === 'Mira' && s.rule === 'concurrentPlaces');
+    const saltmarsh = mira?.offers.find((o) => o.kind === 'place' && String(o.value).includes('Saltmarsh'));
+    if (mira && saltmarsh)
+      await must('POST', `/api/signals/${mira.id}/status`, {
+        status: 'expected',
+        note: 'Visits family there.',
+        teach: [saltmarsh],
+      });
+    const all = await get('/api/signals?view=all&limit=200');
+    const rules = await get('/api/signals/rules');
+    // What was taught is recorded whole too; the demo cuts one person's out of it.
+    await get('/api/signals/exceptions');
+    await get('/api/people?days=365');
+    // The demo server has no location database file, so the recording says it has one, as it does for Origins.
+    all.available = { places: true, networks: true };
+    for (const r of [...all.rules, ...rules.rules]) r.missing = [];
+    for (const r of rules.rules)
+      await record('POST', `/api/signals/rules/${r.id}/preview`, { settings: r.settings, days: 90 });
+  }
 
   // ----------------------------------------------------------- clean up
   let out = JSON.stringify({ capturedAt: new Date().toISOString(), fixtures, mutations }, null, 1);

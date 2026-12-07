@@ -60,6 +60,8 @@ const SYNONYMS: Record<string, string> = {
     'people viewers viewer accounts identities merge link who watches users jellyfin emby seerr personen zuschauer konten identitäten zusammenführen verknüpfen wer schaut',
   devices:
     'devices device clients client players player tv phone tablet browser app converts converting transcode transcoding cpu health bad new shared hevc h264 geräte gerät clients wiedergabegeräte fernseher handy umwandeln umgewandelt neu geteilt',
+  signals:
+    'signals shared sharing account sharing misuse suspicious travel impossible travel two places at once streams devices churn vpn hosting dormant inactive expected rule rules detection auffälligkeiten teilen geteilt konto missbrauch verdächtig reise zwei orte gleichzeitig vpn inaktiv erwartet regel regeln erkennung',
   quality:
     'quality score custom formats perfect file codec audio hdr language subtitles qualität punkte sprache untertitel',
   calendar: 'ical upcoming releases kalender termine discover entdecken',
