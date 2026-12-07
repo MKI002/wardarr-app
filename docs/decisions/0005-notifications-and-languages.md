@@ -1,6 +1,6 @@
 # 0005: Notifications and languages
 
-Status: accepted
+Status: accepted. The Languages section is superseded by 0033 (English only).
 
 ## Notifications follow issues, not raw signals
 

@@ -430,9 +430,9 @@ test('the command palette jumps to pages, settings and services', async () => {
   await expect(page).toHaveURL(/\/hunting/);
   await expect(page.getByRole('heading', { level: 1, name: 'Quality' })).toBeVisible();
 
-  // "/" opens it too; a German synonym finds the notifications settings.
+  // "/" opens it too; a synonym finds the notifications settings.
   await page.locator('body').press('/');
-  await input.fill('benachrichtigungen');
+  await input.fill('ntfy');
   await expect(page.getByRole('option').first()).toContainText('Notifications');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/section=notifications/);
@@ -614,10 +614,10 @@ test('History is a tab of Watching and imports and rolls back a server record', 
   await expect(main.getByText('Nothing imported yet')).toBeVisible();
   await settled(page);
 
-  // The palette finds it by what people look for, in either language.
+  // The palette finds it by what people look for.
   await page.keyboard.press('Control+k');
   const input = page.getByRole('combobox', { name: 'Where to?' });
-  await input.fill('importieren');
+  await input.fill('migrate');
   await expect(page.getByRole('option').first()).toContainText('History');
   await page.keyboard.press('Escape');
 

@@ -47,65 +47,57 @@ interface Entry {
 
 /** Words people type for a page besides its name. */
 const SYNONYMS: Record<string, string> = {
-  overview: 'home start dashboard übersicht',
-  issues: 'problems alerts errors health downloader sabnzbd qbittorrent probleme warnungen fehler',
-  map: 'stack map topology graph services stack-karte dienste',
-  discover: 'tmdb trending popular entdecken',
-  requests: 'seerr overseerr jellyseerr anfragen wünsche',
-  library:
-    'plex jellyfin emby streams watching watched plays history statistics stats overview bibliothek wiedergabe gesehen statistik verlauf',
+  overview: 'home start dashboard',
+  issues: 'problems alerts errors health downloader sabnzbd qbittorrent',
+  map: 'stack map topology graph services',
+  discover: 'tmdb trending popular',
+  requests: 'seerr overseerr jellyseerr',
+  library: 'plex jellyfin emby streams watching watched plays history statistics stats overview',
   catalog:
-    'catalog duplicates duplicate stale unwatched unused never played abandoned unfinished disk space free delete cleanup titles movies series katalog doppelt doppelte ungenutzt ungesehen nie gesehen abgebrochen aufräumen speicher platz filme serien',
-  people:
-    'people viewers viewer accounts identities merge link who watches users jellyfin emby seerr personen zuschauer konten identitäten zusammenführen verknüpfen wer schaut',
+    'catalog duplicates duplicate stale unwatched unused never played abandoned unfinished disk space free delete cleanup titles movies series',
+  people: 'people viewers viewer accounts identities merge link who watches users jellyfin emby seerr',
   devices:
-    'devices device clients client players player tv phone tablet browser app converts converting transcode transcoding cpu health bad new shared hevc h264 geräte gerät clients wiedergabegeräte fernseher handy umwandeln umgewandelt neu geteilt',
+    'devices device clients client players player tv phone tablet browser app converts converting transcode transcoding cpu health bad new shared hevc h264',
   signals:
-    'signals shared sharing account sharing misuse suspicious travel impossible travel two places at once streams devices churn vpn hosting dormant inactive expected rule rules detection auffälligkeiten teilen geteilt konto missbrauch verdächtig reise zwei orte gleichzeitig vpn inaktiv erwartet regel regeln erkennung',
+    'signals shared sharing account sharing misuse suspicious travel impossible travel two places at once streams devices churn vpn hosting dormant inactive expected rule rules detection',
   automations:
-    'automations automation rules rule when then trigger action actions tell me notify message player end stream stop automatically watch only dry run test limits cooldown template automatisierung automatisierungen regel regeln wenn dann auslöser aktion benachrichtigen nachricht stream beenden automatisch nur beobachten vorlage grenzen',
-  quality:
-    'quality score custom formats perfect file codec audio hdr language subtitles qualität punkte sprache untertitel',
-  calendar: 'ical upcoming releases kalender termine discover entdecken',
-  cleaner: 'queue cleaner stuck stalled warteschlange hängend',
-  hunting: 'hunting search missing upgrades find suche fehlend',
+    'automations automation rules rule when then trigger action actions tell me notify message player end stream stop automatically watch only dry run test limits cooldown template',
+  quality: 'quality score custom formats perfect file codec audio hdr language subtitles',
+  calendar: 'ical upcoming releases',
+  cleaner: 'queue cleaner stuck stalled',
+  hunting: 'hunting search missing upgrades find',
   // Formerly Library › Transcoding.
-  tdarr:
-    'tdarr transcode transcoding encode convert hevc x265 nodes workers umwandeln konvertieren transkodierung library bibliothek space saved platz speicher gespart',
+  tdarr: 'tdarr transcode transcoding encode convert hevc x265 nodes workers library space saved',
   // Which formats and players make a media server convert streams while people watch.
   convertedStreams:
-    'converted converting transcode transcoding hevc h264 codec client device subtitles burned tone mapping hdr cpu gpu playback umgewandelt umwandlung transkodierung wiedergabe geraet gerät untertitel stream streams',
-  gatekeeper:
-    'gatekeeper malware virus fake exe blocklist extensions file types torwache dateiendungen sperren schutz',
+    'converted converting transcode transcoding hevc h264 codec client device subtitles burned tone mapping hdr cpu gpu playback',
+  gatekeeper: 'gatekeeper malware virus fake exe blocklist extensions file types',
   trash: 'trash guides profiles custom formats profile',
-  now: 'now playing live streams sessions watching who viewers converted transcode buffering message end stop kick läuft gerade jetzt zuschauer wiedergabe umgewandelt puffert nachricht beenden',
+  now: 'now playing live streams sessions watching who viewers converted transcode buffering message end stop kick',
   delivery:
-    'delivery bandwidth bitrate upload uplink headroom capacity peak busiest concurrent streams data moved gigabytes home outside lan wan watching jellyfin plex emby bandbreite hochladen kapazität spitze ausgelastet gleichzeitig datenmenge übertragung übertragen zuhause draußen schauen geschwindigkeit',
+    'delivery bandwidth bitrate upload uplink headroom capacity peak busiest concurrent streams data moved gigabytes home outside lan wan watching jellyfin plex emby',
   origins:
-    'origins where from map places location country town city geo ip vpn hosting home network outside two places herkunft woher karte orte standort land stadt ort heimnetz außerhalb zwei orte',
+    'origins where from map places location country town city geo ip vpn hosting home network outside two places',
   liveTv:
-    'live tv television channels channel tuner tuners dvr epg guide hdhomerun iptv watching tuned concurrent fernsehen fernseher sender tv programm aufnahme gleichzeitig',
+    'live tv television channels channel tuner tuners dvr epg guide hdhomerun iptv watching tuned concurrent',
   music:
-    'music listening artists artist albums album tracks track songs song playlist sessions repeat discovery new hours musik hören künstler alben titel lieder wiedergabeliste hörsitzungen wiederholung neu entdecken',
+    'music listening artists artist albums album tracks track songs song playlist sessions repeat discovery new hours',
 
   history:
-    'history import past plays watch history switch migrate csv file jsonl backup restore rollback undo duplicates verlauf importieren import früher alte wiedergaben datei zurücknehmen wechsel umzug',
+    'history import past plays watch history switch migrate csv file jsonl backup restore rollback undo duplicates',
   indexers: 'prowlarr jackett indexer',
-  indexerInsights: 'indexer analysis analyse insights compare score history verlauf vergleich prowlarr',
-  indexerPriorities: 'priority priorities watchdog order prioritäten reihenfolge prowlarr',
-  storage: 'storage disk space free full speicher platz festplatte platte voll',
-  backups: 'backup restore retention sicherung wiederherstellen',
-  privacy:
-    'ip address addresses location geoip geolite mmdb asn vpn retention datenschutz adresse standort ort aufbewahrung',
-  apiKeys:
-    'api keys token tokens key access scripts dashboard integration openapi rest read only schlüssel zugriff skripte schnittstelle',
-  apiReference:
-    'api reference docs documentation endpoints openapi curl fields scopes errors referenz dokumentation schnittstelle endpunkte felder fehler',
-  settings: 'preferences options einstellungen',
-  instances: 'services connections instances dienste verbindungen instanzen',
-  users: 'accounts roles benutzer konten',
-  notifications: 'discord ntfy gotify telegram email webhook benachrichtigungen',
-  appearance: 'theme dark light language motion design sprache dunkel hell farbe animation',
+  indexerInsights: 'indexer analysis insights compare score history prowlarr',
+  indexerPriorities: 'priority priorities watchdog order prowlarr',
+  storage: 'storage disk space free full',
+  backups: 'backup restore retention',
+  privacy: 'ip address addresses location geoip geolite mmdb asn vpn retention',
+  apiKeys: 'api keys token tokens key access scripts dashboard integration openapi rest read only',
+  apiReference: 'api reference docs documentation endpoints openapi curl fields scopes errors',
+  settings: 'preferences options',
+  instances: 'services connections instances',
+  users: 'accounts roles',
+  notifications: 'discord ntfy gotify telegram email webhook',
+  appearance: 'theme dark light motion design animation',
 };
 
 const fold = (s: string) =>

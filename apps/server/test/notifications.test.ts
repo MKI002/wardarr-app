@@ -146,18 +146,17 @@ describe('notification channels', () => {
     expect(String((sent[1]!.request.json as Record<string, unknown>).title)).toMatch(/^Resolved: /);
   });
 
-  it('respects the severity threshold and the language', async () => {
+  it('respects the severity threshold', async () => {
     await channel({ events: { issueOpened: 'critical', issueResolved: true, requestPending: false } });
     await channel({
-      name: 'German',
-      language: 'de',
+      name: 'Chatty',
       events: { issueOpened: 'info', issueResolved: false, requestPending: false },
     });
     fakeState.signals = [INDEXER];
     await t.runtime.poll(instanceId);
     await tick();
     expect(sent).toHaveLength(1);
-    expect(String((sent[0]!.request.json as Record<string, unknown>).title)).toContain('nicht erreichbar');
+    expect(String((sent[0]!.request.json as Record<string, unknown>).title)).toContain('unreachable');
     fakeState.signals = [];
     await t.runtime.poll(instanceId);
     await tick();

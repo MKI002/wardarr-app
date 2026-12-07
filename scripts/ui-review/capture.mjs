@@ -1,6 +1,6 @@
 /* global document, window, getComputedStyle */
 // Captures every page of the demo build for a UI review: desktop in both
-// themes and both languages, a phone, every tab inside a page, and an
+// themes, a phone, every tab inside a page, and an
 // inventory (size, words, controls, overlapping labels) as JSON.
 //
 //   pnpm --filter @wardarr/web build:demo
@@ -174,10 +174,10 @@ function inventory() {
 const browser = await chromium.launch();
 const VARIANTS = [
   { id: 'desktop-dark-en', locale: 'en-US', colorScheme: 'dark', viewport: { width: 1440, height: 900 } },
-  { id: 'desktop-light-de', locale: 'de-DE', colorScheme: 'light', viewport: { width: 1440, height: 900 } },
+  { id: 'desktop-light-en', locale: 'en-US', colorScheme: 'light', viewport: { width: 1440, height: 900 } },
   {
-    id: 'phone-dark-de',
-    locale: 'de-DE',
+    id: 'phone-dark-en',
+    locale: 'en-US',
     colorScheme: 'dark',
     viewport: { width: 390, height: 844 },
     isMobile: true,

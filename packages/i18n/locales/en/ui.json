@@ -568,7 +568,6 @@
     "motionSystem": "Like my system",
     "motionReduce": "Reduced",
     "motionFull": "Full",
-    "language": "Language",
     "password": "Change password",
     "currentPassword": "Current password",
     "newPassword": "New password",
@@ -614,7 +613,6 @@
     "deleteUserTitle": "Delete {{name}}?",
     "themeSaved": "Theme set to {{value}}.",
     "motionSaved": "Animations set to {{value}}.",
-    "languageSaved": "Language set to {{value}}.",
     "passwordSubmit": "Change password",
     "ownRole": "You cannot change your own role.",
     "passwordLink": "Change password…",
@@ -631,10 +629,6 @@
       "reduce": "“Reduced”: views appear without sliding or zooming.",
       "full": "“Full”: views slide and zoom into place."
     }
-  },
-  "languages": {
-    "en": "English",
-    "de": "Deutsch"
   },
   "time": {
     "justNow": "just now"
@@ -1319,7 +1313,6 @@
     "resolvedHelp": "Only for issues this channel announced.",
     "requests": "Requests waiting for approval",
     "requestsHelp": "Requests made in Wardarr that need an admin.",
-    "language": "Language of the messages",
     "enabled": "Send notifications",
     "off": "Off",
     "nothing": "Nothing selected",

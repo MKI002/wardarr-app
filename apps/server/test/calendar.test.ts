@@ -330,9 +330,9 @@ describe('calendar and the download queue', () => {
 describe('iCal format', () => {
   it('escapes text and folds long lines at 75 octets', () => {
     expect(icsText('a,b;c\\d\ne')).toBe('a\\,b\\;c\\\\d\\ne');
-    const folded = foldLine(`SUMMARY:${'ä'.repeat(60)}`);
+    const folded = foldLine(`SUMMARY:${'é'.repeat(60)}`);
     for (const line of folded.split('\r\n')) expect(Buffer.byteLength(line)).toBeLessThanOrEqual(75);
-    expect(folded.replace(/\r\n /g, '')).toBe(`SUMMARY:${'ä'.repeat(60)}`);
+    expect(folded.replace(/\r\n /g, '')).toBe(`SUMMARY:${'é'.repeat(60)}`);
   });
 
   it('writes all-day releases as dates and airings with their runtime', () => {
@@ -353,7 +353,7 @@ describe('iCal format', () => {
         ],
       },
     ]);
-    const ics = buildCalendar({ name: 'Wardarr', lang: 'de', items, now: new Date('2026-03-01T00:00:00Z') });
+    const ics = buildCalendar({ name: 'Wardarr', lang: 'en', items, now: new Date('2026-03-01T00:00:00Z') });
     expect(ics).toContain('DTSTART:20260310T020000Z\r\nDTEND:20260310T025000Z');
     expect(ics).toContain('DTSTART;VALUE=DATE:20260312\r\nDTEND;VALUE=DATE:20260313');
     expect(ics).toContain('SUMMARY:Example Film (Blu-ray & DVD)');

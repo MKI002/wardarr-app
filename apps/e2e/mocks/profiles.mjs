@@ -51,7 +51,6 @@ const LANGUAGES = [
   { id: -2, name: 'Original' },
   { id: -1, name: 'Any' },
   { id: 1, name: 'English' },
-  { id: 4, name: 'German' },
 ];
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -240,7 +239,7 @@ export function createProfileStore(product, profileNames = ['Any']) {
       const title = url.searchParams.get('title') ?? '';
       const info = {
         quality: { quality: { name: parseQuality(title) } },
-        languages: [{ name: /german/i.test(title) ? 'German' : 'English' }],
+        languages: [{ name: 'English' }],
         releaseGroup: title.includes('-') ? title.split('-').pop() : null,
       };
       return ok({

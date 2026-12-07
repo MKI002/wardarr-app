@@ -31,7 +31,7 @@ show the progress instead of an empty list.
 Every quality profile gets its own perfect file. Wardarr sorts each custom format into a kind
 (language, audio, video codec, HDR, source, release group, subtitles, other) by its name and its
 conditions. A prefix before a colon decides first (`Audio: Atmos`, `Codec: AV1`); TRaSH Guides
-names (`TrueHD ATMOS`, `DV HDR10`, `German DL`) are recognised by their words.
+names (`TrueHD ATMOS`, `DV HDR10`, `x265 (HD)`) are recognised by their words.
 
 The perfect file then has the best positive format of each kind together. Formats of the same
 kind only count together when one of your files already carries them together: Dolby Vision

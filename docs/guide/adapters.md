@@ -120,7 +120,7 @@ catalog already understands (`Downloader.connection`, `Downloader.trackerError`,
 - **Read only, unless the capability says otherwise.** Only queue actions,
   imports, searches and requests change anything in a service.
 - **Labels are translation keys.** Field labels and help texts point into
-  `packages/i18n/locales/*/adapters.json`; add them in English and German.
+  `packages/i18n/locales/en/adapters.json`; add them there (Wardarr is English only).
 
 ## Versions
 

@@ -68,8 +68,7 @@ nobody has to guess what "Discover" hides. A place whose only page has the place
 own name keeps it. Phones rank the bottom bar by the place, not by that name.
 
 **One name per page.** A page is called by its `ui.tabs.<id>` name in the
-tab row, the palette, the browser title and in running text, in both
-languages. Product names (Tdarr, TRaSH Guides, Prowlarr) appear only where
+tab row, the palette, the browser title and in running text. Product names (Tdarr, TRaSH Guides, Prowlarr) appear only where
 the text is about that product. The place's name (`ui.hubs.<id>`) is the
 title on every page of the place.
 
@@ -99,7 +98,7 @@ Adding a page:
 2. Put its id into a place in `HUBS`, its path into `TAB_PATHS` and a 24 px
    stroke icon into `ICONS` in `apps/web/src/components/nav/model.tsx`. A tab
    without a place still shows up, as a place of its own at the end.
-3. Add `ui.tabs.<id>` (its one name) in English and German, and a few search
+3. Add `ui.tabs.<id>` (its one name) in English, and a few search
    words for the palette in `SYNONYMS` (`nav/CommandPalette.tsx`), including
    any old name of the page.
 
@@ -302,75 +301,76 @@ More than six parts fold into "Other".
 
 - Sentence case everywhere, no trailing colons.
 - Name features by what they do. The same thing has the same name in every
-  place, in both languages:
+  place:
 
-| Say (en)                                           | Sagen (de)                                         | Not                                                    |
-| -------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------ |
-| Stuck downloads                                    | Hängende Downloads                                 | Queue Cleaner, Queue                                   |
-| download cleanup (what it does)                    | Download-Bereinigung                               | Queue Cleaner                                          |
-| Auto search                                        | Auto-Suche                                         | Hunting, Find upgrades                                 |
-| Blocked files                                      | Gesperrte Dateien                                  | Gatekeeper, Torwache                                   |
-| file blocking (what it does)                       | Dateisperre                                        | the gatekeeper                                         |
-| Profile sync                                       | Profilabgleich                                     | TRaSH Guides, Profiles (clashes with quality profiles) |
-| Transcoding                                        | Transkodierung                                     | Tdarr (as a title)                                     |
-| Converted streams (the page)                       | Umgewandelte Streams                               | Transcode analytics, Transkodierungen                  |
-| Pause while streaming                              | Pause beim Streamen                                | Throttling, Playback-aware throttling                  |
-| converted for playback (Jellyfin, Plex, Emby)      | für die Wiedergabe umgewandelt                     | transcoded (that word is Tdarr's)                      |
-| direct play, direct stream (what reaches a player) | direkt abgespielt, direkt gestreamt                | passthrough, remux                                     |
-| video converted, audio converted                   | Video umgewandelt, Ton umgewandelt                 | video transcoded                                       |
-| HDR format not supported by the player (the cause) | HDR-Format vom Player nicht unterstützt            | HDR turned into SDR, tone-mapped, umgerechnet          |
-| player (an app on a platform, not one device)      | Player                                             | Gerät (that is the device itself), Client              |
-| device (one piece of hardware a viewer plays on)   | Gerät                                              | Client, Endgerät                                       |
-| conversion load (weighted minutes a week)          | Umwandlungslast (gewichtete Minuten pro Woche)     | CPU load, Serverlast, score                            |
-| how a stream was delivered                         | Übertragungsart                                    | Auslieferung                                           |
-| Delivery (the page: bandwidth, data moved)         | Übertragung                                        | Auslieferung, Bandbreite (as the page name)            |
-| sitting (a run of music, ended by a 30 minute gap) | Hörsitzung                                         | Session (that is a stream), Playlist                   |
-| tune-in (one stay on a live channel)               | Einschaltung                                       | Wiedergabe (a play is a film or track), Zapping        |
-| channel (live TV)                                  | Sender                                             | Kanal                                                  |
-| tuner (what serves one channel at a time)          | Tuner                                              | Empfänger, Karte                                       |
-| time listened / time watched                       | Hörzeit / Schauzeit                                | Spieldauer, Laufzeit                                   |
-| upload speed (what leaves your network)            | Uploadgeschwindigkeit                              | Upstream, Uplink                                       |
-| at home / outside your network / place not known   | zu Hause / außerhalb deines Netzes / Ort unbekannt | lokal, extern, WAN                                     |
-| nearly full (85 % of the upload or more)           | fast voll                                          | ausgelastet, saturiert                                 |
-| data moved (what a person streamed)                | Datenmenge                                         | Traffic, Datenverbrauch                                |
-| up to 2.8 Mbit/s (highest bit rate of a play)      | bis 2,8 Mbit/s                                     | peak, max                                              |
-| Service map                                        | Dienstekarte                                       | Stack map, Map                                         |
-| connection (a configured app)                      | Verbindung                                         | service, instance                                      |
-| link (a line on the service map)                   | Verknüpfung                                        | connection                                             |
-| See its issues                                     | Probleme ansehen                                   | Show issues, Open issues                               |
-| Downloaded / Missing / Not out yet (calendar)      | Heruntergeladen / Fehlt / Noch nicht erschienen    | no file yet, Geladen                                   |
-| Downloading / In queue                             | Wird geladen / In der Warteschlange                | Missing (for something in the queue)                   |
-| Slots, jobs (Tdarr)                                | Plätze, Aufträge                                   | Slots, Jobs, Worker, Workern                           |
-| Needs a look                                       | Zu prüfen                                          | einen Blick brauchen                                   |
-| Issues                                             | Probleme                                           | Issue Center                                           |
-| failed attempt                                     | Fehlversuch                                        | strike                                                 |
-| Watch only                                         | Nur beobachten                                     | Dry run                                                |
-| Act                                                | Eingreifen                                         | Arm                                                    |
-| Downloads without a job                            | Downloads ohne Auftrag                             | Orphaned                                               |
-| Instant updates (a server calls Wardarr)           | Sofort-Meldungen                                   | Push, live updates, notifications                      |
-| webhook (the address a server calls)               | Webhook                                            | hook, callback URL                                     |
-| call (one webhook call) / Checked every N s        | Meldung / Nachfragen alle N s                      | Polled, Abgefragt, Abfrage, Benachrichtigung           |
+| Say                                                | Not                                                    |
+| -------------------------------------------------- | ------------------------------------------------------ |
+| Stuck downloads                                    | Queue Cleaner, Queue                                   |
+| download cleanup (what it does)                    | Queue Cleaner                                          |
+| Auto search                                        | Hunting, Find upgrades                                 |
+| Blocked files                                      | Gatekeeper                                             |
+| file blocking (what it does)                       | the gatekeeper                                         |
+| Profile sync                                       | TRaSH Guides, Profiles (clashes with quality profiles) |
+| Transcoding                                        | Tdarr (as a title)                                     |
+| Converted streams (the page)                       | Transcode analytics                                    |
+| Pause while streaming                              | Throttling, Playback-aware throttling                  |
+| converted for playback (Jellyfin, Plex, Emby)      | transcoded (that word is Tdarr's)                      |
+| direct play, direct stream (what reaches a player) | passthrough, remux                                     |
+| video converted, audio converted                   | video transcoded                                       |
+| HDR format not supported by the player (the cause) | HDR turned into SDR, tone-mapped                       |
+| player (an app on a platform, not one device)      | Client, device (that is the hardware)                  |
+| device (one piece of hardware a viewer plays on)   | Client                                                 |
+| conversion load (weighted minutes a week)          | CPU load, server load, score                           |
+| how a stream was delivered                         | delivered                                              |
+| Delivery (the page: bandwidth, data moved)         | Bandwidth (as the page name)                           |
+| sitting (a run of music, ended by a 30 minute gap) | Session (that is a stream), Playlist                   |
+| tune-in (one stay on a live channel)               | play (a play is a film or track), zapping              |
+| channel (live TV)                                  | n/a                                                    |
+| tuner (what serves one channel at a time)          | receiver, card                                         |
+| time listened / time watched                       | play time, runtime                                     |
+| upload speed (what leaves your network)            | Upstream, Uplink                                       |
+| at home / outside your network / place not known   | local, external, WAN                                   |
+| nearly full (85 % of the upload or more)           | saturated, maxed out                                   |
+| data moved (what a person streamed)                | Traffic, data usage                                    |
+| up to 2.8 Mbit/s (highest bit rate of a play)      | peak, max                                              |
+| Service map                                        | Stack map, Map                                         |
+| connection (a configured app)                      | service, instance                                      |
+| link (a line on the service map)                   | connection                                             |
+| See its issues                                     | Show issues, Open issues                               |
+| Downloaded / Missing / Not out yet (calendar)      | no file yet, Loaded                                    |
+| Downloading / In queue                             | Missing (for something in the queue)                   |
+| Slots, jobs (Tdarr)                                | Slots, Jobs, Worker, Workern                           |
+| Needs a look                                       | needs attention                                        |
+| Issues                                             | Issue Center                                           |
+| failed attempt                                     | strike                                                 |
+| Watch only                                         | Dry run                                                |
+| Act                                                | Arm                                                    |
+| Downloads without a job                            | Orphaned                                               |
+| Instant updates (a server calls Wardarr)           | Push, live updates, notifications                      |
+| webhook (the address a server calls)               | hook, callback URL                                     |
+| call (one webhook call) / Checked every N s        | Polled, Query, Notification                            |
 
 Product names (Sonarr, Prowlarr, TRaSH Guides, Tdarr) stay where they name
 the product itself.
 
-- One action, one word: re-reading a service is "Check now" / "Jetzt
-  prüfen" everywhere (also "count again" and "reload"); a range picker is
-  "Time range" / "Zeitraum". Its result is one sentence pattern: the line
+- One action, one word: re-reading a service is "Check now"
+  everywhere (also "count again" and "reload"); a range picker is
+  "Time range". Its result is one sentence pattern: the line
   says "Checked {when}." (`ui.common.checkedWhen`) and the toast "Checked
   just now." (`ui.common.checkedToast`); the button reads "Checking…" while
   it runs.
 - Times of day go through `formatClock` (`lib/format.ts`): Intl with the
-  language's own clock (`9:00 PM` in English, `21:00` in German), never a
-  hand-picked `2-digit` hour.
+  English clock (`9:00 PM`), never a hand-picked `2-digit` hour.
 - A count says what it counts: "Last plays: the last 25, whatever the range",
   "2,009 jobs on 1,452 files". A cancelled job is "cancelled", not "failed".
 - Numbers come with their unit and a time frame.
 - Empty states show the guardian and say what will appear and how to get
   there; an empty filter result says what it was filtered for and offers to
   show everything. Errors say what failed and what to try.
-- Every string goes through i18n, in English and German. German reads like
-  German ("Auto-Suche", not "Hunting").
+- Wardarr is English only. Every string goes through i18n and lives in
+  `packages/i18n/locales/en`; no other language is shipped. The i18n package
+  keeps its structure (one bundle per language, typed keys), so a language
+  could be added later, but none is.
 
 ## Motion
 
@@ -443,7 +443,7 @@ Implemented with `motion/react`; CSS keyframes only for live loops.
 ## Before a pull request
 
 1. Run `node scripts/ui-review/capture.mjs <dir>` on the demo build and look
-   at every page you touched: both themes, both languages, a 390 px phone.
+   at every page you touched: both themes, a 390 px phone.
    The inventory must show no overlapping labels and no sideways scrolling.
 2. Check reduced motion.
 3. For a redesigned page: three independent reviewers (visual design,

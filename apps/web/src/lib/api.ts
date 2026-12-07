@@ -95,7 +95,6 @@ export interface Me {
 }
 
 export interface Preferences {
-  language?: 'en' | 'de';
   theme?: 'system' | 'dark' | 'light';
   reducedMotion?: 'system' | 'reduce' | 'full';
 }

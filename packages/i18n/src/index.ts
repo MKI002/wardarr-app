@@ -29,37 +29,8 @@ import enAutomations from '../locales/en/automations.json' with { type: 'json' }
 import enQuality from '../locales/en/quality.json' with { type: 'json' };
 import enTrash from '../locales/en/trash.json' with { type: 'json' };
 import enUi from '../locales/en/ui.json' with { type: 'json' };
-import deAdapters from '../locales/de/adapters.json' with { type: 'json' };
-import deApiKeys from '../locales/de/apiKeys.json' with { type: 'json' };
-import deBackups from '../locales/de/backups.json' with { type: 'json' };
-import deCalendar from '../locales/de/calendar.json' with { type: 'json' };
-import deCleaner from '../locales/de/cleaner.json' with { type: 'json' };
-import deCommon from '../locales/de/common.json' with { type: 'json' };
-import deConverted from '../locales/de/converted.json' with { type: 'json' };
-import deDelivery from '../locales/de/delivery.json' with { type: 'json' };
-import deDevices from '../locales/de/devices.json' with { type: 'json' };
-import deGatekeeper from '../locales/de/gatekeeper.json' with { type: 'json' };
-import deCatalog from '../locales/de/catalog.json' with { type: 'json' };
-import deHistory from '../locales/de/history.json' with { type: 'json' };
-import deStreamPause from '../locales/de/streamPause.json' with { type: 'json' };
-import deHunting from '../locales/de/hunting.json' with { type: 'json' };
-import deInsights from '../locales/de/insights.json' with { type: 'json' };
-import deIssues from '../locales/de/issues.json' with { type: 'json' };
-import dePeople from '../locales/de/people.json' with { type: 'json' };
-import deLive from '../locales/de/live.json' with { type: 'json' };
-import deLiveTv from '../locales/de/liveTv.json' with { type: 'json' };
-import deMusic from '../locales/de/music.json' with { type: 'json' };
-import deOrigins from '../locales/de/origins.json' with { type: 'json' };
-import deNotifications from '../locales/de/notifications.json' with { type: 'json' };
-import dePrivacy from '../locales/de/privacy.json' with { type: 'json' };
-import deSignals from '../locales/de/signals.json' with { type: 'json' };
-import deStanding from '../locales/de/standing.json' with { type: 'json' };
-import deAutomations from '../locales/de/automations.json' with { type: 'json' };
-import deQuality from '../locales/de/quality.json' with { type: 'json' };
-import deTrash from '../locales/de/trash.json' with { type: 'json' };
-import deUi from '../locales/de/ui.json' with { type: 'json' };
 
-export const SUPPORTED_LANGUAGES = ['en', 'de'] as const;
+export const SUPPORTED_LANGUAGES = ['en'] as const;
 export type Language = (typeof SUPPORTED_LANGUAGES)[number];
 export const DEFAULT_LANGUAGE: Language = 'en';
 
@@ -95,39 +66,6 @@ export const resources = {
       signals: enSignals,
       standing: enStanding,
       automations: enAutomations,
-    },
-  },
-  de: {
-    translation: {
-      issues: deIssues,
-      common: deCommon,
-      adapters: deAdapters,
-      ui: deUi,
-      cleaner: deCleaner,
-      hunting: deHunting,
-      notifications: deNotifications,
-      trash: deTrash,
-      insights: deInsights,
-      backups: deBackups,
-      calendar: deCalendar,
-      quality: deQuality,
-      gatekeeper: deGatekeeper,
-      history: deHistory,
-      streamPause: deStreamPause,
-      catalog: deCatalog,
-      people: dePeople,
-      converted: deConverted,
-      delivery: deDelivery,
-      devices: deDevices,
-      live: deLive,
-      liveTv: deLiveTv,
-      music: deMusic,
-      origins: deOrigins,
-      privacy: dePrivacy,
-      apiKeys: deApiKeys,
-      signals: deSignals,
-      standing: deStanding,
-      automations: deAutomations,
     },
   },
 } as const;

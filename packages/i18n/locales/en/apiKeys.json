@@ -141,7 +141,6 @@
     "fieldsPaged": "Fields of each item, under data",
     "errors": "Errors",
     "err": "The reference could not be loaded.",
-    "errorsShape": "Every error is JSON with the same shape: an error code and, where there is more, details. The guide lists them.",
-    "english": "Descriptions and field notes are the server’s own English text, the same as in the OpenAPI document."
+    "errorsShape": "Every error is JSON with the same shape: an error code and, where there is more, details. The guide lists them."
   }
 }

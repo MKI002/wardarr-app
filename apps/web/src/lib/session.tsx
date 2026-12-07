@@ -2,7 +2,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
-import i18n from './i18n';
 import { api, ApiError, setCsrfToken, type Me } from './api';
 import { applyTheme } from './theme';
 
@@ -51,8 +50,6 @@ export function SessionProvider({ me, children }: { me: Me; children: ReactNode 
   const client = useQueryClient();
   useEffect(() => {
     applyTheme(me.user.preferences.theme ?? 'system');
-    const lang = me.user.preferences.language;
-    if (lang && lang !== i18n.language) void i18n.changeLanguage(lang);
     const motion = me.user.preferences.reducedMotion ?? 'system';
     if (motion === 'system') delete document.documentElement.dataset.motion;
     else document.documentElement.dataset.motion = motion;

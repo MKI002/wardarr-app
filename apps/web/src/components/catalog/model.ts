@@ -214,7 +214,7 @@ export function useFormat() {
   }, [t, i18n.language]);
 }
 
-/** Names in a sentence: "Alpha, Beta and Gamma" (und, in German). */
+/** Names in a sentence: "Alpha, Beta and Gamma". */
 export function useList() {
   const { i18n } = useTranslation();
   return useMemo(() => {

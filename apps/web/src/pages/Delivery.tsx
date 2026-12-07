@@ -636,7 +636,7 @@ function bucketNames(b: Bucket, hours: number, lang: string): { label: string; t
   }
   const end = new Date(start.getTime() + hours * HOUR_MS);
   return {
-    // A dot between the day and the hours: in German the day already ends in an abbreviation point.
+    // A dot between the day and the hours.
     label: `${dayName(start, lang)} · ${formatClock(start, lang)}–${formatClock(end, lang)}`,
     // Day and month on every tick: a week by the hour spans days, and a bare clock time does not say which.
     tick: `${new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(start)}, ${formatClock(start, lang)}`,

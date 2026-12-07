@@ -281,7 +281,7 @@ module and one line; nothing else in the API changes.
 
 1. **A scope**, if the data is of a new kind. Add a row to `SCOPES` in `apps/server/src/api/scopes.ts`:
    its name (`signals:read`), whether it is personal, and one line for the document. Add its label and
-   description to `locales/<lang>/apiKeys.json` under `scope`, in both languages. It appears in the
+   description to `locales/en/apiKeys.json` under `scope`. It appears in the
    key form by itself.
 2. **A module** in `apps/server/src/api/v1/`, like `people.ts`. It exports a function `(api, deps)`
    and defines each endpoint with `api.get` (one object) or `api.list` (a page):

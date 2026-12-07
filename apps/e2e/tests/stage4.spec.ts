@@ -1,5 +1,5 @@
-// End-to-end flow for stage 4: webhook and e-mail notifications are set up and tested,
-// and the interface follows the browser language. Runs after stages 1 to 3.
+// End-to-end flow for stage 4: webhook and e-mail notifications are set up and tested.
+// Runs after stages 1 to 3.
 import { expect, test } from '@playwright/test';
 
 const MOCK = 'http://127.0.0.1:19000';
@@ -68,14 +68,4 @@ test('an e-mail channel sends its test through SMTP', async ({ page }) => {
 
   const calls = (await (await page.request.get(`${MOCK}/__control/calls`)).json()) as Call[];
   expect(calls.find((c) => c.service === 'smtp')?.body).toEqual({ subject: 'Wardarr test notification' });
-});
-
-test.describe('in German', () => {
-  test.use({ locale: 'de-DE' });
-
-  test('the sign-in page follows the browser language', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.getByRole('button', { name: 'Anmelden' })).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-  });
 });

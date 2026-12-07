@@ -54,8 +54,8 @@ it:
 - anything matched by name and year only, and one film a server keeps in several versions on
   purpose.
 
-**Different editions or languages share an id** (a director's cut, an extended cut, 3D, a German
-dub), so check before deleting even a copy in the same library. Two entries in one library may also
+**Different editions or languages share an id** (a director's cut, an extended cut, 3D, a dubbed
+version), so check before deleting even a copy in the same library. Two entries in one library may also
 be **hardlinks** of one file: deleting one then frees nothing.
 
 For each group you see which copy Wardarr would keep (for a series the most complete one, then the

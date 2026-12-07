@@ -56,7 +56,7 @@ import {
 } from '../lib/api';
 import { loadError } from '../lib/errors';
 import { formatRelative } from '../lib/format';
-import { AVAILABLE_LANGUAGES, tm } from '../lib/i18n';
+import { tm } from '../lib/i18n';
 import { serviceTone } from '../lib/instances';
 import { useSession } from '../lib/session';
 import { applyTheme } from '../lib/theme';
@@ -1247,36 +1247,30 @@ function AppearanceSection() {
       toast(null);
       // The look changes at once; the server only remembers it.
       if (patch.theme) applyTheme(patch.theme);
-      if (patch.language) void i18n.changeLanguage(patch.language);
     },
     onSuccess: async (_, { key, before, text, quiet }) => {
       await refresh();
-      // Said in the language that is now set. An Undo says nothing more.
+      // An Undo says nothing more.
       if (!quiet)
         toast({ text: text(), undo: () => change(before, prefs, true), focusAfter: () => choiceOf(key) });
     },
     onError: (_, { before }) => {
       if (before.theme) applyTheme(before.theme);
-      if (before.language) void i18n.changeLanguage(before.language);
       setRevert((n) => n + 1);
     },
   });
   const change = (patch: Preferences, current: Preferences, quiet = false) => {
     const key = Object.keys(patch)[0] as keyof Preferences;
-    const before = {
-      [key]: current[key] ?? (key === 'language' ? (i18n.language === 'de' ? 'de' : 'en') : 'system'),
-    };
+    const before = { [key]: current[key] ?? 'system' };
     const text = () => {
       const v = patch[key]!;
       if (key === 'theme')
         return i18n.t('ui.settings.themeSaved', {
           value: i18n.t(`ui.settings.theme${v[0]!.toUpperCase()}${v.slice(1)}`),
         });
-      if (key === 'reducedMotion')
-        return i18n.t('ui.settings.motionSaved', {
-          value: i18n.t(`ui.settings.motion${v[0]!.toUpperCase()}${v.slice(1)}`),
-        });
-      return i18n.t('ui.settings.languageSaved', { value: i18n.t(`ui.languages.${v}`) });
+      return i18n.t('ui.settings.motionSaved', {
+        value: i18n.t(`ui.settings.motion${v[0]!.toUpperCase()}${v.slice(1)}`),
+      });
     };
     save.mutate({ patch, key, before: before as Preferences, text, quiet });
   };
@@ -1319,18 +1313,6 @@ function AppearanceSection() {
             {/* The hint explains the option that is picked, by its name. */}
             <p className="text-xs text-muted">{t(`ui.settings.motionHint.${motionValue}`)}</p>
           </div>
-          {AVAILABLE_LANGUAGES.length > 1 ? (
-            <div data-pref="language">
-              <Choice
-                label={t('ui.settings.language')}
-                value={prefs.language ?? (i18n.language === 'de' ? 'de' : 'en')}
-                revert={revert}
-                manual
-                options={AVAILABLE_LANGUAGES.map((l) => [l as 'en' | 'de', t(`ui.languages.${l}`)])}
-                onChange={(language) => change({ language }, prefs)}
-              />
-            </div>
-          ) : null}
           {save.isError ? (
             <InlineError
               {...loadError(t, 'ui.settings.err.appearance', save.error)}

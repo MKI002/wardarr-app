@@ -8,7 +8,7 @@ export default defineConfig({
   workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'list' : 'line',
-  use: { baseURL: WARDARR, trace: 'off', screenshot: 'off' },
+  use: { baseURL: WARDARR, locale: 'en-US', trace: 'off', screenshot: 'off' },
   projects: [{ name: 'desktop', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {

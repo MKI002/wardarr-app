@@ -132,7 +132,7 @@ raised or confirmed, or a stream started.
 
 **Adding a trigger** (features 13 and 14 will): add its id to `AUTOMATION_TRIGGERS`, the event it carries to
 `AutomationEvent`, the conditions it reads to `normalizeConditions` and `automationMatches`, and its words
-to `automations.json` in both languages (`sentence`, `form.trigger`). Call
+to `automations.json` (`sentence`, `form.trigger`). Call
 `AutomationsService.handle(event)` where it happens (it queues the event; rules are judged one at a time). The log, the limits, the test and the sentence need
 nothing else. Add tests next to `packages/core/test/automations.test.ts`.
 

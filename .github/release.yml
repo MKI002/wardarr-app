@@ -12,8 +12,6 @@ changelog:
       labels: [security]
     - title: Services and adapters
       labels: [adapter]
-    - title: Translations
-      labels: [translation, i18n]
     - title: Documentation
       labels: [documentation]
     - title: Dependencies
