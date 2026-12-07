@@ -1011,8 +1011,8 @@ export function NumberField({
         : undefined;
   const hint = rule ?? help;
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium whitespace-nowrap">
+    <div className="flex max-w-full min-w-0 flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium whitespace-normal sm:whitespace-nowrap">
         {label}
       </label>
       <div className="flex items-center gap-2">
