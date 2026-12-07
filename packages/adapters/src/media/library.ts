@@ -1,5 +1,5 @@
 // Shared helpers for media server library statistics.
-import type { LibraryStats } from '@wardarr/core';
+import { AdapterError, isSessionId, type LibraryStats } from '@wardarr/core';
 
 export const MAX_LIBRARY_PAGES = 200;
 
@@ -116,6 +116,24 @@ export async function eachDistinct(
       for (let k = queue.shift(); k !== undefined; k = queue.shift()) await fn(k);
     }),
   );
+}
+
+/** A positive number with decimals (a speed in times real time), or undefined. */
+export const ratio = (v: unknown): number | undefined => {
+  const n = typeof v === 'string' ? Number(v) : v;
+  return typeof n === 'number' && Number.isFinite(n) && n > 0 && n < 1000
+    ? Math.round(n * 100) / 100
+    : undefined;
+};
+
+/**
+ * A request path with a session id inside it. The id is the one the server
+ * itself reported, but it is checked again and encoded, so nothing that came
+ * from a browser can change where a request goes.
+ */
+export function sessionPath(prefix: string, id: string, tail: string): string {
+  if (!isSessionId(id)) throw new AdapterError('badResponse', 'not a session id');
+  return `${prefix}/Sessions/${encodeURIComponent(id)}/${tail}`;
 }
 
 /** The first of these that does not throw: a session with odd details still shows, with fewer of them. */

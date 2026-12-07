@@ -13,6 +13,8 @@ export interface HttpRequest {
   form?: Record<string, string>;
   /** Overrides the default timeout for this call. */
   timeoutMs?: number;
+  /** `false` hands a redirect back as the answer instead of following it (commands must not turn into another request). */
+  followRedirects?: boolean;
 }
 
 export interface HttpResponse {
