@@ -95,7 +95,8 @@
     "gatekeeper": "Gesperrte Dateien",
     "streamPause": "Pause beim Streamen",
     "now": "Läuft gerade",
-    "people": "Personen"
+    "people": "Personen",
+    "devices": "Geräte"
   },
   "hubs": {
     "home": "Start",

@@ -1,0 +1,109 @@
+# Devices
+
+**People → Devices** lists every device your media servers have seen, which of them make a server
+convert streams, why, and what would stop it. It is for administrators only (a device is often
+named after a person) and appears with People once a media server is connected.
+
+It answers one question first: which device is the one? The page opens with a sentence such as
+"Guest room TV causes 57 % of the conversion load, mostly HEVC HDR10 converted to H.264", a chart
+of the heaviest devices, and then the list of every device.
+
+## The words
+
+- **Device**: one piece of hardware someone plays on (a television, a phone). It is not a **player**
+  (an app on a platform), which is the unit of [Converted streams](converted-streams.md). Two
+  devices running the same app are two devices here, and each is judged on its own plays.
+- **Conversion load**: how much work a device gives the server, in _weighted minutes a week_. It is
+  not a measurement of processor use. Wardarr cannot see your server's processor or graphics card;
+  the weights are a stated guess at relative effort, printed on the page.
+- **Converted**: the server changed the picture or the sound for this device. Repackaging only
+  (direct stream) costs the server little and is not counted.
+
+## How the conversion load is counted
+
+For each play the server converted, Wardarr takes the minutes it converted and multiplies them by
+a weight for the play's leading reason. A device's load is that sum, per week of the time range
+(7, 30, 90 or 365 days).
+
+| Leading reason                                | Weight      |
+| --------------------------------------------- | ----------- |
+| Subtitles burned in                           | × 1.5       |
+| Video format, HDR format, same codec, unclear | × 1         |
+| Audio format                                  | × 0.25      |
+| Repackaging (direct stream)                   | not counted |
+
+The reason is the one the media server gave. "Same codec, converted anyway" is shown as it is and
+never given a remedy, because the data cannot tell a bit rate limit from a profile the player does
+not take.
+
+- **Not enough plays to judge.** A device needs 5 plays with a known delivery in the range. Below
+  that it has no load at all, which is not the same as a load of zero, and it stays out of the
+  chart. The list says so in words.
+- **Delivery not reported.** Some servers do not say how a stream was delivered. Those plays are
+  unknown, never counted as direct, and a device with only such plays says nothing about
+  conversions.
+- **Exact minutes and estimates.** Wardarr keeps the minute-by-minute record of a play for 14 days.
+  For older plays the whole play counts, at most, and the page says "up to" and how many minutes
+  it estimated.
+- **A share** is the device's part of the load of every converted play, including plays whose
+  device Wardarr does not know (the sentence under the chart says how many).
+
+## The first screen
+
+- **The finding.** "X causes N % of the conversion load" when one device carries at least 40 %. When
+  none does, it says no single device stands out and names the biggest. When nothing was converted,
+  it says so. When no device has enough plays yet, it says that instead of picking one.
+- **The chart.** One row per device, longest bar first (up to eight). The bar is split by cause,
+  each with its own colour and stripe pattern. Choose a row to open the device. Use the arrow keys
+  to move between rows, Home and End to jump, Enter to open; the line under the chart says what the
+  row you are on holds.
+- **All devices.** The list shows each device with its people, its player, what it mostly plays
+  (for example "HEVC · 4K · HDR10 · MKV"), how many of its plays converted, and when it last played.
+  The filters show all, only the ones that converted, the new ones or the shared ones. The search
+  box (shown once the list is longer than ten) finds a device or a person in the browser; what you
+  type is never sent to the server.
+
+## New and shared
+
+These are flags, not verdicts.
+
+- **New**: first seen in the last 7 days. It is only said once Wardarr has been recording for 14
+  days; on a fresh install every device is new, which means nothing.
+- **Shared** ("3 people"): more than one person played on the device. A family television is
+  normal. Wardarr draws no conclusion from it and keeps no score, rule or violation for it.
+
+## A device's page
+
+Choose a device to see:
+
+- **What it plays**: the container, codecs, resolution and HDR of its plays, and how many plays did
+  not report one.
+- **Why it converts**: the causes, largest load first, with plays, minutes and weight.
+- **What would stop it**: a suggestion for each cause (the biggest first, the rest on request) with
+  how sure it is: _backed by this device's own plays_ (it has played that format directly in this
+  time), _the usual remedy, not shown by the data_, or _nothing to suggest_. Where a fix removes
+  the cause, the page says how much of the device's converted time it would reach, "up to X %",
+  counted from the device's own plays in this time. Where it only points at a setting to check, it
+  names no share.
+- **Its days**: stream time per day, direct, repackaged and converted, with the day it peaked.
+  Point at the chart or use the arrow keys; Home and End jump, Page Up and Page Down move a week.
+  A day without a record is a gap, not zero.
+- **Who uses it**: the people who played on it, each linking to their page in People, and how many
+  addresses its plays came from. When addresses are not kept, or only as network ranges, it says so.
+- **Titles it converts most.**
+
+The longer explanation of each cause is on [Converted streams](converted-streams.md).
+
+## What the page does not do
+
+It does not decide that anyone shares an account or misuses a device, and it does not score people.
+It does not measure your server's processor. And it can only judge what the media server tells
+Wardarr: a play whose format or delivery was not reported is shown as unknown.
+
+## Privacy and cost
+
+Device names, who used a device and counts of addresses are only sent to administrators, and only to
+this page. Player addresses and the media server's own device identifiers are never sent. The
+answer is limited to the 200 devices with the most load (the rest are counted), and it is cached
+in the browser for a minute. It reads the plays Wardarr already keeps (365 days by default) and
+adds no data of its own.

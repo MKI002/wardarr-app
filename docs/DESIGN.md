@@ -304,6 +304,8 @@ More than six parts fold into "Other".
 | video converted, audio converted                   | Video umgewandelt, Ton umgewandelt              | video transcoded                                       |
 | HDR format not supported by the player (the cause) | HDR-Format vom Player nicht unterstützt         | HDR turned into SDR, tone-mapped, umgerechnet          |
 | player (an app on a platform, not one device)      | Player                                          | Gerät (that is the device itself), Client              |
+| device (one piece of hardware a viewer plays on)   | Gerät                                           | Client, Endgerät                                       |
+| conversion load (weighted minutes a week)          | Umwandlungslast (gewichtete Minuten pro Woche)  | CPU load, Serverlast, score                            |
 | how a stream was delivered                         | Übertragungsart                                 | Auslieferung                                           |
 | up to 2.8 Mbit/s (highest bit rate of a play)      | bis 2,8 Mbit/s                                  | peak, max                                              |
 | Service map                                        | Dienstekarte                                    | Stack map, Map                                         |

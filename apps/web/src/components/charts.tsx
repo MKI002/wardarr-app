@@ -1776,6 +1776,166 @@ export function Monogram({ name, size = 'size-8' }: { name: string; size?: strin
   );
 }
 
+// ---------------------------------------------------------------- load bars
+
+export interface LoadKey {
+  key: string;
+  label: string;
+  /** Lightness of the accent, 0-1, and stripes: two parts differ by more than their lightness. */
+  shade: number;
+  hatched?: boolean;
+}
+
+export interface LoadRow {
+  key: string;
+  name: string;
+  /** A quieter line under the name. */
+  sub?: string;
+  /** The bar's parts, by key of `keys`; their sum is the bar's length. */
+  parts: Array<{ key: string; value: number }>;
+  /** The total as printed at the end of the bar. */
+  display: string;
+  /** What a screen reader hears for the row, and what the line under the chart says for it. */
+  label: string;
+}
+
+/**
+ * Who weighs most, and why: one row per item, a bar as long as its total (the longest fills the
+ * width), split into parts by cause with a colour and a stripe pattern each. A row is a button
+ * (opens the item). One tab stop: the arrow keys move between rows, Home and End jump, and the
+ * line under the chart says what the row under the pointer or focus holds. The bars draw in unless
+ * motion is reduced.
+ */
+export function LoadBars({
+  rows,
+  keys,
+  label,
+  onPick,
+  hint,
+}: {
+  rows: LoadRow[];
+  keys: LoadKey[];
+  label: string;
+  onPick: (row: number) => void;
+  /** What the line under the chart says while no row is under the pointer or focus. */
+  hint: string;
+}) {
+  const calm = useCalm();
+  const max = Math.max(1, ...rows.map((r) => r.parts.reduce((s, p) => s + Math.max(0, p.value), 0)));
+  const [stopAt, setStop] = useState(0);
+  const [active, setActive] = useState<number | null>(null);
+  const buttons = useRef<Array<HTMLButtonElement | null>>([]);
+  const stop = Math.max(0, Math.min(stopAt, rows.length - 1));
+  const focusRow = (r: number) => {
+    const next = Math.max(0, Math.min(rows.length - 1, r));
+    setStop(next);
+    setActive(next);
+    buttons.current[next]?.focus();
+  };
+  const onKey = (e: ReactKeyboardEvent, r: number) => {
+    if (e.key === 'ArrowDown') focusRow(r + 1);
+    else if (e.key === 'ArrowUp') focusRow(r - 1);
+    else if (e.key === 'Home') focusRow(0);
+    else if (e.key === 'End') focusRow(rows.length - 1);
+    else return;
+    e.preventDefault();
+  };
+  const byKey = new Map(keys.map((k) => [k.key, k]));
+  const used = new Set(rows.flatMap((r) => r.parts.filter((p) => p.value > 0).map((p) => p.key)));
+  return (
+    <div className="flex flex-col gap-2">
+      <ul className="flex flex-col" aria-label={label} onPointerLeave={() => setActive(null)}>
+        {rows.map((row, r) => {
+          const total = row.parts.reduce((s, p) => s + Math.max(0, p.value), 0);
+          return (
+            <li key={row.key}>
+              <button
+                ref={(el) => {
+                  buttons.current[r] = el;
+                }}
+                type="button"
+                data-load-row={row.key}
+                aria-label={row.label}
+                tabIndex={r === stop ? 0 : -1}
+                onClick={() => onPick(r)}
+                onKeyDown={(e) => onKey(e, r)}
+                onFocus={() => {
+                  setStop(r);
+                  setActive(r);
+                }}
+                onBlur={(e) => {
+                  if (!(e.relatedTarget as HTMLElement | null)?.closest('[data-load-row]')) setActive(null);
+                }}
+                onPointerEnter={() => setActive(r)}
+                className={`grid min-h-11 w-full grid-cols-1 items-center gap-x-4 gap-y-1 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent sm:grid-cols-[minmax(8rem,14rem)_minmax(0,1fr)] ${
+                  active === r ? 'bg-surface-2' : ''
+                }`}
+              >
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-sm font-medium">{row.name}</span>
+                  {row.sub ? <span className="truncate text-xs text-muted">{row.sub}</span> : null}
+                </span>
+                <span className="flex min-w-0 items-center gap-3" aria-hidden>
+                  <span className="flex h-3 min-w-0 flex-1 items-center">
+                    <span
+                      className="flex h-3 gap-0.5"
+                      style={{ width: `${Math.max(3, (total / max) * 100)}%` }}
+                    >
+                      {row.parts
+                        .filter((p) => p.value > 0)
+                        .map((p, i) => {
+                          const k = byKey.get(p.key);
+                          return (
+                            <motion.span
+                              key={p.key}
+                              className="block h-full min-w-1 first:rounded-l-full last:rounded-r-full"
+                              style={{
+                                flexGrow: p.value,
+                                flexBasis: 0,
+                                originX: 0,
+                                background: stripedFill(tint('accent', (k?.shade ?? 1) * 100), k?.hatched),
+                              }}
+                              initial={calm ? false : { scaleX: 0 }}
+                              animate={{ scaleX: 1 }}
+                              transition={{
+                                duration: 0.45,
+                                delay: 0.05 + r * 0.05 + i * 0.03,
+                                ease: [0.2, 0.8, 0.2, 1],
+                              }}
+                            />
+                          );
+                        })}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs text-muted tabular-nums">{row.display}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="flex flex-col gap-1">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-hidden>
+          {keys
+            .filter((k) => used.has(k.key))
+            .map((k) => (
+              <li key={k.key} className="flex items-center gap-1.5">
+                <span
+                  className="size-2.5 rounded-sm"
+                  style={{ background: stripedFill(tint('accent', k.shade * 100), k.hatched) }}
+                />
+                {k.label}
+              </li>
+            ))}
+        </ul>
+        <p className="min-h-5 text-xs text-muted tabular-nums" aria-hidden>
+          {active !== null ? <span className="text-text">{rows[active]?.label}</span> : hint}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 // --------------------------------------------------------------- confidence
 
 /** The colour of the i-th segment of a confidence bar, so a list row can carry the same swatch. */

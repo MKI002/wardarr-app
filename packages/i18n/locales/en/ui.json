@@ -95,7 +95,8 @@
     "gatekeeper": "Blocked files",
     "streamPause": "Pause while streaming",
     "now": "Now",
-    "people": "People"
+    "people": "People",
+    "devices": "Devices"
   },
   "hubs": {
     "home": "Home",

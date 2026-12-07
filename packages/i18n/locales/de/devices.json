@@ -1,0 +1,210 @@
+{
+  "intro": "Alle Wiedergabegeräte, die deine Medienserver gesehen haben, welche davon einen Server zum Umwandeln bringen und was das stoppen würde.",
+  "loading": "Geräte werden geladen …",
+  "back": "Alle Geräte",
+  "unnamed": "Gerät ohne Namen",
+  "range": {
+    "label": "Zeitraum",
+    "days_one": "{{count}} Tag",
+    "days_other": "{{count}} Tage",
+    "updating": "Wird aktualisiert …"
+  },
+  "devices_one": "{{count}} Gerät",
+  "devices_other": "{{count}} Geräte",
+  "people_one": "{{count}} Person",
+  "people_other": "{{count}} Personen",
+  "errors": {
+    "load": "Die Geräte konnten nicht geladen werden.",
+    "range": "Die letzten {{count}} Tage konnten nicht geladen werden. Die gezeigten Zahlen stammen aus dem vorigen Zeitraum.",
+    "detail": "Dieses Gerät konnte nicht geladen werden.",
+    "gone": "Dieses Gerät ist (nicht mehr) bekannt."
+  },
+  "empty": {
+    "title": "In diesem Zeitraum hat kein Gerät abgespielt",
+    "body": "Wardarr hält bei jeder Wiedergabe das Gerät fest, solange es läuft. Sobald jemand schaut, erscheint hier jedes Gerät mit dem, was es abspielt, und ob es einen Server zum Umwandeln bringt."
+  },
+  "lead": {
+    "dominant": "{{name}} verursacht {{percent}} % der Umwandlungslast{{because}}.",
+    "spread": "Kein einzelnes Gerät sticht heraus. Das größte, {{name}}, verursacht {{percent}} % der Umwandlungslast{{because}}.",
+    "none_one": "Am letzten Tag hat kein Gerät einen Server zum Umwandeln eines Streams gebracht.",
+    "none_other": "In den letzten {{count}} Tagen hat kein Gerät einen Server zum Umwandeln eines Streams gebracht.",
+    "unjudged": "Es wurde umgewandelt, aber noch kein Gerät hat {{min}} Wiedergaben mit bekannter Übertragungsart, deshalb wird keins beurteilt.",
+    "silent": "Die Server haben nicht gemeldet, wie Streams übertragen wurden, deshalb kann kein Gerät beurteilt werden.",
+    "because": ", meist {{what}}",
+    "what": {
+      "video": "{{from}}, in {{to}} umgewandelt",
+      "audio": "{{from}}-Ton, in {{to}} umgewandelt",
+      "audioPlain": "Ton umgewandelt",
+      "subtitles": "ins Bild eingebrannte Untertitel",
+      "hdr": "{{from}}, das der Player nicht unterstützt",
+      "limit": "{{from}}, umgewandelt, obwohl das Format gleich ist",
+      "unclear": "Umwandlungen, die der Server nicht erklärt hat"
+    },
+    "counts": "{{devices}} haben in diesem Zeitraum abgespielt. {{judged}} haben genug Wiedergaben, um beurteilt zu werden, und {{converted}} haben mindestens einen Stream umgewandelt.",
+    "unjudgedNote": "{{count}} noch nicht beurteilt: weniger als {{min}} Wiedergaben mit bekannter Übertragungsart.",
+    "outside": "{{count}} Wiedergaben haben kein Gerät in der Aufzeichnung. Sie zählen bei den Anteilen mit."
+  },
+  "chart": {
+    "title": "Welche Geräte es verursachen",
+    "label": "Umwandlungslast pro Woche nach Gerät, größte zuerst. Wähle ein Gerät, um es zu öffnen.",
+    "hint": "Der längste Balken ist das Gerät mit der größten Umwandlungslast. Das Muster zeigt die Ursache. Pfeiltasten bewegen, Enter öffnet.",
+    "display": "{{value}} gewichtete Min. pro Woche",
+    "row": "{{name}}: {{converted}} von {{known}} Wiedergaben umgewandelt, Last {{value}} gewichtete Minuten pro Woche{{main}}. Öffnen.",
+    "main": ", meist {{what}}"
+  },
+  "how": {
+    "title": "Wie die Umwandlungslast gezählt wird",
+    "sum": "Für jede umgewandelte Wiedergabe nimmt Wardarr die Minuten, die der Server umgewandelt hat, und multipliziert sie mit einem Gewicht für die Ursache. Die Last eines Geräts ist diese Summe, umgerechnet auf eine Woche des Zeitraums.",
+    "weight": "{{cause}}: × {{weight}}",
+    "repackaged": "Nur umverpackt (direkt gestreamt): wird nicht gezählt, das kostet den Server wenig.",
+    "guess": "Die Gewichte sind eine ausdrücklich genannte Schätzung des relativen Aufwands. Wardarr sieht weder Prozessor noch Grafikkarte deines Servers, die Last ist also keine Messung der CPU-Auslastung.",
+    "min": "Ein Gerät braucht in diesem Zeitraum {{min}} Wiedergaben mit bekannter Übertragungsart, bevor es beurteilt wird. Darunter hat es gar keine Last, und das ist nicht dasselbe wie eine Last von null.",
+    "minutes": "Die Minuten werden einzeln gezählt, solange Wardarr die Minutenaufzeichnung einer Wiedergabe noch hat. Bei älteren Wiedergaben zählt die ganze Dauer, höchstens, und die Seite sagt das.",
+    "share": "Ein Anteil ist der Teil des Geräts an der Last aller umgewandelten Wiedergaben, auch derer, deren Gerät Wardarr nicht kennt.",
+    "shared": "Geteilt heißt: Mehr als eine Person hat auf dem Gerät abgespielt. Ein Familienfernseher ist normal; Wardarr zieht daraus keinen Schluss.",
+    "newDevice": "Neu heißt: Wardarr hat es in den letzten {{days}} Tagen zum ersten Mal gesehen. Das wird erst gesagt, wenn Wardarr doppelt so lange aufzeichnet."
+  },
+  "list": {
+    "title": "Alle Geräte",
+    "filter": "Zeigen",
+    "all": "Alle",
+    "converted": "Umgewandelt",
+    "new": "Neu",
+    "shared": "Geteilt",
+    "search": "Gerät oder Person suchen",
+    "label": "Geräte, mit dem, was sie abspielen, und ob sie einen Server zum Umwandeln gebracht haben",
+    "status": "{{shown}} von {{count}} Geräten",
+    "none": "Kein Gerät passt.",
+    "emptyConverted": "In diesem Zeitraum hat kein Gerät einen Server zum Umwandeln eines Streams gebracht.",
+    "emptyNew": "In den letzten {{days}} Tagen ist kein Gerät dazugekommen.",
+    "newUnknown": "Wardarr zeichnet noch keine {{days}} Tage auf, zu kurz, um ein neues Gerät von einem zu unterscheiden, das es noch nicht kennengelernt hat.",
+    "emptyShared": "In diesem Zeitraum hat nur jeweils eine Person pro Gerät abgespielt.",
+    "more": "{{count}} weitere zeigen",
+    "fewer": "Weniger zeigen",
+    "truncated": "Aufgelistet sind die {{max}} Geräte mit der größten Umwandlungslast, von insgesamt {{count}}.",
+    "notJudged": "Zu wenige Wiedergaben zum Beurteilen",
+    "noDelivery": "Übertragungsart nicht gemeldet",
+    "cleanOf": "Keine von {{known}} Wiedergaben umgewandelt",
+    "someOf": "{{converted}} von {{known}} Wiedergaben umgewandelt",
+    "lastPlay": "zuletzt {{when}} abgespielt",
+    "newBadge": "Neu",
+    "peopleBadge": "{{count}} Personen",
+    "andMore": "{{names}} und {{count}} weitere",
+    "main": "meist {{what}}",
+    "open": "{{name}} öffnen"
+  },
+  "detail": {
+    "intro": "{{player}} auf {{server}}, zum ersten Mal gesehen am {{date}}.",
+    "introServer": "Auf {{server}}, zum ersten Mal gesehen am {{date}}.",
+    "lead": {
+      "converted": "{{name}} hat {{converted}} von {{known}} Wiedergaben umgewandelt ({{percent}} %){{because}}. Nach Umwandlungslast steht es auf Platz {{position}} von {{of}}.",
+      "clean": "{{name}} hat {{known}} Wiedergaben ohne eine einzige Umwandlung abgespielt.",
+      "unjudged": "Zu wenige Wiedergaben zum Beurteilen: {{known}} der {{min}} Wiedergaben mit bekannter Übertragungsart, die ein Gerät braucht.",
+      "unknown": "Der Server hat nicht gemeldet, wie die Wiedergaben dieses Geräts übertragen wurden. Über Umwandlungen lässt sich deshalb nichts sagen.",
+      "idle": "{{name}} hat in diesem Zeitraum nichts abgespielt."
+    },
+    "load": "Umwandlungslast: {{value}} gewichtete Minuten pro Woche.",
+    "noLoad": "Keine Umwandlungslast: Dieses Gerät wird noch nicht beurteilt.",
+    "plays": {
+      "title": "Was es abspielt",
+      "usual": "Meist {{what}}, bei {{percent}} % der Wiedergaben, die ein Format nennen.",
+      "unknown": "Der Server hat die Formate dieses Geräts nicht gemeldet.",
+      "container": "Container",
+      "video": "Video",
+      "audio": "Ton",
+      "resolution": "Auflösung",
+      "hdr": "HDR",
+      "notReported": "nicht gemeldet {{count}}"
+    },
+    "why": {
+      "title": "Warum es umwandelt",
+      "label": "Umwandlungslast nach Ursache, größte zuerst",
+      "display": "{{time}} × {{weight}}",
+      "caption": "{{plays}} · {{percent}} % seiner umgewandelten Zeit · zählt {{points}}",
+      "light": "leichte Arbeit für den Server",
+      "estimated": "Bis zu {{time}} der umgewandelten Zeit sind die ganze Dauer der Wiedergabe, weil die Minutenaufzeichnung dieser Wiedergaben weg ist."
+    },
+    "fix": {
+      "title": "Was es stoppen würde",
+      "none": "Für dieses Gerät wurde in diesem Zeitraum nichts umgewandelt, es gibt also nichts zu stoppen.",
+      "label": "Ursachen der Umwandlungen dieses Geräts, mit dem, was sie jeweils stoppen würde",
+      "heading": {
+        "video": "{{from}}, in {{to}} umgewandelt",
+        "audio": "{{from}}-Ton, in {{to}} umgewandelt",
+        "audioPlain": "Ton umgewandelt",
+        "subtitles": "Eingebrannte Untertitel",
+        "hdr": "{{from}} vom Player nicht unterstützt",
+        "limit": "{{from}}, trotzdem umgewandelt",
+        "unclear": "Grund nicht gemeldet"
+      },
+      "meta": "{{plays}} · {{time}}",
+      "metaEstimated": "{{plays}} · bis zu {{time}}",
+      "share": "Diese Ursache macht {{percent}} % der umgewandelten Zeit dieses Geräts aus.",
+      "reach": "Eine Lösung hier würde bis zu {{percent}} % davon erreichen, gezählt aus den eigenen Wiedergaben dieses Geräts in diesem Zeitraum.",
+      "also": "Außerdem: {{list}}",
+      "more": "Die ausführliche Erklärung dieser Ursache steht unter Umgewandelte Streams.",
+      "strength": {
+        "supported": "Durch die eigenen Wiedergaben dieses Geräts belegt",
+        "unconfirmed": "Das übliche Mittel, aber nicht durch die Daten belegt",
+        "none": "Nichts vorzuschlagen",
+        "noSingle": "Kein einzelnes Mittel"
+      },
+      "copy": {
+        "supported": "Dieses Gerät hat {{to}} in diesem Zeitraum {{n}}-mal direkt abgespielt, eine Kopie in {{to}} sollte also ohne Umwandlung laufen.",
+        "unconfirmed": "Eine Kopie in {{to}} ist das übliche Mittel dagegen. Dieses Gerät hat in diesem Zeitraum noch nie direkt {{to}} abgespielt, prüfe also, ob es das kann."
+      },
+      "copyAudio": {
+        "supported": "Dieses Gerät hat {{to}}-Ton in diesem Zeitraum {{n}}-mal direkt abgespielt (die Zahl der Kanäle wurde nicht verglichen), eine Kopie mit {{to}}-Ton sollte also ohne Umwandlung laufen.",
+        "unconfirmed": "Eine Kopie mit {{to}}-Ton ist das übliche Mittel dagegen. Dieses Gerät hat in diesem Zeitraum noch nie direkt {{to}}-Ton abgespielt, prüfe also, ob es das kann."
+      },
+      "hdrLost": "Das Bild ist HDR: Eine Kopie in {{to}} gibt HDR auf, und 10-Bit-{{to}} scheitert in Browsern oft.",
+      "browserHevc": "Browser können HEVC oft nicht dekodieren. Eine andere App für dasselbe Gerät, etwa eine native App oder ein Mediaplayer, spielt es oft direkt ab.",
+      "checkClient": {
+        "video": "Dieses Gerät hat {{codec}} in diesem Zeitraum {{n}}-mal direkt abgespielt, der Codec ist also nicht das Hindernis. Sieh dir an, was sich bei den umgewandelten Wiedergaben unterscheidet: ein Datenratenlimit, ein Profil wie 10-Bit oder die Einstellungen des Players.",
+        "audio": "Dieses Gerät hat {{codec}}-Ton in diesem Zeitraum {{n}}-mal direkt abgespielt, das Format ist also nicht das Hindernis. Prüfe die Toneinstellungen der umgewandelten Wiedergaben.",
+        "hdr": "Dieses Gerät hat {{codec}} in diesem Zeitraum {{n}}-mal direkt gezeigt, es kann es also im Prinzip. Prüfe seinen Anzeigemodus und das Qualitätslimit der umgewandelten Wiedergaben."
+      },
+      "hdrFormat": "Dieses Gerät hat {{codec}} ohne HDR in diesem Zeitraum {{n}}-mal direkt abgespielt, der Codec muss also nicht das Problem sein: Es kann das HDR-Format ({{hdr}}) sein. Auch Auflösung, Datenrate oder Bittiefe können abweichen. Eine Kopie in einem anderen Codec würde HDR aufgeben.",
+      "channels": "Der Ton ist auf beiden Seiten {{codec}}, der Codec ist also nicht das Problem. Der Server hat etwas anderes geändert, meist die Zahl der Kanäle (zum Beispiel 5.1 auf Stereo). Prüfe die Toneinstellungen dieses Players.",
+      "textSubtitles": "Ins Bild gezeichnete Untertitel zwingen den Server, das Bild neu zu kodieren. Probiere zuerst eine andere Untertitelspur oder die eigene Untertiteleinstellung des Players. Eine reine Textdatei, die der Player selbst zeigt, verliert allerdings ASS-Formatierung.",
+      "alsoVideo": "Manche dieser Wiedergaben brauchten auch ein anderes Bildformat, eine andere Untertitelspur allein stoppt die Umwandlung also vielleicht nicht.",
+      "sdrReason": "Der Grund laut Server: Der Player unterstützt dieses HDR-Format nicht. Wardarr sieht nicht, ob der Server es per Tone-Mapping umgerechnet oder anders umgewandelt hat. Probiere zuerst die sanfteren Wege: Tone-Mapping per Hardware auf dem Server, falls er eine Grafikkarte dafür hat, und die HDR-Ausgabe von Player und Fernseher.",
+      "sdrCopy": {
+        "supported": "Letzter Ausweg, eine SDR-Kopie: Dieses Gerät hat {{codec}} ohne HDR in diesem Zeitraum {{n}}-mal direkt abgespielt, sie würde also ohne Umwandlung laufen, die Kopie gibt aber HDR für jeden Player auf.",
+        "unconfirmed": "Letzter Ausweg, eine SDR-Kopie: Sie nimmt HDR für jeden Player weg, auch für die, die es zeigen können, und dieses Gerät hat in diesem Zeitraum noch nie direkt {{codec}} ohne HDR abgespielt, prüfe also, ob es das kann."
+      },
+      "sameCodec": {
+        "rates": "Das Bild ist auf beiden Seiten {{codec}} und wurde trotzdem umgewandelt: Die Datei hat etwa {{source}}, gesendet wurden etwa {{sent}}. Oft ist es ein Datenratenlimit, es sind aber auch andere Ursachen möglich, deshalb wird kein Mittel gezeigt.",
+        "nearFile": "Das Bild ist auf beiden Seiten {{codec}} und wurde trotzdem umgewandelt: Die Datei hat etwa {{source}}, gesendet wurden etwa {{sent}}, fast alles davon. Ein Datenratenlimit ist unwahrscheinlich; ein 10-Bit-Bild oder ein Profil, das der Player nicht kennt, ist wahrscheinlicher.",
+        "plain": "Das Bild ist auf beiden Seiten {{codec}} und wurde trotzdem umgewandelt. Oft ist es ein Datenratenlimit, es sind aber auch andere Ursachen möglich, der Server hat die Datenraten nicht gemeldet, und es wird kein Mittel gezeigt.",
+        "hdr": "Die Datei ist HDR, und die Umwandlung kann eine Umrechnung in SDR enthalten; Wardarr sieht das nicht."
+      },
+      "unclear": "Der Server hat gemeldet, dass er diese Streams umgewandelt hat, aber nicht, wohin. Über die Ursache lässt sich nichts sagen.",
+      "unknownFormat": "Der Server hat das Format dieser Wiedergaben nicht gemeldet, es gibt also nichts zu vergleichen und nichts vorzuschlagen."
+    },
+    "time": {
+      "title": "Streamzeit pro Tag, nach Übertragungsart",
+      "label": "Streamzeit pro Tag nach Übertragungsart für dieses Gerät: direkt abgespielt, direkt gestreamt und umgewandelt",
+      "note": "Direkt abgespielt und direkt gestreamt zählen die abgespielte Zeit; die umgewandelte Zeit zählt die Minuten, die der Server umgewandelt hat."
+    },
+    "people": {
+      "title": "Wer es nutzt",
+      "lead_one": "In diesem Zeitraum hat eine Person es genutzt.",
+      "lead_other": "In diesem Zeitraum haben {{count}} Personen es genutzt.",
+      "label": "Personen, die auf diesem Gerät abgespielt haben",
+      "line": "{{plays}} · zuletzt {{when}}",
+      "more": "und {{count}} weitere",
+      "addresses_one": "Seine Wiedergaben kamen von einer Adresse; bei {{withAddress}} von {{plays}} Wiedergaben wurde sie festgehalten.",
+      "addresses_other": "Seine Wiedergaben kamen von {{count}} Adressen; bei {{withAddress}} von {{plays}} Wiedergaben wurde eine festgehalten.",
+      "addressesNet_one": "Seine Wiedergaben kamen aus einem Netzbereich; bei {{withAddress}} von {{plays}} Wiedergaben wurde er festgehalten.",
+      "addressesNet_other": "Seine Wiedergaben kamen aus {{count}} Netzbereichen; bei {{withAddress}} von {{plays}} Wiedergaben wurde einer festgehalten.",
+      "noAddresses": "Für diese Wiedergaben werden keine Adressen festgehalten, über die Herkunft lässt sich also nichts sagen."
+    },
+    "titles": {
+      "title": "Titel, die es am meisten umwandelt",
+      "label": "Titel, die auf diesem Gerät umgewandelt wurden, mit Wiedergaben und Minuten",
+      "none": "Auf diesem Gerät wurde in diesem Zeitraum kein Titel umgewandelt."
+    },
+    "peopleLink": "{{name}} unter Personen öffnen"
+  }
+}
