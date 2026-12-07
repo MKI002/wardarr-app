@@ -254,6 +254,8 @@ Everything else is set in the web interface. These environment variables are opt
 | `WARDARR_HTTP_TIMEOUT_MS` | `10000`   | Timeout for calls to your services.                                                                                              |
 | `WARDARR_LOG_LEVEL`       | `info`    | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`.                                                                  |
 | `WARDARR_TRASH_DIR`       | none      | Local checkout of the TRaSH Guides, used instead of downloading them from GitHub.                                                |
+| `WARDARR_GEOIP_CITY`      | none      | Location database (`.mmdb`, e.g. GeoLite2 City) instead of one uploaded in Settings. Wardarr never downloads one itself.         |
+| `WARDARR_GEOIP_ASN`       | none      | Network database (`.mmdb`, e.g. GeoLite2 ASN) instead of one uploaded in Settings.                                               |
 
 ### Behind a reverse proxy
 
@@ -299,6 +301,8 @@ Found a vulnerability? Please read [SECURITY.md](SECURITY.md).
   webhook that lets Plex, Emby and Jellyfin (with its plugin) tell it at once.
 - [What Wardarr remembers about a play](docs/guide/session-capture.md): how a play was delivered,
   what is read from each media server and how long it is kept.
+- [Locations and addresses](docs/guide/locations.md): local location databases, what Wardarr
+  says about an address, and what it keeps of it for how long.
 - [Download client checks](docs/guide/download-clients.md): what Wardarr checks in each
   download client and why some checks wait.
 - [Notifications](docs/guide/notifications.md): channels, events and the webhook format.

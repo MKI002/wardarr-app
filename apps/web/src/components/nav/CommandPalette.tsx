@@ -75,6 +75,8 @@ const SYNONYMS: Record<string, string> = {
   indexerPriorities: 'priority priorities watchdog order prioritäten reihenfolge prowlarr',
   storage: 'storage disk space free full speicher platz festplatte platte voll',
   backups: 'backup restore retention sicherung wiederherstellen',
+  privacy:
+    'ip address addresses location geoip geolite mmdb asn vpn retention datenschutz adresse standort ort aufbewahrung',
   settings: 'preferences options einstellungen',
   instances: 'services connections instances dienste verbindungen instanzen',
   users: 'accounts roles benutzer konten',
@@ -254,7 +256,7 @@ function PaletteBody({
     );
     const sections = (
       isAdmin
-        ? (['instances', 'users', 'notifications', 'backups', 'appearance'] as const)
+        ? (['instances', 'users', 'notifications', 'backups', 'privacy', 'appearance'] as const)
         : (['appearance'] as const)
     ).map<Entry>((s) => ({
       key: `settings:${s}`,

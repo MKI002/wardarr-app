@@ -80,7 +80,7 @@ export function PlaceProvider({
   const section = useRouterState({ select: (s) => (s.location.search as { section?: unknown }).section });
   const settingsSection =
     typeof section === 'string' &&
-    ['instances', 'users', 'notifications', 'backups', 'appearance'].includes(section)
+    ['instances', 'users', 'notifications', 'backups', 'privacy', 'appearance'].includes(section)
       ? section
       : null;
   const hub = isLost ? undefined : hubsFor(tabs).find((h) => isHubActive(h, pathname));
