@@ -7,12 +7,23 @@ import { api } from '../../lib/api';
 import { loadError } from '../../lib/errors';
 import { formatBytes, formatRelative } from '../../lib/format';
 import { BarRow, SegmentBar, Treemap, useCalm, type Segment } from '../charts';
-import { Badge, Button, Card, Choice, EmptyState, InlineError, Skeleton, useLoadError } from '../ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Choice,
+  Disclosure,
+  EmptyState,
+  InlineError,
+  Skeleton,
+  useLoadError,
+} from '../ui';
 import {
   jumpToList,
   STALE_PERIODS,
   useFormat,
   useList,
+  useShowMore,
   type DuplicateGroup,
   type Overview,
   type Period,
@@ -22,10 +33,16 @@ import {
 } from './model';
 
 /** A report's name, the decision it leads to, and the numbers behind it. */
-function Head({ title, children }: { title: string; children?: React.ReactNode }) {
+function Head({ title, id, children }: { title: string; id?: string; children?: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <h2 className="text-base font-semibold">{title}</h2>
+      <h2
+        id={id}
+        tabIndex={id ? -1 : undefined}
+        className="scroll-mt-24 text-base font-semibold outline-none"
+      >
+        {title}
+      </h2>
       {children}
     </div>
   );
@@ -49,7 +66,7 @@ function Notes({ items }: { items: string[] }) {
 }
 
 /** "About 18 days more room on /data at today's pace", only where a disk is known to fill. */
-function useRunway(overview: Overview, bytes: number): string | null {
+export function useRunway(overview: Overview, bytes: number): string | null {
   const { t } = useTranslation();
   const r = overview.runway;
   if (!r || bytes <= 0) return null;
@@ -80,18 +97,22 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
   const failed = useLoadError(pages);
   const groups = pages.data?.pages.flatMap((p) => p.groups) ?? [];
   const total = pages.data?.pages[0]?.total ?? 0;
-  const bytes = (d?.byId.bytes ?? 0) + (d?.byName.bytes ?? 0);
-  const sureBytes = d?.byId.bytes ?? 0;
-  const runway = useRunway(overview, sureBytes);
-  const atLeast = (d?.byId.unsized ?? 0) + (d?.byName.unsized ?? 0) > 0;
+  const [listRef, loadMore] = useShowMore(groups.length, () => pages.fetchNextPage());
+  // The headline is what the extra copies free where they surely are files of their own: the same
+  // id, in the same library of one server. The rest is named and kept out of it.
+  const freed = d?.byId.bytes ?? 0;
+  const toCheck = (d?.byName.bytes ?? 0) + (d?.versions.bytes ?? 0);
+  const elsewhere = (d?.byId.elsewhere ?? 0) + (d?.byName.elsewhere ?? 0);
+  const atLeast = (d?.byId.unsized ?? 0) > 0;
   const comparable = overview.titles - overview.servers.reduce((n, s) => n + s.unmatchable, 0);
-  const max = groups[0]?.redundantBytes ?? 0;
+  const shown = (g: DuplicateGroup) => (g.redundantBytes > 0 ? g.redundantBytes : g.elsewhereBytes);
+  const max = Math.max(0, ...groups.map(shown));
   return (
     <Card className="flex min-w-0 flex-col gap-5">
-      <Head title={t('catalog.dup.title')}>
+      <Head title={t('catalog.dup.title')} id="catalog-duplicates">
         {!d ? (
           <Skeleton className="h-14" />
-        ) : total === 0 && bytes === 0 ? (
+        ) : total === 0 ? (
           <p className={LEAD}>
             {t('catalog.dup.none', {
               count: Math.max(0, comparable),
@@ -101,15 +122,13 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
         ) : (
           <>
             <p className={LEAD}>
-              {t(atLeast ? 'catalog.dup.headAtLeast' : 'catalog.dup.head', {
-                size: formatBytes(bytes),
-                count: d.byId.groups + d.byName.groups,
-                formatted: num(d.byId.groups + d.byName.groups),
-              })}
+              {freed > 0
+                ? t(atLeast ? 'catalog.dup.headAtLeast' : 'catalog.dup.head', { size: formatBytes(freed) })
+                : t('catalog.dup.headNone')}
             </p>
             <p className="text-sm text-muted">
-              {t('catalog.dup.sure', { size: formatBytes(sureBytes), other: formatBytes(d.byName.bytes) })}
-              {runway ? ` ${runway}` : ''}
+              {t('catalog.dup.rests')}
+              {toCheck > 0 ? ` ${t('catalog.dup.plus', { size: formatBytes(toCheck) })}` : ''}
             </p>
           </>
         )}
@@ -134,11 +153,17 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
         <Skeleton className="h-32" />
       ) : groups.length ? (
         <div className="flex flex-col gap-3">
-          <ul className="flex flex-col gap-3">
+          {elsewhere > 0 ? (
+            <p className="text-sm text-muted">
+              {t('catalog.dup.elsewhere', { size: formatBytes(elsewhere) })}
+            </p>
+          ) : null}
+          <ul ref={listRef} className="flex flex-col gap-3">
             {groups.map((g, i) => (
-              <li key={g.key}>
-                <details className="group">
-                  <summary className="cursor-pointer list-none rounded-lg focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+              <li key={g.key} tabIndex={-1} className="outline-none">
+                <Disclosure
+                  row
+                  title={
                     <BarRow
                       stack
                       label={
@@ -147,14 +172,15 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
                           {g.year ? <span className="text-muted"> ({g.year})</span> : null}
                         </span>
                       }
-                      value={g.redundantBytes}
+                      value={shown(g)}
                       max={max}
                       delay={i * 0.05}
-                      tone={g.byId ? 'accent' : 'neutral'}
-                      display={`${g.exact ? '' : t('catalog.atLeast') + ' '}${formatBytes(g.redundantBytes)} · ${t(g.servers > 1 ? 'catalog.dup.copies' : 'catalog.dup.copiesHere', { count: g.copyCount, servers: g.servers })}`}
+                      tone={g.basis === 'id' && g.redundantBytes > 0 ? 'accent' : 'neutral'}
+                      display={`${g.redundantBytes > 0 ? (g.exact ? '' : t('catalog.atLeast') + ' ') + formatBytes(g.redundantBytes) : t('catalog.dup.ifSeparate', { size: formatBytes(g.elsewhereBytes) })} · ${t(g.servers > 1 ? 'catalog.dup.copies' : 'catalog.dup.copiesHere', { count: g.copyCount, servers: g.servers })}`}
                     />
-                  </summary>
-                  <ul className="mt-2 flex flex-col divide-y divide-border rounded-lg border border-border text-sm">
+                  }
+                >
+                  <ul className="flex flex-col divide-y divide-border rounded-lg border border-border text-sm">
                     {g.copies.map((c) => (
                       <li
                         key={c.id}
@@ -172,28 +198,27 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
                           <span className="tabular-nums">
                             {c.sizeBytes === null ? '–' : formatBytes(c.sizeBytes)}
                           </span>
-                          <Badge tone={c.keep ? 'ok' : 'neutral'}>
-                            {c.keep ? t('catalog.dup.keep') : t('catalog.dup.couldGo')}
+                          <Badge tone={c.role === 'elsewhere' ? 'info' : 'neutral'}>
+                            {t(`catalog.dup.role.${c.role}`)}
                           </Badge>
                         </span>
                       </li>
                     ))}
                     <li className="px-3 py-2 text-xs text-muted">
-                      {g.byId ? t('catalog.dup.byId') : t('catalog.dup.byName')}
+                      {t(`catalog.dup.basis.${g.basis}`)}
+                      {g.copies.some((c) => c.role === 'elsewhere')
+                        ? ` ${t('catalog.dup.elsewhereNote')}`
+                        : ''}
                     </li>
                   </ul>
-                </details>
+                </Disclosure>
               </li>
             ))}
           </ul>
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
             <span>{t('catalog.shown', { shown: num(groups.length), total: num(total) })}</span>
             {pages.hasNextPage ? (
-              <Button
-                variant="ghost"
-                busy={pages.isFetchingNextPage}
-                onClick={() => void pages.fetchNextPage()}
-              >
+              <Button variant="ghost" busy={pages.isFetchingNextPage} onClick={loadMore}>
                 {t('catalog.more')}
               </Button>
             ) : null}
@@ -206,15 +231,20 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
 
 // --------------------------------------------------------------------- stale
 
-/** What a stale title's row says about its last play. */
+/** What a stale title's row says about its last play: here, on another server, or not at all. */
 function lastPlayed(
   t: ReturnType<typeof useTranslation>['t'],
   lang: string,
-  title: { lastPlayedAt: string | null },
+  title: { lastPlayedAt: string | null; playedElsewhere: { at: string; server: string } | null },
   observedDays: number | null,
 ): string {
   if (title.lastPlayedAt)
     return t('catalog.stale.lastPlayed', { when: formatRelative(title.lastPlayedAt, lang) });
+  if (title.playedElsewhere)
+    return t('catalog.stale.playedOn', {
+      server: title.playedElsewhere.server,
+      when: formatRelative(title.playedElsewhere.at, lang),
+    });
   return observedDays === null
     ? t('catalog.stale.noPlay')
     : t('catalog.stale.noPlayIn', { count: observedDays });
@@ -247,11 +277,10 @@ export function StaleCard({
   });
   const failed = useLoadError(page);
   const b = overview.stale[String(days)];
+  // The headline is the certain part; the likely part is named apart and never added to it.
   const sure = b?.sure.bytes ?? 0;
   const likely = b?.likely.bytes ?? 0;
-  const titles = (b?.sure.titles ?? 0) + (b?.likely.titles ?? 0);
-  const unsized = (b?.sure.unsized ?? 0) + (b?.likely.unsized ?? 0);
-  const runway = useRunway(overview, sure);
+  const sureUnsized = (b?.sure.unsized ?? 0) > 0;
   const notes = page.data?.notes ?? [];
   const judged = overview.servers.filter(
     (s) => (!server || s.instanceId === server) && !notes.some((n) => n.instanceId === s.instanceId),
@@ -290,13 +319,23 @@ export function StaleCard({
       : n.reason === 'noPlays'
         ? t('catalog.stale.note.noPlays', { name: n.name })
         : t('catalog.stale.note.unmatched', { name: n.name, rate: Math.round((n.matchRate ?? 0) * 100) });
+  // What "certain" rests on, per server: how long Wardarr watched and how much of what was played it could match.
+  const basis = judged
+    .filter((s) => s.matchRate !== null && s.observedDays !== null)
+    .map((s) =>
+      t('catalog.stale.basisServer', {
+        name: s.name,
+        days: s.observedDays,
+        rate: Math.round((s.matchRate ?? 0) * 100),
+      }),
+    );
   const max = page.data?.titles[0]?.sizeBytes ?? 0;
   const none = inScope.length > 0 && judged.length === 0;
   return (
     <Card className="flex min-w-0 flex-col gap-5">
       <Head title={t('catalog.stale.title')}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted">{t('catalog.stale.intro')}</p>
+          <p className="min-w-0 flex-1 text-sm text-muted">{t('catalog.stale.intro')}</p>
           <Choice
             label={t('catalog.stale.period')}
             hideLabel
@@ -312,23 +351,31 @@ export function StaleCard({
           <Skeleton className="h-14" />
         ) : none ? (
           <p className={LEAD}>{t('catalog.stale.notYet', { count: days })}</p>
-        ) : titles === 0 ? (
+        ) : b.sure.titles + b.likely.titles === 0 ? (
           <p className={LEAD}>
             {t('catalog.stale.nothing', { count: days, servers: list(judged.map((s) => s.name)) })}
           </p>
         ) : (
           <>
             <p className={LEAD}>
-              {t(unsized > 0 ? 'catalog.stale.headAtLeast' : 'catalog.stale.head', {
-                size: formatBytes(sure + likely),
-                count: days,
-                titles: num(titles),
-              })}
+              {b.sure.titles > 0
+                ? t(sureUnsized ? 'catalog.stale.headAtLeast' : 'catalog.stale.head', {
+                    size: formatBytes(sure),
+                    count: days,
+                    titles: num(b.sure.titles),
+                  })
+                : t('catalog.stale.headNone', { count: days })}
             </p>
             <p className="text-sm text-muted">
-              {t('catalog.stale.sureLine', { size: formatBytes(sure) })}
-              {runway ? ` ${runway}` : ''}
-              {unsized > 0 ? ` ${t('catalog.unsized', { count: unsized })}` : ''}
+              {basis.length
+                ? t('catalog.stale.rests', {
+                    list: list(basis),
+                    bar: Math.round(overview.rules.sureMatchRate * 100),
+                  })
+                : ''}
+              {b.likely.titles > 0
+                ? ` ${t('catalog.stale.plus', { size: formatBytes(likely), titles: num(b.likely.titles) })}`
+                : ''}
             </p>
           </>
         )}
@@ -372,7 +419,23 @@ export function StaleCard({
                   max={max}
                   delay={i * 0.05}
                   tone={x.idleSure ? 'accent' : 'neutral'}
-                  display={`${x.sizeBytes === null ? t('catalog.sizeUnknown') : formatBytes(x.sizeBytes)} · ${lastPlayed(t, i18n.language, x, observed.get(x.instanceId) ?? null)}`}
+                  display={
+                    <>
+                      {`${x.sizeBytes === null ? t('catalog.sizeUnknown') : formatBytes(x.sizeBytes)} · ${lastPlayed(t, i18n.language, x, observed.get(x.instanceId) ?? null)}`}
+                      {x.alsoOn.length ? (
+                        <>
+                          {' · '}
+                          <button
+                            type="button"
+                            className="rounded-sm underline underline-offset-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+                            onClick={() => jumpToList(calm, 'catalog-duplicates')}
+                          >
+                            {t('catalog.stale.alsoOn', { servers: list(x.alsoOn) })}
+                          </button>
+                        </>
+                      ) : null}
+                    </>
+                  }
                 />
               </li>
             ))}
@@ -411,6 +474,9 @@ export function UnfinishedCard({ overview, onShow }: { overview: Overview; onSho
     placeholderData: (prev) => prev,
   });
   const failed = useLoadError(page);
+  // One abandoned play is one person's taste, not a verdict: the headline is the titles two or more gave up on.
+  const several = u?.severalViewers ?? 0;
+  const single = (u?.titles ?? 0) - several;
   return (
     <Card className="flex min-w-0 flex-col gap-5">
       <Head title={t('catalog.quit.title')}>
@@ -418,9 +484,15 @@ export function UnfinishedCard({ overview, onShow }: { overview: Overview; onSho
           <Skeleton className="h-14" />
         ) : u.titles > 0 ? (
           <>
-            <p className={LEAD}>{t('catalog.quit.head', { count: u.titles, formatted: num(u.titles) })}</p>
+            <p className={LEAD}>
+              {several > 0
+                ? t('catalog.quit.head', { count: several, formatted: num(several) })
+                : t('catalog.quit.headSingle', { count: single, formatted: num(single) })}
+            </p>
             <p className="text-sm text-muted">
-              {t('catalog.quit.several', { count: u.severalViewers, formatted: num(u.severalViewers) })}{' '}
+              {several > 0 && single > 0
+                ? `${t('catalog.quit.rest', { count: single, formatted: num(single) })} `
+                : ''}
               {t('catalog.quit.advice')}
             </p>
           </>
@@ -484,9 +556,12 @@ export function UnfinishedCard({ overview, onShow }: { overview: Overview; onSho
 
 export function SpaceCard({
   overview,
+  resolution,
   onResolution,
 }: {
   overview: Overview;
+  /** The picture quality the list below is filtered by, if any. */
+  resolution: string | undefined;
   onResolution: (r: string) => void;
 }) {
   const { t } = useTranslation();
@@ -497,18 +572,23 @@ export function SpaceCard({
   const name = (key: string) => (key === 'unknown' ? t('catalog.picture.unknown') : key);
   const items = overview.byResolution
     .filter((r) => r.bytes > 0)
-    .map((r) => ({
-      key: r.key,
-      label: name(r.key),
-      value: r.bytes,
-      detail: t('catalog.space.tile', {
-        size: formatBytes(r.bytes),
-        share: pct(total > 0 ? r.bytes / total : 0),
-        count: r.titles,
-        formatted: num(r.titles),
-      }),
-    }));
-  const top = items.sort((a, b) => b.value - a.value)[0];
+    .map((r) => {
+      const share = pct(total > 0 ? r.bytes / total : 0);
+      return {
+        key: r.key,
+        label: name(r.key),
+        value: r.bytes,
+        // Inside the tile only the size and share; the legend and the tile's name say all of it.
+        short: `${formatBytes(r.bytes)} · ${share}`,
+        detail: t('catalog.space.tile', {
+          size: formatBytes(r.bytes),
+          share,
+          count: r.titles,
+          formatted: num(r.titles),
+        }),
+      };
+    });
+  const top = [...items].sort((a, b) => b.value - a.value)[0];
   return (
     <Card className="flex min-w-0 flex-col gap-4">
       <Head title={t('catalog.space.title')}>
@@ -529,6 +609,8 @@ export function SpaceCard({
           <Treemap
             items={items}
             label={t('catalog.space.label')}
+            otherLabel={t('catalog.space.other')}
+            pressed={resolution}
             height={220}
             onSelect={(key) => {
               onResolution(key);

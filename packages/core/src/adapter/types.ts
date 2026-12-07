@@ -626,6 +626,8 @@ export interface LibraryStats {
   sizeBytes: number | null;
   resolutions: Record<string, number>;
   videoCodecs: Record<string, number>;
+  /** The title list ended early (it ran out of pages): what was read is not all of it. */
+  truncated?: boolean;
 }
 
 /** What a transcode worker does: convert files or check that they play. */

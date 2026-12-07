@@ -189,22 +189,54 @@ export function pickKeeper<T extends CopyFacts>(copies: T[]): T {
   )[0]!;
 }
 
+export type CopyRole = 'keep' | 'extra' | 'elsewhere';
+
+export interface Savings {
+  /**
+   * What deleting the surplus copies in one place would free: a copy that has
+   * a better one in its own place. Those are files of their own, whatever the
+   * servers share.
+   */
+  freed: number;
+  /** What the keeper's other versions take: a film held in two qualities. Often on purpose, so apart from `freed`. */
+  versions: number;
+  /**
+   * What another place's best copy takes. It is only a saving if that place
+   * keeps its own files: two servers that share a disk show one file twice.
+   */
+  elsewhere: number;
+  /** False when a copy has no known size: both figures are then at least that much. */
+  exact: boolean;
+  /** What each copy is: the one to keep, a surplus copy, or another place's best copy. */
+  roles: Map<number, CopyRole>;
+}
+
 /**
- * What keeping only the keeper's best version would free. `exact` is false
- * when a copy has no known size: the number is then at least that much.
+ * What a group of copies costs. A `place` is one library of one server. Only a
+ * copy in the same place as a better one counts as "freed". The best copy of
+ * another place is "elsewhere": two servers (or two libraries) may show the same
+ * files, so it never joins the headline.
  */
-export function redundantBytes(copies: CopyFacts[], keeper: CopyFacts): { bytes: number; exact: boolean } {
-  let bytes = 0;
-  let exact = keeper.sizeBytes !== null;
+export function groupSavings<T extends CopyFacts & { place: string }>(copies: T[], keeper: T): Savings {
+  const perServer = new Map<string, T[]>();
+  for (const c of copies) perServer.set(c.place, [...(perServer.get(c.place) ?? []), c]);
+  const bestOf = new Map<string, number>();
+  for (const [server, list] of perServer)
+    bestOf.set(server, (server === keeper.place ? keeper : pickKeeper(list)).id);
+  const out: Savings = { freed: 0, versions: 0, elsewhere: 0, exact: true, roles: new Map() };
   for (const c of copies) {
+    const best = bestOf.get(c.place) === c.id;
+    const role: CopyRole = c.id === keeper.id ? 'keep' : best ? 'elsewhere' : 'extra';
+    out.roles.set(c.id, role);
     if (c.sizeBytes === null) {
-      exact = false;
+      out.exact = false;
       continue;
     }
-    // The keeper's other versions are redundant too; the other copies go whole.
-    bytes += c.id === keeper.id ? (c.extraBytes ?? 0) : c.sizeBytes;
+    if (role === 'keep') out.versions += c.extraBytes ?? 0;
+    else if (role === 'extra') out.freed += c.sizeBytes;
+    else out.elsewhere += c.sizeBytes;
   }
-  return { bytes, exact };
+  return out;
 }
 
 // ----------------------------------------------------------------- stale
@@ -223,8 +255,11 @@ export type StaleReason = 'coverage' | 'noPlays' | 'unmatched' | 'ambiguous';
 
 /** Below this share of plays attached to a title, a "nobody watched it" is not worth saying. */
 export const MIN_MATCH_RATE = 0.5;
-/** From this share on, the statement is made without reservation. */
-export const SURE_MATCH_RATE = 0.8;
+/**
+ * From this share on, the statement is made without reservation. One play in
+ * twenty may be unmatched (often an oddly named title that is watched), no more.
+ */
+export const SURE_MATCH_RATE = 0.95;
 
 /**
  * Whether a title has gone unplayed for `days` days, and how far to trust it.
@@ -268,17 +303,18 @@ export function idleSince(
 }
 
 /**
- * How far back Wardarr can vouch for a server's plays: since the server was
- * connected or its oldest play, but not before the retention cut-off (older
+ * How far back Wardarr can vouch for a server's plays: since it first read the
+ * server's libraries or its oldest play (not since it was added, which may have
+ * been months before it was reachable), but not before the retention cut-off (older
  * plays are deleted, so their absence says nothing), unless older plays exist.
  */
 export function observedSince(opts: {
-  connectedAt: string | null;
+  firstCountedAt: string | null;
   oldestPlay: string | null;
   keepDays: number;
   nowMs: number;
 }): string | null {
-  const first = [opts.connectedAt, opts.oldestPlay].filter((x): x is string => !!x).sort()[0] ?? null;
+  const first = [opts.firstCountedAt, opts.oldestPlay].filter((x): x is string => !!x).sort()[0] ?? null;
   if (!first) return null;
   if (opts.keepDays <= 0) return first;
   const cut = new Date(opts.nowMs - opts.keepDays * 86_400_000).toISOString();

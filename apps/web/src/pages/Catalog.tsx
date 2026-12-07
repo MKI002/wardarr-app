@@ -8,6 +8,7 @@ import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BrowseCard } from '../components/catalog/Browse';
 import {
+  DEFAULT_PERIOD,
   STALE_PERIODS,
   useFormat,
   type Filters,
@@ -15,7 +16,13 @@ import {
   type Period,
   type ServerOverview,
 } from '../components/catalog/model';
-import { DuplicatesCard, SpaceCard, StaleCard, UnfinishedCard } from '../components/catalog/Reports';
+import {
+  DuplicatesCard,
+  SpaceCard,
+  StaleCard,
+  UnfinishedCard,
+  useRunway,
+} from '../components/catalog/Reports';
 import { CoverageStrip, SegmentBar, type CoverageRow } from '../components/charts';
 import { BIG_NUMBER, Odometer, PageHeader } from '../components/dash';
 import { useToast } from '../components/Toast';
@@ -30,7 +37,7 @@ export function CatalogPage() {
   const toast = useToast();
   const search = useSearch({ from: '/catalog' });
   const navigate = useNavigate({ from: '/catalog' });
-  const days = (search.days ?? 180) as Period;
+  const days = (search.days ?? DEFAULT_PERIOD) as Period;
   const filters: Filters = {
     q: search.q,
     server: search.server,
@@ -44,7 +51,11 @@ export function CatalogPage() {
   const set = useCallback(
     (patch: Partial<Filters> & { days?: Period }) =>
       void navigate({
-        search: (s) => ({ ...s, ...patch, days: patch.days === 180 ? undefined : (patch.days ?? s.days) }),
+        search: (s) => ({
+          ...s,
+          ...patch,
+          days: patch.days === DEFAULT_PERIOD ? undefined : (patch.days ?? s.days),
+        }),
         replace: true,
       }),
     [navigate],
@@ -124,7 +135,7 @@ export function CatalogPage() {
               busy={failed.retrying}
             />
           ) : null}
-          <Hero data={data} server={filters.server} onServer={(server) => set({ server })} />
+          <Hero data={data} days={days} server={filters.server} onServer={(server) => set({ server })} />
           <DuplicatesCard overview={data} />
           <StaleCard
             overview={data}
@@ -134,7 +145,13 @@ export function CatalogPage() {
             onShow={(played) => set({ played })}
           />
           <UnfinishedCard overview={data} onShow={(played) => set({ played })} />
-          <SpaceCard overview={data} onResolution={(resolution) => set({ resolution })} />
+          <SpaceCard
+            overview={data}
+            resolution={filters.resolution}
+            onResolution={(resolution) =>
+              set({ resolution: resolution === filters.resolution ? undefined : resolution })
+            }
+          />
           <BrowseCard overview={data} filters={filters} days={days} onChange={set} />
         </>
       )}
@@ -142,24 +159,30 @@ export function CatalogPage() {
   );
 }
 
-/** How much there is, and how far back Wardarr can vouch for each server's plays. */
+/**
+ * What can be freed for sure, and how far back Wardarr can vouch for each server's plays.
+ * The figure is the larger of the two certain parts (extra copies in one library; titles
+ * certainly unplayed for the chosen period): never the two added, because a title can sit in both.
+ */
 function Hero({
   data,
+  days,
   server,
   onServer,
 }: {
   data: Overview;
+  days: Period;
   server: string | undefined;
   onServer: (id: string | undefined) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { num } = useFormat();
   const marks = [...STALE_PERIODS];
   const rows: CoverageRow[] = data.servers.map((s) => ({
     key: s.instanceId,
     label: s.name,
     days: s.plays === 0 ? null : s.observedDays,
-    text: coverageText(t, s),
+    text: coverageText(t, s, data.rules.minMatchRate),
     selected: server === s.instanceId,
   }));
   const longest = marks.at(-1)!;
@@ -169,19 +192,30 @@ function Hero({
       ? t('catalog.coverage.none', { count: marks[0] })
       : t('catalog.coverage.partial');
   const kinds = (['movie', 'show'] as const).filter((k) => data.byKind[k]);
+  const dup = data.duplicates?.byId.bytes ?? 0;
+  const stale = data.stale[String(days)]?.sure.bytes ?? 0;
+  const certain = Math.max(dup, stale);
+  const runway = useRunway(data, certain);
+  // A count that did not go through leaves the earlier titles in place: say so, with their date.
+  const states = data.servers.filter((s) => s.countState !== 'ok');
   return (
     <Card className="grid gap-8 lg:grid-cols-[1fr_1.7fr] lg:items-start">
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-col gap-1.5">
-          <Odometer text={formatBytes(data.bytes)} className={BIG_NUMBER} />
+          <Odometer text={formatBytes(certain > 0 ? certain : data.bytes)} className={BIG_NUMBER} />
           <span className="text-sm text-muted">
-            {t('catalog.hero.held', {
-              count: data.titles,
-              formatted: num(data.titles),
-              servers: data.servers.length,
-            })}
+            {certain > 0
+              ? `${t(dup >= stale ? 'catalog.hero.certainDup' : 'catalog.hero.certainStale', { count: days })}${runway ? ` ${runway}` : ''}`
+              : t('catalog.hero.certainNone')}
           </span>
         </div>
+        <p className="text-sm text-muted">
+          {t('catalog.hero.total', {
+            size: formatBytes(data.bytes),
+            count: data.titles,
+            formatted: num(data.titles),
+          })}
+        </p>
         {kinds.length > 1 ? (
           <SegmentBar
             segments={kinds.map((k) => ({
@@ -196,7 +230,7 @@ function Hero({
             format={(n) => formatBytes(n)}
           />
         ) : null}
-        <p className="text-sm text-muted text-balance">{t('catalog.hero.suggest')}</p>
+        <p className="text-xs text-balance text-muted">{t('catalog.hero.overlap')}</p>
       </div>
       <div className="flex min-w-0 flex-col gap-3">
         <h2 className="text-base font-semibold">{t('catalog.coverage.title')}</h2>
@@ -214,6 +248,19 @@ function Hero({
         ) : (
           <p className="text-xs text-muted">{t('catalog.coverage.pick')}</p>
         )}
+        {states.length ? (
+          <ul className="flex flex-col gap-1.5">
+            {states.map((s) => (
+              <li key={s.instanceId} className="flex items-start gap-2 text-sm text-muted">
+                <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-info" aria-hidden />
+                {t(`catalog.state.${s.countState as 'partial' | 'short' | 'failed'}`, {
+                  name: s.name,
+                  when: s.countedAt ? formatRelative(s.countedAt, i18n.language) : t('catalog.unknown'),
+                })}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <Disclosure title={t('catalog.fields.title')}>
           <ul className="flex flex-col gap-2 text-sm">
             {data.servers.map((s) => (
@@ -232,7 +279,7 @@ function Hero({
 type T = ReturnType<typeof useTranslation>['t'];
 
 /** What a server's reach back allows, and what is wrong when it is not enough. */
-function coverageText(t: T, s: ServerOverview): string {
+function coverageText(t: T, s: ServerOverview, minRate: number): string {
   if (s.plays === 0)
     return s.observedDays === null
       ? t('catalog.coverage.noPlaysYet')
@@ -240,7 +287,7 @@ function coverageText(t: T, s: ServerOverview): string {
   const days = s.observedDays ?? 0;
   const rate = s.matchRate;
   const lead = t('catalog.coverage.reach', { count: days });
-  if (rate !== null && rate < 0.5)
+  if (rate !== null && rate < minRate)
     return `${lead} ${t('catalog.coverage.unmatched', { percent: Math.round(rate * 100) })}`;
   const next = STALE_PERIODS.find((p) => p > days);
   if (next === undefined) return `${lead} ${t('catalog.coverage.full')}`;

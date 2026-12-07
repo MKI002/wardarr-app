@@ -61,7 +61,7 @@ async function boot(config: Config, webDir: string, requestRestart: () => void):
   scheduler.schedule('streams:prune', 24 * 3600_000, async () => history.prune(), 120_000);
   // Plays are folded into the catalog's titles once an hour; titles of removed servers go once a day.
   scheduler.schedule('catalog:rollup', 3600_000, () => catalog.rollup(), 200_000);
-  scheduler.schedule('catalog:prune', 24 * 3600_000, async () => catalog.prune(), 210_000);
+  scheduler.schedule('catalog:prune', 24 * 3600_000, async () => void catalog.prune(), 210_000);
   scheduler.schedule('storage:prune', 24 * 3600_000, async () => storage.prune(), 180_000);
   scheduler.schedule('backups:auto', BackupService.TICK_MS, () => backups.tick(), 90_000);
   // Quality scores and file lists are built at start (once the apps answer)

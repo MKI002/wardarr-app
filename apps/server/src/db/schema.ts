@@ -253,6 +253,7 @@ export const streamHistory = sqliteTable(
     index('stream_history_user').on(t.user, t.startedAt),
     index('stream_history_device').on(t.deviceRef, t.startedAt),
     index('stream_history_item').on(t.itemRef),
+    index('stream_history_catalog').on(t.mediaType, t.instanceId, t.title, t.user),
   ],
 );
 
@@ -743,8 +744,8 @@ export const catalogTitles = sqliteTable(
     resolution: text('resolution'),
     videoCodec: text('video_codec'),
     addedAt: text('added_at'),
-    /** The count that last saw it; older ones are gone from the server. */
-    seenAt: text('seen_at').notNull(),
+    /** The count (a per-server counter, never a clock) that last saw it; an older one is gone from the server. */
+    seenGen: integer('seen_gen').notNull().default(0),
     // ---- derived by the rollup
     groupKey: text('group_key'),
     plays: integer('plays').notNull().default(0),
@@ -761,6 +762,9 @@ export const catalogTitles = sqliteTable(
     ambiguous: integer('ambiguous', { mode: 'boolean' }).notNull().default(false),
     /** The latest of last play, arrival and the day Wardarr began watching; null when it cannot say. */
     idleSince: text('idle_since'),
+    /** A later play of the same title on another server of its group (the server's id), where this copy has none as late. */
+    elsewherePlayedAt: text('elsewhere_played_at'),
+    elsewherePlayedOn: text('elsewhere_played_on'),
     /** Whether the idle statement rests on a known arrival date and a server whose plays match well. */
     idleSure: integer('idle_sure', { mode: 'boolean' }).notNull().default(false),
   },
@@ -785,8 +789,10 @@ export const catalogGroups = sqliteTable(
     copies: integer('copies').notNull(),
     servers: integer('servers').notNull(),
     keeperId: integer('keeper_id').notNull(),
-    /** What keeping one copy would free; a lower bound when `exact` is off. */
+    /** What deleting the surplus copies in the same library of one server would free; a lower bound when `exact` is off. */
     redundantBytes: integer('redundant_bytes').notNull(),
+    /** What the best copies elsewhere (another server or library) take: the same files, if they are shared. */
+    elsewhereBytes: integer('elsewhere_bytes').notNull().default(0),
     exact: integer('exact', { mode: 'boolean' }).notNull(),
   },
   (t) => [index('catalog_groups_bytes').on(t.redundantBytes)],
@@ -801,6 +807,18 @@ export const catalogServers = sqliteTable('catalog_servers', {
   matched: integer('matched').notNull().default(0),
   /** Titles on this server that have neither an id nor a year, so they cannot be matched. */
   unmatchable: integer('unmatchable').notNull().default(0),
+  /** Counts begun on this server; titles carry the one that last saw them. */
+  generation: integer('generation').notNull().default(0),
+  /** When Wardarr first read this server's libraries: the start of what it can vouch for. */
+  firstCountedAt: text('first_counted_at'),
+  /** When the titles were last taken over as a whole count. */
+  countedAt: text('counted_at'),
+  /** Titles the last accepted count held; the next count is judged against it. */
+  lastCount: integer('last_count'),
+  /** Counts in a row that found far fewer titles than the one before. */
+  shortStreak: integer('short_streak').notNull().default(0),
+  /** What the latest count was: ok, partial (the list was cut short), short (far fewer titles, not believed yet) or failed. */
+  countState: text('count_state').notNull().default('ok'),
 });
 
 /** The numbers of the report page, worked out once per rollup so the page reads one row. */

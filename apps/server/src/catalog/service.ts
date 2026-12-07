@@ -17,8 +17,8 @@ import {
   isMatchable,
   normalizeTitle,
   observedSince,
+  groupSavings,
   pickKeeper,
-  redundantBytes,
   type CatalogEntry,
   type CatalogKind,
   type CopyFacts,
@@ -31,6 +31,14 @@ import type { StreamHistoryService } from '../streams/history.js';
 
 /** Rows read from the title table at a time while rolling up. */
 const PAGE = 5000;
+/** Rows written in one transaction while rolling up; the loop gets a turn between chunks. */
+const WRITE_CHUNK = 2000;
+/** A count that finds less than this share of the last one is not believed at once (a scan in progress, a glitch). */
+export const MIN_KEEP_SHARE = 0.5;
+/** A catalog this small (or smaller) is judged by no earlier count: there is little to lose. */
+export const SMALL_CATALOG = 20;
+/** How a count ended: taken over whole, cut short, far smaller than before, or failed. */
+export type CountState = 'ok' | 'partial' | 'short' | 'failed';
 /** Lets other work run: a rollup of a big library must not hold the process for seconds. */
 const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 export const MAX_PAGE = 100;
@@ -96,13 +104,26 @@ export interface Summary {
   byKind: Record<string, Bucket>;
   byResolution: Array<{ key: string } & Bucket>;
   servers: ServerSummary[];
-  duplicates: { byId: Bucket & { groups: number }; byName: Bucket & { groups: number }; sameServer: number };
+  /**
+   * `bytes` of each class is what deleting its surplus copies in one library of one server frees; `elsewhere`
+   * is what the best copies in other libraries or servers take, which is a saving only if those are separate files.
+   * `multi` counts the groups that span several servers. `versions` are movies a server holds in several versions.
+   */
+  duplicates: {
+    byId: DupBucket;
+    byName: DupBucket;
+    versions: DupBucket;
+    sameServer: number;
+  };
   /** Per number of days: where every title stands. */
   stale: Record<string, Record<'recent' | 'tooNew' | 'sure' | 'likely' | 'unknown', Bucket>>;
   unfinished: { titles: number; severalViewers: number; quitPlays: number };
 }
 
+export type DupBucket = Bucket & { groups: number; elsewhere: number; multi: number };
+
 const emptyBucket = (): Bucket => ({ titles: 0, bytes: 0, unsized: 0 });
+const emptyDup = (): DupBucket => ({ ...emptyBucket(), groups: 0, elsewhere: 0, multi: 0 });
 
 type FieldCounts = ServerSummary['fields'] & { titles: number; bytes: number; unmatchable: number };
 const emptyFields = (): FieldCounts => ({
@@ -138,6 +159,10 @@ export interface TitleRow {
   groupKey: string | null;
   /** Score in Radarr or Sonarr (percent of the best file the profile allows), where found by name and year. */
   arrScore: number | null;
+  /** Other servers that hold the same title (by the group it is in). */
+  alsoOn: string[];
+  /** A later play of the same title on another server, where this copy has none as late. */
+  playedElsewhere: { at: string; server: string } | null;
 }
 
 export interface TitleQuery {
@@ -171,9 +196,11 @@ const COLS = `t.id, t.instance_id as instanceId, t.kind, t.title, t.norm, t.year
   t.files, t.size_bytes as sizeBytes, t.extra_bytes as extraBytes, t.resolution, t.video_codec as videoCodec,
   t.added_at as addedAt, t.last_played_at as lastPlayedAt, t.plays, t.viewers, t.group_key as groupKey,
   t.quit_viewers as quitViewers, t.quit_plays as quitPlays, t.quit_at as quitAt, t.idle_sure as idleSure,
-  t.finished_viewers as finishedViewers`;
+  t.finished_viewers as finishedViewers, t.elsewhere_played_at as elsewhereAt, t.elsewhere_played_on as elsewhereOn`;
 
-type Raw = Omit<TitleRow, 'serverName' | 'arrScore'> & {
+type Raw = Omit<TitleRow, 'serverName' | 'arrScore' | 'alsoOn' | 'playedElsewhere'> & {
+  elsewhereAt: string | null;
+  elsewhereOn: string | null;
   norm: string;
   quitViewers: number;
   quitPlays: number;
@@ -198,7 +225,29 @@ export class CatalogService {
     private readonly history: StreamHistoryService,
     private readonly bus: EventBus,
     private readonly now: () => Date = () => new Date(),
-  ) {}
+  ) {
+    // A server removed, switched off or switched on changes every total at once; the page must not wait for the hourly job.
+    runtime.onReload(() => this.serversChanged());
+  }
+
+  /** The servers the last reload saw; null before the first. */
+  private lastServers: string | null = null;
+
+  private serversChanged(): void {
+    const key = this.servers()
+      .map((s) => s.id)
+      .sort()
+      .join(',');
+    const changed = this.lastServers !== null && key !== this.lastServers;
+    this.lastServers = key;
+    let pruned = 0;
+    try {
+      pruned = this.prune();
+    } catch {
+      /* the daily prune tries again */
+    }
+    if (changed || pruned > 0) void this.rollup().catch(() => undefined);
+  }
 
   private get sqlite(): Database.Database {
     // Bulk work uses prepared statements; drizzle keeps the connection it was given.
@@ -228,19 +277,36 @@ export class CatalogService {
       .get(instanceId);
   }
 
-  /** Takes in a batch of titles met during a count; `stamp` marks the count they belong to. */
-  add(instanceId: string, stamp: string, titles: CatalogEntry[]): void {
+  /**
+   * Opens a count of one server and returns its number. Counts are numbered per server, not dated:
+   * a clock that jumps back must not make a fresh title look older than the count that missed it.
+   * `at` is when Wardarr first reads the server, the start of what it can vouch for.
+   */
+  begin(instanceId: string, at: string): number {
+    const row = this.sqlite
+      .prepare(
+        `insert into catalog_servers (instance_id, generation, first_counted_at) values (?, 1, ?)
+         on conflict (instance_id) do update set generation = generation + 1,
+           first_counted_at = coalesce(first_counted_at, excluded.first_counted_at)
+         returning generation`,
+      )
+      .get(instanceId, at) as { generation: number };
+    return row.generation;
+  }
+
+  /** Takes in a batch of titles met during count `gen`. Throws when it cannot: the caller then calls `finish` with `failed`. */
+  add(instanceId: string, gen: number, titles: CatalogEntry[]): void {
     const upsert = this.sqlite.prepare(`
       insert into catalog_titles (instance_id, item_key, kind, title, norm, year, imdb, tmdb, tvdb, library,
-        seasons, episodes, files, size_bytes, extra_bytes, resolution, video_codec, added_at, seen_at)
+        seasons, episodes, files, size_bytes, extra_bytes, resolution, video_codec, added_at, seen_gen)
       values (@instanceId, @key, @kind, @title, @norm, @year, @imdb, @tmdb, @tvdb, @library,
-        @seasons, @episodes, @files, @sizeBytes, @extraBytes, @resolution, @videoCodec, @addedAt, @stamp)
+        @seasons, @episodes, @files, @sizeBytes, @extraBytes, @resolution, @videoCodec, @addedAt, @gen)
       on conflict (instance_id, item_key) do update set
         kind = excluded.kind, title = excluded.title, norm = excluded.norm, year = excluded.year,
         imdb = excluded.imdb, tmdb = excluded.tmdb, tvdb = excluded.tvdb, library = excluded.library,
         seasons = excluded.seasons, episodes = excluded.episodes, files = excluded.files,
         size_bytes = excluded.size_bytes, extra_bytes = excluded.extra_bytes, resolution = excluded.resolution,
-        video_codec = excluded.video_codec, added_at = excluded.added_at, seen_at = excluded.seen_at
+        video_codec = excluded.video_codec, added_at = excluded.added_at, seen_gen = excluded.seen_gen
     `);
     this.sqlite.transaction(() => {
       for (const t of titles) {
@@ -264,27 +330,81 @@ export class CatalogService {
           resolution: t.resolution ?? null,
           videoCodec: t.videoCodec ?? null,
           addedAt: t.addedAt ?? null,
-          stamp,
+          gen,
         });
       }
     })();
   }
 
-  /** A count ended well: what it did not meet is gone from the server. Then the numbers are worked out again. */
-  finish(instanceId: string, stamp: string): Promise<void> {
-    this.sqlite
-      .prepare('delete from catalog_titles where instance_id = ? and seen_at < ?')
-      .run(instanceId, stamp);
-    return this.rollup();
+  /**
+   * A count ended. Only a whole, believable count may delete: what it did not meet is then gone from the
+   * server. It does not delete (the old titles stay, the state says why) when
+   * - a batch could not be stored (`failed`), or the adapter says the list was cut short (`truncated`), or
+   * - it found less than half of the titles of the last accepted count (unless that was small): a server
+   *   that answers 200 with an empty list while it scans, or after a permissions glitch, must not empty the
+   *   catalog. The same finding on the next count is believed (the server really is that small now).
+   * Then the numbers are worked out again.
+   */
+  async finish(
+    instanceId: string,
+    gen: number,
+    outcome: { failed?: boolean; truncated?: boolean } = {},
+    at: string = this.now().toISOString(),
+  ): Promise<CountState> {
+    const counted = (
+      this.sqlite
+        .prepare('select count(*) as n from catalog_titles where instance_id = ? and seen_gen = ?')
+        .get(instanceId, gen) as { n: number }
+    ).n;
+    const srv = this.sqlite
+      .prepare('select last_count as last, short_streak as streak from catalog_servers where instance_id = ?')
+      .get(instanceId) as { last: number | null; streak: number } | undefined;
+    const last = srv?.last ?? null;
+    let state: CountState = 'ok';
+    if (outcome.failed) state = 'failed';
+    else if (outcome.truncated) state = 'partial';
+    else if (
+      last !== null &&
+      last > SMALL_CATALOG &&
+      counted < last * MIN_KEEP_SHARE &&
+      (srv?.streak ?? 0) < 1
+    )
+      state = 'short';
+    if (state === 'ok') {
+      this.sqlite
+        .prepare('delete from catalog_titles where instance_id = ? and seen_gen < ?')
+        .run(instanceId, gen);
+      this.sqlite
+        .prepare(
+          `update catalog_servers set last_count = ?, counted_at = ?, short_streak = 0, count_state = 'ok'
+           where instance_id = ?`,
+        )
+        .run(counted, at, instanceId);
+    } else {
+      this.sqlite
+        .prepare(
+          `update catalog_servers set count_state = ?, short_streak = short_streak + ? where instance_id = ?`,
+        )
+        .run(state, state === 'short' ? 1 : 0, instanceId);
+    }
+    await this.rollup();
+    return state;
   }
 
-  /** Forgets titles of servers that were removed. */
-  prune(): void {
+  /** A count could not be read at all (the server did not answer): the page says its titles are as of the last good count. */
+  failed(instanceId: string): void {
+    this.sqlite
+      .prepare(`update catalog_servers set count_state = 'failed' where instance_id = ?`)
+      .run(instanceId);
+  }
+
+  /** Forgets titles of servers that were removed; returns how many rows went. */
+  prune(): number {
     const ids = this.runtime.snapshots().map(({ row }) => row.id);
     const marks = ids.map(() => '?').join(',');
     const where = ids.length ? `instance_id not in (${marks})` : '1 = 1';
-    this.sqlite.prepare(`delete from catalog_titles where ${where}`).run(...ids);
-    this.sqlite.prepare(`delete from catalog_servers where ${where}`).run(...ids);
+    const n = this.sqlite.prepare(`delete from catalog_titles where ${where}`).run(...ids).changes;
+    return n + this.sqlite.prepare(`delete from catalog_servers where ${where}`).run(...ids).changes;
   }
 
   // ----------------------------------------------------------------- rollup
@@ -334,7 +454,7 @@ export class CatalogService {
 
   /** The same plays, found by name: series are only ever found this way, and so are films a server gave no id. */
   private byName(from: string, where: string, kind: string): Map<string, Agg> {
-    const raw = this.playsBy(from, where, 'lower(h.title)');
+    const raw = this.playsBy(from, where, 'h.title');
     const out = new Map<string, Agg>();
     for (const [key, agg] of raw) {
       const [iid, title] = key.split('\u0000') as [string, string];
@@ -373,6 +493,17 @@ export class CatalogService {
     const { historyKeepDays } = this.history.settings();
     const servers = this.servers();
 
+    // The day Wardarr first read each server's libraries: it cannot vouch for plays before it was looking.
+    const firstCounted = new Map(
+      (
+        this.sqlite
+          .prepare('select instance_id as iid, first_counted_at as at from catalog_servers')
+          .all() as Array<{
+          iid: string;
+          at: string | null;
+        }>
+      ).map((r) => [r.iid, r.at]),
+    );
     // How far each server's plays reach, and how many there are.
     const seen = new Map(
       (
@@ -412,7 +543,7 @@ export class CatalogService {
       const r = seen.get(s.id);
       coverage.set(s.id, {
         since: observedSince({
-          connectedAt: s.createdAt,
+          firstCountedAt: firstCounted.get(s.id) ?? null,
           oldestPlay: r?.first ?? null,
           keepDays: historyKeepDays,
           nowMs,
@@ -445,6 +576,9 @@ export class CatalogService {
       ambiguous: number;
       idle: string | null;
       sure: number;
+      library: string | null;
+      elsewhereAt: string | null;
+      elsewhereOn: string | null;
     }
     interface Seen extends Row {
       agg: Agg;
@@ -457,7 +591,8 @@ export class CatalogService {
     for (;;) {
       const page = this.sqlite
         .prepare(
-          `select id, instance_id as instanceId, item_key as itemKey, kind, title, norm, year, imdb, tmdb, tvdb,
+          `select id, instance_id as instanceId, item_key as itemKey, kind, title, norm, year, imdb, tmdb, tvdb, library,
+             elsewhere_played_at as elsewhereAt, elsewhere_played_on as elsewhereOn,
              size_bytes as sizeBytes, extra_bytes as extraBytes, resolution, episodes, files, added_at as addedAt, group_key as groupKey,
              plays, viewers, last_played_at as last, quit_viewers as quitViewers, finished_viewers as finishedViewers,
              quit_plays as quitPlays, quit_at as quitAt, ambiguous, idle_since as idle, idle_sure as sure
@@ -493,18 +628,36 @@ export class CatalogService {
       if (c) c.matched = Math.min(n, c.plays);
     }
 
+    // Groups first: a title played on one server of its group is a played title on all of them.
+    const live = seenTitles.filter((t) => coverage.has(t.instanceId));
+    const grouped = groupTitles(live);
+    const keyOf = new Map<number, string | null>();
+    const members = new Map<string, Seen[]>();
+    for (const t of seenTitles) {
+      const key = !coverage.has(t.instanceId)
+        ? null
+        : (grouped.get(t.id) ?? (t.kind === 'movie' && (t.extraBytes ?? 0) > 0 ? `v:${t.id}` : null));
+      keyOf.set(t.id, key);
+      if (key) members.set(key, [...(members.get(key) ?? []), t]);
+    }
+    /** The latest play of each group and the server it was on. */
+    const lastOf = new Map<string, { at: string; on: string }>();
+    for (const [key, list] of members)
+      for (const c of list)
+        if (c.agg.last && (!lastOf.get(key) || c.agg.last > lastOf.get(key)!.at))
+          lastOf.set(key, { at: c.agg.last, on: c.instanceId });
+
     // Now that every server's match rate is known, work out what each title's numbers are and write what changed.
     const changed: Array<Record<string, unknown>> = [];
-    const update = this.sqlite.prepare(
-      `update catalog_titles set plays = @plays, viewers = @viewers, last_played_at = @last,
-         quit_viewers = @quitViewers, finished_viewers = @finishedViewers, quit_plays = @quitPlays,
-         quit_at = @quitAt, ambiguous = @ambiguous, idle_since = @idle, idle_sure = @sure
-       where id = @id`,
-    );
     for (const t of seenTitles) {
       const cov = coverage.get(t.instanceId);
       const rate = cov && cov.plays > 0 ? cov.matched / cov.plays : null;
       const judged = !t.isAmbiguous && !!cov?.since && rate !== null && rate >= MIN_MATCH_RATE;
+      const key = keyOf.get(t.id) ?? null;
+      const g = key ? lastOf.get(key) : undefined;
+      // Another copy was played later than this one: that play counts for the title.
+      const other = g && (!t.agg.last || g.at > t.agg.last) ? g : null;
+      const last = other ? other.at : t.agg.last;
       const next = {
         id: t.id,
         plays: t.agg.plays,
@@ -515,8 +668,11 @@ export class CatalogService {
         quitPlays: t.agg.quitPlays,
         quitAt: t.agg.quitPlays > 0 ? Math.round(t.agg.quitProgress / t.agg.quitPlays) : null,
         ambiguous: t.isAmbiguous ? 1 : 0,
-        idle: judged ? idleSince({ lastPlayedAt: t.agg.last, addedAt: t.addedAt }, cov!.since) : null,
+        idle: judged ? idleSince({ lastPlayedAt: last, addedAt: t.addedAt }, cov!.since) : null,
         sure: judged && !!t.addedAt && rate! >= SURE_MATCH_RATE ? 1 : 0,
+        groupKey: key,
+        elsewhereAt: other?.at ?? null,
+        elsewhereOn: other?.on ?? null,
       };
       if (
         next.plays !== t.plays ||
@@ -528,27 +684,19 @@ export class CatalogService {
         next.quitAt !== t.quitAt ||
         next.ambiguous !== t.ambiguous ||
         next.idle !== t.idle ||
-        next.sure !== t.sure
+        next.sure !== t.sure ||
+        next.groupKey !== t.groupKey ||
+        next.elsewhereAt !== t.elsewhereAt ||
+        next.elsewhereOn !== t.elsewhereOn
       )
         changed.push(next);
     }
 
-    // Groups: the same title on several servers, or in several versions on one. Titles of servers that are off are left out.
-    const live = seenTitles.filter((t) => coverage.has(t.instanceId));
-    const grouped = groupTitles(live);
-    const members = new Map<string, Seen[]>();
-    const groupWrites: Array<[number, string | null]> = [];
-    for (const t of seenTitles) {
-      const key = !coverage.has(t.instanceId)
-        ? null
-        : (grouped.get(t.id) ?? (t.kind === 'movie' && (t.extraBytes ?? 0) > 0 ? `v:${t.id}` : null));
-      if (key !== t.groupKey) groupWrites.push([t.id, key]);
-      if (key) members.set(key, [...(members.get(key) ?? []), t]);
-    }
-
     const groupRows = [...members].map(([key, list]) => {
-      const keeper = pickKeeper(list);
-      const redundant = redundantBytes(list, keeper);
+      // A place is one library of one server: copies there are surely files of their own, copies elsewhere may be shared.
+      const facts = list.map((c) => ({ ...c, place: `${c.instanceId}\u0000${c.library ?? ''}` }));
+      const keeper = pickKeeper(facts);
+      const saved = groupSavings(facts, keeper);
       return {
         key,
         kind: keeper.kind,
@@ -558,17 +706,32 @@ export class CatalogService {
         copies: list.reduce((n, c) => n + (c.kind === 'movie' ? c.files : 1), 0),
         servers: new Set(list.map((c) => c.instanceId)).size,
         keeperId: keeper.id,
-        bytes: redundant.bytes,
-        exact: redundant.exact ? 1 : 0,
+        // A film held in several versions is one title: what its other versions take is the whole of it.
+        bytes: key.startsWith('v:') ? saved.versions : saved.freed,
+        elsewhere: saved.elsewhere,
+        exact: saved.exact ? 1 : 0,
       };
     });
 
+    // Written in chunks, each its own transaction, with a turn for other work in between: the page reads
+    // the summary, which is written last, so a half-written rollup is never shown as numbers.
+    const update = this.sqlite.prepare(
+      `update catalog_titles set plays = @plays, viewers = @viewers, last_played_at = @last,
+         quit_viewers = @quitViewers, finished_viewers = @finishedViewers, quit_plays = @quitPlays,
+         quit_at = @quitAt, ambiguous = @ambiguous, idle_since = @idle, idle_sure = @sure,
+         group_key = @groupKey, elsewhere_played_at = @elsewhereAt, elsewhere_played_on = @elsewhereOn
+       where id = @id`,
+    );
+    const writeChunk = this.sqlite.transaction((rows: Array<Record<string, unknown>>) => {
+      for (const w of rows) update.run(w);
+    });
+    for (let i = 0; i < changed.length; i += WRITE_CHUNK) {
+      writeChunk(changed.slice(i, i + WRITE_CHUNK));
+      await tick();
+    }
+
     const stamp = this.now().toISOString();
     this.sqlite.transaction(() => {
-      for (const w of changed) update.run(w);
-      const setGroup = this.sqlite.prepare('update catalog_titles set group_key = ? where id = ?');
-      for (const [id, key] of groupWrites) setGroup.run(key, id);
-
       // Groups: write what differs, drop what is gone.
       const existing = new Map(
         (this.sqlite.prepare('select * from catalog_groups').all() as Array<Record<string, unknown>>).map(
@@ -576,11 +739,11 @@ export class CatalogService {
         ),
       );
       const put = this.sqlite.prepare(`
-        insert into catalog_groups (group_key, kind, title, year, copies, servers, keeper_id, redundant_bytes, exact)
-        values (@key, @kind, @title, @year, @copies, @servers, @keeperId, @bytes, @exact)
+        insert into catalog_groups (group_key, kind, title, year, copies, servers, keeper_id, redundant_bytes, elsewhere_bytes, exact)
+        values (@key, @kind, @title, @year, @copies, @servers, @keeperId, @bytes, @elsewhere, @exact)
         on conflict (group_key) do update set kind = excluded.kind, title = excluded.title, year = excluded.year,
           copies = excluded.copies, servers = excluded.servers, keeper_id = excluded.keeper_id,
-          redundant_bytes = excluded.redundant_bytes, exact = excluded.exact`);
+          redundant_bytes = excluded.redundant_bytes, elsewhere_bytes = excluded.elsewhere_bytes, exact = excluded.exact`);
       for (const g of groupRows) {
         const e = existing.get(g.key);
         existing.delete(g.key);
@@ -593,6 +756,7 @@ export class CatalogService {
           e.servers === g.servers &&
           e.keeper_id === g.keeperId &&
           e.redundant_bytes === g.bytes &&
+          e.elsewhere_bytes === g.elsewhere &&
           e.exact === g.exact
         )
           continue;
@@ -643,11 +807,7 @@ export class CatalogService {
       byKind: {},
       byResolution: [],
       servers: [],
-      duplicates: {
-        byId: { ...emptyBucket(), groups: 0 },
-        byName: { ...emptyBucket(), groups: 0 },
-        sameServer: 0,
-      },
+      duplicates: { byId: emptyDup(), byName: emptyDup(), versions: emptyDup(), sameServer: 0 },
       stale: {},
       unfinished: { titles: 0, severalViewers: 0, quitPlays: 0 },
     };
@@ -681,7 +841,7 @@ export class CatalogService {
             `select b, count(*) as titles, sum(size_bytes) as bytes, sum(size_bytes is null) as unsized from (
                select t.size_bytes as size_bytes,
                  case
-                   when t.last_played_at > @cutoff then 'recent'
+                   when t.last_played_at > @cutoff or t.elsewhere_played_at > @cutoff then 'recent'
                    when t.idle_since is null then 'unknown'
                    when t.idle_since <= @cutoff then (case t.idle_sure when 1 then 'sure' else 'likely' end)
                    when t.added_at > @cutoff and s.observed_since <= @cutoff then 'tooNew'
@@ -708,18 +868,28 @@ export class CatalogService {
         summary.stale[String(days)] = out;
       }
 
-      const dup = (cond: string) =>
-        this.sqlite
+      const dup = (cond: string): DupBucket => {
+        const r = this.sqlite
           .prepare(
             `select count(*) as groups, sum(copies) as titles, sum(redundant_bytes) as bytes,
-               sum(not exact) as unsized from catalog_groups where ${cond}`,
+               sum(not exact) as unsized, sum(elsewhere_bytes) as elsewhere, sum(servers > 1) as multi
+             from catalog_groups where ${cond}`,
           )
-          .get() as { groups: number; titles: number; bytes: number | null; unsized: number | null };
-      const byName = dup(`instr(group_key, ':t:') > 0`);
-      const byId = dup(`instr(group_key, ':t:') = 0`);
+          .get() as {
+          groups: number;
+          titles: number;
+          bytes: number | null;
+          unsized: number | null;
+          elsewhere: number | null;
+          multi: number | null;
+        };
+        return { groups: r.groups, elsewhere: r.elsewhere ?? 0, multi: r.multi ?? 0, ...bucket(r) };
+      };
       summary.duplicates = {
-        byId: { groups: byId.groups, ...bucket(byId) },
-        byName: { groups: byName.groups, ...bucket(byName) },
+        // By an id a server reports; by name and year only; and one film held in several versions on purpose.
+        byId: dup(`instr(group_key, ':t:') = 0 and group_key not like 'v:%'`),
+        byName: dup(`instr(group_key, ':t:') > 0`),
+        versions: dup(`group_key like 'v:%'`),
         sameServer: (
           this.sqlite.prepare('select count(*) as n from catalog_groups where servers = 1').get() as {
             n: number;
@@ -789,8 +959,22 @@ export class CatalogService {
         }>
       ).map((r) => [r.id, r.n]),
     );
+    const counts = new Map(
+      (
+        this.sqlite
+          .prepare('select instance_id as id, count_state as state, counted_at as at from catalog_servers')
+          .all() as Array<{ id: string; state: CountState; at: string | null }>
+      ).map((r) => [r.id, r]),
+    );
     return {
       at: summary?.at ?? null,
+      /** The numbers the verdicts rest on, so the page can print them instead of guessing. */
+      rules: {
+        minMatchRate: MIN_MATCH_RATE,
+        sureMatchRate: SURE_MATCH_RATE,
+        glanceMinutes: GLANCE_MS / 60_000,
+        finishedPercent: FINISHED_PERCENT,
+      },
       // The first count after an update has not finished: titles are on their way.
       building: servers.some((s) => !stored.get(s.id)),
       servers: servers.map((s) => {
@@ -809,6 +993,9 @@ export class CatalogService {
           observedDays,
           plays: x?.plays ?? 0,
           matchRate: x && x.plays > 0 ? Math.round((x.matched / x.plays) * 100) / 100 : null,
+          /** How the latest count of the titles ended; anything but "ok" means the titles are as of `countedAt`. */
+          countState: counts.get(s.id)?.state ?? ('ok' as CountState),
+          countedAt: counts.get(s.id)?.at ?? null,
         };
       }),
       titles: summary?.titles ?? 0,
@@ -851,11 +1038,28 @@ export class CatalogService {
   > {
     const names = new Map(this.servers().map((s) => [s.id, s.name]));
     const score = this.scoreLookup();
-    return rows.map(({ norm, ...r }) => ({
+    const keys = [...new Set(rows.map((r) => r.groupKey).filter((k): k is string => !!k))];
+    const holders = new Map<string, Set<string>>();
+    if (keys.length)
+      for (const r of this.sqlite
+        .prepare(
+          `select group_key as k, instance_id as iid from catalog_titles
+           where group_key in (${keys.map(() => '?').join(',')}) group by group_key, instance_id`,
+        )
+        .all(...keys) as Array<{ k: string; iid: string }>)
+        holders.set(r.k, (holders.get(r.k) ?? new Set()).add(r.iid));
+    return rows.map(({ norm, elsewhereAt, elsewhereOn, ...r }) => ({
       ...r,
       idleSure: !!r.idleSure,
       serverName: names.get(r.instanceId) ?? '',
       arrScore: score(r.kind, norm, r.year),
+      alsoOn: [...(holders.get(r.groupKey ?? '') ?? [])]
+        .filter((id) => id !== r.instanceId && names.has(id))
+        .map((id) => names.get(id)!),
+      playedElsewhere:
+        elsewhereAt && elsewhereOn && names.has(elsewhereOn)
+          ? { at: elsewhereAt, server: names.get(elsewhereOn)! }
+          : null,
     }));
   }
 
@@ -889,8 +1093,10 @@ export class CatalogService {
       if (!needle) add('1 = 0');
       else add(`t.norm like ? escape '\\'`, `%${needle.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
     }
-    if (q.played === 'never') add('t.last_played_at is null');
-    else if (q.played === 'recent') add('t.last_played_at > ?', cutoff);
+    // "No play recorded" is a statement about the records, not about the title: it needs no coverage.
+    if (q.played === 'never') add('t.last_played_at is null and t.elsewhere_played_at is null');
+    else if (q.played === 'recent')
+      add('(t.last_played_at > ? or t.elsewhere_played_at > ?)', cutoff, cutoff);
     else if (q.played === 'stale') add('t.idle_since <= ?', cutoff);
     else if (q.played === 'unfinished') add('t.quit_viewers > 0 and t.finished_viewers = 0');
     else if (q.played === 'duplicate') add('t.group_key is not null');
@@ -990,8 +1196,8 @@ export class CatalogService {
     const groups = this.sqlite
       .prepare(
         `select group_key as key, kind, title, year, copies, servers, keeper_id as keeperId,
-           redundant_bytes as redundantBytes, exact from catalog_groups
-         order by redundant_bytes desc, group_key limit ? offset ?`,
+           redundant_bytes as redundantBytes, elsewhere_bytes as elsewhereBytes, exact from catalog_groups
+         order by redundant_bytes desc, elsewhere_bytes desc, group_key limit ? offset ?`,
       )
       .all(Math.min(q.limit, MAX_PAGE), q.offset) as Array<{
       key: string;
@@ -1002,6 +1208,7 @@ export class CatalogService {
       servers: number;
       keeperId: number;
       redundantBytes: number;
+      elsewhereBytes: number;
       exact: number;
     }>;
     if (!groups.length) return { total, groups: [] };
@@ -1015,19 +1222,27 @@ export class CatalogService {
     const copies = this.enrich(rows);
     return {
       total,
-      groups: groups.map((g) => ({
-        ...g,
-        exact: !!g.exact,
-        // Found by an id (sure) or only by name and year (likely).
-        byId: !g.key.includes(':t:'),
-        copies: copies
-          .filter((c) => c.groupKey === g.key)
-          .map(({ quitViewers: _a, quitPlays: _b, quitAt: _c, idleSure: _d, finishedViewers: _e, ...c }) => ({
-            ...c,
-            keep: c.id === g.keeperId,
-          })),
-        copyCount: g.copies,
-      })),
+      groups: groups.map((g) => {
+        const mine = copies.filter((c) => c.groupKey === g.key);
+        const facts = mine.map((c) => ({ ...c, place: `${c.instanceId}\u0000${c.library ?? ''}` }));
+        const roles = groupSavings(facts, facts.find((c) => c.id === g.keeperId) ?? pickKeeper(facts)).roles;
+        return {
+          ...g,
+          exact: !!g.exact,
+          // Found by an id the server reports, only by name and year, or one film held in several versions.
+          basis: (g.key.includes(':t:') ? 'name' : g.key.startsWith('v:') ? 'versions' : 'id') as
+            'id' | 'name' | 'versions',
+          copies: mine.map(
+            ({ quitViewers: _a, quitPlays: _b, quitAt: _c, idleSure: _d, finishedViewers: _e, ...c }) => ({
+              ...c,
+              keep: c.id === g.keeperId,
+              /** Keep it, delete it for sure, or the best copy of another library or server (maybe the same files). */
+              role: roles.get(c.id) ?? ('extra' as const),
+            }),
+          ),
+          copyCount: g.copies,
+        };
+      }),
     };
   }
 }

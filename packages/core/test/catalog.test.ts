@@ -12,7 +12,7 @@ import {
   normalizeTitle,
   observedSince,
   pickKeeper,
-  redundantBytes,
+  groupSavings,
   type CopyFacts,
   type Matchable,
 } from '../src/catalog/index.js';
@@ -165,18 +165,40 @@ describe('what to keep and what a copy costs', () => {
     const b = copy(2, { kind: 'show', resolution: '720p', episodes: 24 });
     expect(pickKeeper([a, b]).id).toBe(2);
   });
-  it('counts what lies outside the best copy', () => {
-    const keep = copy(1, { sizeBytes: 50, extraBytes: 10 });
-    const other = copy(2, { sizeBytes: 20 });
-    expect(redundantBytes([keep, other], keep)).toEqual({ bytes: 30, exact: true });
+  const at = (id: number, place: string, over: Partial<CopyFacts> = {}) => ({
+    ...copy(id, over),
+    place,
+  });
+  it('counts a surplus copy as freed and the keeper’s other versions apart, in one place', () => {
+    const keep = at(1, 'a', { sizeBytes: 50, extraBytes: 10 });
+    const s = groupSavings([keep, at(2, 'a', { sizeBytes: 20 })], keep);
+    expect(s).toMatchObject({ freed: 20, versions: 10, elsewhere: 0, exact: true });
+    expect(s.roles.get(1)).toBe('keep');
+    expect(s.roles.get(2)).toBe('extra');
+  });
+  it('never counts the other place’s copy as freed: it may be the same files', () => {
+    const keep = at(1, 'plex', { sizeBytes: 40, resolution: '4K' });
+    const mirror = at(2, 'jelly', { sizeBytes: 40, resolution: '4K' });
+    const s = groupSavings([keep, mirror], keep);
+    expect(s).toMatchObject({ freed: 0, elsewhere: 40, exact: true });
+    expect(s.roles.get(2)).toBe('elsewhere');
+  });
+  it('counts a surplus copy in a second place as freed, and that place’s best as elsewhere', () => {
+    const keep = at(1, 'a', { sizeBytes: 40, resolution: '4K' });
+    const best = at(2, 'b', { sizeBytes: 30, resolution: '1080p' });
+    const extra = at(3, 'b', { sizeBytes: 10, resolution: '720p' });
+    const s = groupSavings([keep, best, extra], keep);
+    expect(s).toMatchObject({ freed: 10, elsewhere: 30 });
+    expect([...s.roles.values()]).toEqual(['keep', 'elsewhere', 'extra']);
   });
   it('says "at least" when a size is unknown, and never counts it as zero', () => {
-    const keep = copy(1);
-    const r = redundantBytes([keep, copy(2, { sizeBytes: null })], keep);
-    expect(r).toEqual({ bytes: 0, exact: false });
-    expect(redundantBytes([copy(1, { sizeBytes: null }), copy(2)], copy(1, { sizeBytes: null })).exact).toBe(
-      false,
-    );
+    const keep = at(1, 'a');
+    expect(groupSavings([keep, at(2, 'a', { sizeBytes: null })], keep)).toMatchObject({
+      freed: 0,
+      exact: false,
+    });
+    const unknownKeeper = at(1, 'a', { sizeBytes: null });
+    expect(groupSavings([unknownKeeper, at(2, 'a')], unknownKeeper).exact).toBe(false);
   });
 });
 
@@ -266,25 +288,25 @@ describe('idleSince agrees with judgeStale for every period', () => {
 
 describe('observedSince', () => {
   it('is the day the server was connected when it has no older play', () => {
-    expect(observedSince({ connectedAt: ago(41), oldestPlay: ago(30), keepDays: 365, nowMs: NOW })).toBe(
+    expect(observedSince({ firstCountedAt: ago(41), oldestPlay: ago(30), keepDays: 365, nowMs: NOW })).toBe(
       ago(41),
     );
   });
   it('cannot reach back past what retention deleted', () => {
-    expect(observedSince({ connectedAt: ago(900), oldestPlay: ago(360), keepDays: 365, nowMs: NOW })).toBe(
+    expect(observedSince({ firstCountedAt: ago(900), oldestPlay: ago(360), keepDays: 365, nowMs: NOW })).toBe(
       ago(365),
     );
   });
   it('reaches as far as an imported play does, even past the retention', () => {
-    expect(observedSince({ connectedAt: ago(30), oldestPlay: ago(800), keepDays: 365, nowMs: NOW })).toBe(
+    expect(observedSince({ firstCountedAt: ago(30), oldestPlay: ago(800), keepDays: 365, nowMs: NOW })).toBe(
       ago(800),
     );
   });
   it('keeps everything when retention is off, and knows nothing without a date', () => {
-    expect(observedSince({ connectedAt: ago(900), oldestPlay: null, keepDays: 0, nowMs: NOW })).toBe(
+    expect(observedSince({ firstCountedAt: ago(900), oldestPlay: null, keepDays: 0, nowMs: NOW })).toBe(
       ago(900),
     );
-    expect(observedSince({ connectedAt: null, oldestPlay: null, keepDays: 365, nowMs: NOW })).toBeNull();
+    expect(observedSince({ firstCountedAt: null, oldestPlay: null, keepDays: 365, nowMs: NOW })).toBeNull();
   });
 });
 

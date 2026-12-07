@@ -406,8 +406,18 @@ export const plex = defineAdapter({
         const sections = (await get<Container>('/library/sections')).MediaContainer?.Directory ?? [];
         const out: LibraryStats[] = [];
         /** Pages through one type of item of a section; stops at the last page. */
-        async function* pages(sec: string, type: number, extra: Record<string, string | number> = {}) {
-          for (let page = 0; page < MAX_LIBRARY_PAGES; page++) {
+        async function* pages(
+          sec: string,
+          type: number,
+          lib: LibraryStats,
+          extra: Record<string, string | number> = {},
+        ) {
+          for (let page = 0; ; page++) {
+            // Out of pages while the server still has more: the list is cut short, and says so.
+            if (page >= MAX_LIBRARY_PAGES) {
+              lib.truncated = true;
+              return;
+            }
             const res = await get<Container>(
               `/library/sections/${sec}/all`,
               { type, ...extra },
@@ -415,7 +425,7 @@ export const plex = defineAdapter({
             );
             const items = res.MediaContainer?.Metadata ?? [];
             yield items;
-            if (items.length < PAGE || (page + 1) * PAGE >= (res.MediaContainer?.totalSize ?? 0)) break;
+            if (items.length < PAGE || (page + 1) * PAGE >= (res.MediaContainer?.totalSize ?? 0)) return;
           }
         }
         for (const sec of sections) {
@@ -437,12 +447,12 @@ export const plex = defineAdapter({
             // Series are read first (their ids and year), then their episodes add up to them.
             const shows = new Map<string, { base: ReturnType<typeof plexBase>; tally: ShowTally }>();
             if (onTitles && lib.kind === 'show')
-              for await (const items of pages(sec.key, t.titles, { includeGuids: 1 }))
+              for await (const items of pages(sec.key, t.titles, lib, { includeGuids: 1 }))
                 for (const it of items)
                   if (it.ratingKey)
                     shows.set(String(it.ratingKey), { base: plexBase(it, lib.name), tally: new ShowTally() });
             const extra: Record<string, number> = onTitles && lib.kind === 'movie' ? { includeGuids: 1 } : {};
-            for await (const items of pages(sec.key, t.files, extra)) {
+            for await (const items of pages(sec.key, t.files, lib, extra)) {
               const movies: CatalogEntry[] = [];
               for (const item of items) {
                 accumulate(lib, plexFile(item.Media?.[0]));

@@ -407,8 +407,11 @@ function catalogTitles(url: URL): Answer {
         return false;
       if (text && !String(t.title).toLowerCase().includes(text)) return false;
       const played = q('played');
-      if (played === 'never') return t.lastPlayedAt === null;
-      if (played === 'recent') return t.lastPlayedAt !== null && Date.parse(String(t.lastPlayedAt)) > recent;
+      if (played === 'never') return t.lastPlayedAt === null && !t.playedElsewhere;
+      if (played === 'recent') {
+        const at = t.lastPlayedAt ?? obj(t.playedElsewhere ?? null).at ?? null;
+        return at !== null && Date.parse(String(at)) > recent;
+      }
       if (played === 'stale') return stale.has(t.id);
       if (played === 'unfinished') return unfinished.has(t.id);
       if (played === 'duplicate') return t.groupKey !== null;

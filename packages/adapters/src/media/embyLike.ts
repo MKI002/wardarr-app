@@ -388,8 +388,13 @@ export function createEmbyLike(
       const folders = await get<VirtualFolder[]>('/Library/VirtualFolders');
       const out: LibraryStats[] = [];
       /** Pages through the items of one library; stops at the last page. */
-      async function* pages(parentId: string, type: string, fields: string) {
-        for (let page = 0; page < MAX_LIBRARY_PAGES; page++) {
+      async function* pages(parentId: string, type: string, fields: string, lib: LibraryStats) {
+        for (let page = 0; ; page++) {
+          // Out of pages while the server still has more: the list is cut short, and says so.
+          if (page >= MAX_LIBRARY_PAGES) {
+            lib.truncated = true;
+            return;
+          }
           const res = await get<LibraryPage>('/Items', {
             ParentId: parentId,
             Recursive: 'true',
@@ -401,7 +406,7 @@ export function createEmbyLike(
             Limit: PAGE,
           });
           yield res.Items ?? [];
-          if ((res.Items ?? []).length < PAGE || (page + 1) * PAGE >= (res.TotalRecordCount ?? 0)) break;
+          if ((res.Items ?? []).length < PAGE || (page + 1) * PAGE >= (res.TotalRecordCount ?? 0)) return;
         }
       }
       for (const f of folders) {
@@ -422,7 +427,12 @@ export function createEmbyLike(
           // Series are read first (their ids and year), then their episodes add up to them.
           const shows = new Map<string, { base: ReturnType<typeof catalogBase>; tally: ShowTally }>();
           if (onTitles && lib.kind === 'show') {
-            for await (const items of pages(f.ItemId, 'Series', 'ProviderIds,ProductionYear,DateCreated'))
+            for await (const items of pages(
+              f.ItemId,
+              'Series',
+              'ProviderIds,ProductionYear,DateCreated',
+              lib,
+            ))
               for (const it of items)
                 if (it.Id) shows.set(it.Id, { base: catalogBase(it, lib.name), tally: new ShowTally() });
           }
@@ -432,6 +442,7 @@ export function createEmbyLike(
             onTitles && lib.kind === 'movie'
               ? 'MediaSources,ProviderIds,ProductionYear,DateCreated'
               : 'MediaSources',
+            lib,
           )) {
             const movies: CatalogEntry[] = [];
             for (const item of items) {

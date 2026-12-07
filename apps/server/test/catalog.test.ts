@@ -18,14 +18,17 @@ const GB = 1024 ** 3;
 interface Srv {
   id: string;
   name: string;
+  /** When Wardarr first read the server's libraries (the start of what it can vouch for). */
   createdAt: string;
   enabled?: boolean;
 }
 
 function setup(servers: Srv[] = [{ id: 'a', name: 'Alpha', createdAt: ago(400) }]) {
   const { db, sqlite } = openDatabase(':memory:');
+  const reloads: Array<() => void> = [];
   const runtime = {
     onPolled() {},
+    onReload: (l: () => void) => reloads.push(l),
     snapshots: () =>
       servers.map((s) => ({
         row: { id: s.id, name: s.name, enabled: s.enabled ?? true, createdAt: s.createdAt },
@@ -34,12 +37,22 @@ function setup(servers: Srv[] = [{ id: 'a', name: 'Alpha', createdAt: ago(400) }
   } as never;
   const history = new StreamHistoryService(db, runtime, () => new Date(NOW));
   const catalog = new CatalogService(db, runtime, history, { publish() {} } as never, () => new Date(NOW));
-  const stamp = { n: 0 };
-  /** Takes in a complete count of one server. */
-  const count = async (instance: string, titles: CatalogEntry[]) => {
-    const at = new Date(NOW + ++stamp.n).toISOString();
-    catalog.add(instance, at, titles);
-    await catalog.finish(instance, at);
+  const begun = new Set<string>();
+  /** Opens a count; the first one of a server is dated as the server's `createdAt`. */
+  const open = (instance: string) => {
+    const first = !begun.has(instance);
+    begun.add(instance);
+    return catalog.begin(instance, first ? servers.find((s) => s.id === instance)!.createdAt : ago(0));
+  };
+  /** Takes in a complete count of one server (or one that ended the way `outcome` says). */
+  const count = async (
+    instance: string,
+    titles: CatalogEntry[],
+    outcome: { failed?: boolean; truncated?: boolean } = {},
+  ) => {
+    const gen = open(instance);
+    catalog.add(instance, gen, titles);
+    return catalog.finish(instance, gen, outcome, ago(0));
   };
   const play = (o: {
     instance?: string;
@@ -90,7 +103,7 @@ function setup(servers: Srv[] = [{ id: 'a', name: 'Alpha', createdAt: ago(400) }
         o.source ?? 'live',
       );
   };
-  return { db, sqlite, history, catalog, count, play };
+  return { db, sqlite, history, catalog, count, open, play, reload: () => reloads.forEach((l) => l()) };
 }
 
 const film = (
@@ -130,10 +143,10 @@ describe('filling the catalog', () => {
   });
 
   it('keeps what it had when a count fails half way (nothing is finished)', async () => {
-    const { catalog, count } = setup();
+    const { catalog, count, open } = setup();
     await count('a', [film('1', 'Example Film', 2001), film('2', 'Other Film', 2002)]);
     // A count that adds a batch but never finishes leaves the old titles.
-    catalog.add('a', new Date(NOW + 99).toISOString(), [film('1', 'Example Film', 2001)]);
+    catalog.add('a', open('a'), [film('1', 'Example Film', 2001)]);
     expect(list(catalog).total).toBe(2);
   });
 
@@ -177,9 +190,11 @@ describe('duplicates', () => {
     const { groups, total } = catalog.duplicates({ offset: 0, limit: 10 });
     expect(total).toBe(1);
     const g = groups[0]!;
-    expect(g.byId).toBe(true);
+    expect(g.basis).toBe('id');
     expect(g.servers).toBe(2);
-    expect(g.redundantBytes).toBe(9 * GB);
+    // The Beta copy may be the very files Alpha shows: it is named, but it is not what "frees" counts.
+    expect(g.redundantBytes).toBe(0);
+    expect(g.elsewhereBytes).toBe(9 * GB);
     expect(g.exact).toBe(true);
     expect(g.copies.filter((c) => c.keep).map((c) => c.serverName)).toEqual(['Alpha']);
   });
@@ -205,7 +220,7 @@ describe('duplicates', () => {
     await count('a', [film('1', 'The Example Film', 2001)]);
     await count('b', [film('7', 'Example Film', 2001)]);
     const g = catalog.duplicates({ offset: 0, limit: 10 }).groups[0]!;
-    expect(g.byId).toBe(false);
+    expect(g.basis).toBe('name');
     expect(catalog.overview().duplicates!.byName.groups).toBe(1);
     expect(catalog.overview().duplicates!.byId.groups).toBe(0);
   });
@@ -219,7 +234,12 @@ describe('duplicates', () => {
     expect(g.servers).toBe(1);
     expect(g.copyCount).toBe(2);
     expect(g.redundantBytes).toBe(10 * GB);
-    expect(catalog.overview().duplicates!.sameServer).toBe(1);
+    // A film kept in two versions is deliberate: it is not in the certain duplicates.
+    expect(g.basis).toBe('versions');
+    const d = catalog.overview().duplicates!;
+    expect(d.sameServer).toBe(1);
+    expect(d.byId.groups).toBe(0);
+    expect(d.versions).toMatchObject({ groups: 1, bytes: 10 * GB });
   });
 
   it('says "at least" when one copy has no size', async () => {
@@ -248,7 +268,9 @@ describe('duplicates', () => {
     const { groups } = catalog.duplicates({ offset: 0, limit: 10 });
     expect(groups.map((g) => g.title)).toEqual(['Example Show', 'Small Film']);
     expect(groups[0]!.copies.find((c) => c.keep)!.serverName).toBe('Beta');
-    expect(groups[0]!.redundantBytes).toBe(20 * GB);
+    // On two servers, so what the smaller copy takes is "elsewhere", not freed.
+    expect(groups[0]!.redundantBytes).toBe(0);
+    expect(groups[0]!.elsewhereBytes).toBe(20 * GB);
   });
 });
 
@@ -443,6 +465,215 @@ describe('browsing', () => {
   });
 });
 
+const many = (n: number, over: Partial<CatalogEntry> = {}) =>
+  Array.from({ length: n }, (_, i) => film(`m${i}`, `Film ${i}`, 1950 + (i % 70), over));
+
+describe('a count that must not empty the catalog', () => {
+  it('keeps every title when a batch could not be stored, however the count ends', async () => {
+    const { catalog, count } = setup();
+    await count('a', many(100));
+    expect(await count('a', many(60), { failed: true })).toBe('failed');
+    expect(list(catalog).total).toBe(100);
+    expect(catalog.overview().servers[0]!.countState).toBe('failed');
+  });
+
+  it('survives a batch that throws: the library service marks the count failed', async () => {
+    const { catalog, count, open } = setup();
+    await count('a', many(100));
+    const gen = open('a');
+    const broken = { ...film('x', 'Broken', 2000), kind: 'oops' as never, files: Symbol('x') as never };
+    expect(() => catalog.add('a', gen, [broken])).toThrow();
+    expect(await catalog.finish('a', gen, { failed: true })).toBe('failed');
+    expect(list(catalog).total).toBe(100);
+  });
+
+  it('does not believe an empty or far smaller list at once, but does when the next count says the same', async () => {
+    const { catalog, count } = setup();
+    await count('a', many(100));
+    expect(await count('a', [])).toBe('short');
+    expect(list(catalog).total).toBe(100);
+    expect(catalog.overview().servers[0]!.countState).toBe('short');
+    // A server that really is empty now says so twice.
+    expect(await count('a', [])).toBe('ok');
+    expect(list(catalog).total).toBe(0);
+    await count('a', many(100));
+    expect(await count('a', many(49))).toBe('short');
+    expect(list(catalog).total).toBe(100);
+    // Half is fine: a library is allowed to shrink by less than half in one go.
+    expect(await count('a', many(50))).toBe('ok');
+    expect(list(catalog).total).toBe(50);
+  });
+
+  it('lets a small catalog go to zero at once, and a good count resets the doubt', async () => {
+    const { catalog, count } = setup();
+    await count('a', many(15));
+    expect(await count('a', [])).toBe('ok');
+    expect(list(catalog).total).toBe(0);
+    await count('a', many(100));
+    expect(await count('a', many(10))).toBe('short');
+    await count('a', many(100));
+    expect(await count('a', many(10))).toBe('short');
+  });
+
+  it('keeps the titles and says "partial" when the adapter ran out of pages', async () => {
+    const { catalog, count } = setup();
+    await count('a', many(100));
+    expect(await count('a', many(80), { truncated: true })).toBe('partial');
+    expect(list(catalog).total).toBe(100);
+    expect(catalog.overview().servers[0]).toMatchObject({ countState: 'partial' });
+    expect(await count('a', many(80))).toBe('ok');
+    expect(list(catalog).total).toBe(80);
+  });
+
+  it('numbers counts instead of dating them, so a clock that jumps back deletes nothing it should not', async () => {
+    const { catalog, open } = setup();
+    const g1 = open('a');
+    catalog.add('a', g1, many(30));
+    await catalog.finish('a', g1, {}, ago(0));
+    const g2 = open('a');
+    expect(g2).toBeGreaterThan(g1);
+    catalog.add('a', g2, many(25));
+    // The clock jumped back a year: only what the count did not meet goes.
+    await catalog.finish('a', g2, {}, ago(365));
+    expect(list(catalog).total).toBe(25);
+  });
+
+  it('shows when the titles are from, once counts fail', async () => {
+    const { catalog, count } = setup();
+    await count('a', many(30));
+    catalog.failed('a');
+    const s = catalog.overview().servers[0]!;
+    expect(s.countState).toBe('failed');
+    expect(s.countedAt).toBe(ago(0));
+  });
+});
+
+describe('what duplicates free', () => {
+  const two: Srv[] = [
+    { id: 'a', name: 'Alpha', createdAt: ago(400) },
+    { id: 'b', name: 'Beta', createdAt: ago(400) },
+  ];
+  it('counts a copy as freed only in the same library of the same server', async () => {
+    const { catalog, count } = setup();
+    await count('a', [
+      film('1', 'Example Film', 2001, { tmdb: '5', sizeBytes: 30 * GB }),
+      film('2', 'Example Film', 2001, { tmdb: '5', sizeBytes: 10 * GB }),
+    ]);
+    const g = catalog.duplicates({ offset: 0, limit: 10 }).groups[0]!;
+    expect(g).toMatchObject({ redundantBytes: 10 * GB, elsewhereBytes: 0 });
+    expect(g.copies.map((c) => c.role).sort()).toEqual(['extra', 'keep']);
+  });
+
+  it('keeps the same files seen through two servers, and in two libraries, out of the figure', async () => {
+    const { catalog, count } = setup(two);
+    await count('a', [
+      film('1', 'Example Film', 2001, { tmdb: '5', sizeBytes: 30 * GB }),
+      film('2', 'Example Film', 2001, { tmdb: '5', sizeBytes: 30 * GB, library: 'Kids' }),
+    ]);
+    await count('b', [film('9', 'Example Film', 2001, { tmdb: '5', sizeBytes: 30 * GB })]);
+    const o = catalog.overview().duplicates!;
+    expect(o.byId).toMatchObject({ groups: 1, bytes: 0, elsewhere: 60 * GB, multi: 1 });
+    const g = catalog.duplicates({ offset: 0, limit: 10 }).groups[0]!;
+    expect(g.copies.filter((c) => c.role === 'elsewhere')).toHaveLength(2);
+  });
+
+  it('frees a surplus copy of a second server and names that server’s best copy as elsewhere', async () => {
+    const { catalog, count } = setup(two);
+    await count('a', [film('1', 'Example Film', 2001, { tmdb: '5', sizeBytes: 40 * GB, resolution: '4K' })]);
+    await count('b', [
+      film('2', 'Example Film', 2001, { tmdb: '5', sizeBytes: 12 * GB }),
+      film('3', 'Example Film', 2001, { tmdb: '5', sizeBytes: 5 * GB, resolution: '720p' }),
+    ]);
+    const o = catalog.overview().duplicates!;
+    expect(o.byId).toMatchObject({ bytes: 5 * GB, elsewhere: 12 * GB });
+  });
+});
+
+describe('judging a title by every copy of it', () => {
+  const two: Srv[] = [
+    { id: 'a', name: 'Alpha', createdAt: ago(400) },
+    { id: 'b', name: 'Beta', createdAt: ago(400) },
+  ];
+  /** Both servers with enough plays of other titles to be judged. */
+  async function mirrored(playedDaysAgo: number) {
+    const t = setup(two);
+    await t.count('a', [film('1', 'Mirrored Film', 2001, { tmdb: '5' }), film('2', 'Alpha Only', 2002)]);
+    await t.count('b', [film('9', 'Mirrored Film', 2001, { tmdb: '5' }), film('8', 'Beta Only', 2003)]);
+    for (let i = 0; i < 20; i++) {
+      t.play({ instance: 'a', key: '2', title: 'Alpha Only', daysAgo: 3 + i });
+      t.play({ instance: 'b', key: '8', title: 'Beta Only', daysAgo: 3 + i });
+    }
+    t.play({ instance: 'a', key: '1', title: 'Mirrored Film', daysAgo: playedDaysAgo });
+    await t.catalog.rollup();
+    return t;
+  }
+  it('is not stale on the mirror of a film that was played on the other server', async () => {
+    const { catalog } = await mirrored(20);
+    const r = catalog.stale({ days: 90, offset: 0, limit: 10 });
+    expect(r.titles.map((t) => t.title)).toEqual([]);
+    expect(catalog.overview().stale['90']!.recent.titles).toBe(4);
+  });
+  it('is stale when nobody played it for long, and then says where it was last played and where else it is held', async () => {
+    const { catalog } = await mirrored(300);
+    const r = catalog.stale({ days: 90, offset: 0, limit: 10 });
+    const rows = r.titles.filter((t) => t.title === 'Mirrored Film');
+    expect(rows).toHaveLength(2);
+    const beta = rows.find((t) => t.serverName === 'Beta')!;
+    expect(beta.alsoOn).toEqual(['Alpha']);
+    expect(beta.playedElsewhere).toEqual({ at: ago(300), server: 'Alpha' });
+    expect(rows.find((t) => t.serverName === 'Alpha')!.playedElsewhere).toBeNull();
+  });
+  it('answers "no play recorded" about the records, with or without coverage', async () => {
+    const { catalog } = await mirrored(20);
+    expect(list(catalog, { played: 'never' }).titles.map((t) => t.title)).toEqual([]);
+    const young = setup([{ id: 'a', name: 'Alpha', createdAt: ago(2) }]);
+    await young.count('a', many(3));
+    expect(list(young.catalog, { played: 'never' }).total).toBe(3);
+  });
+});
+
+describe('how far the plays can be trusted', () => {
+  it('says "sure" only from 95 % of plays matched', async () => {
+    for (const [unmatched, sure] of [
+      [2, 0],
+      [0, 1],
+    ] as const) {
+      const { catalog, count, play } = setup();
+      await count('a', [film('1', 'Never Played', 2001), film('2', 'Often Played', 2002)]);
+      // 20 plays; two of them of something that is not in the library (10 %): below the bar.
+      for (let i = 0; i < 20 - unmatched; i++) play({ key: '2', title: 'Often Played', daysAgo: 5 });
+      for (let i = 0; i < unmatched; i++) play({ title: 'Not In The Library', daysAgo: 5 });
+      await catalog.rollup();
+      const row = catalog.stale({ days: 90, offset: 0, limit: 5 }).titles[0]!;
+      expect(row.title).toBe('Never Played');
+      expect(Number(row.idleSure)).toBe(sure);
+    }
+  });
+
+  it('counts the observed time from the first count, not from when the server was added', async () => {
+    const { catalog, count } = setup([{ id: 'a', name: 'Alpha', createdAt: ago(30) }]);
+    await count('a', many(3));
+    expect(catalog.overview().servers[0]!.observedDays).toBe(30);
+  });
+
+  it('drops the totals at once when a server is removed', async () => {
+    const servers: Srv[] = [
+      { id: 'a', name: 'Alpha', createdAt: ago(400) },
+      { id: 'b', name: 'Beta', createdAt: ago(400) },
+    ];
+    const { catalog, count, reload } = setup(servers);
+    await count('a', many(10));
+    await count('b', many(5, { library: 'Other' }));
+    reload();
+    await catalog.rollup();
+    expect(catalog.overview().titles).toBe(15);
+    servers.pop();
+    reload();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(catalog.overview().titles).toBe(10);
+  });
+});
+
 describe('what each server reports', () => {
   it('counts the fields a server fills in, so the page can say which server lacks what', async () => {
     const { catalog, count } = setup();
@@ -459,11 +690,11 @@ describe('what each server reports', () => {
 
 describe('a library of 50 000 titles', () => {
   it('fills, rolls up and answers every list within a bounded time', async () => {
-    const { sqlite, catalog, play } = setup([
+    const { sqlite, catalog, open, play } = setup([
       { id: 'a', name: 'Alpha', createdAt: ago(500) },
       { id: 'b', name: 'Beta', createdAt: ago(500) },
     ]);
-    const at = new Date(NOW).toISOString();
+    const gens = { a: open('a'), b: open('b') };
     const make = (server: string, from: number, to: number) => {
       for (let start = from; start < to; start += 500) {
         const batch: CatalogEntry[] = [];
@@ -480,7 +711,7 @@ describe('a library of 50 000 titles', () => {
                 }),
           );
         }
-        catalog.add(server, at, batch);
+        catalog.add(server, gens[server as 'a' | 'b'], batch);
       }
     };
     const t0 = Date.now();
@@ -501,8 +732,8 @@ describe('a library of 50 000 titles', () => {
     })();
 
     const t1 = Date.now();
-    await catalog.finish('a', at);
-    await catalog.finish('b', at);
+    await catalog.finish('a', gens.a, {}, ago(0));
+    await catalog.finish('b', gens.b, {}, ago(0));
     const rolled = Date.now() - t1;
 
     const timings: Record<string, number> = {};

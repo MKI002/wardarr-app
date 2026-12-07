@@ -110,20 +110,38 @@ export class LibraryService {
       try {
         // A full count can take a while on big libraries; it does not use the gate.
         const catalog = this.catalog;
+        let gen: number | undefined;
+        try {
+          gen = catalog?.begin(instanceId, at);
+        } catch (err) {
+          this.log.warn({ instance: instanceId, err }, 'catalog could not begin a count');
+        }
         // Trouble in the catalog must never spoil the statistics: it is logged and the count goes on.
+        // A batch that could not be stored is a hole: the count then must not delete what it did not meet.
+        let dropped = false;
         const libraries = await entry.adapter.libraries!(
-          catalog
+          catalog && gen !== undefined
             ? (titles) => {
                 try {
-                  catalog.add(instanceId, at, titles);
+                  catalog.add(instanceId, gen, titles);
                 } catch (err) {
+                  dropped = true;
                   this.log.warn({ instance: instanceId, err }, 'catalog could not take titles');
                 }
               }
             : undefined,
         );
         try {
-          await catalog?.finish(instanceId, at);
+          const truncated = libraries.some((l) => l.truncated);
+          const state =
+            catalog && gen !== undefined
+              ? await catalog.finish(instanceId, gen, { failed: dropped, truncated }, at)
+              : 'ok';
+          if (state !== 'ok')
+            this.log.warn(
+              { instance: instanceId, state },
+              'catalog count not taken over: the titles stay as they were',
+            );
         } catch (err) {
           this.log.warn({ instance: instanceId, err }, 'catalog rollup failed');
         }
@@ -136,6 +154,7 @@ export class LibraryService {
       } catch (err) {
         const kind = err instanceof AdapterError ? err.kind : 'badResponse';
         this.log.warn({ instance: instanceId, kind }, 'library refresh failed');
+        this.catalog?.failed(instanceId);
         this.features.saveState(instanceId, FEATURE, { ...prev, attemptedAt: at, error: kind });
       }
     })().finally(() => {

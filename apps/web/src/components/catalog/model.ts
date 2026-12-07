@@ -1,5 +1,5 @@
 // What the catalog page reads from the server, and the few helpers its parts share.
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export interface Bucket {
@@ -12,6 +12,11 @@ export interface Bucket {
 export type StaleKey = 'recent' | 'tooNew' | 'sure' | 'likely' | 'unknown';
 export const STALE_PERIODS = [90, 180, 365] as const;
 export type Period = (typeof STALE_PERIODS)[number];
+/** Children's and seasonal titles may sit a year unplayed and still be wanted: the longest period is where the page starts. */
+export const DEFAULT_PERIOD: Period = 365;
+
+/** How the latest count of a server's titles ended; anything but ok means the titles are as of an earlier one. */
+export type CountState = 'ok' | 'partial' | 'short' | 'failed';
 
 export interface ServerOverview {
   instanceId: string;
@@ -26,10 +31,17 @@ export interface ServerOverview {
   observedDays: number | null;
   plays: number;
   matchRate: number | null;
+  countState: CountState;
+  countedAt: string | null;
 }
+
+/** A class of duplicate groups: `bytes` is what the extra copies in one library of one server free. */
+export type DupBucket = Bucket & { groups: number; elsewhere: number; multi: number };
 
 export interface Overview {
   at: string | null;
+  /** The numbers the verdicts rest on. */
+  rules: { minMatchRate: number; sureMatchRate: number; glanceMinutes: number; finishedPercent: number };
   /** The first count after an update has not finished. */
   building: boolean;
   servers: ServerOverview[];
@@ -38,11 +50,7 @@ export interface Overview {
   byKind: Record<string, Bucket>;
   byResolution: Array<{ key: string } & Bucket>;
   stale: Record<string, Record<StaleKey, Bucket>>;
-  duplicates: {
-    byId: Bucket & { groups: number };
-    byName: Bucket & { groups: number };
-    sameServer: number;
-  } | null;
+  duplicates: { byId: DupBucket; byName: DupBucket; versions: DupBucket; sameServer: number } | null;
   unfinished: { titles: number; severalViewers: number; quitPlays: number } | null;
   runway: { label: string; bytesPerDay: number; daysLeft: number | null } | null;
   facets: { libraries: string[]; resolutions: string[]; codecs: string[] };
@@ -69,6 +77,10 @@ export interface TitleRow {
   viewers: number;
   groupKey: string | null;
   arrScore: number | null;
+  /** Other servers that hold the same title. */
+  alsoOn: string[];
+  /** A later play of the same title on another server. */
+  playedElsewhere: { at: string; server: string } | null;
 }
 
 export type StaleTitle = TitleRow & { idleSure: boolean };
@@ -93,12 +105,15 @@ export interface DuplicateGroup {
   kind: 'movie' | 'show';
   title: string;
   year: number | null;
-  copies: Array<TitleRow & { keep: boolean }>;
+  copies: Array<TitleRow & { keep: boolean; role: 'keep' | 'extra' | 'elsewhere' }>;
   copyCount: number;
   servers: number;
+  /** What the extra copies in the keeper's library free. */
   redundantBytes: number;
+  /** What the best copies of other libraries or servers take: a saving only if they are separate files. */
+  elsewhereBytes: number;
   exact: boolean;
-  byId: boolean;
+  basis: 'id' | 'name' | 'versions';
 }
 
 export type Played = 'never' | 'recent' | 'stale' | 'unfinished' | 'duplicate';
@@ -134,12 +149,31 @@ export function useList() {
   }, [i18n.language]);
 }
 
-/** Moves to the list under the reports, and puts the keyboard focus on its heading. */
-export function jumpToList(calm: boolean): void {
+/** Moves to a part of the page (the list by default), and puts the keyboard focus on its heading. */
+export function jumpToList(calm: boolean, id = 'catalog-list'): void {
   requestAnimationFrame(() => {
-    const el = document.getElementById('catalog-list');
+    const el = document.getElementById(id);
     if (!el) return;
     el.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
     el.focus({ preventScroll: true });
   });
+}
+
+/**
+ * "Show more" for a list: when the next page arrives, the keyboard focus moves to its first
+ * row (the rows are the children of `list`), so the button that went away does not take it along.
+ */
+export function useShowMore(count: number, more: () => unknown) {
+  const list = useRef<HTMLUListElement>(null);
+  const from = useRef<number | null>(null);
+  useEffect(() => {
+    if (from.current === null || count <= from.current) return;
+    (list.current?.children[from.current] as HTMLElement | undefined)?.focus();
+    from.current = null;
+  }, [count]);
+  const loadMore = () => {
+    from.current = count;
+    void more();
+  };
+  return [list, loadMore] as const;
 }

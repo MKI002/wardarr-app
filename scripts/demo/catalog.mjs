@@ -114,6 +114,13 @@ const mainFilms = [
   }),
 ];
 
+// A film that sits twice in the same library (two files, one id): the one duplicate that is surely
+// files of its own, so the report has a certain figure next to the ones that may be shared.
+{
+  const [name, year, tmdb] = INVENTED[20];
+  mainFilms.push(filmItem(`film-dup-${tmdb}`, name, year, tmdb, 60, 2.2e9, 720, 'h264'));
+}
+
 /** A second library with the 4K copies of four films that the first one holds in 1080p. */
 const mainFilms4k = INVENTED.slice(6, 10).map(([name, year, tmdb], i) =>
   filmItem(`film4k-${tmdb}`, name, year, tmdb, 30 + i * 11, 21e9 + i * 4e8, 2160, 'hevc'),

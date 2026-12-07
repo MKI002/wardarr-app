@@ -17,9 +17,9 @@ import {
   TextField,
   useLoadError,
 } from '../ui';
-import { useFormat, type Filters, type Overview, type Period, type TitleRow } from './model';
+import { useFormat, useShowMore, type Filters, type Overview, type Period, type TitleRow } from './model';
 
-const PAGE = 25;
+const PAGE = 15;
 const PLAYED: Array<NonNullable<Filters['played']> | ''> = [
   '',
   'never',
@@ -80,6 +80,21 @@ export function BrowseCard({
   const sort = filters.sort ?? 'title';
   const dir = filters.dir ?? 'asc';
   const all = t('catalog.browse.all');
+  const [listRef, loadMore] = useShowMore(rows.length, () => pages.fetchNextPage());
+  // A filter the address holds but no control shows (a picture quality the servers no longer have,
+  // a library when there is only one) still narrows the list: it gets a line of its own to remove.
+  const hidden: Array<{ key: keyof Filters; name: string; value: string }> = [];
+  if (
+    filters.resolution &&
+    filters.resolution !== 'unknown' &&
+    !overview.facets.resolutions.includes(filters.resolution)
+  )
+    hidden.push({ key: 'resolution', name: t('catalog.browse.picture'), value: filters.resolution });
+  if (
+    filters.library &&
+    (overview.facets.libraries.length <= 1 || !overview.facets.libraries.includes(filters.library))
+  )
+    hidden.push({ key: 'library', name: t('catalog.browse.library'), value: filters.library });
 
   return (
     <Card className="flex min-w-0 flex-col gap-4">
@@ -140,7 +155,7 @@ export function BrowseCard({
             p ? t(`catalog.played.${p}`, { count: days }) : all,
           ])}
         />
-        <div className="flex items-end gap-2">
+        <div className="col-span-2 flex items-end gap-2 md:col-span-1">
           <div className="min-w-0 flex-1">
             <Select
               label={t('catalog.browse.sort')}
@@ -153,7 +168,7 @@ export function BrowseCard({
             variant="secondary"
             aria-label={t(dir === 'asc' ? 'catalog.browse.ascending' : 'catalog.browse.descending')}
             onClick={() => onChange({ dir: dir === 'asc' ? 'desc' : 'asc' })}
-            className="min-h-10 w-10 px-0"
+            className="min-h-10 w-10 px-0 pointer-coarse:min-h-11 pointer-coarse:w-11"
           >
             <svg
               viewBox="0 0 24 24"
@@ -170,14 +185,43 @@ export function BrowseCard({
         </div>
       </div>
 
+      {hidden.length ? (
+        <ul className="flex flex-wrap gap-2" aria-label={t('catalog.browse.active')}>
+          {hidden.map((h) => (
+            <li key={h.key}>
+              <Button
+                variant="secondary"
+                aria-label={t('catalog.browse.removeFilter', { name: h.name, value: h.value })}
+                onClick={() => onChange({ [h.key]: undefined })}
+                className="min-h-8 gap-1.5 px-2.5 text-sm pointer-coarse:min-h-11"
+              >
+                {t('catalog.browse.activeFilter', { name: h.name, value: h.value })}
+                <svg
+                  viewBox="0 0 24 24"
+                  className="size-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden
+                >
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
       {failed.error ? (
         <InlineError
           {...loadError(t, 'catalog.err.list', failed.error)}
           onRetry={() => void pages.refetch()}
           busy={failed.retrying}
         />
-      ) : pages.isPending ? (
-        <div className="flex flex-col gap-2" aria-busy>
+      ) : pages.isPending || pages.isPlaceholderData ? (
+        // A new filter or sort: the old rows would be the wrong answer, so they give way to a placeholder.
+        <div className="flex flex-col gap-2" aria-busy role="status" aria-label={t('catalog.browse.loading')}>
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} className="h-14 rounded-lg" />
           ))}
@@ -206,12 +250,14 @@ export function BrowseCard({
           }
         />
       ) : (
-        <div
-          className={`flex flex-col gap-3 transition-opacity ${pages.isPlaceholderData ? 'opacity-60' : ''}`}
-        >
-          <ul className="-mx-5 divide-y divide-border border-y border-border">
+        <div className="flex flex-col gap-3">
+          <ul ref={listRef} className="-mx-5 divide-y divide-border border-y border-border">
             {rows.map((r) => (
-              <li key={r.id} className="grid gap-x-4 gap-y-1 px-5 py-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <li
+                key={r.id}
+                tabIndex={-1}
+                className="grid gap-x-4 gap-y-1 px-5 py-3 outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset sm:grid-cols-[minmax(0,1fr)_auto]"
+              >
                 <div className="flex min-w-0 flex-col gap-1">
                   <span className="truncate font-medium">
                     {r.title}
@@ -248,7 +294,12 @@ export function BrowseCard({
                   <span className="text-xs text-muted">
                     {r.lastPlayedAt
                       ? t('catalog.stale.lastPlayed', { when: formatRelative(r.lastPlayedAt, i18n.language) })
-                      : t('catalog.browse.noPlaySeen')}
+                      : r.playedElsewhere
+                        ? t('catalog.stale.playedOn', {
+                            server: r.playedElsewhere.server,
+                            when: formatRelative(r.playedElsewhere.at, i18n.language),
+                          })
+                        : t('catalog.browse.noPlaySeen')}
                   </span>
                 </div>
               </li>
@@ -259,11 +310,7 @@ export function BrowseCard({
               {t('catalog.shown', { shown: num(rows.length), total: num(total) })}
             </span>
             {pages.hasNextPage ? (
-              <Button
-                variant="ghost"
-                busy={pages.isFetchingNextPage}
-                onClick={() => void pages.fetchNextPage()}
-              >
+              <Button variant="ghost" busy={pages.isFetchingNextPage} onClick={loadMore}>
                 {t('catalog.more')}
               </Button>
             ) : null}

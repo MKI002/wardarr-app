@@ -1110,7 +1110,8 @@ export interface CoverageRow {
 
 /**
  * How far back each source reaches, as a bar per source against the periods a
- * report needs (the ticks). A dot on each tick says whether the bar got there.
+ * report needs (the ticks). A filled dot on a tick says the bar got there, a hollow one
+ * that it did not (no colour: a healthy state carries none).
  * The sentence under every bar says the same in words, so nothing depends on
  * the picture; with `onSelect` a row is a button that picks that source.
  */
@@ -1165,7 +1166,7 @@ export function CoverageStrip({
               onSelect
                 ? 'cursor-pointer hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11'
                 : ''
-            } ${r.selected ? 'bg-surface-2' : ''}`}
+            } ${r.selected ? 'bg-surface-2 ring-2 ring-accent/70 ring-inset' : ''}`}
           >
             <span className="min-w-0 truncate text-sm font-medium">{r.label}</span>
             <span className="flex min-w-0 flex-col gap-1.5">
@@ -1187,7 +1188,7 @@ export function CoverageStrip({
                     <span
                       key={d}
                       className={`absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${
-                        reached ? 'border-surface bg-ok' : 'border-border bg-surface'
+                        reached ? 'border-surface bg-text' : 'border-border bg-surface'
                       }`}
                       style={{ left: at(d) }}
                     />
@@ -1209,8 +1210,10 @@ export interface TreemapItem {
   key: string;
   label: string;
   value: number;
-  /** A short second line (size and share); also the tile's full description. */
+  /** The full description: the tile's name and the legend's line (size, share, count). */
   detail: string;
+  /** A short second line inside the tile (size and share); defaults to `detail`. */
+  short?: string;
 }
 
 interface Tile {
@@ -1236,70 +1239,135 @@ function tiles(items: TreemapItem[], x: number, y: number, w: number, h: number)
     : [...tiles(a, x, y, w, h * share), ...tiles(b, x, y + h * share, w, h * (1 - share))];
 }
 
+/** Most tiles drawn; the rest are folded into one "other" tile that is not a choice. */
+const MAX_TILES = 6;
+
 /**
- * Area for share: one tile per part, the biggest part first. Every tile is a
- * button (Tab and Enter work like a click) with its full description as its
- * name, so the picture needs no pointer. Parts without a value are left out.
+ * Area for share: one tile per part, the biggest part first, at most six (the rest fold into
+ * "other"). Under it a legend names every part with its size and share, each a button doing
+ * what its tile does: tiles too small for a label (or a finger) lose nothing. `pressed` is the
+ * part the list is filtered by. Parts without a value are left out.
  */
 export function Treemap({
   items,
   label,
+  otherLabel,
+  pressed,
   height = 220,
   onSelect,
 }: {
   items: TreemapItem[];
   label: string;
+  /** The name of the folded tile; without it nothing is folded. */
+  otherLabel?: string;
+  /** The key of the part that is chosen now. */
+  pressed?: string;
   height?: number;
   onSelect?: (key: string) => void;
 }) {
   const calm = useCalm();
   const [ref, width] = useWidth<HTMLDivElement>();
-  const parts = items.filter((i) => i.value > 0).sort((a, b) => b.value - a.value);
+  const all = items.filter((i) => i.value > 0).sort((a, b) => b.value - a.value);
+  const parts =
+    otherLabel && all.length > MAX_TILES
+      ? [
+          ...all.slice(0, MAX_TILES - 1),
+          {
+            key: '\u0000other',
+            label: otherLabel,
+            value: all.slice(MAX_TILES - 1).reduce((n, i) => n + i.value, 0),
+            detail: all
+              .slice(MAX_TILES - 1)
+              .map((i) => i.label)
+              .join(', '),
+          },
+        ]
+      : all;
   const max = parts[0]?.value ?? 1;
   const laid = width > 0 ? tiles(parts, 0, 0, width, height) : [];
+  const choice = (key: string) => !!onSelect && key !== '\u0000other';
   return (
-    <div ref={ref} role="group" aria-label={label} className="relative w-full" style={{ height }}>
-      {laid.map(({ item, x, y, w, h }, i) => {
-        const percent = 22 + 58 * (item.value / max);
-        const Tag = onSelect ? motion.button : motion.div;
-        return (
-          <Tag
-            key={item.key}
-            {...(onSelect
-              ? {
-                  type: 'button' as const,
-                  onClick: () => onSelect(item.key),
-                  'aria-label': `${item.label}: ${item.detail}`,
-                }
-              : { role: 'img', 'aria-label': `${item.label}: ${item.detail}` })}
-            title={`${item.label}: ${item.detail}`}
-            className={`absolute flex flex-col justify-end gap-0.5 overflow-hidden rounded-md p-2 text-left ${
-              onSelect
-                ? 'cursor-pointer transition-[filter] hover:brightness-110 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none'
-                : ''
-            } ${percent < 55 ? 'text-text' : 'text-accent-contrast'}`}
-            style={{
-              left: x + 1,
-              top: y + 1,
-              width: Math.max(0, w - 2),
-              height: Math.max(0, h - 2),
-              background: tint('accent', percent),
-            }}
-            initial={calm ? false : { opacity: 0, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.35, delay: 0.04 * i, ease: [0.2, 0.8, 0.2, 1] }}
-          >
-            {w > 56 && h > 34 ? (
-              <>
-                <span className="truncate text-sm font-semibold">{item.label}</span>
-                {h > 52 ? (
-                  <span className="truncate text-xs tabular-nums opacity-90">{item.detail}</span>
-                ) : null}
-              </>
-            ) : null}
-          </Tag>
-        );
-      })}
+    <div className="flex flex-col gap-3">
+      <div ref={ref} role="group" aria-label={label} className="relative w-full" style={{ height }}>
+        {laid.map(({ item, x, y, w, h }, i) => {
+          const percent = 22 + 58 * (item.value / max);
+          const Tag = choice(item.key) ? motion.button : motion.div;
+          const on = pressed === item.key;
+          return (
+            <Tag
+              key={item.key}
+              {...(choice(item.key)
+                ? {
+                    type: 'button' as const,
+                    onClick: () => onSelect?.(item.key),
+                    'aria-pressed': on,
+                    'aria-label': `${item.label}: ${item.detail}`,
+                    // The legend below is the way in for the keyboard and for a finger.
+                    tabIndex: -1,
+                  }
+                : { role: 'img', 'aria-label': `${item.label}: ${item.detail}` })}
+              title={`${item.label}: ${item.detail}`}
+              className={`absolute flex flex-col justify-end gap-0.5 overflow-hidden rounded-md p-2 text-left ${
+                choice(item.key)
+                  ? 'cursor-pointer transition-[filter] hover:brightness-110 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none'
+                  : ''
+              } ${on ? 'z-10 ring-2 ring-text ring-offset-2 ring-offset-surface' : ''} ${percent < 55 ? 'text-text' : 'text-accent-contrast'}`}
+              style={{
+                left: x + 1,
+                top: y + 1,
+                width: Math.max(0, w - 2),
+                height: Math.max(0, h - 2),
+                background: tint('accent', percent),
+              }}
+              initial={calm ? false : { opacity: 0, scale: 0.97 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.35, delay: 0.04 * i, ease: [0.2, 0.8, 0.2, 1] }}
+            >
+              {w > 56 && h > 34 ? (
+                <>
+                  <span className="truncate text-sm font-semibold">{item.label}</span>
+                  {h > 52 ? (
+                    <span className="truncate text-xs tabular-nums">{item.short ?? item.detail}</span>
+                  ) : null}
+                </>
+              ) : null}
+            </Tag>
+          );
+        })}
+      </div>
+      <ul className="flex flex-col gap-0.5 text-sm">
+        {parts.map((item) => {
+          const body = (
+            <>
+              <span
+                className="size-3 shrink-0 rounded-sm"
+                style={{ background: tint('accent', 22 + 58 * (item.value / max)) }}
+                aria-hidden
+              />
+              <span className="min-w-0 flex-1">
+                <span className="font-medium">{item.label}</span>
+                <span className="text-muted"> · {item.detail}</span>
+              </span>
+            </>
+          );
+          return (
+            <li key={item.key}>
+              {choice(item.key) ? (
+                <button
+                  type="button"
+                  aria-pressed={pressed === item.key}
+                  onClick={() => onSelect?.(item.key)}
+                  className={`-mx-2 flex w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11 ${pressed === item.key ? 'bg-surface-2 ring-1 ring-accent ring-inset' : ''}`}
+                >
+                  {body}
+                </button>
+              ) : (
+                <div className="-mx-2 flex items-center gap-2 px-2 py-1 pointer-coarse:min-h-11">{body}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

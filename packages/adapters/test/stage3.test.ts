@@ -385,6 +385,52 @@ describe('media server libraries', () => {
   });
 });
 
+describe('a library list that is cut short', () => {
+  const items = Array.from({ length: 500 }, (_, i) => ({
+    Id: `i${i}`,
+    Name: `Film ${i}`,
+    MediaSources: [{ Size: 1 }],
+  }));
+  const folders = {
+    path: '/Library/VirtualFolders',
+    json: [{ Name: 'Movies', CollectionType: 'movies', ItemId: 'lib1' }],
+  };
+  const total = (n: number) => ({
+    path: '/Items',
+    query: { ParentId: 'lib1', Limit: '0' },
+    json: { TotalRecordCount: n },
+  });
+
+  it('says so when a library has more pages than Wardarr reads', async () => {
+    const { adapter, http } = make(jellyfin, { apiKey: KEY }, [
+      folders,
+      total(1_000_000),
+      {
+        path: '/Items',
+        query: { ParentId: 'lib1', IncludeItemTypes: 'Movie' },
+        json: { TotalRecordCount: 1_000_000, Items: items },
+      },
+    ]);
+    const [lib] = (await adapter.libraries!(() => undefined)) as Array<{ truncated?: boolean }>;
+    expect(lib!.truncated).toBe(true);
+    expect((http as { calls: unknown[] }).calls.length).toBeLessThan(260);
+  });
+
+  it('does not say so when the list ends where the server said it would', async () => {
+    const { adapter } = make(jellyfin, { apiKey: KEY }, [
+      folders,
+      total(500),
+      {
+        path: '/Items',
+        query: { ParentId: 'lib1', IncludeItemTypes: 'Movie' },
+        json: { TotalRecordCount: 500, Items: items },
+      },
+    ]);
+    const [lib] = (await adapter.libraries!(() => undefined)) as Array<{ truncated?: boolean }>;
+    expect(lib!.truncated).toBeUndefined();
+  });
+});
+
 describe('Prowlarr statistics and apps', () => {
   const H = { 'X-Api-Key': KEY };
   const routes: FixtureRoute[] = [
