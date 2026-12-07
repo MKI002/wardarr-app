@@ -117,6 +117,26 @@ export function streamArtUrl(url: string | null | undefined): string | null {
   return url.startsWith('/api/images/streams/') ? url : null;
 }
 
+/**
+ * A catalog title's poster, served by Wardarr from the title's own media server (so no poster host sees who
+ * looks, and no media server address or token reaches the browser). The demo has no server behind it and shows
+ * the posters it has, found by the title's name.
+ */
+export function catalogPosterUrl(id: number, title: string): string | null {
+  if (demoPosters) {
+    const name = title
+      .toLowerCase()
+      .replace(/^(?:the|a) /, '')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+    const key = Object.keys(demoPosters).find(
+      (k) => k.startsWith('demo-') && name.includes(k.slice('demo-'.length).replace(/-/g, ' ')),
+    );
+    return key ? (demoPosters[key] ?? null) : null;
+  }
+  return Number.isSafeInteger(id) && id > 0 ? `/api/images/catalog/${id}` : null;
+}
+
 export const AVAILABILITY_TONE: Record<Availability, Tone> = {
   unknown: 'neutral',
   // Requested waits for someone, like "Waiting for approval" on Requests.

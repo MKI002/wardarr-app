@@ -860,6 +860,8 @@ export const catalogTitles = sqliteTable(
     resolution: text('resolution'),
     videoCodec: text('video_codec'),
     addedAt: text('added_at'),
+    /** Genres as `|Drama|Horror|` (so one is found whole); null when the server lists none. */
+    genres: text('genres'),
     /** The count (a per-server counter, never a clock) that last saw it; an older one is gone from the server. */
     seenGen: integer('seen_gen').notNull().default(0),
     // ---- derived by the rollup

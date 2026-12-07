@@ -73,6 +73,13 @@ describe('Plex covers', () => {
     expect(Buffer.from(image.body).toString('latin1')).toBe('jpeg-bytes');
     expect(http.calls[0]!.path).toBe('/photo/:/transcode');
     await expect(adapter.artwork('/:/prefs')).rejects.toMatchObject({ kind: 'notFound' });
+    // A catalog title's key that is not a number never reaches Plex.
+    for (const ref of [
+      '/library/metadata/abc/thumb',
+      '/library/metadata/1/../../x/thumb',
+      '/library/metadata//thumb',
+    ])
+      await expect(adapter.artwork(ref)).rejects.toMatchObject({ kind: 'notFound' });
     expect(http.calls).toHaveLength(1);
   });
 

@@ -297,7 +297,7 @@ function seedStreamHistory(instanceId) {
   let lcg = 11;
   const spread = () => ((lcg = (lcg * 48271) % 2147483647) - 1) / 2147483646;
   const EXTRA = [
-    ...Array.from({ length: 260 }, () => ['The Salt Archive', 2 + Math.floor(spread() * 290)]),
+    ...Array.from({ length: 640 }, () => ['The Salt Archive', 2 + Math.floor(spread() * 350)]),
     ...Array.from({ length: 24 }, () => ['Lanternfall', 2 + Math.floor(spread() * 62)]),
     ['Nosferatu', 410],
   ];
@@ -2111,6 +2111,10 @@ try {
         fixtures[`/api/catalog/stale?days=${days}&limit=100&server=${id}`];
       delete fixtures[`/api/catalog/stale?days=${days}&limit=100&server=${id}`];
     }
+    // What clearing the sure titles buys on the disks they are on (Storage's forecast, and the folders of the libraries).
+    await get(`/api/catalog/runway?days=${days}`);
+    for (const id of [ids.jellyfin, ids['jellyfin-annex']])
+      await get(`/api/catalog/runway?days=${days}&server=${id}`);
   }
 
   // People: Jonas has two accounts and one person is merged on purpose, so the page shows a

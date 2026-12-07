@@ -130,6 +130,24 @@ export class TopologyService {
     );
   }
 
+  /**
+   * The folders of every media server's libraries, by server and library name, as the servers report them
+   * (cached for a few minutes, like the map). A server that could not be read has no entry.
+   */
+  async libraryFolders(): Promise<Map<string, Map<string, string[]>>> {
+    if (!this.inflight) this.inflight = this.refresh(false).finally(() => (this.inflight = null));
+    await this.inflight;
+    const out = new Map<string, Map<string, string[]>>();
+    for (const { row } of this.runtime.snapshots()) {
+      const folders = this.cache.get(row.id)?.topology?.folders.filter((f) => f.use === 'library');
+      if (!folders?.length) continue;
+      const byName = new Map<string, string[]>();
+      for (const f of folders) if (f.name) byName.set(f.name, [...(byName.get(f.name) ?? []), f.path]);
+      out.set(row.id, byName);
+    }
+    return out;
+  }
+
   async view(force = false): Promise<StackMapView> {
     // Parallel callers share one refresh.
     if (!this.inflight) this.inflight = this.refresh(force).finally(() => (this.inflight = null));

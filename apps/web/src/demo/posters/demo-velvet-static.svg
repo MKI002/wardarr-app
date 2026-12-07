@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" role="img" aria-label="VELVET STATIC">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(343 45% 34%)"/><stop offset="1" stop-color="hsl(303 38% 16%)"/></linearGradient></defs>
+<rect width="400" height="600" fill="url(#g)"/><path d="M0 340 C100 220 300 220 400 340 L400 600 L0 600Z" fill="hsl(323 70% 82%)"/><text x="200" y="470" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="36" letter-spacing="4" fill="#fffaf0">VELVET STATIC</text>
+<text x="200" y="526" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="15" letter-spacing="5" fill="#fffaf0">2022</text>
+</svg>

@@ -16,7 +16,7 @@ const media = (size, height, codec) => ({
 });
 
 /** [name, year, tmdb id] of invented films. Not real ones, whatever they sound like. */
-const INVENTED = [
+export const INVENTED = [
   ['The Copper Orchard', 2023, 93001],
   ['Quiet Harbour', 2021, 93002],
   ['Hollow Meridian', 2019, 93003],
@@ -64,12 +64,30 @@ const INVENTED = [
 
 const imdb = (tmdb) => `tt${String(tmdb * 37).padStart(7, '0')}`;
 
+/** Genres, as Jellyfin lists them: one to three per title, picked by a number so a recording is the same every time. */
+const GENRES = [
+  ['Drama'],
+  ['Comedy'],
+  ['Drama', 'Romance'],
+  ['Thriller', 'Crime'],
+  ['Science Fiction', 'Adventure'],
+  ['Documentary'],
+  ['Comedy', 'Drama'],
+  ['Horror', 'Mystery'],
+  ['Animation', 'Family'],
+  ['Crime', 'Drama', 'Mystery'],
+  ['Adventure', 'Fantasy'],
+  ['History', 'Drama'],
+];
+const genresOf = (n) => GENRES[Math.abs(n) % GENRES.length];
+
 /** One film as Jellyfin lists it. `ids` false leaves the ids out, the way an unmatched file has none. */
 const filmItem = (id, name, year, tmdb, daysAgo, size, height, codec, ids = true) => ({
   Id: id,
   Name: name,
   ProductionYear: year,
   ...(ids ? { ProviderIds: { Tmdb: String(tmdb), Imdb: imdb(tmdb) } } : {}),
+  Genres: genresOf(tmdb),
   DateCreated: added(daysAgo),
   ...media(size, height, codec),
 });
@@ -78,12 +96,12 @@ const real = (key) => FILMS.find((f) => f.key === key);
 
 // ------------------------------------------------------------------- main
 
-/** Resolution and size by position: a few big 4K files, mostly 1080p. */
+/** Resolution and size by position: a few big 4K files, a good many 1080p, and older titles in 720p and SD. */
 function look(i) {
-  if (i < 6) return [22e9 + i * 3e8, 2160, 'hevc'];
-  if (i < 30) return [6e9 + i * 1e8, 1080, i % 3 ? 'h264' : 'hevc'];
-  if (i < 39) return [1.4e9, 720, 'h264'];
-  return [7e8, 480, 'mpeg2video'];
+  if (i < 5) return [22e9 + i * 3e8, 2160, i % 2 ? 'hevc' : 'av1'];
+  if (i < 22) return [6e9 + i * 1e8, 1080, i % 3 ? 'h264' : 'hevc'];
+  if (i < 33) return [3.6e9 + i * 5e7, 720, 'h264'];
+  return [1.9e9 + i * 3e7, 480, 'mpeg2video'];
 }
 
 const mainFilms = [
@@ -114,6 +132,14 @@ const mainFilms = [
   }),
 ];
 
+// Two films the server never dated: Wardarr cannot say how long they have been there, so it is less sure of them.
+for (const tmdb of [93005, 93008]) delete mainFilms.find((f) => f.Id === `film-${tmdb}`).DateCreated;
+
+// The three films that are real keep the genres they have.
+mainFilms[0].Genres = ['Horror', 'Fantasy'];
+mainFilms[1].Genres = ['Science Fiction', 'Fantasy'];
+mainFilms[2].Genres = ['Drama', 'History'];
+
 // A film that sits twice in the same library (two files, one id): the one duplicate that is surely
 // files of its own, so the report has a certain figure next to the ones that may be shared.
 {
@@ -137,10 +163,11 @@ const SHOWS = [
   ['sparrow', 'Paper Sparrow', 2012, 71007, [6], 6e8, 720, 'h264', 1500],
 ];
 
-const showItem = ([key, name, year, tvdb, , , , , daysAgo]) => ({
+const showItem = ([key, name, year, tvdb, , , , , daysAgo], n) => ({
   Id: `series-${key}`,
   Name: name,
   ProductionYear: year,
+  Genres: genresOf(tvdb + n),
   ProviderIds: { Tvdb: String(tvdb) },
   DateCreated: added(daysAgo),
 });
@@ -198,9 +225,16 @@ export const ANNEX_PLAYED = {
 export const MEDIA_SERVERS = {
   main: {
     libraries: [
-      { Name: 'Films', CollectionType: 'movies', ItemId: 'lib-films', Locations: ['/media/movies'] },
-      { Name: 'Films 4K', CollectionType: 'movies', ItemId: 'lib-films-4k', Locations: ['/media/movies-4k'] },
-      { Name: 'Series', CollectionType: 'tvshows', ItemId: 'lib-series', Locations: ['/media/tv'] },
+      // The same folders the Radarr and Sonarr of the demo name, so Wardarr can tell which disk each library is on.
+      { Name: 'Films', CollectionType: 'movies', ItemId: 'lib-films', Locations: ['/data/media/movies'] },
+      {
+        Name: 'Films 4K',
+        CollectionType: 'movies',
+        ItemId: 'lib-films-4k',
+        Locations: ['/uhd/media/movies-4k'],
+      },
+      // Jellyfin sees the series on a mount of its own that Sonarr does not name, so Wardarr cannot tell their disk.
+      { Name: 'Series', CollectionType: 'tvshows', ItemId: 'lib-series', Locations: ['/mnt/series'] },
     ],
     items: {
       'lib-films:Movie': mainFilms,

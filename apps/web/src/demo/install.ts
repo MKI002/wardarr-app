@@ -151,9 +151,10 @@ function get(path: string, url: URL): Answer {
   if (path === '/api/quality/files') return qualityFiles(url);
   // The catalog's lists are recorded whole; filters, sorting and pages are cut out of them.
   if (path === '/api/catalog/titles') return catalogTitles(url);
-  if (path === '/api/catalog/duplicates') return catalogPage(url, '/api/catalog/duplicates', 'groups');
-  if (path === '/api/catalog/unfinished') return catalogPage(url, '/api/catalog/unfinished', 'titles');
+  if (path === '/api/catalog/duplicates') return catalogDuplicates(url);
+  if (path === '/api/catalog/unfinished') return catalogUnfinished(url);
   if (path === '/api/catalog/stale') return catalogStale(url);
+  if (path === '/api/catalog/runway') return catalogRunway(url);
 
   // Search runs over everything Discover knows.
   if (path === '/api/discover/search') {
@@ -506,14 +507,50 @@ function catalogPage(url: URL, key: string, rows: string): Answer {
   return ok({ ...all, [rows]: list(all[rows]).slice(offset, offset + limit) });
 }
 
+/** The groups of extra copies, those with a copy on one server when it is asked for, cut to a page. */
+function catalogDuplicates(url: URL): Answer {
+  const all = obj(body('/api/catalog/duplicates'));
+  const server = url.searchParams.get('server');
+  const groups = list(all.groups).filter(
+    (g) => !server || list(obj(g).copies).some((c) => obj(c).instanceId === server),
+  );
+  const offset = Number(url.searchParams.get('offset') ?? 0) || 0;
+  const limit = Number(url.searchParams.get('limit') ?? 25) || 25;
+  return ok({ total: groups.length, groups: groups.slice(offset, offset + limit) });
+}
+
+/** The titles given up on, of one server when it is asked for, with the counts of what is shown. */
+function catalogUnfinished(url: URL): Answer {
+  const all = obj(body('/api/catalog/unfinished'));
+  const server = url.searchParams.get('server');
+  const titles = list(all.titles).filter((t) => !server || obj(t).instanceId === server);
+  const offset = Number(url.searchParams.get('offset') ?? 0) || 0;
+  const limit = Number(url.searchParams.get('limit') ?? 25) || 25;
+  return ok({
+    total: titles.length,
+    several: titles.filter((t) => Number(obj(t).quitViewers) >= 2).length,
+    plays: titles.reduce<number>((n, t) => n + Number(obj(t).quitPlays ?? 0), 0),
+    titles: titles.slice(offset, offset + limit),
+  });
+}
+
+/** What clearing the sure unplayed titles buys, as recorded for the period and the server. */
+function catalogRunway(url: URL): Answer {
+  const days = url.searchParams.get('days') ?? '180';
+  const server = url.searchParams.get('server');
+  const key = `/api/catalog/runway?days=${days}${server ? `&server=${server}` : ''}`;
+  return answers.has(key) ? ok(body(key)) : ok(body(`/api/catalog/runway?days=${days}`));
+}
+
 /** The unplayed report for one period, of one server or all, cut to a page. */
 function catalogStale(url: URL): Answer {
   const days = url.searchParams.get('days') ?? '180';
   const server = url.searchParams.get('server');
   const key = `/api/catalog/stale?days=${days}${server ? `&server=${server}` : ''}`;
+  const none = { titles: 0, bytes: 0, unsized: 0 };
   return answers.has(key)
     ? catalogPage(url, key, 'titles')
-    : ok({ days: Number(days), notes: [], total: 0, titles: [] });
+    : ok({ days: Number(days), notes: [], total: 0, sure: none, likely: none, titles: [] });
 }
 
 const SORT_KEYS: Record<string, string> = {
@@ -522,6 +559,7 @@ const SORT_KEYS: Record<string, string> = {
   added: 'addedAt',
   played: 'lastPlayedAt',
   year: 'year',
+  quit: 'quit',
 };
 
 /** The title list: the recorded titles, filtered, sorted and paged the way the server does it. */
@@ -530,7 +568,13 @@ function catalogTitles(url: URL): Answer {
   const days = Number(q('days') ?? 180) || 180;
   const ids = (key: string) => new Set(list(obj(body(key)).titles).map((t) => obj(t).id));
   const stale = ids(`/api/catalog/stale?days=${days}`);
-  const unfinished = ids('/api/catalog/unfinished');
+  const unfinishedList = list(obj(body('/api/catalog/unfinished')).titles).map((t) => obj(t).id);
+  const unfinished = new Set(unfinishedList);
+  const added = q('added');
+  const ago = (d: number) => Date.now() - d * 86_400_000;
+  const yearFrom = Number(q('yearFrom')) || null;
+  const yearTo = Number(q('yearTo')) || null;
+  const minBytes = Number(q('minBytes')) || null;
   const text = (q('q') ?? '').toLowerCase();
   const recent = Date.now() - days * 86_400_000;
   const rows = list(obj(body('/api/catalog/titles')).titles)
@@ -542,6 +586,18 @@ function catalogTitles(url: URL): Answer {
       const resolution = q('resolution');
       if (resolution && (resolution === 'unknown' ? t.resolution !== null : t.resolution !== resolution))
         return false;
+      const codec = q('codec');
+      if (codec && (codec === 'unknown' ? t.videoCodec !== null : t.videoCodec !== codec)) return false;
+      const genre = q('genre');
+      const genres = list(t.genres).map(String);
+      if (genre && (genre === 'unknown' ? genres.length > 0 : !genres.includes(genre))) return false;
+      if (yearFrom && !(typeof t.year === 'number' && t.year >= yearFrom)) return false;
+      if (yearTo && !(typeof t.year === 'number' && t.year <= yearTo)) return false;
+      if (minBytes && !(typeof t.sizeBytes === 'number' && t.sizeBytes >= minBytes)) return false;
+      if (added) {
+        const at = typeof t.addedAt === 'string' ? Date.parse(t.addedAt) : NaN;
+        if (added === 'older' ? !(at <= ago(365)) : !(at > ago(Number(added)))) return false;
+      }
       if (text && !String(t.title).toLowerCase().includes(text)) return false;
       const played = q('played');
       if (played === 'never') return t.lastPlayedAt === null && !t.playedElsewhere;
@@ -557,8 +613,9 @@ function catalogTitles(url: URL): Answer {
   const key = SORT_KEYS[q('sort') ?? 'title'] ?? 'title';
   const sign = q('dir') === 'desc' ? -1 : 1;
   rows.sort((a, b) => {
-    const x = a[key] ?? null;
-    const y = b[key] ?? null;
+    // The titles given up on keep the order of their report.
+    const x = key === 'quit' ? unfinishedList.indexOf(a.id ?? null) * -1 : (a[key] ?? null);
+    const y = key === 'quit' ? unfinishedList.indexOf(b.id ?? null) * -1 : (b[key] ?? null);
     // Titles without a value go last, whichever way the list runs.
     if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
     return (

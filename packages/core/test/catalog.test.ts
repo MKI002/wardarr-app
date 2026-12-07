@@ -4,6 +4,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   classifyPlay,
+  cleanGenres,
+  daysBought,
+  diskOfLibrary,
+  packGenres,
+  unpackGenres,
   groupTitles,
   idleSince,
   isMatchable,
@@ -180,6 +185,13 @@ describe('what to keep and what a copy costs', () => {
     expect(pickKeeper([copy(1), copy(2, { resolution: '4K', sizeBytes: 40 })]).id).toBe(2);
     expect(pickKeeper([copy(1, { sizeBytes: 12 }), copy(2)]).id).toBe(1);
     expect(pickKeeper([copy(2), copy(1)]).id).toBe(1);
+  });
+  it('on a tie keeps the copy that was played, the most recent play first, then the lowest id', () => {
+    expect(pickKeeper([copy(1), copy(2, { lastPlayedAt: ago(5) })]).id).toBe(2);
+    expect(pickKeeper([copy(1, { lastPlayedAt: ago(50) }), copy(2, { lastPlayedAt: ago(5) })]).id).toBe(2);
+    expect(pickKeeper([copy(2), copy(1)]).id).toBe(1);
+    // A better picture still wins over a play.
+    expect(pickKeeper([copy(1, { lastPlayedAt: ago(1) }), copy(2, { resolution: '4K' })]).id).toBe(2);
   });
   it('keeps the most complete series, not the biggest picture', () => {
     const a = copy(1, { kind: 'show', resolution: '4K', episodes: 6 });
@@ -359,5 +371,58 @@ describe('classifyPlay', () => {
   });
   it('does not trust the position of imported plays', () => {
     expect(classifyPlay(play({ source: 'import', progress: 0 }))).toBe('unknown');
+  });
+});
+
+describe('genres', () => {
+  it('keeps clean, distinct names, in the order given, and a bounded number of them', () => {
+    expect(cleanGenres(['Drama', ' drama ', 'Sci|Fi', 'Comedy', '', 7, null])).toEqual([
+      'Drama',
+      'Sci Fi',
+      'Comedy',
+    ]);
+    expect(cleanGenres(Array.from({ length: 30 }, (_, i) => `G${i}`))).toHaveLength(8);
+    expect(cleanGenres(['x'.repeat(100)])![0]).toHaveLength(40);
+    // A genre called Unknown would pass for a title with none.
+    expect(cleanGenres(['Unknown', ' UNKNOWN ', 'Drama'])).toEqual(['Drama']);
+    expect(cleanGenres(['unknown'])).toBeUndefined();
+    expect(cleanGenres([])).toBeUndefined();
+    expect(cleanGenres('Drama')).toBeUndefined();
+  });
+  it('packs to one searchable text and back, with none as null', () => {
+    expect(packGenres(['Drama', 'War'])).toBe('|Drama|War|');
+    expect(unpackGenres('|Drama|War|')).toEqual(['Drama', 'War']);
+    expect(packGenres(undefined)).toBeNull();
+    expect(unpackGenres(null)).toEqual([]);
+  });
+});
+
+describe('which disk a library is on, and what clearing it buys', () => {
+  const disks = [
+    { key: 'data', roots: ['/data/media/movies', '/data/media/tv'] },
+    { key: 'uhd', roots: ['/uhd/media/movies-4k/'] },
+  ];
+  it('names the disk only when the folders say so, whole segments only', () => {
+    expect(diskOfLibrary(['/data/media/movies'], disks)).toBe('data');
+    expect(diskOfLibrary(['/data/media/movies/Action'], disks)).toBe('data');
+    expect(diskOfLibrary(['/uhd/media/movies-4k'], disks)).toBe('uhd');
+    expect(diskOfLibrary(['/data/media/movies', '/data/media/tv'], disks)).toBe('data');
+    expect(diskOfLibrary(['C:\\data\\media\\tv'], [{ key: 'w', roots: ['C:/data/media/tv'] }])).toBe('w');
+  });
+  it('says nothing when the folders are another mount, a look-alike, on two disks, or not given', () => {
+    expect(diskOfLibrary(['/mnt/series'], disks)).toBeNull();
+    expect(diskOfLibrary(['/data/media/movies-old'], disks)).toBeNull();
+    expect(diskOfLibrary(['/data/media/movies', '/uhd/media/movies-4k'], disks)).toBeNull();
+    expect(diskOfLibrary(['/'], [{ key: 'x', roots: ['/'] }])).toBeNull();
+    expect(diskOfLibrary([], disks)).toBeNull();
+    // Two disks with the same root: not unique, so not guessed.
+    expect(diskOfLibrary(['/data/media/tv'], [...disks, { key: 'copy', roots: ['/data/media'] }])).toBeNull();
+  });
+  it('turns bytes into days only for a disk with a known growth', () => {
+    expect(daysBought(100, 10)).toBe(10);
+    expect(daysBought(1, 10)).toBe(1);
+    expect(daysBought(100, null)).toBeNull();
+    expect(daysBought(100, 0)).toBeNull();
+    expect(daysBought(0, 10)).toBeNull();
   });
 });

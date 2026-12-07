@@ -27,8 +27,16 @@
     "notPlayed": "Niemand hat diese {{formatted}} Titel in {{days}} Tagen gespielt, soweit Wardarr sehen konnte.",
     "floor": "Titel ohne bekannte Größe sind in dieser Zahl nicht enthalten.",
     "none": "Wardarr hat keinen Titel gefunden, den in {{days}} Tagen niemand gespielt hat.",
-    "total_one": "{{size}} in {{formatted}} Titel auf deinen Medienservern.",
-    "total_other": "{{size}} in {{formatted}} Titeln auf deinen Medienservern."
+    "total_one": "{{size}} in {{formatted}} Titel auf deinen Medienservern, jeder nur einmal gezählt.",
+    "total_other": "{{size}} in {{formatted}} Titeln auf deinen Medienservern, jeder nur einmal gezählt.",
+    "notPlayed_one": "Niemand hat diesen {{formatted}} Titel in {{days}} Tagen gespielt, soweit Wardarr sehen konnte.",
+    "notPlayed_other": "Niemand hat diese {{formatted}} Titel in {{days}} Tagen gespielt, soweit Wardarr sehen konnte.",
+    "noneSure_one": "Nichts davon ist sicher. {{formatted}} Titel wirkt in {{days}} Tagen ungespielt, aber Wardarr ist sich nicht sicher.",
+    "noneSure_other": "Nichts davon ist sicher. {{formatted}} Titel wirken in {{days}} Tagen ungespielt, aber Wardarr ist sich nicht sicher.",
+    "ofTotal_one": "Von {{size}} in {{formatted}} Titel, jeder nur einmal gezählt.",
+    "ofTotal_other": "Von {{size}} in {{formatted}} Titeln, jeder nur einmal gezählt.",
+    "mirrors": "Weitere {{size}} liegen in Kopien dieser Titel auf anderen Servern. Sie sind nicht im Balken.",
+    "allServers": "Diese Zahlen gelten für alle Server. Die Listen darunter zeigen nur {{server}}."
   },
   "coverage": {
     "label": "Wiedergabeverlauf je Medienserver im Vergleich zu den Zeiträumen von 90, 180 und 365 Tagen",
@@ -37,12 +45,12 @@
     "none": "Noch kein Server hat {{count}} Tage Verlauf gesehen, daher lässt sich nichts als ungespielt bezeichnen.",
     "noPlaysYet": "Noch nicht gesehen",
     "noPlays": "Keine Wiedergabe in {{count}} Tagen",
-    "reach_one": "1 Tag Wiedergaben gesehen",
-    "reach_other": "{{count}} Tage Wiedergaben gesehen",
+    "reach_one": "Wiedergabeverlauf über 1 Tag",
+    "reach_other": "Wiedergabeverlauf über {{count}} Tage",
     "partial_one": "Nur {{list}} hat Verlauf für alle {{days}} Tage.",
     "partial_other": "Nur {{list}} haben Verlauf für alle {{days}} Tage.",
     "notAll": "Noch kein Server hat Verlauf für alle {{days}} Tage.",
-    "pick": "Wähle einen Server, um unten nur ihn zu zeigen.",
+    "pick": "Wähle einen Server, um im Folgenden nur ihn zu zeigen.",
     "unmatched": "Nur {{percent}} % der Wiedergaben passen zu einem Titel, zu wenig für ein Urteil",
     "unmatchedLow": "Unter 1 % der Wiedergaben passen zu einem Titel, zu wenig für ein Urteil"
   },
@@ -90,7 +98,9 @@
     "role": {
       "keep": "Behalten",
       "extra": "Zusätzliche Kopie",
-      "elsewhere": "Beste Kopie anderswo"
+      "otherServer": "Anderer Server",
+      "otherLibrary": "Andere Bibliothek",
+      "episodes": "Andere Folgen"
     },
     "basis": {
       "id": "Per ID zugeordnet: derselbe Titel, aber möglicherweise eine andere Fassung oder Sprache.",
@@ -98,8 +108,14 @@
       "versions": "Ein Film in mehreren Versionen auf einem Server, oft mit Absicht."
     },
     "elsewhereNote": "Eine Kopie auf einem anderen Server oder in einer anderen Bibliothek kann dieselben Dateien sein, nur zweimal gesehen; eine Serie mit anderen Folgen kann Folgen haben, die der besten Kopie fehlen.",
-    "overlap": "Einige davon können auch unter den ungespielten Titeln sein, die beiden Zahlen werden daher nicht addiert.",
-    "lastPlayed": "zuletzt gespielt {{when}}"
+    "lastPlayed": "zuletzt gespielt {{when}}",
+    "server": "Nur Gruppen mit einer Kopie auf {{name}}. Die Zahl oben zählt alle Server.",
+    "serverNone": "Keine Gruppe hat eine Kopie auf diesem Server.",
+    "how": "Wie Kopien zugeordnet werden",
+    "tag": {
+      "name": "nur Name und Jahr",
+      "versions": "Versionen eines Films"
+    }
   },
   "look": {
     "title": "Titel zum Prüfen",
@@ -113,7 +129,6 @@
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
     "plus": "{{formatted}} weitere ({{size}}) wirken ebenfalls ungespielt, aber Wardarr ist sich weniger sicher.",
-    "also": "Weitere {{size}} liegen in anderen Kopien dieser Titel. Das gibt nur Platz frei, wenn es getrennte Dateien sind.",
     "notYet": "Noch kein Medienserver hat {{count}} Tage Wiedergabeverlauf, daher gibt es nichts zu beurteilen.",
     "nothing": "Auf {{servers}} wurde alles in den letzten {{count}} Tagen gespielt.",
     "seg": {
@@ -128,7 +143,34 @@
     "playedOn": "gespielt auf {{server}} {{when}}",
     "alsoOn": "auch auf {{servers}}",
     "alsoBytes": "{{size}} in der anderen Kopie",
-    "lead": "Die größten zuerst. In den {{count}} Tagen, die Wardarr beobachtet hat, sah es davon keine Wiedergabe."
+    "leadSure_one": "Wardarr sah in den letzten {{days}} Tagen keine Wiedergabe von {{formatted}} Titel ({{size}}).",
+    "leadSure_other": "Wardarr sah in den letzten {{days}} Tagen keine Wiedergabe von {{formatted}} Titeln ({{size}}).",
+    "leadNone_one": "Nichts davon ist sicher. {{formatted}} Titel ({{size}}) wirkt in den letzten {{days}} Tagen ungespielt.",
+    "leadNone_other": "Nichts davon ist sicher. {{formatted}} Titel ({{size}}) wirken in den letzten {{days}} Tagen ungespielt.",
+    "whyLess": "Wardarr sah keine Wiedergabe davon, kann aber nicht ausschließen, dass eine nicht zugeordnet werden konnte, oder das Datum des Hinzufügens ist unbekannt.",
+    "leftOut": "Für {{days}} Tage nicht beurteilt: {{list}}. Der Verlauf oben sagt, warum.",
+    "runway": {
+      "days_one": "Die Titel, bei denen Wardarr sicher ist, geben etwa {{size}} auf {{disk}} frei. Bei {{rate}} Zuwachs sind das etwa {{count}} Tag.",
+      "days_other": "Die Titel, bei denen Wardarr sicher ist, geben etwa {{size}} auf {{disk}} frei. Bei {{rate}} Zuwachs sind das etwa {{count}} Tage.",
+      "perDay": "{{size}} am Tag",
+      "stable": "{{disk}} füllt sich nicht, die {{size}} dieser Titel dort sind also Platz, keine Tage.",
+      "collecting": "Speicher beobachtet {{disk}} noch nicht lange genug, um zu sagen, wie schnell sie sich füllt. Für die {{size}} gibt es daher keine Tage.",
+      "full": "{{disk}} ist voll: die {{size}} dieser Titel dort wären sofort Platz.",
+      "more_one": "Dazu eine weitere Festplatte.",
+      "more_other": "Dazu {{count}} weitere Festplatten.",
+      "unknown": "{{size}} liegen auf einer Festplatte, die Wardarr nicht kennt, daher gibt es dafür keine Tage.",
+      "none": "Wardarr kann nicht sagen, auf welcher Festplatte diese liegen, und nennt für ihre {{size}} keine Tage.",
+      "storage": "Speicher öffnen",
+      "daysFloor_one": "Die Titel, bei denen Wardarr sicher ist, geben mindestens {{size}} auf {{disk}} frei. Bei {{rate}} Zuwachs sind das mindestens {{count}} Tag.",
+      "daysFloor_other": "Die Titel, bei denen Wardarr sicher ist, geben mindestens {{size}} auf {{disk}} frei. Bei {{rate}} Zuwachs sind das mindestens {{count}} Tage.",
+      "check": "Ordner werden nach Namen zugeordnet: prüfe, ob es die gemeinte Festplatte ist."
+    },
+    "notYetServer_one": "{{server}} hat bisher {{count}} Tag Wiedergaben gesehen, für ein Urteil sind {{needed}} nötig.",
+    "notYetServer_other": "{{server}} hat bisher {{count}} Tage Wiedergaben gesehen, für ein Urteil sind {{needed}} nötig.",
+    "notYetServerWhy": "{{server}} lässt sich noch nicht beurteilen: der Verlauf oben sagt, warum.",
+    "tryDays_one": "{{count}} Tag zeigen",
+    "tryDays_other": "{{count}} Tage zeigen",
+    "allServers": "Alle Server zeigen"
   },
   "quit": {
     "title": "Angefangen, nicht zu Ende geschaut",
@@ -149,8 +191,6 @@
   },
   "space": {
     "title": "Wohin der Platz geht",
-    "head": "{{name}} belegt {{share}} des Platzes.",
-    "label": "Platz nach Bildqualität",
     "other": "Sonstige",
     "tile": "{{size}}, {{share}} des Platzes, {{count}} Titel",
     "hint": "Wähle einen Teil, um diese Titel unten aufzulisten.",
@@ -160,7 +200,34 @@
     "emptyBody": "Keiner deiner Medienserver meldet Dateigrößen für seine Titel.",
     "under": "unter 1 %",
     "titles_one": "{{count}} Titel",
-    "titles_other": "{{count}} Titel"
+    "titles_other": "{{count}} Titel",
+    "cut": "Platz aufteilen nach",
+    "by": {
+      "resolution": "Bildqualität",
+      "codec": "Codec",
+      "decade": "Jahrzehnt",
+      "kind": "Art",
+      "genre": "Genre"
+    },
+    "label": {
+      "resolution": "Platz nach Bildqualität",
+      "codec": "Platz nach Codec",
+      "decade": "Platz nach Jahrzehnt des Erscheinens",
+      "kind": "Platz nach Art",
+      "genre": "Platz nach Genre"
+    },
+    "head": {
+      "resolution": "{{name}} belegt {{share}} des Platzes.",
+      "codec": "{{name}}-Video belegt {{share}} des Platzes.",
+      "decade": "Titel aus den {{name}} belegen am meisten Platz: {{share}}.",
+      "kind": "{{name}} belegen {{share}} des Platzes.",
+      "genre": "{{name}} belegt von allen Genres am meisten Platz: {{share}}. Ein Titel zählt in jedem seiner Genres."
+    },
+    "decade": "{{year}}er",
+    "noYear_one": "{{formatted}} Titel hat vom Server kein Jahr und ist in dieser Aufteilung nicht enthalten.",
+    "noYear_other": "{{formatted}} Titel haben vom Server kein Jahr und sind in dieser Aufteilung nicht enthalten.",
+    "noGenre_one": "{{formatted}} Titel hat vom Server kein Genre und ist in dieser Aufteilung nicht enthalten.",
+    "noGenre_other": "{{formatted}} Titel haben vom Server kein Genre und sind in dieser Aufteilung nicht enthalten."
   },
   "played": {
     "never": "Keine Wiedergabe aufgezeichnet",
@@ -174,7 +241,8 @@
     "size": "Größe",
     "added": "Hinzugefügt am",
     "played": "Zuletzt gespielt",
-    "year": "Jahr"
+    "year": "Jahr",
+    "quit": "Am häufigsten aufgegeben"
   },
   "browse": {
     "title": "Alle Titel",
@@ -205,7 +273,20 @@
     "episodes_other": "{{count}} Folgen",
     "heldTwice": "Doppelt vorhanden",
     "ambiguous": "Zwei Titel tragen diesen Namen, daher lassen sich ihre Wiedergaben nicht trennen.",
-    "score": "Score {{percent}}"
+    "score": "Score {{percent}}",
+    "codec": "Codec",
+    "genre": "Genre",
+    "added": "Hinzugefügt",
+    "yearFrom": "Jahr von",
+    "yearTo": "Jahr bis",
+    "minSize": "Mindestgröße",
+    "sizeAtLeast": "{{gb}} GB oder mehr",
+    "layout": "Titel anzeigen als",
+    "asList": "Liste",
+    "asPosters": "Poster",
+    "noName": "Kein Titel namens „{{q}}“",
+    "noNameBody": "Prüfe die Schreibweise oder suche nach einem kürzeren Teil des Namens.",
+    "clearAll": "Alle Filter löschen"
   },
   "err": {
     "overview": "Der Katalog konnte nicht geladen werden.",
@@ -222,5 +303,17 @@
     "partial": "nur teilweise gelesen, Stand {{when}}",
     "short": "viel weniger Titel als zuvor, Stand {{when}}",
     "failed": "Prüfung fehlgeschlagen, Stand {{when}}"
+  },
+  "view": {
+    "label": "Teile des Katalogs",
+    "free": "Was sich freigeben lässt",
+    "space": "Wohin der Platz geht",
+    "list": "Alle Titel"
+  },
+  "added": {
+    "30": "In den letzten 30 Tagen",
+    "90": "In den letzten 90 Tagen",
+    "365": "Im letzten Jahr",
+    "older": "Vor mehr als einem Jahr"
   }
 }

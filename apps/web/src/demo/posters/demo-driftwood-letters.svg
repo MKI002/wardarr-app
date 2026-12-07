@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" role="img" aria-label="DRIFTWOOD LETTERS">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(324 45% 34%)"/><stop offset="1" stop-color="hsl(284 38% 16%)"/></linearGradient></defs>
+<rect width="400" height="600" fill="url(#g)"/><g fill="hsl(304 70% 82%)"><rect x="70" y="150" width="40" height="190"/><rect x="130" y="110" width="40" height="230"/><rect x="190" y="170" width="40" height="170"/><rect x="250" y="130" width="40" height="210"/></g><text x="200" y="450" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="36" letter-spacing="4" fill="#fffaf0">DRIFTWOOD</text><text x="200" y="492" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="36" letter-spacing="4" fill="#fffaf0">LETTERS</text>
+<text x="200" y="548" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="15" letter-spacing="5" fill="#fffaf0">1997</text>
+</svg>

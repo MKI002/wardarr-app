@@ -1,6 +1,7 @@
 // Plex Media Server. Uses an X-Plex-Token instead of an API key.
 import {
   AdapterError,
+  cleanGenres,
   cleanMessage,
   defineAdapter,
   isSessionId,
@@ -325,6 +326,7 @@ interface PlexItem {
   /** Unix seconds. */
   addedAt?: number;
   Guid?: Array<{ id?: string }>;
+  Genre?: Array<{ tag?: string }>;
   /** Episodes: the series and the season number. */
   grandparentRatingKey?: string;
   parentIndex?: number;
@@ -349,6 +351,7 @@ function plexBase(item: PlexItem, library: string) {
     ...plexIds((item.Guid ?? []).map((g) => g.id ?? '')),
     library,
     addedAt: isoDate(item.addedAt),
+    genres: cleanGenres((item.Genre ?? []).map((g) => g.tag)),
   };
 }
 

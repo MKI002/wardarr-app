@@ -140,19 +140,112 @@ test('the catalog lists the titles, finds the duplicate and says what it cannot 
   await expect(admin.getByText('Example Harbor (2019)').first()).toBeVisible();
   // Nothing was watched for 90 days, and the page says so instead of reporting a zero.
   await expect(admin.getByText(/No server has seen 90 days of history yet/)).toBeVisible();
+  // The rest is a tab away: the list of everything, then the cut of the space.
+  await admin.getByRole('tab', { name: /^All titles/ }).click();
+  await expect(admin).toHaveURL(/view=list/);
   await expect(admin.getByText('Example Valley')).toBeVisible();
   await expect(admin.getByText('1 season, 2 episodes')).toBeVisible();
-  // The legend under the treemap names every part and does what its tile does; it sits one step down.
-  await admin.getByText('Where the space goes', { exact: true }).click();
-  const legend = admin.locator('li > button[aria-pressed]', { hasText: '4K' });
-  await legend.click();
-  await expect(admin).toHaveURL(/resolution=4K/);
-  await expect(legend).toHaveAttribute('aria-pressed', 'true');
-  await legend.click();
-  await expect(admin).not.toHaveURL(/resolution=4K/);
   await admin.getByLabel('Search by title').fill('meadow');
   await expect(admin.getByText('Example Valley')).toHaveCount(0);
   await expect(admin.getByText('Example Meadow')).toBeVisible();
+  await admin.getByLabel('Search by title').fill('nothing like this');
+  await expect(admin.getByText('No title named “nothing like this”')).toBeVisible();
+  await admin.getByLabel('Search by title').fill('');
+  await expect(admin).not.toHaveURL(/q=/);
+  // The legend under the treemap names every part and does what its tile does.
+  await admin.getByRole('tab', { name: 'Where the space goes' }).click();
+  const legend = admin.locator('li > button[aria-pressed]', { hasText: '4K' });
+  await legend.click();
+  await expect(admin).toHaveURL(/resolution=4K/);
+  await expect(admin).toHaveURL(/view=list/);
+  await expect(admin.getByText('Example Harbor').first()).toBeVisible();
+});
+
+// The period of the unplayed titles lives in the address, and each of the three offered is kept.
+test('the catalog keeps the period it was asked for: 90, 180 and 365 days', async () => {
+  for (const days of [90, 180, 365]) {
+    await admin.goto(`/catalog?days=${days}`);
+    await expect(admin.getByRole('radio', { name: `${days} days`, checked: true })).toBeVisible();
+    await expect(
+      admin.getByText(new RegExp(`No media server has ${days} days of play history yet`)),
+    ).toBeVisible();
+  }
+  // Picking one writes it to the address, and a reload keeps it.
+  await admin.getByText('180 days', { exact: true }).click();
+  await expect(admin).toHaveURL(/days=180/);
+  await admin.reload();
+  await expect(admin.getByRole('radio', { name: '180 days', checked: true })).toBeVisible();
+});
+
+// The list can be narrowed by every property the servers tell, and the filters travel in the address.
+test('the catalog narrows the list by genre, codec, year, size and age, and keeps them in the address', async () => {
+  await admin.goto('/catalog?view=list');
+  await admin.getByText('Filters', { exact: true }).click();
+  await admin.getByLabel('Genre').selectOption('Comedy');
+  await expect(admin).toHaveURL(/genre=Comedy/);
+  await expect(admin.getByText('Example Meadow')).toBeVisible();
+  await expect(admin.getByText('Example Valley')).toHaveCount(0);
+  await expect(admin.getByText('Example Coast')).toBeVisible();
+  await admin.getByLabel('Genre').selectOption('');
+  await admin.getByLabel('Codec').selectOption('hevc');
+  await expect(admin).toHaveURL(/codec=hevc/);
+  await expect(admin.getByText('Example Harbor')).toBeVisible();
+  await expect(admin.getByText('Example Meadow')).toHaveCount(0);
+  await admin.getByLabel('Codec').selectOption('');
+  await admin.getByLabel('Year from').fill('2018');
+  await admin.getByLabel('Year to').fill('2019');
+  await expect(admin).toHaveURL(/yearFrom=2018/);
+  await expect(admin.getByText('Example Meadow')).toHaveCount(0);
+  await expect(admin.getByText('Example Valley')).toBeVisible();
+  await admin.getByLabel('Year from').fill('');
+  await admin.getByLabel('Year to').fill('');
+  // Everything the mock lists was added in 2020: nothing is newer than 30 days, all of it is older than a year.
+  await admin.getByLabel(/^Added/).selectOption('30');
+  await expect(admin.getByText('No title matches')).toBeVisible();
+  await admin.getByLabel(/^Added/).selectOption('older');
+  await expect(admin.getByText('Example Meadow')).toBeVisible();
+  // A link with filters in it opens the list already narrowed, and the panel says how many are in use.
+  await admin.goto('/catalog?view=list&genre=Drama&minGb=7');
+  await expect(admin.getByText('Example Harbor')).toBeVisible();
+  await expect(admin.getByText('Example Valley')).toHaveCount(0);
+  await expect(admin.getByText('Filters (2 in use)')).toBeVisible();
+  await expect(admin.getByLabel('Genre')).toHaveValue('Drama');
+  // One link clears every filter at once.
+  await admin.getByRole('button', { name: 'Clear all filters' }).click();
+  await expect(admin).not.toHaveURL(/genre=/);
+  await expect(admin).not.toHaveURL(/minGb=/);
+  await expect(admin.getByText('Example Valley')).toBeVisible();
+});
+
+// The poster view: the same filters, sorting and paging, with a plain tile where a title has no poster.
+test('the catalog shows posters as well as a list, by keyboard, on a phone too', async () => {
+  await admin.goto('/catalog?view=list');
+  await admin.getByText('Posters', { exact: true }).click();
+  await expect(admin).toHaveURL(/layout=poster/);
+  const grid = admin.getByRole('list', { name: 'All titles' });
+  // The mock media server has no artwork, so each tile falls back to the title written out.
+  await expect(grid.getByText('Example Meadow').first()).toBeVisible();
+  await expect(grid.locator('li')).toHaveCount(5);
+  // The same filters narrow the posters.
+  await admin.getByText('Filters', { exact: true }).click();
+  await admin.getByLabel('Genre').selectOption('Comedy');
+  await expect(grid.locator('li')).toHaveCount(2);
+  await admin.getByLabel('Genre').selectOption('');
+  // The toggle is a radio group: the arrow key moves between the two and keeps the view in the address.
+  await admin.getByRole('radio', { name: 'Posters' }).focus();
+  await admin.keyboard.press('ArrowLeft');
+  await expect(admin.getByRole('radio', { name: 'List', checked: true })).toBeVisible();
+  await expect(admin).not.toHaveURL(/layout=poster/);
+  await admin.goto('/catalog?view=list&layout=poster');
+  await expect(admin.getByRole('radio', { name: 'Posters', checked: true })).toBeVisible();
+  // At 360 px wide the page does not scroll sideways.
+  await admin.setViewportSize({ width: 360, height: 780 });
+  await expect(grid.locator('li').first()).toBeVisible();
+  const overflow = await admin.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  await admin.setViewportSize({ width: 1280, height: 720 });
 });
 
 test('indexers show statistics and the apps that use them', async () => {
