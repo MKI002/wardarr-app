@@ -13,7 +13,7 @@ point. The move of Calendar and Tdarr is [decision 0013](../decisions/0013-calen
 | 5   | Live sessions and stream control             | in review | –            | –                  |
 | 6   | Stream origin map                            | in review | (this PR)    | 7 / 8 / 8          |
 | 7   | Bandwidth and delivery                       | open      | –            | –                  |
-| 8   | Devices and client health                    | in review | –            | –                  |
+| 8   | Devices and client health                    | in review | (this PR)    | 7.5 / 7 / 7        |
 | 9   | Media server transcodes (Converted streams)  | in review | –            | –                  |
 | 10  | Live TV and music                            | open      | –            | –                  |
 | 11  | Catalog and content reports                  | open      | –            | –                  |
