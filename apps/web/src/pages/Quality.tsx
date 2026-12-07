@@ -67,7 +67,7 @@ const TIER_TONE: Record<Tier, ChartTone> = {
 };
 const TIER_SHADE: Record<Tier, number> = { perfect: 1, target: 0.45, upgrading: 0.45, penalised: 1 };
 
-/** A share (0..1) in the language's percent format: "49%" in English, "49 %" in German. */
+/** A share (0..1) as English writes it: "49%". */
 function usePercent() {
   const { i18n } = useTranslation();
   return (share: number) => formatPercent(share, i18n.language);
@@ -393,41 +393,9 @@ function TitleLink({ title, url, label }: { title: string; url?: string | null; 
 /** A custom format's name without its kind: "Source: Remux" is "Remux". */
 const plain = (name: string) => name.replace(/^[^:]{1,20}:\s*/, '');
 
-/** A format's name for a list: a language says it is the audio ("German audio"). */
-function formatName(t: TFunction, f: { name: string; category?: string }, lang?: string): string {
-  return f.category === 'language'
-    ? t('quality.titles.language', { name: languageName(plain(f.name), lang) })
-    : plain(f.name);
-}
-
-/** The codes of the language names the guides use, so a German page says "Deutsch", not "German". */
-const LANGUAGE_CODES: Record<string, string> = {
-  german: 'de',
-  english: 'en',
-  french: 'fr',
-  spanish: 'es',
-  italian: 'it',
-  dutch: 'nl',
-  japanese: 'ja',
-  korean: 'ko',
-  chinese: 'zh',
-  portuguese: 'pt',
-  russian: 'ru',
-  polish: 'pl',
-  swedish: 'sv',
-  danish: 'da',
-  norwegian: 'no',
-  finnish: 'fi',
-};
-
-function languageName(name: string, lang?: string): string {
-  const code = LANGUAGE_CODES[name.trim().toLowerCase()];
-  if (!code || !lang) return name;
-  try {
-    return new Intl.DisplayNames([lang], { type: 'language' }).of(code) ?? name;
-  } catch {
-    return name;
-  }
+/** A format's name for a list: a language says it is the audio ("French audio"). */
+function formatName(t: TFunction, f: { name: string; category?: string }): string {
+  return f.category === 'language' ? t('quality.titles.language', { name: plain(f.name) }) : plain(f.name);
 }
 
 /**
@@ -635,7 +603,7 @@ function Answer({
 
 /** What costs the most points, penalties first: one list, the kind in words beside each. */
 function Lacks({ report }: { report: MergedReport }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const num = useNumber();
   const [all, setAll] = useState(false);
   const rows = [
@@ -664,7 +632,7 @@ function Lacks({ report }: { report: MergedReport }) {
               className="flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-center sm:gap-5"
             >
               <span className="flex min-w-0 items-baseline gap-2 text-sm sm:w-64 sm:shrink-0">
-                <span className="truncate font-medium">{formatName(t, f, i18n.language)}</span>
+                <span className="truncate font-medium">{formatName(t, f)}</span>
                 {f.penalty ? (
                   <StateLabel tone="critical" className="shrink-0">
                     {t('quality.lacks.penalty')}
@@ -787,7 +755,7 @@ function LacksLine({
     ? t('quality.titles.lacks', {
         count: missing.length,
         list: [
-          ...missing.slice(0, LACKS).map((m) => formatName(t, m, i18n.language)),
+          ...missing.slice(0, LACKS).map((m) => formatName(t, m)),
           ...(missing.length > LACKS
             ? [t('quality.titles.lacksMore', { count: missing.length - LACKS })]
             : []),

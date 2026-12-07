@@ -385,7 +385,7 @@ function WhenWatched({ stats }: { stats: StreamStats }) {
       if (v > busiest[2]) busiest = [r, c, v];
     }),
   );
-  // The language's own clock: "8:00 PM" in English, "20:00" in German.
+  // The clock as English writes it: "8:00 PM".
   const hour = (h: number) => formatClock(new Date(2024, 0, 1, h % 24), i18n.language);
   return (
     <Heatmap
