@@ -200,6 +200,8 @@ export function mapPlexSession(s: PlexSession, facts: PlexItemFacts = {}): Strea
     s.Player?.state === 'paused' ? 'paused' : s.Player?.state === 'buffering' ? 'buffering' : 'playing';
   return {
     id: s.Session?.id ?? s.sessionKey ?? '',
+    // Terminate wants the session id; the session key is another number and would stop the wrong stream.
+    ...(s.Session?.id ? {} : { controllable: false }),
     user: s.User?.title ?? '',
     title: isEpisode ? (s.grandparentTitle ?? s.title ?? '') : (s.title ?? ''),
     subtitle: isEpisode ? `S${pad(s.parentIndex)}E${pad(s.index)} · ${s.title ?? ''}` : undefined,
@@ -365,7 +367,7 @@ export const plex = defineAdapter({
           .filter((s): s is StreamSession => s !== undefined);
       },
       // Plex has no command that shows a message on a player, so only ending a stream is offered.
-      // The reason is shown by the player when Plex stops the stream (needs Plex Pass on the server).
+      // The reason is shown by the player when Plex stops the stream (as far as we know this needs Plex Pass on the server).
       control: {
         async end(id, reason) {
           if (!isSessionId(id)) throw new AdapterError('badResponse', 'not a session id');
@@ -376,6 +378,7 @@ export const plex = defineAdapter({
               path: '/status/sessions/terminate',
               query: { sessionId: id, reason: text },
               headers,
+              followRedirects: false,
             })
             .then(ensureOk);
         },

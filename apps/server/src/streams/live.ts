@@ -6,6 +6,7 @@
 import {
   AdapterError,
   cleanMessage,
+  ControlStepError,
   isSessionId,
   minuteOf,
   reportsBuffering,
@@ -74,9 +75,21 @@ export interface ActionRow {
   text: string | null;
   result: 'sent' | 'failed';
   error: string | null;
+  /** The reason was shown on the player but the stream was not stopped. */
+  partial: boolean;
+}
+
+/** What the admin saw when the dialog opened: the action only goes ahead if the stream still is that. */
+export interface Expected {
+  title: string;
+  subtitle: string | null;
+  /** When Wardarr first saw this play, as the live view said; null when it had not recorded it yet. */
+  startedAt: string | null;
 }
 
 export class LiveService {
+  /** Actions on their way (server, session, action): a second one for the same is turned away. */
+  private readonly inFlight = new Set<string>();
   /** Actions per admin in the last minute, for the limit; at most one entry per admin. */
   private readonly recent = new Map<string, number[]>();
 
@@ -195,6 +208,7 @@ export class LiveService {
         text: r.text,
         result: r.result as 'sent' | 'failed',
         error: r.error,
+        partial: r.partial,
       }));
   }
 
@@ -218,8 +232,9 @@ export class LiveService {
 
   /**
    * Sends a message to a stream, or ends it (with an optional reason the viewer
-   * sees first). The stream must be one the server reports right now; the text
-   * and the id are checked here and again by the adapter.
+   * sees as playback stops). The stream must be the one the admin saw: a player
+   * keeps its session id from one play to the next, so the title (and the start
+   * of the play) must still match. Text and id are checked here and again by the adapter.
    */
   async act(
     actor: { id: string; name: string },
@@ -227,6 +242,7 @@ export class LiveService {
     sessionId: string,
     action: ControlAction,
     rawText: string | undefined,
+    expected: Expected,
   ): Promise<void> {
     if (!isSessionId(sessionId)) throw new HttpError(400, 'invalidInput');
     const text = rawText === undefined || rawText === '' ? undefined : cleanMessage(rawText);
@@ -238,24 +254,50 @@ export class LiveService {
     const session = snap.snapshot.sessions?.find((s) => s.id === sessionId);
     // The stream may have ended while the admin read the dialog.
     if (!session) throw new HttpError(409, 'sessionGone');
+    // ... or the player may have started something else under the same session id.
+    const play = this.openPlays([instanceId]).get(`${instanceId}\u0000${sessionId}\u0000${session.title}`);
+    if (
+      session.title !== expected.title ||
+      (session.subtitle ?? null) !== expected.subtitle ||
+      (expected.startedAt !== null && play?.startedAt !== expected.startedAt)
+    )
+      throw new HttpError(409, 'sessionChanged');
+    // A player that ignores remote commands would accept them and show nothing.
+    if (session.controllable === false) throw new HttpError(422, 'notControllable');
     const control = entry.adapter.control;
     const run = action === 'message' ? control?.message : control?.end;
     if (!run) throw new HttpError(422, 'unsupported');
+    const flight = `${instanceId}\u0000${sessionId}\u0000${action}`;
+    if (this.inFlight.has(flight)) throw new HttpError(409, 'actionRunning');
     if (this.limited(actor.id)) throw new HttpError(429, 'tooManyRequests', { retryAfter: 60 });
 
+    this.inFlight.add(flight);
     let error: string | null = null;
+    let partial = false;
     try {
       await entry.gate.run(() =>
         action === 'message' ? control!.message!(sessionId, text!) : control!.end!(sessionId, text),
       );
     } catch (err) {
       error = err instanceof AdapterError ? err.kind : 'failed';
+      partial = err instanceof ControlStepError;
+    } finally {
+      this.inFlight.delete(flight);
     }
-    this.record(actor, snap.row.id, snap.row.name, action, session, text ?? null, error);
-    // Show the result at once: an ended stream leaves the list on the next read.
-    void this.runtime.pollSessions(instanceId);
+    // The command already reached the server: the log must not turn that into a 500.
+    try {
+      this.record(actor, snap.row.id, snap.row.name, action, session, text ?? null, error, partial);
+    } catch {
+      // The action stands; only its log line is missing.
+    }
+    // Read again before answering, so what the page fetches next is what the server says now.
+    try {
+      await this.runtime.pollSessions(instanceId);
+    } catch {
+      // The next scheduled read catches up.
+    }
     this.bus.publish({ type: 'streams.updated', audience: 'admin' });
-    if (error) throw new HttpError(502, 'controlFailed', { kind: error });
+    if (error) throw new HttpError(502, 'controlFailed', { kind: error, partial });
   }
 
   private record(
@@ -266,6 +308,7 @@ export class LiveService {
     session: StreamSession,
     text: string | null,
     error: string | null,
+    partial: boolean,
   ): void {
     const at = this.now();
     this.db
@@ -282,6 +325,7 @@ export class LiveService {
         text,
         result: error ? 'failed' : 'sent',
         error,
+        partial,
       })
       .run();
     // A year, and never more than a few thousand rows.
@@ -304,6 +348,17 @@ const instanceId = z
   .max(64)
   .regex(/^[A-Za-z0-9_-]+$/);
 const confirmed = z.literal(true, { message: 'confirm' });
+/** What the dialog showed, so a stream that changed underneath it is not acted on. */
+const expected = {
+  expectedTitle: z.string().min(1).max(300),
+  expectedSubtitle: z.string().max(300).nullable().default(null),
+  expectedStartedAt: z.string().max(40).nullable().default(null),
+};
+const expectedOf = (b: { expectedTitle: string; expectedSubtitle: string | null; expectedStartedAt: string | null }): Expected => ({
+  title: b.expectedTitle,
+  subtitle: b.expectedSubtitle,
+  startedAt: b.expectedStartedAt,
+});
 
 export function registerLiveRoutes(app: FastifyInstance, deps: { live: LiveService }): void {
   const { live } = deps;
@@ -327,13 +382,14 @@ export function registerLiveRoutes(app: FastifyInstance, deps: { live: LiveServi
     { config: limit },
     async (req) => {
       const p = parse(z.object({ instanceId, sessionId: z.string().min(1).max(128) }), req.params);
-      const body = parse(z.object({ text: z.string().max(2000), confirm: confirmed }), req.body);
+      const body = parse(z.object({ text: z.string().max(2000), confirm: confirmed, ...expected }), req.body);
       await live.act(
         { id: req.user!.id, name: req.user!.displayName ?? req.user!.username },
         p.instanceId,
         p.sessionId,
         'message',
         body.text,
+        expectedOf(body),
       );
       return { ok: true };
     },
@@ -344,13 +400,14 @@ export function registerLiveRoutes(app: FastifyInstance, deps: { live: LiveServi
     { config: limit },
     async (req) => {
       const p = parse(z.object({ instanceId, sessionId: z.string().min(1).max(128) }), req.params);
-      const body = parse(z.object({ reason: z.string().max(2000).optional(), confirm: confirmed }), req.body);
+      const body = parse(z.object({ reason: z.string().max(2000).optional(), confirm: confirmed, ...expected }), req.body);
       await live.act(
         { id: req.user!.id, name: req.user!.displayName ?? req.user!.username },
         p.instanceId,
         p.sessionId,
         'end',
         body.reason,
+        expectedOf(body),
       );
       return { ok: true };
     },

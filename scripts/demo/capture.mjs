@@ -644,13 +644,21 @@ try {
   // (a message, and ending a short extra stream), so the log has entries and
   // the mock server's control endpoints are used the way Wardarr uses them.
   seedLiveSamples(ids.jellyfin);
+  // The dialog sends back what it showed; the server acts only if the stream still is that.
+  const shown = (await must('GET', '/api/streams/live')).sessions;
+  const expecting = (id) => {
+    const s = shown.find((x) => x.id === id);
+    return { expectedTitle: s.title, expectedSubtitle: s.subtitle ?? null, expectedStartedAt: s.startedAt };
+  };
   await must('POST', `/api/streams/sessions/${ids.jellyfin}/session-2/message`, {
     text: 'Your connection is slow right now. Lowering the quality in the app should stop the stalls.',
     confirm: true,
+    ...expecting('session-2'),
   });
   await must('POST', `/api/streams/sessions/${ids.jellyfin}/session-5/end`, {
     reason: 'This server restarts for an update in five minutes.',
     confirm: true,
+    ...expecting('session-5'),
   });
   const calls = await (await fetch(`${MOCK}/jellyfin/__calls`)).json();
   if (calls.length !== 3) throw new Error(`expected 3 control calls, saw ${JSON.stringify(calls)}`);

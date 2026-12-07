@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c4136193-b741-46ef-b469-680de8a3458b",
+  "id": "457c151d-e745-44c7-b50f-742286854ad2",
   "prevId": "ae84b201-21a7-48fd-944c-bc4055c01323",
   "tables": {
     "auth_identities": {
@@ -2072,6 +2072,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "partial": {
+          "name": "partial",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {

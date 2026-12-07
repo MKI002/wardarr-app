@@ -10,7 +10,8 @@ CREATE TABLE `stream_actions` (
 	`title` text NOT NULL,
 	`text` text,
 	`result` text NOT NULL,
-	`error` text
+	`error` text,
+	`partial` integer DEFAULT false NOT NULL
 );
 --> statement-breakpoint
 CREATE INDEX `stream_actions_at` ON `stream_actions` (`at`);

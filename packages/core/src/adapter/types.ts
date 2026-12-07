@@ -405,6 +405,11 @@ export interface StreamSession {
   hardware?: boolean;
   /** How fast the conversion runs, in times real time; below 1 the player starves. Only where the server reports it. */
   speed?: number;
+  /**
+   * The player takes commands (messages, stop) from the server, as far as the server says.
+   * Absent when it does not say; false means a command would be accepted and show nothing.
+   */
+  controllable?: boolean;
 }
 
 /** Why a stream is converted, in the few kinds a person can act on. */
@@ -464,7 +469,10 @@ export interface DownloadThrottle {
 export interface SessionControl {
   /** Shows a message on the player and keeps playing. */
   message?(id: string, text: string): Promise<void>;
-  /** Stops the stream; with a reason the viewer sees it first. */
+  /**
+   * Stops the stream; with a reason the viewer sees it as playback stops. If the reason
+   * was shown but the stop failed, the error is a `ControlStepError` (`step: 'stop'`).
+   */
   end?(id: string, reason?: string): Promise<void>;
 }
 
@@ -968,5 +976,14 @@ export class AdapterError extends Error {
     this.name = 'AdapterError';
     this.kind = kind;
     this.status = status;
+  }
+}
+
+/** A command that did part of its work: the viewer already saw the message, the stop failed. */
+export class ControlStepError extends AdapterError {
+  readonly step = 'stop' as const;
+  constructor(cause: AdapterError) {
+    super(cause.kind, cause.message, cause.status);
+    this.name = 'ControlStepError';
   }
 }

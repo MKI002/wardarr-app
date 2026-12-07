@@ -121,7 +121,7 @@ export function createHttpClient(opts: HttpClientOptions): HttpClient {
           throw classify(err);
         }
         if (
-          opts.followRedirects !== false &&
+          (req.followRedirects ?? opts.followRedirects) !== false &&
           res.statusCode >= 300 &&
           res.statusCode < 400 &&
           res.headers.location

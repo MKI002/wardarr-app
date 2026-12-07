@@ -1,6 +1,7 @@
 // Jellyfin and Emby share the session API inherited from Emby.
 import {
   AdapterError,
+  ControlStepError,
   cleanMessage,
   convertReasonsOf,
   isLocalAddress,
@@ -50,6 +51,8 @@ interface SessionInfo {
   DeviceName?: string;
   DeviceId?: string;
   ApplicationVersion?: string;
+  /** The player takes remote commands (messages, stop). Some TV clients do not and ignore them. */
+  SupportsRemoteControl?: boolean;
   /** The player's address as the server sees it. */
   RemoteEndPoint?: string;
   NowPlayingItem?: {
@@ -220,6 +223,7 @@ function embyDetails(
   return {
     address: normalizeAddress(s.RemoteEndPoint),
     deviceId: s.DeviceId || undefined,
+    controllable: typeof s.SupportsRemoteControl === 'boolean' ? s.SupportsRemoteControl : undefined,
     platform: s.AppPlatform || undefined,
     appVersion: s.ApplicationVersion || undefined,
     playMethod,
@@ -311,6 +315,8 @@ export function createEmbyLike(
         path: sessionPath(opts.prefix, id, tail),
         headers: opts.headers,
         json,
+        // A moved endpoint must not turn the command into some other request.
+        followRedirects: false,
       }),
     );
   const message = async (id: string, raw: string) => {
@@ -325,9 +331,14 @@ export function createEmbyLike(
     control: {
       message,
       async end(id, reason) {
-        // The viewer reads the reason first. If it cannot be sent, nothing is stopped.
+        // The viewer sees the reason as playback stops. If it cannot be sent, nothing is stopped.
         if (reason !== undefined) await message(id, reason);
-        await post(id, 'Playing/Stop');
+        try {
+          await post(id, 'Playing/Stop');
+        } catch (err) {
+          // The message is already on the player: say so, so it is not retried blindly.
+          throw reason !== undefined && err instanceof AdapterError ? new ControlStepError(err) : err;
+        }
       },
     },
     async testConnection() {

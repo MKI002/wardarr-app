@@ -729,6 +729,8 @@ export const streamActions = sqliteTable(
     result: text('result').notNull(),
     /** What went wrong, as a short kind (`unauthorized`, `unreachable`, ...). */
     error: text('error'),
+    /** An ending that failed after its reason was already shown on the player: the stream still runs. */
+    partial: integer('partial', { mode: 'boolean' }).notNull().default(false),
   },
   (t) => [index('stream_actions_at').on(t.at)],
 );

@@ -1,22 +1,32 @@
 {
   "title": "Jetzt",
-  "intro": "Jeder Stream, der gerade läuft: wer schaut, wie er beim Player ankommt und was er den Server kostet.",
+  "intro": "Wer gerade was schaut und wie es beim Player ankommt.",
   "facts": {
     "streams_one": "1 Stream",
     "streams_other": "{{count}} Streams",
-    "converted": "{{count}} umgewandelt",
-    "rate": "{{rate}} gesendet"
+    "converted": "{{count}} umgewandelt"
+  },
+  "trouble": {
+    "waiting_one": "{{count}} Zuschauer wartet auf einen stockenden Stream:",
+    "waiting_other": "{{count}} Zuschauer warten auf stockende Streams:",
+    "slow_one": "{{count}} Umwandlung läuft langsamer, als der Player abspielt, und läuft leer:",
+    "slow_other": "{{count}} Umwandlungen laufen langsamer, als die Player abspielen, und laufen leer:",
+    "none": "Niemand wartet auf einen stockenden Stream.",
+    "noneBlind": "Nichts ist falsch, soweit {{servers}} es uns sagen kann."
   },
   "finding": {
     "direct_one": "Der Stream kommt unverändert beim Player an.",
     "direct_other": "Alle {{count}} Streams kommen unverändert bei ihren Playern an.",
+    "someDirect_one": "1 von {{total}} Streams kommt unverändert beim Player an.",
+    "someDirect_other": "{{count}} von {{total}} Streams kommen unverändert bei ihren Playern an.",
     "converted_one": "1 von {{total}} Streams wird für die Wiedergabe umgewandelt.",
     "converted_other": "{{count}} von {{total}} Streams werden für die Wiedergabe umgewandelt.",
     "why": "Gründe: {{reasons}}.",
-    "whyUnknown": "Der Server sagt nicht, warum.",
-    "buffering_one": "1 Zuschauer wartet auf einen Stream, der gerade puffert.",
-    "buffering_other": "{{count}} Zuschauer warten auf einen Stream, der gerade puffert.",
-    "ratePart": "Zusammen senden sie {{rate}}, gemeldet von {{from}} von {{total}} Streams."
+    "whyUnknown": "Die Server sagen nicht, warum.",
+    "unexplained_one": "Bei 1 Stream sagt der Server nicht, warum.",
+    "unexplained_other": "Bei {{count}} Streams sagt der Server nicht, warum.",
+    "unknown_one": "1 Stream hat nicht gemeldet, wie er ausgeliefert wird.",
+    "unknown_other": "{{count}} Streams haben nicht gemeldet, wie sie ausgeliefert werden."
   },
   "reason": {
     "videoCodec": "Videoformat (Codec)",
@@ -44,18 +54,14 @@
     "playbackError": "Wiedergabefehler",
     "other": "Sonstiges"
   },
+  "reasonPartial": "{{server}} nennt nur diesen Grund, es kann also weitere geben.",
   "servers": {
-    "label": "Medienserver",
-    "line": "{{streams}} · {{rate}}",
-    "streams_one": "1 Stream",
-    "streams_other": "{{count}} Streams",
-    "rateFrom": "{{rate}} (von {{from}} von {{count}})",
-    "noRate": "keine Bitrate gemeldet",
     "down": "{{name}} antwortet nicht, darum fehlen die Streams dieses Servers.",
-    "idle": "nichts läuft"
+    "rate": "{{name}} sendet {{rate}} ({{from}} von {{count}} Streams melden sie; pausierte sind nicht gezählt).",
+    "noRate": "{{name}} meldet keine Bitrate.",
+    "blind": "{{name}} unterscheidet Puffern nicht von Abspielen, ein Aussetzer zeigt sich darum nur als Lücke."
   },
   "state": {
-    "playing": "Läuft",
     "paused": "Pausiert",
     "buffering": "Puffert"
   },
@@ -65,15 +71,16 @@
     "address": "Adresse des Players {{address}}"
   },
   "progress": "{{position}} von {{duration}}",
+  "details": "Details",
   "delivery": {
     "file": "Die Datei",
     "sent": "Was der Player bekommt",
     "unchanged": "Unverändert",
-    "same": "Gleiches Bild und gleicher Ton, neu verpackt",
+    "same": "Gleiches Video und gleicher Ton, neu verpackt",
     "tonemapped": "auf SDR umgerechnet",
     "audioChannels": "{{count}} Kanäle",
     "container": "Container",
-    "video": "Bild",
+    "video": "Video",
     "audio": "Ton",
     "subtitles": "Untertitel",
     "bitrate": "Bitrate",
@@ -87,30 +94,25 @@
   },
   "why": {
     "label": "Warum umgewandelt wird",
-    "unknown": "{{server}} sagt nicht, warum.",
-    "unknownKnown": "{{server}} hat nicht gesagt, warum dieser Stream umgewandelt wird."
+    "unknown": "{{server}} sagt nicht, warum."
   },
   "cost": {
     "label": "Was es den Server kostet",
-    "direct": "Die Datei kommt unverändert beim Player an, der Server hat kaum Arbeit.",
-    "stream": "Der Server verpackt den Stream nur neu. Das ist günstig.",
     "software": "Der Prozessor wandelt um.",
     "hardware": "Eine Grafikkarte wandelt um.",
     "unknownHardware": "{{server}} sagt nicht, ob Grafikkarte oder Prozessor umwandelt.",
     "speed": "Läuft mit {{speed}}-facher Echtzeit.",
-    "slow": "Langsamer als Echtzeit: Dem Player geht bald das Bild aus.",
-    "rate": "Sendet {{rate}} an den Player."
+    "slow": "Langsamer als Echtzeit: Dem Player geht bald das Bild aus."
   },
   "notReported": {
-    "bitrate": "{{server}} meldet keine Bitrate.",
-    "buffering": "{{server}} unterscheidet Puffern nicht von Abspielen, ein Aussetzer zeigt sich darum nur als Lücke."
+    "bitrate": "{{server}} meldet keine Bitrate."
   },
   "timeline": {
     "ago": "vor {{minutes}} Min.",
     "now": "jetzt",
     "just": "gerade gestartet",
     "label": "Minuten dieses Streams: {{finding}}",
-    "how": "Linie: gesendete Bitrate. Untere Balken: pausiert oder puffert, darunter die Art der Auslieferung. Mit den Pfeiltasten gehst du Minute für Minute durch.",
+    "how": "Jeder Streifen zeigt die letzten Minuten eines Streams. Die Linie ist die gesendete Bitrate; die Balken darunter zeigen pausierte und stockende Minuten, dann die Art der Auslieferung. Mit den Pfeiltasten gehst du Minute für Minute durch.",
     "noRate": "keine Bitrate gemeldet",
     "young": "Gerade gestartet. Der Verlauf füllt sich Minute für Minute.",
     "steady": "Seit {{minutes}} Min. gleichmäßig bei etwa {{rate}}.",
@@ -138,36 +140,43 @@
   "control": {
     "message": "Nachricht senden",
     "end": "Stream beenden",
+    "thePlayer": "dem Player",
     "noMessage": "{{server}} kann keine Nachricht auf einem Player anzeigen. Beende den Stream stattdessen mit einem Grund.",
     "noEnd": "{{server}} kann Streams von hier aus nicht beenden.",
     "noControl": "{{server}} lässt sich von Wardarr aus nicht steuern.",
+    "noRemote": "Dieser Player lässt sich nicht aus der Ferne steuern.",
+    "noId": "Wardarr kann diesen Stream nicht sicher ansprechen.",
     "messageTitle": "Nachricht an {{user}} senden",
-    "messageBody": "{{user}} sieht sie auf {{device}}. {{title}} läuft weiter.",
+    "messageBody": "Bittet {{device}}, {{user}} die Nachricht anzuzeigen. {{title}} läuft weiter.",
     "messageLabel": "Nachricht",
     "messageHelp": "Nur Text, eine Zeile, höchstens {{max}} Zeichen.",
     "messageConfirm": "Nachricht senden",
     "endTitle": "Stream von {{user}} beenden?",
     "endBody": "{{title}} stoppt sofort auf {{device}}. {{user}} kann es erneut starten.",
     "reasonLabel": "Grund (optional)",
-    "reasonHelp": "{{user}} liest ihn, bevor die Wiedergabe stoppt. Nur Text, höchstens {{max}} Zeichen.",
+    "reasonHelp": "{{user}} sieht ihn, wenn die Wiedergabe stoppt. Nur Text, höchstens {{max}} Zeichen.",
     "endConfirm": "Stream beenden",
     "previewTitle": "Das sieht {{user}}",
-    "previewMessage": "Eine Nachricht von Wardarr auf dem Player:",
-    "previewReason": "Eine Nachricht von Wardarr, dann stoppt die Wiedergabe:",
+    "previewMessage": "Eine Nachricht auf dem Player, nach 10 Sekunden wieder weg:",
+    "previewReason": "Eine Nachricht auf dem Player, wenn die Wiedergabe stoppt:",
     "previewStop": "Die Wiedergabe stoppt. {{user}} bekommt keine Erklärung.",
     "previewPlex": "Plex zeigt den Grund im Player an, wenn es den Stream stoppt.",
     "previewEmpty": "Noch nichts zu zeigen. Schreibe eine Nachricht.",
     "sent": {
-      "message": "Nachricht an {{user}} gesendet.",
-      "end": "Stream von {{user}} beendet."
+      "message": "Nachricht an {{server}} für {{user}} gesendet.",
+      "end": "Stopp an {{server}} für {{user}} gesendet."
     },
     "err": {
       "gone": "Dieser Stream ist schon zu Ende. Es wurde nichts gesendet.",
+      "changed": "Auf diesem Player läuft seit dem Öffnen etwas anderes. Es wurde nichts gesendet.",
+      "running": "Diese Aktion ist schon unterwegs.",
       "unsupported": "{{server}} kann das nicht.",
-      "unauthorized": "{{server}} hat abgelehnt. Prüfe den Schlüssel oder das Token dieser Verbindung; Plex braucht Plex Pass, um Streams zu beenden.",
+      "notControllable": "Dieser Player lässt sich nicht aus der Ferne steuern. Es wurde nichts gesendet.",
+      "unauthorized": "{{server}} hat abgelehnt. Prüfe den Schlüssel oder das Token dieser Verbindung; soweit wir wissen, braucht Plex Plex Pass, um Streams zu beenden.",
       "unreachable": "{{server}} antwortet nicht. Es wurde nichts gesendet.",
       "rate": "Zu viele Aktionen in einer Minute. Warte kurz und versuche es dann erneut.",
       "text": "Dieser Text lässt sich nicht senden. Nimm reinen Text, eine Zeile, höchstens {{max}} Zeichen.",
+      "partial": "Die Nachricht wurde angezeigt, aber {{server}} hat den Stream nicht gestoppt.",
       "other": "{{server}} konnte das nicht ausführen."
     }
   },
@@ -179,6 +188,8 @@
     "endReason": "{{actor}} hat den Stream von {{viewer}} beendet: „{{text}}“",
     "on": "{{title}} auf {{server}}",
     "failed": "Fehlgeschlagen: {{why}}",
+    "partial": "Nachricht angezeigt, Stream nicht gestoppt: {{why}}",
+    "more": "Frühere Aktionen anzeigen",
     "kind": {
       "unauthorized": "der Server hat abgelehnt",
       "unreachable": "der Server hat nicht geantwortet",
@@ -195,6 +206,6 @@
     "load": "Die Streams ließen sich nicht laden."
   },
   "home": {
-    "link": "Ganze Ansicht"
+    "link": "Alle Streams ansehen"
   }
 }

@@ -1,14 +1,23 @@
-// Watching → Now: every stream that runs right now, how it reaches the player,
-// why it is converted and what that costs, with the minutes of each play as a
-// strip, and the two things an admin may do to a stream (message, end) behind
-// a confirmation that shows what the viewer will see.
+// Watching → Now: every stream that runs right now. The page answers "is anyone
+// having a bad time?" first, then shows each stream as one row (who, what,
+// where, state, how it is delivered) with the file, the reasons for a conversion
+// and the minutes of the play behind a fold, and the two things an admin may do
+// to a stream (message, end) behind a confirmation that shows what the viewer
+// will see.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { cleanMessage, MAX_MESSAGE_LENGTH, type ConvertReason, type PlayMethod } from '@wardarr/core';
+import {
+  cleanMessage,
+  isSessionId,
+  MAX_MESSAGE_LENGTH,
+  reportsBuffering,
+  type ConvertReason,
+  type PlayMethod,
+} from '@wardarr/core';
 import { useState, type ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { BarRow, SegmentBar, SessionTimeline, type Segment } from '../components/charts';
+import { SessionTimeline, useCalm } from '../components/charts';
 import { PageHeader } from '../components/dash';
 import { Dialog, DialogFooter } from '../components/Dialog';
 import { StreamCover } from '../components/Poster';
@@ -17,24 +26,29 @@ import {
   Badge,
   Button,
   Card,
+  Disclosure,
   EmptyState,
   InlineError,
   ProgressBar,
+  SectionTitle,
   Skeleton,
   TextField,
   useLoadError,
-  type Tone,
 } from '../components/ui';
 import { api, ApiError } from '../lib/api';
 import { loadError } from '../lib/errors';
 import { formatBitrate, formatClock, formatDuration, formatRelative } from '../lib/format';
 import {
+  byTrouble,
   codecName,
   factsOf,
   isConverted,
-  METHODS,
-  samplesOf,
+  isSlow,
   marksOf,
+  METHODS,
+  reportedMethod,
+  samplesOf,
+  sayReasonsPartly,
   summarize,
   type LiveAction,
   type LiveData,
@@ -44,6 +58,8 @@ import {
 } from '../lib/live';
 
 const QUERY = ['live'];
+/** The one line about reading the strips, which every strip points to. */
+const HOW_ID = 'live-strip-how';
 
 export function useLive() {
   return useQuery({
@@ -54,12 +70,11 @@ export function useLive() {
   });
 }
 
-const methodOf = (s: LiveSession): PlayMethod =>
-  s.playMethod ?? (s.transcoding ? 'videoTranscode' : 'directPlay');
 const nowMinute = () => Math.floor(Date.now() / 60_000);
+const cardId = (s: LiveSession) => `stream-${s.key.replace(/[^A-Za-z0-9_-]/g, '-')}`;
 
 export function NowPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const query = useLive();
   const failed = useLoadError(query);
   const data = query.data;
@@ -68,7 +83,6 @@ export function NowPage() {
     ? [
         t('live.facts.streams', { count: sum.total }),
         sum.converted ? t('live.facts.converted', { count: sum.converted }) : null,
-        sum.kbps !== null ? t('live.facts.rate', { rate: formatBitrate(sum.kbps, i18n.language) }) : null,
       ]
         .filter(Boolean)
         .join(' · ')
@@ -111,19 +125,21 @@ export function NowPage() {
           ) : (
             <>
               <Finding data={data} />
-              <ul className="grid gap-4 xl:grid-cols-2">
-                {data.sessions.map((s) => (
-                  <SessionCard key={s.key} s={s} server={data.servers.find((x) => x.id === s.instanceId)} />
-                ))}
-              </ul>
+              <Card className="!p-0">
+                <ul className="divide-y divide-border">
+                  {byTrouble(data.sessions).map((s) => (
+                    <SessionRow key={s.key} s={s} server={data.servers.find((x) => x.id === s.instanceId)} />
+                  ))}
+                </ul>
+              </Card>
             </>
           )}
           <ActionLog actions={data.actions} />
         </>
       ) : failed.error ? null : (
         <div className="flex flex-col gap-4" aria-busy>
-          <Skeleton className="h-36 rounded-[var(--radius-card)]" />
-          <Skeleton className="h-96 rounded-[var(--radius-card)]" />
+          <Skeleton className="h-28 rounded-[var(--radius-card)]" />
+          <Skeleton className="h-64 rounded-[var(--radius-card)]" />
         </div>
       )}
     </div>
@@ -132,64 +148,125 @@ export function NowPage() {
 
 // ------------------------------------------------------------------ finding
 
-/** The page's answer in a sentence, the delivery mix it comes from, and what each server sends. */
+/** Opens a stream's row, scrolls to it and puts the focus on its title. */
+function useJump() {
+  const calm = useCalm();
+  return (s: LiveSession) => {
+    const row = document.getElementById(cardId(s));
+    if (!row) return;
+    row.querySelector('details')?.setAttribute('open', '');
+    row.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+    row.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
+  };
+}
+
+/** Streams somebody waits on, named, each a button that takes you to its row. */
+function Named({ list, jump }: { list: LiveSession[]; jump: (s: LiveSession) => void }) {
+  return (
+    <>
+      {list.map((s, i) => (
+        <span key={s.key}>
+          {i ? ', ' : ' '}
+          <button
+            type="button"
+            onClick={() => jump(s)}
+            className="rounded-sm text-accent underline decoration-accent/50 underline-offset-4 hover:decoration-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          >
+            {s.user} · {s.title}
+          </button>
+        </span>
+      ))}
+    </>
+  );
+}
+
+/**
+ * The answer to "is anyone having a bad time?", then how streams are delivered,
+ * then what each server sends and cannot tell. A server that gives no sign of
+ * a stall is named once, here, instead of on every stream.
+ */
 function Finding({ data }: { data: LiveData }) {
   const { t, i18n } = useTranslation();
+  const jump = useJump();
   const sum = summarize(data.sessions);
-  const sentences = [
-    sum.buffering ? t('live.finding.buffering', { count: sum.buffering }) : null,
-    sum.converted === 0
+  const list = (items: string[]) => new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(items);
+  const servers = data.servers.filter((s) => s.streams > 0);
+  const blind = servers.filter((s) => !reportsBuffering(s.adapter));
+  const seeing = servers.length > blind.length;
+
+  const trouble: ReactNode[] = [];
+  if (sum.waiting.length)
+    trouble.push(
+      <p key="w">
+        {t('live.trouble.waiting', { count: sum.waiting.length })}
+        <Named list={sum.waiting} jump={jump} />
+      </p>,
+    );
+  if (sum.slow.length)
+    trouble.push(
+      <p key="s">
+        {t('live.trouble.slow', { count: sum.slow.length })}
+        <Named list={sum.slow} jump={jump} />
+      </p>,
+    );
+  if (!trouble.length)
+    trouble.push(
+      <p key="n">
+        {seeing
+          ? t('live.trouble.none')
+          : t('live.trouble.noneBlind', { servers: list(blind.map((s) => s.name)) })}
+      </p>,
+    );
+
+  const delivery = [
+    sum.converted === 0 && sum.unknown === 0
       ? t('live.finding.direct', { count: sum.total })
-      : t('live.finding.converted', { count: sum.converted, total: sum.total }),
+      : sum.converted === 0
+        ? sum.direct
+          ? t('live.finding.someDirect', { count: sum.direct, total: sum.total })
+          : null
+        : t('live.finding.converted', { count: sum.converted, total: sum.total }),
     sum.converted > 0
       ? sum.reasons.length
-        ? t('live.finding.why', {
-            reasons: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(
-              sum.reasons.slice(0, 3).map((r) => t(`live.reason.${r}`)),
-            ),
-          })
+        ? [
+            t('live.finding.why', {
+              reasons: list(sum.reasons.slice(0, 3).map((r) => t(`live.reason.${r}`))),
+            }),
+            sum.unexplained ? t('live.finding.unexplained', { count: sum.unexplained }) : null,
+          ]
+            .filter(Boolean)
+            .join(' ')
         : t('live.finding.whyUnknown')
       : null,
-  ].filter(Boolean);
-
-  const mix = new Map<PlayMethod, number>();
-  for (const s of data.sessions) mix.set(methodOf(s), (mix.get(methodOf(s)) ?? 0) + 1);
-  const segments: Segment[] = METHODS.map((m) => ({
-    key: m,
-    label: t(`ui.library.method.${m}`),
-    value: mix.get(m) ?? 0,
-    tone: m === 'audioTranscode' || m === 'videoTranscode' ? 'warning' : 'accent',
-    shade: { directPlay: 0.4, directStream: 0.75, audioTranscode: 0.6, videoTranscode: 1 }[m],
-  }));
-  const servers = data.servers.filter((s) => s.streams > 0);
-  const top = Math.max(1, ...servers.map((s) => s.kbps ?? 0));
+    sum.unknown > 0 ? t('live.finding.unknown', { count: sum.unknown }) : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const strips = data.sessions.some((s) => s.timeline.length > 0);
 
   return (
-    <Card className="flex flex-col gap-4">
-      <p className="max-w-3xl text-lg font-medium text-pretty">{sentences.join(' ')}</p>
-      <SegmentBar tall segments={segments} label={t('live.title')} />
-      {servers.length ? (
-        <div className="flex flex-col gap-3" role="group" aria-label={t('live.servers.label')}>
-          {servers.map((s, i) => (
-            <BarRow
-              key={s.id}
-              delay={i * 0.05}
-              label={`${s.name} · ${t('live.servers.streams', { count: s.streams })}`}
-              value={s.kbps ?? 0}
-              max={top}
-              tone="accent"
-              display={
-                s.kbps === null
-                  ? t('live.servers.noRate')
-                  : t('live.servers.rateFrom', {
-                      rate: formatBitrate(s.kbps, i18n.language),
-                      from: s.kbpsFrom,
-                      count: s.streams,
-                    })
-              }
-            />
-          ))}
-        </div>
+    <Card className="flex flex-col gap-3">
+      <div className="flex max-w-3xl flex-col gap-1 text-lg font-medium text-pretty">{trouble}</div>
+      <p className="max-w-3xl text-sm text-pretty">{delivery}</p>
+      <ul className="flex flex-col gap-1 text-xs text-muted">
+        {servers.map((s) => (
+          <li key={s.id}>
+            {s.kbps === null
+              ? t('live.servers.noRate', { name: s.name })
+              : t('live.servers.rate', {
+                  name: s.name,
+                  rate: formatBitrate(s.kbps, i18n.language),
+                  from: s.kbpsFrom,
+                  count: s.streams,
+                })}
+            {!reportsBuffering(s.adapter) ? ` ${t('live.servers.blind', { name: s.name })}` : ''}
+          </li>
+        ))}
+      </ul>
+      {strips ? (
+        <p id={HOW_ID} className="max-w-3xl text-xs text-muted">
+          {t('live.timeline.how')}
+        </p>
       ) : null}
     </Card>
   );
@@ -197,18 +274,11 @@ function Finding({ data }: { data: LiveData }) {
 
 // ------------------------------------------------------------------ session
 
-const STATE_TONE: Record<LiveSession['state'], Tone> = {
-  playing: 'ok',
-  paused: 'neutral',
-  buffering: 'critical',
-};
-
-function SessionCard({ s, server }: { s: LiveSession; server?: LiveServer }) {
+function SessionRow({ s, server }: { s: LiveSession; server?: LiveServer }) {
   const { t, i18n } = useTranslation();
   const [control, setControl] = useState<'message' | 'end' | null>(null);
-  const method = methodOf(s);
+  const method = reportedMethod(s);
   const converted = isConverted(s);
-  const pct = Math.round(Math.max(0, Math.min(1, s.progress)) * 100);
   const who = [s.user, s.device ?? s.client].filter(Boolean).join(' · ');
   const meta = [
     s.client && s.device && s.client !== s.device
@@ -220,49 +290,65 @@ function SessionCard({ s, server }: { s: LiveSession; server?: LiveServer }) {
     s.library,
     s.instanceName,
   ].filter(Boolean);
+  const position =
+    s.positionMs !== null && s.durationMs
+      ? t('live.progress', {
+          position: formatDuration(s.positionMs / 1000),
+          duration: formatDuration(s.durationMs / 1000),
+        })
+      : new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 }).format(
+          Math.max(0, Math.min(1, s.progress)),
+        );
 
   return (
-    <Card as="li" className="flex flex-col gap-4">
-      <div className="flex items-start gap-3">
-        <StreamCover url={s.artwork} mediaType={s.mediaType} className="w-14" />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Badge tone={STATE_TONE[s.state]}>{t(`live.state.${s.state}`)}</Badge>
-            <Badge tone={converted ? 'warning' : 'neutral'}>{t(`ui.library.method.${method}`)}</Badge>
+    <li id={cardId(s)} className="flex scroll-mt-20 flex-col gap-3 px-5 py-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <StreamCover url={s.artwork} mediaType={s.mediaType} className="w-10 shrink-0" />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h2
+                tabIndex={-1}
+                className="line-clamp-2 min-w-0 font-medium outline-none [overflow-wrap:anywhere]"
+              >
+                {s.title}
+                {s.subtitle ? <span className="font-normal text-muted"> · {s.subtitle}</span> : null}
+              </h2>
+              {s.state === 'paused' ? <Badge tone="neutral">{t('live.state.paused')}</Badge> : null}
+              {s.state === 'buffering' ? <Badge tone="critical">{t('live.state.buffering')}</Badge> : null}
+              {method ? (
+                <Badge tone={converted ? 'warning' : 'neutral'}>{t(`ui.library.method.${method}`)}</Badge>
+              ) : null}
+            </div>
+            <p className="text-sm [overflow-wrap:anywhere]">{who}</p>
+            {meta.length ? (
+              <p className="text-xs text-muted [overflow-wrap:anywhere]">{meta.join(' · ')}</p>
+            ) : null}
           </div>
-          <h3 className="line-clamp-2 font-medium [overflow-wrap:anywhere]">
-            {s.title}
-            {s.subtitle ? <span className="font-normal text-muted"> · {s.subtitle}</span> : null}
-          </h3>
-          <p className="text-sm [overflow-wrap:anywhere]">{who}</p>
-          {meta.length ? (
-            <p className="text-xs text-muted [overflow-wrap:anywhere]">{meta.join(' · ')}</p>
-          ) : null}
         </div>
+        <Controls s={s} server={server} open={setControl} />
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <ProgressBar value={s.progress} tone={s.state === 'paused' ? 'neutral' : 'accent'} label={s.title} />
-        <p className="text-xs text-muted tabular-nums">
-          {s.positionMs !== null && s.durationMs
-            ? `${t('live.progress', {
-                position: formatDuration(s.positionMs / 1000),
-                duration: formatDuration(s.durationMs / 1000),
-              })} · `
-            : ''}
-          {new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 }).format(
-            pct / 100,
-          )}
-        </p>
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <ProgressBar
+            value={s.progress}
+            tone={s.state === 'paused' ? 'neutral' : 'accent'}
+            label={s.title}
+          />
+        </div>
+        <p className="shrink-0 text-xs text-muted tabular-nums">{position}</p>
       </div>
 
-      <Delivery s={s} />
-      <WhyAndCost s={s} converted={converted} method={method} />
-      <Timeline s={s} />
-
-      <Controls s={s} server={server} open={setControl} />
+      <Disclosure title={t('live.details')} defaultOpen={converted || s.state === 'buffering'}>
+        <div className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          <Delivery s={s} method={method} />
+          {converted ? <WhyAndCost s={s} /> : null}
+        </div>
+        <Timeline s={s} />
+      </Disclosure>
       {control ? <ControlDialog s={s} kind={control} onClose={() => setControl(null)} /> : null}
-    </Card>
+    </li>
   );
 }
 
@@ -276,9 +362,8 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** The file on one side, what the player gets on the other. A detail the server did not say is left out, never zero. */
-function Delivery({ s }: { s: LiveSession }) {
+function Delivery({ s, method }: { s: LiveSession; method: PlayMethod | null }) {
   const { t, i18n } = useTranslation();
-  const method = methodOf(s);
   const hdr = s.hdr ? HDR[s.hdr] : null;
   const video = [codecName(s.videoCodec), s.resolution, hdr].filter(Boolean).join(' · ');
   const audio = [
@@ -303,9 +388,9 @@ function Delivery({ s }: { s: LiveSession }) {
       : t('live.delivery.unchanged');
   const known = !!(video || audio || s.container);
   return (
-    <div className="grid gap-4 text-sm sm:grid-cols-2">
+    <>
       <section className="flex flex-col gap-1.5">
-        <h4 className="text-xs font-medium tracking-wide text-muted uppercase">{t('live.delivery.file')}</h4>
+        <p className="font-medium">{t('live.delivery.file')}</p>
         {known ? (
           <dl className="grid grid-cols-[5rem_1fr] gap-x-3 gap-y-1">
             {s.container ? <Row label={t('live.delivery.container')}>{s.container.toUpperCase()}</Row> : null}
@@ -320,9 +405,9 @@ function Delivery({ s }: { s: LiveSession }) {
         )}
       </section>
       <section className="flex flex-col gap-1.5">
-        <h4 className="text-xs font-medium tracking-wide text-muted uppercase">{t('live.delivery.sent')}</h4>
+        <p className="font-medium">{t('live.delivery.sent')}</p>
         <dl className="grid grid-cols-[5rem_1fr] gap-x-3 gap-y-1">
-          {method === 'directStream' ? (
+          {method === null ? null : method === 'directStream' ? (
             <Row label={t('live.delivery.container')}>{t('live.delivery.same')}</Row>
           ) : (
             <>
@@ -342,35 +427,32 @@ function Delivery({ s }: { s: LiveSession }) {
           </Row>
         </dl>
       </section>
-    </div>
+    </>
   );
 }
 
 const HDR = { hdr10: 'HDR10', 'hdr10+': 'HDR10+', dv: 'Dolby Vision', hlg: 'HLG' } as const;
 
 /** Why a stream is converted, and what that asks of the server: only what the server said. */
-function WhyAndCost({ s, converted, method }: { s: LiveSession; converted: boolean; method: PlayMethod }) {
+function WhyAndCost({ s }: { s: LiveSession }) {
   const { t, i18n } = useTranslation();
-  const slow = s.speed !== undefined && s.speed < 1;
+  const slow = isSlow(s);
   const cost = [
-    !converted ? t(method === 'directStream' ? 'live.cost.stream' : 'live.cost.direct') : null,
-    converted
-      ? s.hardware === undefined
-        ? t('live.cost.unknownHardware', { server: s.instanceName })
-        : t(s.hardware ? 'live.cost.hardware' : 'live.cost.software')
-      : null,
-    converted && s.speed !== undefined
+    s.hardware === undefined
+      ? t('live.cost.unknownHardware', { server: s.instanceName })
+      : t(s.hardware ? 'live.cost.hardware' : 'live.cost.software'),
+    s.speed !== undefined
       ? t(slow ? 'live.cost.slow' : 'live.cost.speed', {
           speed: new Intl.NumberFormat(i18n.language).format(s.speed),
         })
       : null,
   ].filter(Boolean);
   return (
-    <div className="flex flex-col gap-3 text-sm">
-      {converted ? (
-        <div className="flex flex-col gap-1.5">
-          <h4 className="text-xs font-medium tracking-wide text-muted uppercase">{t('live.why.label')}</h4>
-          {s.reasons?.length ? (
+    <section className="flex flex-col gap-3 sm:col-span-2 lg:col-span-1">
+      <div className="flex flex-col gap-1.5">
+        <p className="font-medium">{t('live.why.label')}</p>
+        {s.reasons?.length ? (
+          <>
             <ul className="flex flex-wrap gap-1.5">
               {s.reasons.map((r: ConvertReason) => (
                 <li key={r} title={t(`live.reason.${r}`)}>
@@ -378,16 +460,19 @@ function WhyAndCost({ s, converted, method }: { s: LiveSession; converted: boole
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="text-muted">{t('live.why.unknown', { server: s.instanceName })}</p>
-          )}
-        </div>
-      ) : null}
+            {sayReasonsPartly(s.adapter) ? (
+              <p className="text-xs text-muted">{t('live.reasonPartial', { server: s.instanceName })}</p>
+            ) : null}
+          </>
+        ) : (
+          <p className="text-muted">{t('live.why.unknown', { server: s.instanceName })}</p>
+        )}
+      </div>
       <div className="flex flex-col gap-1.5">
-        <h4 className="text-xs font-medium tracking-wide text-muted uppercase">{t('live.cost.label')}</h4>
+        <p className="font-medium">{t('live.cost.label')}</p>
         <p className={slow ? 'text-critical' : 'text-muted'}>{cost.join(' ')}</p>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -425,9 +510,6 @@ function Timeline({ s }: { s: LiveSession }) {
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm font-medium text-pretty">{finding}</p>
-      {s.state !== 'buffering' && !s.reportsBuffering ? (
-        <p className="text-xs text-muted">{t('live.notReported.buffering', { server: s.instanceName })}</p>
-      ) : null}
       {samples.length ? (
         <SessionTimeline
           samples={s.timeline.map(([minute, kbps, state, method]) => ({
@@ -440,11 +522,14 @@ function Timeline({ s }: { s: LiveSession }) {
           label={t('live.timeline.label', { finding })}
           describe={describe}
           marks={marks}
-          note={t('live.timeline.how')}
+          describedBy={HOW_ID}
           startText={elapsed < 2 ? t('live.timeline.just') : t('live.timeline.ago', { minutes: elapsed })}
           endText={t('live.timeline.now')}
           noRateText={t('live.timeline.noRate')}
           format={(k) => formatBitrate(k, lang)}
+          methodLabels={METHODS.map((m) => t(`ui.library.method.${m}`))}
+          pausedLabel={t('live.state.paused')}
+          bufferingLabel={t('live.state.buffering')}
         />
       ) : null}
     </div>
@@ -502,28 +587,51 @@ function Controls({
   open: (kind: 'message' | 'end') => void;
 }) {
   const { t } = useTranslation();
-  const canMessage = !!server?.canMessage;
-  const canEnd = !!server?.canEnd;
-  // One line says why, once: all the server can do is end, or nothing at all.
-  const why =
-    !canMessage && !canEnd
-      ? t('live.control.noControl', { server: s.instanceName })
-      : !canMessage
-        ? t('live.control.noMessage', { server: s.instanceName })
-        : !canEnd
-          ? t('live.control.noEnd', { server: s.instanceName })
-          : null;
+  const addressable = isSessionId(s.id);
+  const reachable = s.controllable !== false;
+  const canMessage = !!server?.canMessage && addressable && reachable;
+  const canEnd = !!server?.canEnd && addressable && reachable;
+  // One line says why, once: the id is unsafe, the player ignores commands, or the server cannot do it.
+  const why = !addressable
+    ? t('live.control.noId')
+    : !reachable
+      ? t('live.control.noRemote')
+      : !server?.canMessage && !server?.canEnd
+        ? t('live.control.noControl', { server: s.instanceName })
+        : !server?.canMessage
+          ? t('live.control.noMessage', { server: s.instanceName })
+          : !server?.canEnd
+            ? t('live.control.noEnd', { server: s.instanceName })
+            : null;
+  const whyId = `why-${cardId(s)}`;
+  // aria-disabled, not disabled: the button stays reachable by keyboard and reads out its reason.
+  const off = 'aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
   return (
-    <div className="flex flex-col gap-2 border-t border-border pt-3">
+    <div className="flex shrink-0 flex-col gap-2 sm:items-end">
       <div className="flex flex-wrap items-center gap-2">
-        <Button disabled={!canMessage} onClick={() => open('message')}>
+        <Button
+          className={off}
+          aria-disabled={!canMessage || undefined}
+          aria-describedby={!canMessage && why ? whyId : undefined}
+          onClick={() => canMessage && open('message')}
+        >
           {t('live.control.message')}
         </Button>
-        <Button variant="danger" disabled={!canEnd} onClick={() => open('end')}>
+        <Button
+          variant="danger"
+          className={off}
+          aria-disabled={!canEnd || undefined}
+          aria-describedby={!canEnd && why ? whyId : undefined}
+          onClick={() => canEnd && open('end')}
+        >
           {t('live.control.end')}
         </Button>
       </div>
-      {why ? <p className="text-xs text-muted">{why}</p> : null}
+      {why ? (
+        <p id={whyId} className="text-xs text-muted sm:max-w-56 sm:text-right">
+          {why}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -531,14 +639,19 @@ function Controls({
 function controlError(t: TFunction, err: unknown, server: string): { message: string } {
   if (err instanceof ApiError) {
     if (err.code === 'sessionGone') return { message: t('live.control.err.gone') };
+    if (err.code === 'sessionChanged') return { message: t('live.control.err.changed') };
+    if (err.code === 'actionRunning') return { message: t('live.control.err.running') };
+    if (err.code === 'notControllable') return { message: t('live.control.err.notControllable') };
     if (err.code === 'unsupported') return { message: t('live.control.err.unsupported', { server }) };
     if (err.code === 'tooManyRequests') return { message: t('live.control.err.rate') };
     if (err.code === 'invalidText' || err.code === 'invalidInput')
       return { message: t('live.control.err.text', { max: MAX_MESSAGE_LENGTH }) };
     if (err.code === 'controlFailed') {
-      const kind = (err.details as { kind?: string } | undefined)?.kind;
-      if (kind === 'unauthorized') return { message: t('live.control.err.unauthorized', { server }) };
-      if (kind === 'unreachable' || kind === 'timeout')
+      const details = err.details as { kind?: string; partial?: boolean } | undefined;
+      if (details?.partial) return { message: t('live.control.err.partial', { server }) };
+      if (details?.kind === 'unauthorized')
+        return { message: t('live.control.err.unauthorized', { server }) };
+      if (details?.kind === 'unreachable' || details?.kind === 'timeout')
         return { message: t('live.control.err.unreachable', { server }) };
       return { message: t('live.control.err.other', { server }) };
     }
@@ -548,7 +661,7 @@ function controlError(t: TFunction, err: unknown, server: string): { message: st
   return { message: t('live.control.err.other', { server }) };
 }
 
-/** What the viewer will see, drawn as the small card a player shows. */
+/** What the viewer will see, drawn as the small card a player shows: Wardarr's name, then the text. */
 function ViewerPreview({
   s,
   kind,
@@ -571,14 +684,13 @@ function ViewerPreview({
         : t('live.control.previewStop', { user: s.user });
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface-2 p-3 text-sm">
-      <p className="text-xs font-medium tracking-wide text-muted uppercase">
-        {t('live.control.previewTitle', { user: s.user })}
-      </p>
+      <p className="text-xs font-medium text-muted">{t('live.control.previewTitle', { user: s.user })}</p>
       <p className="text-muted">{lead}</p>
       {text ? (
-        <p className="rounded-md bg-bg px-3 py-2 font-medium [overflow-wrap:anywhere] ring-1 ring-border">
-          {text}
-        </p>
+        <div className="flex flex-col gap-0.5 rounded-md bg-bg px-3 py-2 ring-1 ring-border">
+          {plex ? null : <p className="text-xs font-semibold">Wardarr</p>}
+          <p className="font-medium [overflow-wrap:anywhere]">{text}</p>
+        </div>
       ) : kind === 'message' ? (
         <p className="text-muted">{t('live.control.previewEmpty')}</p>
       ) : null}
@@ -587,7 +699,7 @@ function ViewerPreview({
 }
 
 function ControlDialog({
-  s,
+  s: live,
   kind,
   onClose,
 }: {
@@ -598,31 +710,40 @@ function ControlDialog({
   const { t } = useTranslation();
   const toast = useToast();
   const client = useQueryClient();
+  // What the admin was shown when the dialog opened. The list behind it keeps updating, but the
+  // stream this dialog acts on (and the title it names) must not change underneath it.
+  const [s] = useState(live);
   const [text, setText] = useState('');
   const [error, setError] = useState<{ message: string } | null>(null);
   const cleaned = cleanMessage(text);
   // A message needs text; a reason is optional, but if it is typed it must be sendable.
   const filled = text.trim() !== '';
   const valid = kind === 'message' ? cleaned !== null : !filled || cleaned !== null;
-  const device = s.device ?? s.client ?? '';
+  const device = s.device ?? s.client ?? t('live.control.thePlayer');
   const params = { user: s.user, title: s.title, device, max: MAX_MESSAGE_LENGTH };
   const send = useMutation({
     mutationFn: () =>
       api(`/api/streams/sessions/${encodeURIComponent(s.instanceId)}/${encodeURIComponent(s.id)}/${kind}`, {
         method: 'POST',
-        body:
-          kind === 'message'
-            ? { text: cleaned, confirm: true }
-            : { reason: cleaned ?? undefined, confirm: true },
+        body: {
+          ...(kind === 'message' ? { text: cleaned } : { reason: cleaned ?? undefined }),
+          confirm: true,
+          // The server only acts if the player still plays what this dialog named.
+          expectedTitle: s.title,
+          expectedSubtitle: s.subtitle ?? null,
+          expectedStartedAt: s.startedAt,
+        },
       }),
     onSuccess: () => {
-      toast({ text: t(`live.control.sent.${kind}`, { user: s.user }) });
+      toast({ text: t(`live.control.sent.${kind}`, { user: s.user, server: s.instanceName }) });
       onClose();
     },
     onError: (err) => setError(controlError(t, err, s.instanceName)),
     onSettled: () => void client.invalidateQueries({ queryKey: QUERY }),
   });
   const go = () => {
+    // Enter and a click can arrive together: one command per confirmation.
+    if (send.isPending) return;
     setError(null);
     if (valid) send.mutate();
   };
@@ -678,16 +799,24 @@ function ControlDialog({
 
 // ---------------------------------------------------------------------- log
 
+/** The latest actions, and on request the last fifty: who did what to whom, and what came of it. */
 function ActionLog({ actions }: { actions: LiveAction[] }) {
   const { t, i18n } = useTranslation();
+  const [more, setMore] = useState(false);
+  const all = useQuery({
+    queryKey: [...QUERY, 'actions'],
+    queryFn: () => api<{ actions: LiveAction[] }>('/api/streams/actions?limit=50'),
+    enabled: more,
+  });
+  const shown = more && all.data ? all.data.actions : actions;
   return (
     <Card className="flex flex-col gap-3">
-      <h2 className="text-base font-semibold">{t('live.log.title')}</h2>
-      {actions.length === 0 ? (
-        <p className="text-sm text-muted">{t('live.log.empty')}</p>
+      <SectionTitle>{t('live.log.title')}</SectionTitle>
+      {shown.length === 0 ? (
+        <p className="-mt-3 text-sm text-muted">{t('live.log.empty')}</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-border">
-          {actions.map((a) => (
+        <ul className="-mt-3 flex flex-col divide-y divide-border">
+          {shown.map((a) => (
             <li key={a.id} className="flex flex-col gap-0.5 py-2 text-sm first:pt-0 last:pb-0">
               <span className="[overflow-wrap:anywhere]">
                 {a.action === 'message'
@@ -697,24 +826,30 @@ function ActionLog({ actions }: { actions: LiveAction[] }) {
                     : t('live.log.end', { actor: a.actor, viewer: a.viewer })}
               </span>
               <span className="text-xs text-muted [overflow-wrap:anywhere]">
-                {[
-                  formatRelative(a.at, i18n.language),
-                  t('live.log.on', { title: a.title, server: a.instanceName }),
-                  a.result === 'failed'
-                    ? t('live.log.failed', {
-                        why: t(
-                          `live.log.kind.${a.error === 'unauthorized' || a.error === 'unreachable' || a.error === 'timeout' ? a.error : 'failed'}`,
-                        ),
-                      })
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+                <time dateTime={a.at} title={new Date(a.at).toLocaleString(i18n.language)}>
+                  {formatRelative(a.at, i18n.language)}
+                </time>
+                {' · '}
+                {t('live.log.on', { title: a.title, server: a.instanceName })}
+                {a.result === 'failed'
+                  ? ` · ${t(a.partial ? 'live.log.partial' : 'live.log.failed', {
+                      why: t(
+                        `live.log.kind.${a.error === 'unauthorized' || a.error === 'unreachable' || a.error === 'timeout' ? a.error : 'failed'}`,
+                      ),
+                    })}`
+                  : ''}
               </span>
             </li>
           ))}
         </ul>
       )}
+      {!more && actions.length >= 10 ? (
+        <div>
+          <Button variant="ghost" onClick={() => setMore(true)}>
+            {t('live.log.more')}
+          </Button>
+        </div>
+      ) : null}
     </Card>
   );
 }

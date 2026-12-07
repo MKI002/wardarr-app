@@ -1,7 +1,7 @@
 // Watching → Now and stream control: who may see and do what, what is written
 // down, and that nothing reaches a media server without a confirmed, valid,
 // current stream. Media servers are invented; calls are recorded, not sent.
-import { AdapterError, defineAdapter, type StreamSession } from '@wardarr/core';
+import { AdapterError, ControlStepError, defineAdapter, type StreamSession } from '@wardarr/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type Database from 'better-sqlite3';
 import { z } from 'zod';
@@ -21,8 +21,12 @@ const media: {
   sessions: StreamSession[];
   calls: Call[];
   fail: AdapterError | null;
+  /** The stop fails after the reason was shown. */
+  failStop: boolean;
   messages: boolean;
-} = { sessions: [], calls: [], fail: null, messages: true };
+  /** Held until released, to see two actions at once. */
+  hold: Promise<void> | null;
+} = { sessions: [], calls: [], fail: null, failStop: false, messages: true, hold: null };
 
 const stream = (id: string, over: Partial<StreamSession> = {}): StreamSession => ({
   id,
@@ -67,7 +71,12 @@ const fakeMedia = defineAdapter({
           }
         : {}),
       async end(id: string, reason?: string) {
+        await media.hold;
         if (media.fail) throw media.fail;
+        if (media.failStop) {
+          media.calls.push({ server: ctx.instanceName, what: 'message', id, text: reason });
+          throw new ControlStepError(new AdapterError('badResponse', 'HTTP 500', 500));
+        }
         media.calls.push({ server: ctx.instanceName, what: 'end', id, text: reason });
       },
     },
@@ -108,13 +117,26 @@ async function add(adapter: string, name: string) {
 
 const url = (id: string, session: string, action: 'message' | 'end') =>
   `/api/streams/sessions/${id}/${encodeURIComponent(session)}/${action}`;
-const send = (path: string, payload: unknown, headers = admin) =>
-  t.app.inject({ method: 'POST', url: path, headers, payload: payload as never });
+/** What the dialog sends along: the title it showed. Tests override it to change what the admin saw. */
+const send = (path: string, payload: Record<string, unknown>, headers = admin) =>
+  t.app.inject({
+    method: 'POST',
+    url: path,
+    headers,
+    payload: { expectedTitle: 'Example Film', ...payload } as never,
+  });
 const rows = () =>
   client(t.db).prepare('select * from stream_actions order by id').all() as Array<Record<string, unknown>>;
 
 beforeEach(async () => {
-  Object.assign(media, { sessions: [stream('s1')], calls: [], fail: null, messages: true });
+  Object.assign(media, {
+    sessions: [stream('s1')],
+    calls: [],
+    fail: null,
+    failStop: false,
+    messages: true,
+    hold: null,
+  });
   t = await createTestApp({ adapters: [fakeMedia, quietMedia] });
   admin = await setupAdmin(t);
   await t.app.inject({
@@ -336,11 +358,116 @@ describe('acting on a stream', () => {
     media.fail = new AdapterError('unauthorized', 'HTTP 403 secret detail', 403);
     const res = await send(url(server, 's1', 'end'), { reason: 'Bedtime', confirm: true });
     expect(res.statusCode).toBe(502);
-    expect(res.json()).toEqual({ error: 'controlFailed', details: { kind: 'unauthorized' } });
+    expect(res.json()).toEqual({
+      error: 'controlFailed',
+      details: { kind: 'unauthorized', partial: false },
+    });
     expect(res.body).not.toContain('secret detail');
     expect(rows()).toEqual([
       expect.objectContaining({ action: 'end', result: 'failed', error: 'unauthorized' }),
     ]);
+  });
+
+  it('does not act on another play that took over the same session id', async () => {
+    media.sessions = [stream('s1', { title: 'Another Film' })];
+    await t.runtime.pollMany([server]);
+    for (const action of ['message', 'end'] as const) {
+      const res = await send(url(server, 's1', action), { text: 'hi', confirm: true });
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error).toBe('sessionChanged');
+    }
+    // The next episode of the same show is another play too.
+    media.sessions = [stream('s1', { title: 'Example Series', subtitle: 'S01E02' })];
+    await t.runtime.pollMany([server]);
+    const episode = await send(url(server, 's1', 'end'), {
+      confirm: true,
+      expectedTitle: 'Example Series',
+      expectedSubtitle: 'S01E01',
+    });
+    expect(episode.json().error).toBe('sessionChanged');
+    // So is the same title started again.
+    const again = await send(url(server, 's1', 'end'), {
+      confirm: true,
+      expectedTitle: 'Example Series',
+      expectedSubtitle: 'S01E02',
+      expectedStartedAt: '2020-01-01T00:00:00.000Z',
+    });
+    expect(again.json().error).toBe('sessionChanged');
+    expect(media.calls).toHaveLength(0);
+    expect(rows()).toHaveLength(0);
+    // What the dialog showed is what is acted on.
+    const play = (await t.app.inject({ url: '/api/streams/live', headers: admin })).json().sessions[0];
+    const ok = await send(url(server, 's1', 'end'), {
+      confirm: true,
+      expectedTitle: 'Example Series',
+      expectedSubtitle: 'S01E02',
+      expectedStartedAt: play.startedAt,
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(media.calls).toHaveLength(1);
+  });
+
+  it('needs the title the dialog showed', async () => {
+    const res = await t.app.inject({
+      method: 'POST',
+      url: url(server, 's1', 'end'),
+      headers: admin,
+      payload: { confirm: true },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(media.calls).toHaveLength(0);
+  });
+
+  it('does not send commands to a player that ignores them', async () => {
+    media.sessions = [stream('s1', { controllable: false })];
+    await t.runtime.pollMany([server]);
+    const live = (await t.app.inject({ url: '/api/streams/live', headers: admin })).json();
+    expect(live.sessions[0].controllable).toBe(false);
+    for (const action of ['message', 'end'] as const) {
+      const res = await send(url(server, 's1', action), { text: 'hi', confirm: true });
+      expect(res.statusCode).toBe(422);
+      expect(res.json().error).toBe('notControllable');
+    }
+    expect(media.calls).toHaveLength(0);
+    expect(rows()).toHaveLength(0);
+  });
+
+  it('turns away the same action while it is still running, and answers after the next read', async () => {
+    let release!: () => void;
+    media.hold = new Promise<void>((r) => (release = r));
+    const first = send(url(server, 's1', 'end'), { confirm: true });
+    await new Promise((r) => setTimeout(r, 30));
+    const second = await send(url(server, 's1', 'end'), { confirm: true });
+    expect(second.statusCode).toBe(409);
+    expect(second.json().error).toBe('actionRunning');
+    // The stream leaves the server while the first command is on its way.
+    media.sessions = [];
+    release();
+    expect((await first).statusCode).toBe(200);
+    expect(media.calls).toHaveLength(1);
+    // Answered after the re-read: the page's next fetch no longer has the stream.
+    const live = (await t.app.inject({ url: '/api/streams/live', headers: admin })).json();
+    expect(live.sessions).toHaveLength(0);
+    expect(rows()).toHaveLength(1);
+  });
+
+  it('records an ending whose reason was shown but whose stop failed as partial', async () => {
+    media.failStop = true;
+    const res = await send(url(server, 's1', 'end'), { reason: 'Bedtime', confirm: true });
+    expect(res.statusCode).toBe(502);
+    expect(res.json().details).toEqual({ kind: 'badResponse', partial: true });
+    expect(rows()).toEqual([
+      expect.objectContaining({ result: 'failed', error: 'badResponse', partial: 1, text: 'Bedtime' }),
+    ]);
+    const log = (await t.app.inject({ url: '/api/streams/actions', headers: admin })).json().actions;
+    expect(log[0]).toMatchObject({ partial: true, result: 'failed' });
+  });
+
+  it('does not turn a log that cannot be written into a failed action', async () => {
+    client(t.db).exec('drop table stream_actions');
+    const res = await send(url(server, 's1', 'message'), { text: 'hi', confirm: true });
+    expect(res.statusCode).toBe(200);
+    expect(media.calls).toHaveLength(1);
   });
 
   it('limits an admin to ten actions a minute, and counts failures too', async () => {

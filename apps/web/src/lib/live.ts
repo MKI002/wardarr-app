@@ -49,6 +49,8 @@ export interface LiveSession {
   reasons?: ConvertReason[];
   hardware?: boolean;
   speed?: number;
+  /** false: the player ignores commands from the server. */
+  controllable?: boolean;
 }
 
 export interface LiveServer {
@@ -74,6 +76,8 @@ export interface LiveAction {
   text: string | null;
   result: 'sent' | 'failed';
   error: string | null;
+  /** The reason was shown on the player, but the stream was not stopped. */
+  partial?: boolean;
 }
 
 export interface LiveData {
@@ -188,34 +192,65 @@ export function factsOf(samples: Sample[]): TimelineFacts {
   };
 }
 
-export interface Summary {
-  total: number;
-  converted: number;
-  buffering: number;
-  paused: number;
-  /** Converted streams that said why. */
-  explained: number;
-  /** Reasons the converted streams gave, the most common first. */
-  reasons: ConvertReason[];
-  /** Sum of what streams send; null when none says. */
-  kbps: number | null;
-}
+/** Servers whose reasons for a conversion are only a part of the truth (Plex tells just the subtitle). */
+const PARTIAL_REASONS = new Set(['plex']);
+export const sayReasonsPartly = (adapter: string) => PARTIAL_REASONS.has(adapter);
 
 /** Whether a stream is converted: the server says it, or says how it plays. */
 export const isConverted = (s: Pick<LiveSession, 'transcoding' | 'playMethod'>) =>
   s.transcoding || s.playMethod === 'videoTranscode' || s.playMethod === 'audioTranscode';
 
+/** How it reaches the player, only if the server said it. */
+export const reportedMethod = (s: Pick<LiveSession, 'transcoding' | 'playMethod'>): PlayMethod | null =>
+  s.playMethod ?? (s.transcoding ? 'videoTranscode' : null);
+
+/** The conversion runs slower than the player plays: it will run dry. Only where the server reports a speed. */
+export const isSlow = (s: Pick<LiveSession, 'transcoding' | 'playMethod' | 'speed'>) =>
+  isConverted(s) && s.speed !== undefined && s.speed < 1;
+
+/** The ones somebody is waiting on come first, then conversions, then the rest in the order the servers gave. */
+export function byTrouble(sessions: LiveSession[]): LiveSession[] {
+  const rank = (s: LiveSession) => (s.state === 'buffering' ? 0 : isSlow(s) ? 1 : isConverted(s) ? 2 : 3);
+  return sessions
+    .map((s, i) => [s, i] as const)
+    .sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1])
+    .map(([s]) => s);
+}
+
+export interface Summary {
+  total: number;
+  /** Converted, direct (the server said so) and not said. They add up to `total`. */
+  converted: number;
+  direct: number;
+  unknown: number;
+  /** Viewers waiting on a stall, and conversions slower than real time. */
+  waiting: LiveSession[];
+  slow: LiveSession[];
+  paused: number;
+  /** Converted streams whose server did not give (all) the reasons. */
+  unexplained: number;
+  /** Reasons given by servers that list all of them, the most common first. */
+  reasons: ConvertReason[];
+  /** Sum of what streams send; null when none says. */
+  kbps: number | null;
+}
+
 export function summarize(sessions: LiveSession[]): Summary {
   const converted = sessions.filter(isConverted);
   const counts = new Map<ConvertReason, number>();
-  for (const s of converted) for (const r of s.reasons ?? []) counts.set(r, (counts.get(r) ?? 0) + 1);
+  for (const s of converted)
+    if (!sayReasonsPartly(s.adapter))
+      for (const r of s.reasons ?? []) counts.set(r, (counts.get(r) ?? 0) + 1);
   const sending = sessions.filter((s) => s.state !== 'paused' && s.targetKbps !== undefined);
   return {
     total: sessions.length,
     converted: converted.length,
-    buffering: sessions.filter((s) => s.state === 'buffering').length,
+    direct: sessions.filter((s) => !isConverted(s) && reportedMethod(s) !== null).length,
+    unknown: sessions.filter((s) => reportedMethod(s) === null).length,
+    waiting: sessions.filter((s) => s.state === 'buffering'),
+    slow: sessions.filter(isSlow),
     paused: sessions.filter((s) => s.state === 'paused').length,
-    explained: converted.filter((s) => s.reasons?.length).length,
+    unexplained: converted.filter((s) => sayReasonsPartly(s.adapter) || !s.reasons?.length).length,
     reasons: [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([r]) => r),
     kbps: sending.length ? sending.reduce((n, s) => n + (s.targetKbps ?? 0), 0) : null,
   };

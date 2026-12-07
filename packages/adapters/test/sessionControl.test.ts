@@ -1,6 +1,12 @@
 // Acting on a running stream, and why a stream is converted. Everything is
 // invented; requests are recorded by the fixture client, nothing is sent anywhere.
-import { cleanMessage, convertReasonsOf, isSessionId, type AdapterInstance } from '@wardarr/core';
+import {
+  cleanMessage,
+  ControlStepError,
+  convertReasonsOf,
+  isSessionId,
+  type AdapterInstance,
+} from '@wardarr/core';
 import { describe, expect, it } from 'vitest';
 import { emby } from '../src/media/emby.js';
 import { mapSession } from '../src/media/embyLike.js';
@@ -112,6 +118,33 @@ describe('Jellyfin and Emby: message and end', () => {
     expect(other.http.calls).toHaveLength(0);
   });
 
+  it('says when the reason was shown but the stop failed, and not for a plain stop', async () => {
+    const routes = [
+      { method: 'POST', path: '/Sessions/abc123/Message', status: 204 },
+      { method: 'POST', path: '/Sessions/abc123/Playing/Stop', status: 500 },
+    ];
+    const { adapter } = make(jellyfin, { apiKey: KEY }, routes);
+    const partial = await adapter.control!.end!('abc123', 'Bedtime').catch((e) => e);
+    expect(partial).toBeInstanceOf(ControlStepError);
+    expect(partial).toMatchObject({ kind: 'badResponse', step: 'stop' });
+    const plain = await adapter.control!.end!('abc123').catch((e) => e);
+    expect(plain).not.toBeInstanceOf(ControlStepError);
+    expect(plain).toMatchObject({ kind: 'badResponse' });
+  });
+
+  it('never follows a redirect for a command', async () => {
+    for (const [def, creds] of [
+      [jellyfin, { apiKey: KEY }],
+      [plex, { token: 'tok' }],
+    ] as const) {
+      const { adapter, http } = make(def, creds);
+      await (adapter.control!.message ?? adapter.control!.end)!('abc123', 'hi');
+      expect(http.calls.every((c) => c.followRedirects === false)).toBe(true);
+    }
+    const moved = make(jellyfin, { apiKey: KEY }, [{ path: '*', status: 302 }]);
+    await expect(moved.adapter.control!.end!('abc123')).rejects.toMatchObject({ kind: 'badResponse' });
+  });
+
   it('never builds a request from an id that is not one', async () => {
     const { adapter, http } = make(jellyfin, { apiKey: KEY });
     for (const id of ['../Users', 'a/../b', 'a?x=1', '', 'a b', 'a'.repeat(200)]) {
@@ -219,6 +252,18 @@ describe('why a stream is converted', () => {
     expect(s.reasons).toEqual(['videoCodec', 'subtitle']);
     expect(s.hardware).toBe(true);
     expect(s.speed).toBeUndefined();
+  });
+
+  it('knows whether the player takes remote commands, and says nothing when the server does not', () => {
+    expect(mapSession({ ...base, SupportsRemoteControl: false })!.controllable).toBe(false);
+    expect(mapSession({ ...base, SupportsRemoteControl: true })!.controllable).toBe(true);
+    expect(mapSession({ ...base })!.controllable).toBeUndefined();
+  });
+
+  it('does not offer to stop a Plex stream it only knows by session key', () => {
+    const item = { type: 'movie', title: 'Example Film' };
+    expect(mapPlexSession({ ...item, sessionKey: '7' }).controllable).toBe(false);
+    expect(mapPlexSession({ ...item, sessionKey: '7', Session: { id: 'abc' } }).controllable).toBeUndefined();
   });
 
   it('knows a software conversion from one that did not say', () => {

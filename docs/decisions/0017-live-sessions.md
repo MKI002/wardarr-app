@@ -53,24 +53,44 @@ Admin only, per stream:
 
 - **Send message**: Jellyfin and Emby (`POST /Sessions/{id}/Message`). Plex has no such command.
 - **End stream**: Jellyfin and Emby (`POST /Sessions/{id}/Playing/Stop`), Plex
-  (`/status/sessions/terminate`, which needs Plex Pass). An optional reason is shown to the viewer
-  first: on Jellyfin and Emby as a message, then the stop (if the message fails nothing is
-  stopped); on Plex as the terminate reason.
+  (`/status/sessions/terminate`; as far as we know it needs Plex Pass, which could not be
+  verified). An optional reason is shown to the viewer as playback stops: on Jellyfin and Emby as
+  a message sent just before the stop (if the message fails nothing is stopped), on Plex as the
+  terminate reason. If the message was shown but the stop failed, that is recorded and shown as
+  "message shown, stream not stopped" (`partial`), not as a plain failure.
 
 An adapter that cannot do an action has it disabled with a one-line reason (capability
-`sessionControl`, and the adapter's own `control` methods). Every action:
+`sessionControl`, and the adapter's own `control` methods). So is a player that says it takes no
+remote commands (`SupportsRemoteControl: false`, read per session as `controllable`): the server
+would accept the call and the player would show nothing, so "sent" would be false. The wording
+says what is certain: the server was asked (the toast reads "Message sent to {server}"), not that
+the viewer saw it. Plex gives no per-session flag, but a stream known only by its session key is
+not controllable, because terminate wants the session id and the key would stop another stream.
+Every action:
 
 - goes through a confirm dialog that previews what the viewer will see, and the request must carry
   `confirm: true`;
-- must target a session in the current snapshot (`409 sessionGone` otherwise, so a viewer who left
-  between dialog and confirm is not hit by mistake);
+- is bound to the stream the admin saw, not just to its session id: a player keeps its session id
+  from one play to the next. The dialog freezes the session when it opens and sends the title,
+  subtitle (episode) and the play's start; the server answers `409 sessionChanged` and makes no
+  adapter call if any differs, and `409 sessionGone` if the stream is no longer reported;
+- turns away a second identical action (server, session, action) while the first is running
+  (`409 actionRunning`), and answers only after the sessions were read again, so what the page
+  fetches next is what the server says now;
 - validates the ids (`isSessionId`: at most 128 of letters, digits and `._:=-`) and the text
   (`cleanMessage`: one line, at most 200 characters, no control, format, surrogate or private
-  characters); the id is encoded when it becomes part of a path;
+  characters); the id is encoded when it becomes part of a path; the web disables the buttons for
+  an id that fails the check;
+- never follows a redirect (`followRedirects: false` on the request): a moved endpoint must not
+  turn a POST into some other request that "succeeds";
 - is limited to 10 per admin per minute (and 30 per minute per client by the route's rate limit);
 - is written to the audit table `stream_actions` (who, when, server, viewer, title, text, result,
-  failure kind). Rows older than 365 days, and anything beyond 5000 rows, are pruned. The page
-  lists the latest actions. A failure is logged too and answers `502 controlFailed` with the kind.
+  failure kind, partial). Every attempt that reached the server is written, failed or not; one
+  that was refused before (changed, gone, unsupported, rate limited, invalid) is not, as nothing
+  was sent. The action has already happened when the row is written, so a log that cannot be
+  written does not turn it into an error. Rows older than 365 days, and anything beyond 5000
+  rows, are pruned. The page lists the latest ten, and on request the latest fifty. A failure
+  answers `502 controlFailed` with the kind and `partial`.
 
 Secrets stay write-only: no answer carries a key, token or the connection's address.
 

@@ -1,5 +1,5 @@
 {
- "capturedAt": "2026-12-07T00:08:01.225Z",
+ "capturedAt": "2026-12-07T00:25:58.199Z",
  "fixtures": {
   "/api/setup/status": {
    "status": 200,
@@ -92,7 +92,7 @@
       "lifecycle": "active",
       "status": "degraded",
       "version": "4.0.15.2941",
-      "checkedAt": "2026-12-07T00:07:55.759Z",
+      "checkedAt": "2026-12-07T00:25:52.712Z",
       "errorKind": null,
       "problem": "warning",
       "problemTitle": {
@@ -113,7 +113,7 @@
       "lifecycle": "active",
       "status": "ok",
       "version": "4.0.15.2941",
-      "checkedAt": "2026-12-07T00:07:56.013Z",
+      "checkedAt": "2026-12-07T00:25:52.717Z",
       "errorKind": null,
       "problem": "warning",
       "problemTitle": {
@@ -133,7 +133,7 @@
       "lifecycle": "active",
       "status": "degraded",
       "version": "5.26.2.10099",
-      "checkedAt": "2026-12-07T00:07:56.527Z",
+      "checkedAt": "2026-12-07T00:25:52.722Z",
       "errorKind": null,
       "problem": "warning",
       "problemTitle": {
@@ -153,7 +153,7 @@
       "lifecycle": "active",
       "status": "degraded",
       "version": "5.26.2.10099",
-      "checkedAt": "2026-12-07T00:07:55.775Z",
+      "checkedAt": "2026-12-07T00:25:52.728Z",
       "errorKind": null,
       "problem": "warning",
       "problemTitle": {
@@ -173,7 +173,7 @@
       "lifecycle": "active",
       "status": "degraded",
       "version": "2.13.3.4711",
-      "checkedAt": "2026-12-07T00:07:55.784Z",
+      "checkedAt": "2026-12-07T00:25:52.780Z",
       "errorKind": null,
       "problem": "warning",
       "problemTitle": {
@@ -194,7 +194,7 @@
       "lifecycle": "active",
       "status": "ok",
       "version": "2.0.5.5160",
-      "checkedAt": "2026-12-07T00:07:56.522Z",
+      "checkedAt": "2026-12-07T00:25:52.737Z",
       "errorKind": null,
       "problem": "warning",
       "problemTitle": {
@@ -214,7 +214,7 @@
       "lifecycle": "active",
       "status": "ok",
       "version": "v5.1.2",
-      "checkedAt": "2026-12-07T00:07:55.795Z",
+      "checkedAt": "2026-12-07T00:25:52.742Z",
       "errorKind": null,
       "problem": null,
       "problemTitle": null,
@@ -229,7 +229,7 @@
       "lifecycle": "active",
       "status": "degraded",
       "version": "4.5.3",
-      "checkedAt": "2026-12-07T00:07:55.799Z",
+      "checkedAt": "2026-12-07T00:25:52.747Z",
       "errorKind": null,
       "problem": null,
       "problemTitle": null,
@@ -244,7 +244,7 @@
       "lifecycle": "active",
       "status": "ok",
       "version": "10.10.7",
-      "checkedAt": "2026-12-07T00:07:58.897Z",
+      "checkedAt": "2026-12-07T00:25:55.848Z",
       "errorKind": null,
       "problem": null,
       "problemTitle": null,
@@ -252,7 +252,7 @@
        "instant": "instant",
        "everySeconds": 5,
        "pace": "live",
-       "lastCallAt": "2026-12-07T00:07:55.863Z",
+       "lastCallAt": "2026-12-07T00:25:52.825Z",
        "recent": [
         {
          "ms": 8400,
@@ -302,7 +302,7 @@
       "lifecycle": "active",
       "status": "ok",
       "version": "2.7.3",
-      "checkedAt": "2026-12-07T00:07:56.237Z",
+      "checkedAt": "2026-12-07T00:25:53.359Z",
       "errorKind": null,
       "problem": null,
       "problemTitle": null,
@@ -317,7 +317,7 @@
       "lifecycle": "active",
       "status": "ok",
       "version": "3.06.00",
-      "checkedAt": "2026-12-07T00:07:55.817Z",
+      "checkedAt": "2026-12-07T00:25:52.770Z",
       "errorKind": null,
       "problem": "warning",
       "problemTitle": {
@@ -346,6 +346,7 @@
       "client": "Jellyfin Web",
       "resolution": "1080p",
       "artwork": "/api/images/streams/00000000-0000-4000-8000-000000000010?ref=demo-nosferatu%2Fdemo",
+      "controllable": true,
       "appVersion": "10.10",
       "playMethod": "directPlay",
       "sourceKbps": 7592,
@@ -377,6 +378,7 @@
       "client": "Jellyfin Android",
       "resolution": "1080p",
       "artwork": "/api/images/streams/00000000-0000-4000-8000-000000000010?ref=demo-lanternfall%2Fdemo",
+      "controllable": true,
       "appVersion": "2.6",
       "playMethod": "videoTranscode",
       "sourceKbps": 8656,
@@ -418,6 +420,7 @@
       "client": "Jellyfin Media Player",
       "resolution": "4K",
       "artwork": "/api/images/streams/00000000-0000-4000-8000-000000000010?ref=demo-trip-to-the-moon%2Fdemo",
+      "controllable": true,
       "appVersion": "1.11",
       "playMethod": "directStream",
       "sourceKbps": 22140,
@@ -451,6 +454,7 @@
       "client": "Jellyfin for Android TV",
       "resolution": "1080p",
       "artwork": "/api/images/streams/00000000-0000-4000-8000-000000000010?ref=demo-kestrel-station%2Fdemo",
+      "controllable": false,
       "appVersion": "0.18",
       "playMethod": "audioTranscode",
       "sourceKbps": 9700,
@@ -487,7 +491,7 @@
       "speedBytesPerSecond": 12400000,
       "etaSeconds": 74,
       "category": "tv-sonarr",
-      "addedAt": "2026-12-06T23:42:50.000Z",
+      "addedAt": "2026-12-07T00:00:47.000Z",
       "tags": [],
       "instanceId": "00000000-0000-4000-8000-000000000008",
       "instanceName": "qBittorrent"
@@ -502,7 +506,7 @@
       "speedBytesPerSecond": 6100000,
       "etaSeconds": 190,
       "category": "radarr",
-      "addedAt": "2026-12-06T23:59:50.000Z",
+      "addedAt": "2026-12-07T00:17:47.000Z",
       "tags": [],
       "instanceId": "00000000-0000-4000-8000-000000000008",
       "instanceName": "qBittorrent"
@@ -517,7 +521,7 @@
       "speedBytesPerSecond": 0,
       "etaSeconds": null,
       "category": "tv-sonarr",
-      "addedAt": "2026-12-07T00:04:50.000Z",
+      "addedAt": "2026-12-07T00:22:47.000Z",
       "tags": [],
       "instanceId": "00000000-0000-4000-8000-000000000008",
       "instanceName": "qBittorrent"
@@ -557,7 +561,7 @@
      "freeBytes": 4371847210598,
      "worst": "warning",
      "soonest": {
-      "key": "d1fc6eaed",
+      "key": "d6e2e3fc3",
       "label": "/uhd",
       "daysLeft": 24.4
      }
@@ -582,7 +586,7 @@
      },
      "needsAttention": [
       {
-       "fingerprint": "disk-filling-up:d1fc6eaed",
+       "fingerprint": "disk-filling-up:d6e2e3fc3",
        "severity": "warning",
        "origin": "service",
        "title": {
@@ -620,24 +624,6 @@
        }
       },
       {
-       "fingerprint": "downloads-failed:00000000-0000-4000-8000-000000000006",
-       "severity": "warning",
-       "origin": "service",
-       "title": {
-        "key": "issues.downloadsFailed.title",
-        "params": {
-         "count": 3,
-         "instance": "Lidarr"
-        }
-       },
-       "affected": {
-        "key": "issues.mediaKind.album",
-        "params": {
-         "count": 3
-        }
-       }
-      },
-      {
        "fingerprint": "downloads-failed:00000000-0000-4000-8000-000000000005",
        "severity": "warning",
        "origin": "service",
@@ -652,6 +638,24 @@
         "key": "issues.mediaKind.movie",
         "params": {
          "count": 1
+        }
+       }
+      },
+      {
+       "fingerprint": "downloads-failed:00000000-0000-4000-8000-000000000006",
+       "severity": "warning",
+       "origin": "service",
+       "title": {
+        "key": "issues.downloadsFailed.title",
+        "params": {
+         "count": 3,
+         "instance": "Lidarr"
+        }
+       },
+       "affected": {
+        "key": "issues.mediaKind.album",
+        "params": {
+         "count": 3
         }
        }
       },
@@ -1287,7 +1291,7 @@
      "options": {},
      "webhook": {
       "isSet": true,
-      "createdAt": "2026-12-07T00:07:55.862Z"
+      "createdAt": "2026-12-07T00:25:52.824Z"
      }
     },
     {
@@ -1336,7 +1340,7 @@
      "instanceName": "Sonarr",
      "adapter": "sonarr",
      "adapterName": "Sonarr",
-     "checkedAt": "2026-12-07T00:07:55.759Z",
+     "checkedAt": "2026-12-07T00:25:52.712Z",
      "items": [
       {
        "id": 51,
@@ -1353,7 +1357,7 @@
        "sizeLeftBytes": 850000000,
        "downloadClient": "qBittorrent",
        "protocol": "torrent",
-       "added": "2026-12-06T23:42:50.853Z",
+       "added": "2026-12-07T00:00:47.731Z",
        "inLibrary": false,
        "tags": [],
        "titleKey": "episode:1102",
@@ -1381,7 +1385,7 @@
        "sizeLeftBytes": 1900000000,
        "downloadClient": "SABnzbd",
        "protocol": "usenet",
-       "added": "2026-12-06T23:55:50.853Z",
+       "added": "2026-12-07T00:13:47.731Z",
        "inLibrary": false,
        "tags": [],
        "titleKey": "episode:1103",
@@ -1411,7 +1415,7 @@
        "sizeLeftBytes": 0,
        "downloadClient": "qBittorrent",
        "protocol": "torrent",
-       "added": "2026-12-06T22:32:50.853Z",
+       "added": "2026-12-06T22:50:47.731Z",
        "inLibrary": false,
        "tags": [],
        "titleKey": "episode:1200",
@@ -1441,7 +1445,7 @@
        "sizeLeftBytes": 1450000000,
        "downloadClient": "qBittorrent",
        "protocol": "torrent",
-       "added": "2026-12-06T15:07:50.853Z",
+       "added": "2026-12-06T15:25:47.731Z",
        "inLibrary": false,
        "tags": [],
        "titleKey": "episode:1306",
@@ -1469,7 +1473,7 @@
        "sizeLeftBytes": 2200000000,
        "downloadClient": "qBittorrent",
        "protocol": "torrent",
-       "added": "2026-12-07T00:04:50.853Z",
+       "added": "2026-12-07T00:22:47.731Z",
        "inLibrary": false,
        "tags": [],
        "titleKey": "episode:11203",
@@ -1497,7 +1501,7 @@
        "sizeLeftBytes": 2076000000,
        "downloadClient": "SABnzbd",
        "protocol": "usenet",
-       "added": "2026-12-07T00:02:50.853Z",
+       "added": "2026-12-07T00:20:47.731Z",
        "inLibrary": false,
        "tags": [],
        "titleKey": "episode:12104",
@@ -1517,7 +1521,7 @@
      "instanceName": "Sonarr 4K",
      "adapter": "sonarr",
      "adapterName": "Sonarr",
-     "checkedAt": "2026-12-07T00:07:56.013Z",
+     "checkedAt": "2026-12-07T00:25:52.717Z",
      "items": []
     },
     {
@@ -1525,7 +1529,7 @@
      "instanceName": "Radarr",
      "adapter": "radarr",
      "adapterName": "Radarr",
-     "checkedAt": "2026-12-07T00:07:56.527Z",
+     "checkedAt": "2026-12-07T00:25:52.722Z",
      "items": [
       {
        "id": 31,
@@ -1542,7 +1546,7 @@
        "sizeLeftBytes": 1148000000,
        "downloadClient": "qBittorrent",
        "protocol": "torrent",
-       "added": "2026-12-06T23:59:50.853Z",
+       "added": "2026-12-07T00:17:47.731Z",
        "inLibrary": false,
        "tags": [],
        "titleKey": "movie:103",
@@ -1560,7 +1564,7 @@
      "instanceName": "Radarr 4K",
      "adapter": "radarr",
      "adapterName": "Radarr",
-     "checkedAt": "2026-12-07T00:07:55.775Z",
+     "checkedAt": "2026-12-07T00:25:52.728Z",
      "items": [
       {
        "id": 41,
@@ -1579,7 +1583,7 @@
        "sizeLeftBytes": 0,
        "downloadClient": "qBittorrent",
        "protocol": "torrent",
-       "added": "2026-12-06T19:07:50.853Z",
+       "added": "2026-12-06T19:25:47.731Z",
        "inLibrary": false,
        "tags": [],
        "titleKey": "movie:204",
@@ -1607,7 +1611,7 @@
        "sizeLeftBytes": 0,
        "downloadClient": "qBittorrent",
        "protocol": "torrent",
-       "added": "2026-12-06T21:07:50.853Z",
+       "added": "2026-12-06T21:25:47.731Z",
        "inLibrary": false,
        "tags": [],
        "titleKey": "movie:202",
@@ -1625,7 +1629,7 @@
      "instanceName": "Lidarr",
      "adapter": "lidarr",
      "adapterName": "Lidarr",
-     "checkedAt": "2026-12-07T00:07:55.784Z",
+     "checkedAt": "2026-12-07T00:25:52.780Z",
      "items": [
       {
        "id": 61,
@@ -1644,7 +1648,7 @@
        "sizeLeftBytes": 0,
        "downloadClient": "SABnzbd",
        "protocol": "usenet",
-       "added": "2026-12-06T14:07:50.853Z",
+       "added": "2026-12-06T14:25:47.731Z",
        "tags": [],
        "titleKey": "album:301",
        "searchTarget": {
@@ -1672,7 +1676,7 @@
        "sizeLeftBytes": 0,
        "downloadClient": "qBittorrent",
        "protocol": "torrent",
-       "added": "2026-12-06T13:37:50.853Z",
+       "added": "2026-12-06T13:55:47.731Z",
        "tags": [],
        "titleKey": "album:302",
        "searchTarget": {
@@ -1700,7 +1704,7 @@
        "sizeLeftBytes": 0,
        "downloadClient": "qBittorrent",
        "protocol": "torrent",
-       "added": "2026-12-06T13:07:50.853Z",
+       "added": "2026-12-06T13:25:47.731Z",
        "tags": [],
        "titleKey": "album:303",
        "searchTarget": {
@@ -1724,7 +1728,7 @@
      "displayName": "Demo Admin",
      "role": "admin",
      "disabled": false,
-     "createdAt": "2026-12-07T00:07:51.288Z"
+     "createdAt": "2026-12-07T00:25:48.159Z"
     },
     {
      "id": "00000000-0000-4000-8000-000000000013",
@@ -1732,7 +1736,7 @@
      "displayName": "Mira",
      "role": "user",
      "disabled": false,
-     "createdAt": "2026-12-07T00:07:51.303Z"
+     "createdAt": "2026-12-07T00:25:48.175Z"
     },
     {
      "id": "00000000-0000-4000-8000-000000000014",
@@ -1740,7 +1744,7 @@
      "displayName": "Jonas",
      "role": "user",
      "disabled": false,
-     "createdAt": "2026-12-07T00:07:51.303Z"
+     "createdAt": "2026-12-07T00:25:48.175Z"
     }
    ]
   },
@@ -1881,7 +1885,7 @@
       "monthly": 3,
       "count": 11,
       "reachDays": 37,
-      "estimatedBytes": 537178
+      "estimatedBytes": 536826
      },
      {
       "level": 2,
@@ -1892,7 +1896,7 @@
       "monthly": 7,
       "count": 20,
       "reachDays": 160,
-      "estimatedBytes": 976688
+      "estimatedBytes": 976048
      },
      {
       "level": 3,
@@ -1903,7 +1907,7 @@
       "monthly": 13,
       "count": 33,
       "reachDays": 340,
-      "estimatedBytes": 1611535
+      "estimatedBytes": 1610479
      },
      {
       "level": 4,
@@ -1914,15 +1918,15 @@
       "monthly": 25,
       "count": 73,
       "reachDays": 705,
-      "estimatedBytes": 3564911
+      "estimatedBytes": 3562575
      }
     ],
     "backups": [
      {
-      "id": "wardarr-20261207T000751Z-manual-acdef4",
+      "id": "wardarr-20261207T002548Z-manual-5eb227",
       "kind": "manual",
-      "createdAt": "2026-12-07T00:07:51.643Z",
-      "size": 48832,
+      "createdAt": "2026-12-07T00:25:48.521Z",
+      "size": 48800,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -1933,10 +1937,10 @@
       ]
      },
      {
-      "id": "wardarr-20261206T220751Z-scheduled-d00000",
+      "id": "wardarr-20261206T222548Z-scheduled-d00000",
       "kind": "scheduled",
-      "createdAt": "2026-12-06T22:07:51.670Z",
-      "size": 48835,
+      "createdAt": "2026-12-06T22:25:48.555Z",
+      "size": 48803,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -1951,10 +1955,10 @@
       ]
      },
      {
-      "id": "wardarr-20261206T100751Z-scheduled-d00001",
+      "id": "wardarr-20261206T102548Z-scheduled-d00001",
       "kind": "scheduled",
-      "createdAt": "2026-12-06T10:07:51.670Z",
-      "size": 48835,
+      "createdAt": "2026-12-06T10:25:48.555Z",
+      "size": 48803,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -1965,10 +1969,10 @@
       ]
      },
      {
-      "id": "wardarr-20261205T190751Z-scheduled-d00002",
+      "id": "wardarr-20261205T192548Z-scheduled-d00002",
       "kind": "scheduled",
-      "createdAt": "2026-12-05T19:07:51.670Z",
-      "size": 48835,
+      "createdAt": "2026-12-05T19:25:48.555Z",
+      "size": 48803,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -1979,10 +1983,10 @@
       ]
      },
      {
-      "id": "wardarr-20261204T190751Z-scheduled-d00003",
+      "id": "wardarr-20261204T192548Z-scheduled-d00003",
       "kind": "scheduled",
-      "createdAt": "2026-12-04T19:07:51.670Z",
-      "size": 48835,
+      "createdAt": "2026-12-04T19:25:48.555Z",
+      "size": 48803,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -1993,10 +1997,10 @@
       ]
      },
      {
-      "id": "wardarr-20261203T190751Z-scheduled-d00004",
+      "id": "wardarr-20261203T192548Z-scheduled-d00004",
       "kind": "scheduled",
-      "createdAt": "2026-12-03T19:07:51.670Z",
-      "size": 48835,
+      "createdAt": "2026-12-03T19:25:48.555Z",
+      "size": 48803,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -2007,10 +2011,10 @@
       ]
      },
      {
-      "id": "wardarr-20261202T190751Z-scheduled-d00005",
+      "id": "wardarr-20261202T192548Z-scheduled-d00005",
       "kind": "scheduled",
-      "createdAt": "2026-12-02T19:07:51.670Z",
-      "size": 48835,
+      "createdAt": "2026-12-02T19:25:48.555Z",
+      "size": 48803,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -2021,10 +2025,10 @@
       ]
      },
      {
-      "id": "wardarr-20261201T190751Z-scheduled-d00006",
+      "id": "wardarr-20261201T192548Z-scheduled-d00006",
       "kind": "scheduled",
-      "createdAt": "2026-12-01T19:07:51.670Z",
-      "size": 48835,
+      "createdAt": "2026-12-01T19:25:48.555Z",
+      "size": 48803,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -2035,10 +2039,10 @@
       ]
      },
      {
-      "id": "wardarr-20261130T190751Z-scheduled-d00007",
+      "id": "wardarr-20261130T192548Z-scheduled-d00007",
       "kind": "scheduled",
-      "createdAt": "2026-11-30T19:07:51.670Z",
-      "size": 48835,
+      "createdAt": "2026-11-30T19:25:48.555Z",
+      "size": 48803,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -2050,10 +2054,10 @@
       ]
      },
      {
-      "id": "wardarr-20261127T000751Z-scheduled-d00008",
+      "id": "wardarr-20261127T002548Z-scheduled-d00008",
       "kind": "scheduled",
-      "createdAt": "2026-11-27T00:07:51.670Z",
-      "size": 48835,
+      "createdAt": "2026-11-27T00:25:48.555Z",
+      "size": 48803,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -2064,10 +2068,10 @@
       ]
      },
      {
-      "id": "wardarr-20261125T220751Z-pre-migration-d00013",
+      "id": "wardarr-20261125T222548Z-pre-migration-d00013",
       "kind": "pre-migration",
-      "createdAt": "2026-11-25T22:07:51.670Z",
-      "size": 48839,
+      "createdAt": "2026-11-25T22:25:48.555Z",
+      "size": 48807,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -2078,10 +2082,10 @@
       ]
      },
      {
-      "id": "wardarr-20261120T000751Z-scheduled-d00009",
+      "id": "wardarr-20261120T002548Z-scheduled-d00009",
       "kind": "scheduled",
-      "createdAt": "2026-11-20T00:07:51.670Z",
-      "size": 48835,
+      "createdAt": "2026-11-20T00:25:48.555Z",
+      "size": 48803,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -2092,10 +2096,10 @@
       ]
      },
      {
-      "id": "wardarr-20261113T000751Z-scheduled-d0000a",
+      "id": "wardarr-20261113T002548Z-scheduled-d0000a",
       "kind": "scheduled",
-      "createdAt": "2026-11-13T00:07:51.670Z",
-      "size": 48835,
+      "createdAt": "2026-11-13T00:25:48.555Z",
+      "size": 48803,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -2106,10 +2110,10 @@
       ]
      },
      {
-      "id": "wardarr-20261106T000751Z-scheduled-d0000b",
+      "id": "wardarr-20261106T002548Z-scheduled-d0000b",
       "kind": "scheduled",
-      "createdAt": "2026-11-06T00:07:51.670Z",
-      "size": 48835,
+      "createdAt": "2026-11-06T00:25:48.555Z",
+      "size": 48803,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -2120,10 +2124,10 @@
       ]
      },
      {
-      "id": "wardarr-20261030T000751Z-scheduled-d0000c",
+      "id": "wardarr-20261030T002548Z-scheduled-d0000c",
       "kind": "scheduled",
-      "createdAt": "2026-10-30T00:07:51.670Z",
-      "size": 48835,
+      "createdAt": "2026-10-30T00:25:48.555Z",
+      "size": 48803,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -2135,10 +2139,10 @@
       ]
      },
      {
-      "id": "wardarr-20261027T170751Z-manual-d00014",
+      "id": "wardarr-20261027T172548Z-manual-d00014",
       "kind": "manual",
-      "createdAt": "2026-10-27T17:07:51.670Z",
-      "size": 48832,
+      "createdAt": "2026-10-27T17:25:48.555Z",
+      "size": 48800,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -2149,10 +2153,10 @@
       ]
      },
      {
-      "id": "wardarr-20261023T000751Z-scheduled-d0000d",
+      "id": "wardarr-20261023T002548Z-scheduled-d0000d",
       "kind": "scheduled",
-      "createdAt": "2026-10-23T00:07:51.670Z",
-      "size": 48835,
+      "createdAt": "2026-10-23T00:25:48.555Z",
+      "size": 48803,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -2163,10 +2167,10 @@
       ]
      },
      {
-      "id": "wardarr-20261016T000751Z-scheduled-d0000e",
+      "id": "wardarr-20261016T002548Z-scheduled-d0000e",
       "kind": "scheduled",
-      "createdAt": "2026-10-16T00:07:51.670Z",
-      "size": 48835,
+      "createdAt": "2026-10-16T00:25:48.555Z",
+      "size": 48803,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -2177,10 +2181,10 @@
       ]
      },
      {
-      "id": "wardarr-20260929T000751Z-scheduled-d0000f",
+      "id": "wardarr-20260929T002548Z-scheduled-d0000f",
       "kind": "scheduled",
-      "createdAt": "2026-09-29T00:07:51.670Z",
-      "size": 48835,
+      "createdAt": "2026-09-29T00:25:48.555Z",
+      "size": 48803,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -2191,10 +2195,10 @@
       ]
      },
      {
-      "id": "wardarr-20260830T000751Z-scheduled-d00010",
+      "id": "wardarr-20260830T002548Z-scheduled-d00010",
       "kind": "scheduled",
-      "createdAt": "2026-08-30T00:07:51.670Z",
-      "size": 48835,
+      "createdAt": "2026-08-30T00:25:48.555Z",
+      "size": 48803,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -2205,10 +2209,10 @@
       ]
      },
      {
-      "id": "wardarr-20260731T000751Z-scheduled-d00011",
+      "id": "wardarr-20260731T002548Z-scheduled-d00011",
       "kind": "scheduled",
-      "createdAt": "2026-07-31T00:07:51.670Z",
-      "size": 48835,
+      "createdAt": "2026-07-31T00:25:48.555Z",
+      "size": 48803,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -2219,10 +2223,10 @@
       ]
      },
      {
-      "id": "wardarr-20260701T000751Z-scheduled-d00012",
+      "id": "wardarr-20260701T002548Z-scheduled-d00012",
       "kind": "scheduled",
-      "createdAt": "2026-07-01T00:07:51.670Z",
-      "size": 48835,
+      "createdAt": "2026-07-01T00:25:48.555Z",
+      "size": 48803,
       "appVersion": "1.0.0",
       "encrypted": false,
       "compatibility": "current",
@@ -2232,10 +2236,10 @@
      }
     ],
     "lastRun": null,
-    "nextRunAt": "2026-12-07T10:07:51.670Z",
+    "nextRunAt": "2026-12-07T10:25:48.555Z",
     "storage": {
-     "usedBytes": 1074368,
-     "freeBytes": 267762176000,
+     "usedBytes": 1073664,
+     "freeBytes": 267499765760,
      "sameDiskAsData": true
     }
    }
@@ -2249,7 +2253,7 @@
       "instanceName": "Prowlarr",
       "adapterName": "Prowlarr",
       "status": "ok",
-      "checkedAt": "2026-12-07T00:07:56.522Z",
+      "checkedAt": "2026-12-07T00:25:52.737Z",
       "error": null,
       "statsAt": null,
       "refreshing": true,
@@ -2280,8 +2284,8 @@
         "enabled": true,
         "protocol": "torrent",
         "failing": true,
-        "disabledUntil": "2026-12-07T02:07:56.515Z",
-        "mostRecentFailure": "2026-12-06T17:07:56.515Z",
+        "disabledUntil": "2026-12-07T02:25:52.738Z",
+        "mostRecentFailure": "2026-12-06T17:25:52.738Z",
         "urls": [
          "https://nightjar.example.invalid/"
         ],
@@ -2391,7 +2395,7 @@
       "adapterName": "Sonarr",
       "version": "4.0.15.2941",
       "status": "degraded",
-      "at": "2026-12-07T00:07:52.244Z",
+      "at": "2026-12-07T00:25:49.213Z",
       "refreshing": false,
       "progress": null,
       "error": null,
@@ -2757,7 +2761,7 @@
       "adapterName": "Sonarr",
       "version": "4.0.15.2941",
       "status": "ok",
-      "at": "2026-12-07T00:07:52.246Z",
+      "at": "2026-12-07T00:25:49.215Z",
       "refreshing": false,
       "progress": null,
       "error": null,
@@ -3169,7 +3173,7 @@
       "adapterName": "Radarr",
       "version": "5.26.2.10099",
       "status": "degraded",
-      "at": "2026-12-07T00:07:52.246Z",
+      "at": "2026-12-07T00:25:49.216Z",
       "refreshing": false,
       "progress": null,
       "error": null,
@@ -3456,7 +3460,7 @@
       "adapterName": "Radarr",
       "version": "5.26.2.10099",
       "status": "degraded",
-      "at": "2026-12-07T00:07:52.247Z",
+      "at": "2026-12-07T00:25:49.217Z",
       "refreshing": false,
       "progress": null,
       "error": null,
@@ -3695,7 +3699,7 @@
       "adapterName": "Sonarr",
       "instanceStatus": "degraded",
       "version": "4.0.15.2941",
-      "checkedAt": "2026-12-07T00:07:55.759Z",
+      "checkedAt": "2026-12-07T00:25:52.712Z",
       "errorKind": null,
       "webUrl": "http://sonarr:8989",
       "live": {
@@ -3712,7 +3716,7 @@
       "instanceId": "00000000-0000-4000-8000-000000000003",
       "status": "warning",
       "problem": "warning",
-      "problemIssue": "disk-filling-up:d1fc6eaed",
+      "problemIssue": "disk-filling-up:d6e2e3fc3",
       "problemTitle": {
        "key": "issues.diskFilling.titleForecast",
        "params": {
@@ -3722,7 +3726,7 @@
       "adapterName": "Sonarr",
       "instanceStatus": "ok",
       "version": "4.0.15.2941",
-      "checkedAt": "2026-12-07T00:07:56.013Z",
+      "checkedAt": "2026-12-07T00:25:52.717Z",
       "errorKind": null,
       "webUrl": "http://sonarr-4k:8989",
       "live": {
@@ -3748,7 +3752,7 @@
       "adapterName": "Radarr",
       "instanceStatus": "degraded",
       "version": "5.26.2.10099",
-      "checkedAt": "2026-12-07T00:07:56.527Z",
+      "checkedAt": "2026-12-07T00:25:52.722Z",
       "errorKind": null,
       "webUrl": "http://radarr:7878",
       "live": {
@@ -3765,7 +3769,7 @@
       "instanceId": "00000000-0000-4000-8000-000000000005",
       "status": "warning",
       "problem": "warning",
-      "problemIssue": "disk-filling-up:d1fc6eaed",
+      "problemIssue": "disk-filling-up:d6e2e3fc3",
       "problemTitle": {
        "key": "issues.diskFilling.titleForecast",
        "params": {
@@ -3775,7 +3779,7 @@
       "adapterName": "Radarr",
       "instanceStatus": "degraded",
       "version": "5.26.2.10099",
-      "checkedAt": "2026-12-07T00:07:55.775Z",
+      "checkedAt": "2026-12-07T00:25:52.728Z",
       "errorKind": null,
       "webUrl": "http://radarr-4k:7878",
       "live": {
@@ -3803,7 +3807,7 @@
       "adapterName": "Lidarr",
       "instanceStatus": "degraded",
       "version": "2.13.3.4711",
-      "checkedAt": "2026-12-07T00:07:55.784Z",
+      "checkedAt": "2026-12-07T00:25:52.780Z",
       "errorKind": null,
       "webUrl": "http://lidarr:8686",
       "live": {
@@ -3830,7 +3834,7 @@
       "adapterName": "Prowlarr",
       "instanceStatus": "ok",
       "version": "2.0.5.5160",
-      "checkedAt": "2026-12-07T00:07:56.522Z",
+      "checkedAt": "2026-12-07T00:25:52.737Z",
       "errorKind": null,
       "webUrl": "http://prowlarr:9696/",
       "live": {
@@ -3852,7 +3856,7 @@
       "adapterName": "qBittorrent",
       "instanceStatus": "ok",
       "version": "v5.1.2",
-      "checkedAt": "2026-12-07T00:07:55.795Z",
+      "checkedAt": "2026-12-07T00:25:52.742Z",
       "errorKind": null,
       "webUrl": "http://qbittorrent:8080/",
       "live": {
@@ -3874,7 +3878,7 @@
       "adapterName": "SABnzbd",
       "instanceStatus": "degraded",
       "version": "4.5.3",
-      "checkedAt": "2026-12-07T00:07:55.799Z",
+      "checkedAt": "2026-12-07T00:25:52.747Z",
       "errorKind": null,
       "webUrl": "http://sabnzbd:8080/",
       "live": {
@@ -3897,7 +3901,7 @@
       "adapterName": "Jellyfin",
       "instanceStatus": "ok",
       "version": "10.10.7",
-      "checkedAt": "2026-12-07T00:07:58.897Z",
+      "checkedAt": "2026-12-07T00:25:55.848Z",
       "errorKind": null,
       "webUrl": "http://jellyfin:8096/web/",
       "live": {
@@ -3919,7 +3923,7 @@
       "adapterName": "Seerr",
       "instanceStatus": "ok",
       "version": "2.7.3",
-      "checkedAt": "2026-12-07T00:07:56.237Z",
+      "checkedAt": "2026-12-07T00:25:53.359Z",
       "errorKind": null,
       "webUrl": "http://seerr:5055/",
       "live": {}
@@ -3944,7 +3948,7 @@
       "adapterName": "Tdarr",
       "instanceStatus": "ok",
       "version": "3.06.00",
-      "checkedAt": "2026-12-07T00:07:55.817Z",
+      "checkedAt": "2026-12-07T00:25:52.770Z",
       "errorKind": null,
       "webUrl": "http://tdarr:8265/",
       "live": {
@@ -4513,7 +4517,7 @@
      }
     ],
     "unread": [],
-    "readAt": "2026-12-07T00:08:00.963Z"
+    "readAt": "2026-12-07T00:25:57.925Z"
    }
   },
   "/api/tdarr": {
@@ -4528,7 +4532,7 @@
       "status": "ok",
       "version": "3.06.00",
       "compatibility": null,
-      "checkedAt": "2026-12-07T00:07:55.817Z",
+      "checkedAt": "2026-12-07T00:25:52.770Z",
       "errorKind": null,
       "webUrl": "http://tdarr:8265/",
       "nodes": [
@@ -4546,7 +4550,7 @@
           "fps": 27,
           "eta": "0:21:30",
           "step": "Processing",
-          "startedAt": "2026-12-06T23:48:50.853Z",
+          "startedAt": "2026-12-07T00:06:47.731Z",
           "originalBytes": 2254857830,
           "estimatedBytes": 966367642,
           "stuckMinutes": null
@@ -4591,7 +4595,7 @@
           "fps": 142,
           "eta": "0:06:51",
           "step": "Processing",
-          "startedAt": "2026-12-06T23:53:50.853Z",
+          "startedAt": "2026-12-07T00:11:47.731Z",
           "originalBytes": 20078972109,
           "estimatedBytes": 6657199309,
           "stuckMinutes": null
@@ -4605,7 +4609,7 @@
           "fps": 131,
           "eta": "0:11:30",
           "step": "Processing",
-          "startedAt": "2026-12-07T00:03:50.853Z",
+          "startedAt": "2026-12-07T00:21:47.731Z",
           "originalBytes": 3650722202,
           "estimatedBytes": 1395864371,
           "stuckMinutes": null
@@ -4619,7 +4623,7 @@
           "fps": 0,
           "eta": "0:00:38",
           "step": "Health check",
-          "startedAt": "2026-12-07T00:06:50.853Z",
+          "startedAt": "2026-12-07T00:24:47.731Z",
           "originalBytes": 1825361101,
           "estimatedBytes": null,
           "stuckMinutes": null
@@ -4640,7 +4644,7 @@
        {
         "id": "node-garage",
         "name": "Garage NAS",
-        "lastSeenAt": "2026-12-06T21:07:51.814Z"
+        "lastSeenAt": "2026-12-06T21:25:48.747Z"
        }
       ],
       "totals": {
@@ -4907,75 +4911,75 @@
         "file": "/data/media/movies/Intolerance (1916)/Intolerance (1916) Bluray-1080p.mkv",
         "kind": "transcode",
         "outcome": "error",
-        "at": "2026-12-06T23:15:50.853Z",
+        "at": "2026-12-06T23:33:47.731Z",
         "sizeBytes": 14889779200
        },
        {
         "file": "/data/media/tv/The Salt Archive/Season 01/The Salt Archive S01E05.mkv",
         "kind": "healthCheck",
         "outcome": "error",
-        "at": "2026-12-06T22:52:50.853Z",
+        "at": "2026-12-06T23:10:47.731Z",
         "sizeBytes": 1457520640
        },
        {
         "file": "/data/media/tv/The Salt Archive/Season 01/The Salt Archive S01E03.mkv",
         "kind": "transcode",
         "outcome": "error",
-        "at": "2026-12-06T20:57:50.853Z",
+        "at": "2026-12-06T21:15:47.731Z",
         "sizeBytes": 1551892480
        },
        {
         "file": "/data/media/tv/The Salt Archive/Season 01/The Salt Archive S01E04.mkv",
         "kind": "transcode",
         "outcome": "error",
-        "at": "2026-12-06T20:56:50.853Z",
+        "at": "2026-12-06T21:14:47.731Z",
         "sizeBytes": 1583349760
        },
        {
         "file": "/data/media/tv/Lanternfall/Season 01/Lanternfall S01E01.mkv",
         "kind": "transcode",
         "outcome": "cancelled",
-        "at": "2026-12-06T09:07:50.853Z",
+        "at": "2026-12-06T09:25:47.731Z",
         "sizeBytes": 1782579200
        },
        {
         "file": "/data/media/movies/A Trip to the Moon (1902)/A Trip to the Moon (1902) WEBDL-720p.mp4",
         "kind": "healthCheck",
         "outcome": "error",
-        "at": "2026-12-06T02:27:50.853Z",
+        "at": "2026-12-06T02:45:47.731Z",
         "sizeBytes": 429916160
        },
        {
         "file": "/data/media/tv/Kestrel Station/Season 01/Kestrel Station S01E03.mkv",
         "kind": "transcode",
         "outcome": "error",
-        "at": "2026-12-05T18:07:50.853Z",
+        "at": "2026-12-05T18:25:47.731Z",
         "sizeBytes": 3355443200
        },
        {
         "file": "/data/media/tv/Kestrel Station/Season 01/Kestrel Station S01E01.mkv",
         "kind": "transcode",
         "outcome": "error",
-        "at": "2026-12-04T22:57:50.853Z",
+        "at": "2026-12-04T23:15:47.731Z",
         "sizeBytes": 3460300800
        },
        {
         "file": "/data/media/tv/Lanternfall/Season 01/Lanternfall S01E02.mkv",
         "kind": "healthCheck",
         "outcome": "error",
-        "at": "2026-12-04T12:07:50.853Z",
+        "at": "2026-12-04T12:25:47.731Z",
         "sizeBytes": 1803550720
        },
        {
         "file": "/data/media/tv/Lanternfall/Season 01/Lanternfall S01E06.mkv",
         "kind": "transcode",
         "outcome": "error",
-        "at": "2026-12-04T03:47:50.853Z",
+        "at": "2026-12-04T04:05:47.731Z",
         "sizeBytes": 1730150400
        }
       ],
       "detailError": null,
-      "readAt": "2026-12-07T00:08:00.973Z"
+      "readAt": "2026-12-07T00:25:57.935Z"
      }
     ]
    }
@@ -5102,7 +5106,7 @@
        "previous": null,
        "set": 8388608
       },
-      "since": "2026-12-07T00:07:52.192Z",
+      "since": "2026-12-07T00:25:49.151Z",
       "resumesAt": null,
       "yieldReason": null,
       "error": null
@@ -5149,7 +5153,7 @@
         "Desktop"
        ]
       },
-      "since": "2026-12-07T00:07:52.192Z",
+      "since": "2026-12-07T00:25:49.151Z",
       "resumesAt": null,
       "yieldReason": null,
       "error": null
@@ -5157,7 +5161,7 @@
     ],
     "episodes": [
      {
-      "start": "2026-12-07T00:07:52.192Z",
+      "start": "2026-12-07T00:25:49.151Z",
       "end": null,
       "targets": [
        {
@@ -5291,7 +5295,7 @@
      "minutes": 422
     },
     "pauseMinutes": 10,
-    "at": "2026-12-07T00:08:00.975Z"
+    "at": "2026-12-07T00:25:57.937Z"
    }
   },
   "/api/streams/history?limit=25": {
@@ -5305,9 +5309,9 @@
       "title": "The Great Train Robbery",
       "subtitle": null,
       "mediaType": "movie",
-      "startedAt": "2026-12-07T00:06:00.000Z",
-      "endedAt": "2026-12-07T00:07:58.887Z",
-      "playedMs": 63081,
+      "startedAt": "2026-12-07T00:24:00.000Z",
+      "endedAt": "2026-12-07T00:25:55.839Z",
+      "playedMs": 64245,
       "progress": 17,
       "transcoding": false,
       "resolution": "1080p",
@@ -5330,7 +5334,7 @@
       "title": "Kestrel Station",
       "subtitle": "S01E02 · Isobars",
       "mediaType": "episode",
-      "startedAt": "2026-12-06T23:54:00.000Z",
+      "startedAt": "2026-12-07T00:12:00.000Z",
       "endedAt": null,
       "playedMs": 780000,
       "progress": 29,
@@ -5355,7 +5359,7 @@
       "title": "A Trip to the Moon",
       "subtitle": null,
       "mediaType": "movie",
-      "startedAt": "2026-12-07T00:02:00.000Z",
+      "startedAt": "2026-12-07T00:20:00.000Z",
       "endedAt": null,
       "playedMs": 300000,
       "progress": 46,
@@ -5380,7 +5384,7 @@
       "title": "Lanternfall",
       "subtitle": "S01E03 · The Long Watch",
       "mediaType": "episode",
-      "startedAt": "2026-12-06T23:45:00.000Z",
+      "startedAt": "2026-12-07T00:03:00.000Z",
       "endedAt": null,
       "playedMs": 1320000,
       "progress": 44,
@@ -5405,7 +5409,7 @@
       "title": "Nosferatu",
       "subtitle": null,
       "mediaType": "movie",
-      "startedAt": "2026-12-06T23:27:00.000Z",
+      "startedAt": "2026-12-06T23:45:00.000Z",
       "endedAt": null,
       "playedMs": 2400000,
       "progress": 44,
@@ -5957,6 +5961,7 @@
       "device": "Living room TV",
       "client": "Jellyfin Web",
       "resolution": "1080p",
+      "controllable": true,
       "appVersion": "10.10",
       "playMethod": "directPlay",
       "sourceKbps": 7592,
@@ -5972,250 +5977,250 @@
       "adapter": "jellyfin",
       "artwork": "/api/images/streams/00000000-0000-4000-8000-000000000010?ref=demo-nosferatu%2Fdemo",
       "address": "192.0.2.40",
-      "startedAt": "2026-12-06T23:27:00.000Z",
+      "startedAt": "2026-12-06T23:45:00.000Z",
       "timeline": [
        [
-        29943327,
+        29943345,
         7500,
         0,
         0
        ],
        [
-        29943328,
+        29943346,
         7718,
         0,
         0
        ],
        [
-        29943329,
+        29943347,
         7444,
         0,
         0
        ],
        [
-        29943330,
+        29943348,
         7296,
         0,
         0
        ],
        [
-        29943331,
+        29943349,
         7609,
         0,
         0
        ],
        [
-        29943332,
+        29943350,
         7676,
         0,
         0
        ],
        [
-        29943333,
+        29943351,
         7346,
         0,
         0
        ],
        [
-        29943334,
+        29943352,
         7364,
         0,
         0
        ],
        [
-        29943335,
+        29943353,
         7689,
         0,
         0
        ],
        [
-        29943336,
+        29943354,
         7587,
         0,
         0
        ],
        [
-        29943337,
+        29943355,
         7288,
         0,
         0
        ],
        [
-        29943338,
+        29943356,
         7467,
         0,
         0
        ],
        [
-        29943339,
+        29943357,
         7720,
         0,
         0
        ],
        [
-        29943340,
+        29943358,
         7476,
         0,
         0
        ],
        [
-        29943341,
+        29943359,
         7286,
         0,
         0
        ],
        [
-        29943342,
+        29943360,
         7579,
         0,
         0
        ],
        [
-        29943343,
+        29943361,
         7693,
         0,
         0
        ],
        [
-        29943344,
+        29943362,
         7371,
         0,
         0
        ],
        [
-        29943345,
+        29943363,
         7340,
         0,
         0
        ],
        [
-        29943346,
+        29943364,
         7670,
         0,
         0
        ],
        [
-        29943347,
+        29943365,
         7616,
         0,
         0
        ],
        [
-        29943348,
+        29943366,
         7300,
         0,
         0
        ],
        [
-        29943349,
+        29943367,
         7435,
         0,
         0
        ],
        [
-        29943350,
+        29943368,
         7717,
         0,
         0
        ],
        [
-        29943351,
+        29943369,
         7509,
         0,
         0
        ],
        [
-        29943352,
+        29943370,
         7281,
         0,
         0
        ],
        [
-        29943353,
+        29943371,
         7548,
         0,
         0
        ],
        [
-        29943354,
+        29943372,
         7707,
         0,
         0
        ],
        [
-        29943355,
+        29943373,
         7399,
         0,
         0
        ],
        [
-        29943356,
+        29943374,
         7319,
         0,
         0
        ],
        [
-        29943357,
+        29943375,
         7647,
         0,
         0
        ],
        [
-        29943358,
+        29943376,
         7643,
         0,
         0
        ],
        [
-        29943359,
+        29943377,
         7316,
         0,
         0
        ],
        [
-        29943360,
+        29943378,
         7405,
         0,
         0
        ],
        [
-        29943361,
+        29943379,
         7709,
         0,
         0
        ],
        [
-        29943362,
+        29943380,
         7542,
         0,
         0
        ],
        [
-        29943363,
+        29943381,
         7280,
         0,
         0
        ],
        [
-        29943364,
+        29943382,
         7515,
         0,
         0
        ],
        [
-        29943365,
+        29943383,
         7716,
         0,
         0
        ],
        [
-        29943366,
+        29943384,
         7429,
         0,
         0
        ],
        [
-        29943367,
+        29943385,
         7592,
         0,
         0
@@ -6238,6 +6243,7 @@
       "device": "Phone",
       "client": "Jellyfin Android",
       "resolution": "1080p",
+      "controllable": true,
       "appVersion": "2.6",
       "playMethod": "videoTranscode",
       "sourceKbps": 8656,
@@ -6261,142 +6267,142 @@
       "adapter": "jellyfin",
       "artwork": "/api/images/streams/00000000-0000-4000-8000-000000000010?ref=demo-lanternfall%2Fdemo",
       "address": "203.0.113.25",
-      "startedAt": "2026-12-06T23:45:00.000Z",
+      "startedAt": "2026-12-07T00:03:00.000Z",
       "timeline": [
        [
-        29943345,
+        29943363,
         8300,
         0,
         0
        ],
        [
-        29943346,
+        29943364,
         8597,
         0,
         0
        ],
        [
-        29943347,
+        29943365,
         8223,
         0,
         0
        ],
        [
-        29943348,
+        29943366,
         8022,
         0,
         0
        ],
        [
-        29943349,
+        29943367,
         8448,
         0,
         0
        ],
        [
-        29943350,
+        29943368,
         8540,
         0,
         0
        ],
        [
-        29943351,
+        29943369,
         8090,
         0,
         0
        ],
        [
-        29943352,
+        29943370,
         8115,
         0,
         0
        ],
        [
-        29943353,
+        29943371,
         8558,
         0,
         0
        ],
        [
-        29943354,
+        29943372,
         8419,
         0,
         0
        ],
        [
-        29943355,
+        29943373,
         8012,
         0,
         0
        ],
        [
-        29943356,
+        29943374,
         2140,
         2,
         0
        ],
        [
-        29943357,
+        29943375,
         2600,
         2,
         0
        ],
        [
-        29943358,
+        29943376,
         2787,
         0,
         3
        ],
        [
-        29943359,
+        29943377,
         2683,
         0,
         3
        ],
        [
-        29943360,
+        29943378,
         2843,
         0,
         3
        ],
        [
-        29943361,
+        29943379,
         2906,
         0,
         3
        ],
        [
-        29943362,
+        29943380,
         2730,
         0,
         3
        ],
        [
-        29943363,
+        29943381,
         2713,
         0,
         3
        ],
        [
-        29943364,
+        29943382,
         2893,
         0,
         3
        ],
        [
-        29943365,
+        29943383,
         2863,
         0,
         3
        ],
        [
-        29943366,
+        29943384,
         2691,
         0,
         3
        ],
        [
-        29943367,
+        29943385,
         2800,
         0,
         3
@@ -6418,6 +6424,7 @@
       "device": "Desk",
       "client": "Jellyfin Media Player",
       "resolution": "4K",
+      "controllable": true,
       "appVersion": "1.11",
       "playMethod": "directStream",
       "sourceKbps": 22140,
@@ -6435,40 +6442,40 @@
       "adapter": "jellyfin",
       "artwork": "/api/images/streams/00000000-0000-4000-8000-000000000010?ref=demo-trip-to-the-moon%2Fdemo",
       "address": "192.0.2.12",
-      "startedAt": "2026-12-07T00:02:00.000Z",
+      "startedAt": "2026-12-07T00:20:00.000Z",
       "timeline": [
        [
-        29943362,
+        29943380,
         22000,
         0,
         1
        ],
        [
-        29943363,
+        29943381,
         22397,
         0,
         1
        ],
        [
-        29943364,
+        29943382,
         21898,
         0,
         1
        ],
        [
-        29943365,
+        29943383,
         21630,
         0,
         1
        ],
        [
-        29943366,
+        29943384,
         22198,
         0,
         1
        ],
        [
-        29943367,
+        29943385,
         22000,
         0,
         1
@@ -6491,6 +6498,7 @@
       "device": "Kitchen TV",
       "client": "Jellyfin for Android TV",
       "resolution": "1080p",
+      "controllable": false,
       "appVersion": "0.18",
       "playMethod": "audioTranscode",
       "sourceKbps": 9700,
@@ -6512,88 +6520,88 @@
       "adapter": "jellyfin",
       "artwork": "/api/images/streams/00000000-0000-4000-8000-000000000010?ref=demo-kestrel-station%2Fdemo",
       "address": "192.0.2.31",
-      "startedAt": "2026-12-06T23:54:00.000Z",
+      "startedAt": "2026-12-07T00:12:00.000Z",
       "timeline": [
        [
-        29943354,
+        29943372,
         6100,
         0,
         2
        ],
        [
-        29943355,
+        29943373,
         6249,
         0,
         2
        ],
        [
-        29943356,
+        29943374,
         6062,
         0,
         2
        ],
        [
-        29943357,
+        29943375,
         5961,
         0,
         2
        ],
        [
-        29943358,
+        29943376,
         6174,
         0,
         2
        ],
        [
-        29943359,
+        29943377,
         6220,
         0,
         2
        ],
        [
-        29943360,
+        29943378,
         5995,
         0,
         2
        ],
        [
-        29943361,
+        29943379,
         6007,
         0,
         2
        ],
        [
-        29943362,
+        29943380,
         6229,
         0,
         2
        ],
        [
-        29943363,
+        29943381,
         6160,
         0,
         2
        ],
        [
-        29943364,
+        29943382,
         5956,
         0,
         2
        ],
        [
-        29943365,
+        29943383,
         null,
         1,
         2
        ],
        [
-        29943366,
+        29943384,
         null,
         1,
         2
        ],
        [
-        29943367,
+        29943385,
         null,
         1,
         2
@@ -6605,7 +6613,7 @@
     "actions": [
      {
       "id": 2,
-      "at": "2026-12-07T00:07:58.890Z",
+      "at": "2026-12-07T00:25:55.843Z",
       "actor": "Demo Admin",
       "instanceName": "Jellyfin",
       "action": "end",
@@ -6613,11 +6621,12 @@
       "title": "The Great Train Robbery",
       "text": "This server restarts for an update in five minutes.",
       "result": "sent",
-      "error": null
+      "error": null,
+      "partial": false
      },
      {
       "id": 1,
-      "at": "2026-12-07T00:07:58.886Z",
+      "at": "2026-12-07T00:25:55.838Z",
       "actor": "Demo Admin",
       "instanceName": "Jellyfin",
       "action": "message",
@@ -6625,7 +6634,8 @@
       "title": "Lanternfall",
       "text": "Your connection is slow right now. Lowering the quality in the app should stop the stalls.",
       "result": "sent",
-      "error": null
+      "error": null,
+      "partial": false
      }
     ]
    }
@@ -9754,7 +9764,7 @@
     "options": {},
     "webhook": {
      "isSet": true,
-     "createdAt": "2026-12-07T00:07:55.862Z"
+     "createdAt": "2026-12-07T00:25:52.824Z"
     }
    }
   },
@@ -9824,8 +9834,8 @@
     {
      "fingerprint": "downloads-failed:00000000-0000-4000-8000-000000000002",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.361Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.244Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -9920,8 +9930,8 @@
     {
      "fingerprint": "indexer-unavailable:nightjar",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.380Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.264Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -10034,8 +10044,8 @@
     {
      "fingerprint": "downloads-failed:00000000-0000-4000-8000-000000000005",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.389Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.273Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -10130,8 +10140,8 @@
     {
      "fingerprint": "downloads-failed:00000000-0000-4000-8000-000000000006",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.399Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.276Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -10254,8 +10264,8 @@
     {
      "fingerprint": "update-available:lidarr:2.14.1.4800",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.399Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.276Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -10348,8 +10358,8 @@
     {
      "fingerprint": "usenet-unwanted-extension:00000000-0000-4000-8000-000000000009",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.403Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.282Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -10503,8 +10513,8 @@
     {
      "fingerprint": "transcode-failures:00000000-0000-4000-8000-000000000012",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.422Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.300Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -10607,8 +10617,8 @@
     {
      "fingerprint": "trash-local-drift:00000000-0000-4000-8000-000000000005",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.582Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.461Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -10699,15 +10709,15 @@
      "muted": false
     },
     {
-     "fingerprint": "disk-filling-up:d1fc6eaed",
+     "fingerprint": "disk-filling-up:d6e2e3fc3",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.810Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.744Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
      "group": {
-      "fingerprint": "disk-filling-up:d1fc6eaed",
+      "fingerprint": "disk-filling-up:d6e2e3fc3",
       "ruleId": "disk-filling-up",
       "origin": "service",
       "severity": "warning",
@@ -10783,7 +10793,7 @@
         "label": {
          "key": "issues.action.openStorage"
         },
-        "href": "/storage?disk=d1fc6eaed"
+        "href": "/storage?disk=d6e2e3fc3"
        },
        {
         "id": "guide",
@@ -10812,7 +10822,7 @@
          "key": "issues.action.recheck"
         },
         "payload": {
-         "fingerprint": "disk-filling-up:d1fc6eaed"
+         "fingerprint": "disk-filling-up:d6e2e3fc3"
         }
        },
        {
@@ -10823,7 +10833,7 @@
          "key": "issues.action.mute"
         },
         "payload": {
-         "fingerprint": "disk-filling-up:d1fc6eaed"
+         "fingerprint": "disk-filling-up:d6e2e3fc3"
         }
        }
       ]
@@ -10833,8 +10843,8 @@
     {
      "fingerprint": "transcode-node-offline:00000000-0000-4000-8000-000000000012:node-garage",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.864Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.798Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -10943,8 +10953,8 @@
     {
      "fingerprint": "cleaner-import-ready:00000000-0000-4000-8000-000000000005",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:55.846Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:52.803Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -11044,8 +11054,8 @@
     "issue": {
      "fingerprint": "downloads-failed:00000000-0000-4000-8000-000000000002",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.361Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.244Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -11141,7 +11151,7 @@
      {
       "type": "opened",
       "severity": "warning",
-      "at": "2026-12-07T00:07:51.361Z"
+      "at": "2026-12-07T00:25:48.244Z"
      }
     ]
    }
@@ -11152,8 +11162,8 @@
     "issue": {
      "fingerprint": "indexer-unavailable:nightjar",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.380Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.264Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -11267,7 +11277,7 @@
      {
       "type": "opened",
       "severity": "warning",
-      "at": "2026-12-07T00:07:51.380Z"
+      "at": "2026-12-07T00:25:48.264Z"
      }
     ]
    }
@@ -11278,8 +11288,8 @@
     "issue": {
      "fingerprint": "downloads-failed:00000000-0000-4000-8000-000000000005",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.389Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.273Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -11375,7 +11385,7 @@
      {
       "type": "opened",
       "severity": "warning",
-      "at": "2026-12-07T00:07:51.389Z"
+      "at": "2026-12-07T00:25:48.273Z"
      }
     ]
    }
@@ -11386,8 +11396,8 @@
     "issue": {
      "fingerprint": "downloads-failed:00000000-0000-4000-8000-000000000006",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.399Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.276Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -11511,7 +11521,7 @@
      {
       "type": "opened",
       "severity": "warning",
-      "at": "2026-12-07T00:07:51.399Z"
+      "at": "2026-12-07T00:25:48.276Z"
      }
     ]
    }
@@ -11522,8 +11532,8 @@
     "issue": {
      "fingerprint": "update-available:lidarr:2.14.1.4800",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.399Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.276Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -11617,7 +11627,7 @@
      {
       "type": "opened",
       "severity": "info",
-      "at": "2026-12-07T00:07:51.399Z"
+      "at": "2026-12-07T00:25:48.276Z"
      }
     ]
    }
@@ -11628,8 +11638,8 @@
     "issue": {
      "fingerprint": "usenet-unwanted-extension:00000000-0000-4000-8000-000000000009",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.403Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.282Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -11784,7 +11794,7 @@
      {
       "type": "opened",
       "severity": "info",
-      "at": "2026-12-07T00:07:51.403Z"
+      "at": "2026-12-07T00:25:48.282Z"
      }
     ]
    }
@@ -11795,8 +11805,8 @@
     "issue": {
      "fingerprint": "transcode-failures:00000000-0000-4000-8000-000000000012",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.422Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.300Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -11900,7 +11910,7 @@
      {
       "type": "opened",
       "severity": "warning",
-      "at": "2026-12-07T00:07:51.422Z"
+      "at": "2026-12-07T00:25:48.300Z"
      }
     ]
    }
@@ -11911,8 +11921,8 @@
     "issue": {
      "fingerprint": "trash-local-drift:00000000-0000-4000-8000-000000000005",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.582Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.461Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -12006,24 +12016,24 @@
      {
       "type": "opened",
       "severity": "info",
-      "at": "2026-12-07T00:07:51.582Z"
+      "at": "2026-12-07T00:25:48.461Z"
      }
     ]
    }
   },
-  "/api/issues/disk-filling-up%3Ad1fc6eaed": {
+  "/api/issues/disk-filling-up%3Ad6e2e3fc3": {
    "status": 200,
    "body": {
     "issue": {
-     "fingerprint": "disk-filling-up:d1fc6eaed",
+     "fingerprint": "disk-filling-up:d6e2e3fc3",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.810Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.744Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
      "group": {
-      "fingerprint": "disk-filling-up:d1fc6eaed",
+      "fingerprint": "disk-filling-up:d6e2e3fc3",
       "ruleId": "disk-filling-up",
       "origin": "service",
       "severity": "warning",
@@ -12099,7 +12109,7 @@
         "label": {
          "key": "issues.action.openStorage"
         },
-        "href": "/storage?disk=d1fc6eaed"
+        "href": "/storage?disk=d6e2e3fc3"
        },
        {
         "id": "guide",
@@ -12128,7 +12138,7 @@
          "key": "issues.action.recheck"
         },
         "payload": {
-         "fingerprint": "disk-filling-up:d1fc6eaed"
+         "fingerprint": "disk-filling-up:d6e2e3fc3"
         }
        },
        {
@@ -12139,7 +12149,7 @@
          "key": "issues.action.mute"
         },
         "payload": {
-         "fingerprint": "disk-filling-up:d1fc6eaed"
+         "fingerprint": "disk-filling-up:d6e2e3fc3"
         }
        }
       ]
@@ -12150,7 +12160,7 @@
      {
       "type": "opened",
       "severity": "warning",
-      "at": "2026-12-07T00:07:51.810Z"
+      "at": "2026-12-07T00:25:48.744Z"
      }
     ]
    }
@@ -12161,8 +12171,8 @@
     "issue": {
      "fingerprint": "transcode-node-offline:00000000-0000-4000-8000-000000000012:node-garage",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:51.864Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:48.798Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -12272,7 +12282,7 @@
      {
       "type": "opened",
       "severity": "warning",
-      "at": "2026-12-07T00:07:51.864Z"
+      "at": "2026-12-07T00:25:48.798Z"
      }
     ]
    }
@@ -12283,8 +12293,8 @@
     "issue": {
      "fingerprint": "cleaner-import-ready:00000000-0000-4000-8000-000000000005",
      "status": "open",
-     "firstSeenAt": "2026-12-07T00:07:55.846Z",
-     "lastSeenAt": "2026-12-07T00:07:58.901Z",
+     "firstSeenAt": "2026-12-07T00:25:52.803Z",
+     "lastSeenAt": "2026-12-07T00:25:55.851Z",
      "resolvedAt": null,
      "mutedUntil": null,
      "mutedForever": false,
@@ -12380,7 +12390,7 @@
      {
       "type": "opened",
       "severity": "info",
-      "at": "2026-12-07T00:07:55.846Z"
+      "at": "2026-12-07T00:25:52.803Z"
      }
     ]
    }
@@ -12413,8 +12423,8 @@
        ],
        "whitelist": []
       },
-      "lastRunAt": "2026-12-07T00:07:55.823Z",
-      "nextRunAt": "2026-12-07T00:12:55.823Z",
+      "lastRunAt": "2026-12-07T00:25:52.775Z",
+      "nextRunAt": "2026-12-07T00:30:52.775Z",
       "error": null,
       "paused": null,
       "downloads": [
@@ -12478,7 +12488,7 @@
         "rule": "failed",
         "strikes": 1,
         "maxStrikes": 4,
-        "nextStrikeAt": "2026-12-07T01:07:55.823Z",
+        "nextStrikeAt": "2026-12-07T01:25:52.775Z",
         "waitUntil": null,
         "action": {
          "type": "strike"
@@ -12629,8 +12639,8 @@
        ],
        "whitelist": []
       },
-      "lastRunAt": "2026-12-07T00:07:55.835Z",
-      "nextRunAt": "2026-12-07T00:12:55.835Z",
+      "lastRunAt": "2026-12-07T00:25:52.792Z",
+      "nextRunAt": "2026-12-07T00:30:52.792Z",
       "error": null,
       "paused": null,
       "downloads": [
@@ -12686,8 +12696,8 @@
        ],
        "whitelist": []
       },
-      "lastRunAt": "2026-12-07T00:07:55.843Z",
-      "nextRunAt": "2026-12-07T00:12:55.843Z",
+      "lastRunAt": "2026-12-07T00:25:52.800Z",
+      "nextRunAt": "2026-12-07T00:30:52.800Z",
       "error": null,
       "paused": null,
       "downloads": [
@@ -12703,7 +12713,7 @@
         "rule": "failed",
         "strikes": 1,
         "maxStrikes": 4,
-        "nextStrikeAt": "2026-12-07T01:07:55.843Z",
+        "nextStrikeAt": "2026-12-07T01:25:52.800Z",
         "waitUntil": null,
         "action": {
          "type": "strike"
@@ -12733,7 +12743,7 @@
         "strikes": 0,
         "maxStrikes": 4,
         "nextStrikeAt": null,
-        "waitUntil": "2026-12-14T00:07:55.843Z",
+        "waitUntil": "2026-12-14T00:25:52.800Z",
         "action": {
          "type": "none"
         },
@@ -12774,8 +12784,8 @@
        ],
        "whitelist": []
       },
-      "lastRunAt": "2026-12-07T00:07:55.853Z",
-      "nextRunAt": "2026-12-07T00:12:55.853Z",
+      "lastRunAt": "2026-12-07T00:25:52.812Z",
+      "nextRunAt": "2026-12-07T00:30:52.812Z",
       "error": null,
       "paused": null,
       "downloads": [
@@ -12791,7 +12801,7 @@
         "rule": "failed",
         "strikes": 1,
         "maxStrikes": 4,
-        "nextStrikeAt": "2026-12-07T01:07:55.853Z",
+        "nextStrikeAt": "2026-12-07T01:25:52.812Z",
         "waitUntil": null,
         "action": {
          "type": "strike"
@@ -12820,7 +12830,7 @@
         "rule": "failed",
         "strikes": 1,
         "maxStrikes": 4,
-        "nextStrikeAt": "2026-12-07T01:07:55.853Z",
+        "nextStrikeAt": "2026-12-07T01:25:52.812Z",
         "waitUntil": null,
         "action": {
          "type": "strike"
@@ -12849,7 +12859,7 @@
         "rule": "failed",
         "strikes": 1,
         "maxStrikes": 4,
-        "nextStrikeAt": "2026-12-07T01:07:55.853Z",
+        "nextStrikeAt": "2026-12-07T01:25:52.812Z",
         "waitUntil": null,
         "action": {
          "type": "strike"
@@ -12877,7 +12887,7 @@
   "/api/cleaner/00000000-0000-4000-8000-000000000002/preview": {
    "status": 200,
    "body": {
-    "at": "2026-12-07T00:12:55.823Z",
+    "at": "2026-12-07T00:30:52.775Z",
     "plan": {
      "paused": null,
      "downloads": [
@@ -12941,7 +12951,7 @@
        "rule": "failed",
        "strikes": 1,
        "maxStrikes": 4,
-       "nextStrikeAt": "2026-12-07T01:07:55.823Z",
+       "nextStrikeAt": "2026-12-07T01:25:52.775Z",
        "waitUntil": null,
        "action": {
         "type": "none"
@@ -13037,72 +13047,72 @@
       {
        "key": "d3m0d3m0d3m0d3m0d3m0d3m0d3m0d3m0d3m00000",
        "title": "Lanternfall.S02E01.1080p.WEB.H264",
-       "firstSeenAt": "2026-12-07T00:07:55.823Z",
+       "firstSeenAt": "2026-12-07T00:25:52.775Z",
        "problem": null,
        "problemSince": null,
        "strikes": 0,
        "lastStrikeAt": null,
-       "lastProgressAt": "2026-12-07T00:07:55.823Z",
+       "lastProgressAt": "2026-12-07T00:25:52.775Z",
        "lastSizeLeft": 850000000,
        "ignored": false
       },
       {
        "key": "sabnzbd_nzo_demo0001",
        "title": "Lanternfall.S02E02.1080p.WEB.H264",
-       "firstSeenAt": "2026-12-07T00:07:55.823Z",
+       "firstSeenAt": "2026-12-07T00:25:52.775Z",
        "problem": null,
        "problemSince": null,
        "strikes": 0,
        "lastStrikeAt": null,
-       "lastProgressAt": "2026-12-07T00:07:55.823Z",
+       "lastProgressAt": "2026-12-07T00:25:52.775Z",
        "lastSizeLeft": 1900000000,
        "ignored": false
       },
       {
        "key": "d3m0d3m0d3m0d3m0d3m0d3m0d3m0d3m0d3m00053",
        "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
-       "firstSeenAt": "2026-12-07T00:07:55.823Z",
+       "firstSeenAt": "2026-12-07T00:25:52.775Z",
        "problem": "failed",
-       "problemSince": "2026-12-07T00:07:55.823Z",
+       "problemSince": "2026-12-07T00:25:52.775Z",
        "strikes": 1,
-       "lastStrikeAt": "2026-12-07T00:07:55.823Z",
-       "lastProgressAt": "2026-12-07T00:07:55.823Z",
+       "lastStrikeAt": "2026-12-07T00:25:52.775Z",
+       "lastProgressAt": "2026-12-07T00:25:52.775Z",
        "lastSizeLeft": 0,
        "ignored": false
       },
       {
        "key": "d3m0d3m0d3m0d3m0d3m0d3m0d3m0d3m0d3m00054",
        "title": "The.Salt.Archive.S02E06.1080p.WEB.H264",
-       "firstSeenAt": "2026-12-07T00:07:55.823Z",
+       "firstSeenAt": "2026-12-07T00:25:52.775Z",
        "problem": null,
        "problemSince": null,
        "strikes": 0,
        "lastStrikeAt": null,
-       "lastProgressAt": "2026-12-07T00:07:55.823Z",
+       "lastProgressAt": "2026-12-07T00:25:52.775Z",
        "lastSizeLeft": 1450000000,
        "ignored": false
       },
       {
        "key": "d3m0d3m0d3m0d3m0d3m0d3m0d3m0d3m0d3m00002",
        "title": "Lanternfall.S02E03.1080p.WEB.H264",
-       "firstSeenAt": "2026-12-07T00:07:55.823Z",
+       "firstSeenAt": "2026-12-07T00:25:52.775Z",
        "problem": null,
        "problemSince": null,
        "strikes": 0,
        "lastStrikeAt": null,
-       "lastProgressAt": "2026-12-07T00:07:55.823Z",
+       "lastProgressAt": "2026-12-07T00:25:52.775Z",
        "lastSizeLeft": 2200000000,
        "ignored": false
       },
       {
        "key": "sabnzbd_nzo_demo0002",
        "title": "Kestrel.Station.S01E04.1080p.WEB.H264",
-       "firstSeenAt": "2026-12-07T00:07:55.823Z",
+       "firstSeenAt": "2026-12-07T00:25:52.775Z",
        "problem": null,
        "problemSince": null,
        "strikes": 0,
        "lastStrikeAt": null,
-       "lastProgressAt": "2026-12-07T00:07:55.823Z",
+       "lastProgressAt": "2026-12-07T00:25:52.775Z",
        "lastSizeLeft": 2076000000,
        "ignored": false
       }
@@ -13120,7 +13130,7 @@
      {
       "id": 1,
       "instanceId": "00000000-0000-4000-8000-000000000002",
-      "at": "2026-12-07T00:07:55.825Z",
+      "at": "2026-12-07T00:25:52.778Z",
       "downloadKey": "d3m0d3m0d3m0d3m0d3m0d3m0d3m0d3m0d3m00053",
       "title": "Kestrel.Station.S01E03.1080p.WEB.H264",
       "kind": "strike",
@@ -14632,7 +14642,7 @@
   "/api/cleaner/00000000-0000-4000-8000-000000000004/preview": {
    "status": 200,
    "body": {
-    "at": "2026-12-07T00:12:55.835Z",
+    "at": "2026-12-07T00:30:52.792Z",
     "plan": {
      "paused": null,
      "downloads": [
@@ -14665,12 +14675,12 @@
       {
        "key": "d3m0d3m0d3m0d3m0d3m0d3m0d3m0d3m0d3m00001",
        "title": "The.Great.Train.Robbery.1903.Restored.1080p.BluRay",
-       "firstSeenAt": "2026-12-07T00:07:55.835Z",
+       "firstSeenAt": "2026-12-07T00:25:52.792Z",
        "problem": null,
        "problemSince": null,
        "strikes": 0,
        "lastStrikeAt": null,
-       "lastProgressAt": "2026-12-07T00:07:55.835Z",
+       "lastProgressAt": "2026-12-07T00:25:52.792Z",
        "lastSizeLeft": 1148000000,
        "ignored": false
       }
@@ -15324,7 +15334,7 @@
   "/api/cleaner/00000000-0000-4000-8000-000000000005/preview": {
    "status": 200,
    "body": {
-    "at": "2026-12-07T00:12:55.843Z",
+    "at": "2026-12-07T00:30:52.800Z",
     "plan": {
      "paused": null,
      "downloads": [
@@ -15340,7 +15350,7 @@
        "rule": "failed",
        "strikes": 1,
        "maxStrikes": 4,
-       "nextStrikeAt": "2026-12-07T01:07:55.843Z",
+       "nextStrikeAt": "2026-12-07T01:25:52.800Z",
        "waitUntil": null,
        "action": {
         "type": "none"
@@ -15370,7 +15380,7 @@
        "strikes": 0,
        "maxStrikes": 4,
        "nextStrikeAt": null,
-       "waitUntil": "2026-12-14T00:07:55.843Z",
+       "waitUntil": "2026-12-14T00:25:52.800Z",
        "action": {
         "type": "none"
        },
@@ -15388,24 +15398,24 @@
       {
        "key": "demofail0001",
        "title": "Intolerance.1916.Restored.2160p.WEB.H265",
-       "firstSeenAt": "2026-12-07T00:07:55.843Z",
+       "firstSeenAt": "2026-12-07T00:25:52.800Z",
        "problem": "failed",
-       "problemSince": "2026-12-07T00:07:55.843Z",
+       "problemSince": "2026-12-07T00:25:52.800Z",
        "strikes": 1,
-       "lastStrikeAt": "2026-12-07T00:07:55.843Z",
-       "lastProgressAt": "2026-12-07T00:07:55.843Z",
+       "lastStrikeAt": "2026-12-07T00:25:52.800Z",
+       "lastProgressAt": "2026-12-07T00:25:52.800Z",
        "lastSizeLeft": 0,
        "ignored": false
       },
       {
        "key": "demoimport01",
        "title": "A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB",
-       "firstSeenAt": "2026-12-07T00:07:55.843Z",
+       "firstSeenAt": "2026-12-07T00:25:52.800Z",
        "problem": "importReady",
-       "problemSince": "2026-12-07T00:07:55.843Z",
+       "problemSince": "2026-12-07T00:25:52.800Z",
        "strikes": 0,
        "lastStrikeAt": null,
-       "lastProgressAt": "2026-12-07T00:07:55.843Z",
+       "lastProgressAt": "2026-12-07T00:25:52.800Z",
        "lastSizeLeft": 0,
        "ignored": false
       }
@@ -15423,7 +15433,7 @@
      {
       "id": 2,
       "instanceId": "00000000-0000-4000-8000-000000000005",
-      "at": "2026-12-07T00:07:55.844Z",
+      "at": "2026-12-07T00:25:52.801Z",
       "downloadKey": "demofail0001",
       "title": "Intolerance.1916.Restored.2160p.WEB.H265",
       "kind": "strike",
@@ -16273,7 +16283,7 @@
   "/api/cleaner/00000000-0000-4000-8000-000000000006/preview": {
    "status": 200,
    "body": {
-    "at": "2026-12-07T00:12:55.853Z",
+    "at": "2026-12-07T00:30:52.812Z",
     "plan": {
      "paused": null,
      "downloads": [
@@ -16289,7 +16299,7 @@
        "rule": "failed",
        "strikes": 1,
        "maxStrikes": 4,
-       "nextStrikeAt": "2026-12-07T01:07:55.853Z",
+       "nextStrikeAt": "2026-12-07T01:25:52.812Z",
        "waitUntil": null,
        "action": {
         "type": "none"
@@ -16318,7 +16328,7 @@
        "rule": "failed",
        "strikes": 1,
        "maxStrikes": 4,
-       "nextStrikeAt": "2026-12-07T01:07:55.853Z",
+       "nextStrikeAt": "2026-12-07T01:25:52.812Z",
        "waitUntil": null,
        "action": {
         "type": "none"
@@ -16347,7 +16357,7 @@
        "rule": "failed",
        "strikes": 1,
        "maxStrikes": 4,
-       "nextStrikeAt": "2026-12-07T01:07:55.853Z",
+       "nextStrikeAt": "2026-12-07T01:25:52.812Z",
        "waitUntil": null,
        "action": {
         "type": "none"
@@ -16369,36 +16379,36 @@
       {
        "key": "demoalbum001",
        "title": "The Lamplighters-Night Shift",
-       "firstSeenAt": "2026-12-07T00:07:55.853Z",
+       "firstSeenAt": "2026-12-07T00:25:52.812Z",
        "problem": "failed",
-       "problemSince": "2026-12-07T00:07:55.853Z",
+       "problemSince": "2026-12-07T00:25:52.812Z",
        "strikes": 1,
-       "lastStrikeAt": "2026-12-07T00:07:55.853Z",
-       "lastProgressAt": "2026-12-07T00:07:55.853Z",
+       "lastStrikeAt": "2026-12-07T00:25:52.812Z",
+       "lastProgressAt": "2026-12-07T00:25:52.812Z",
        "lastSizeLeft": 0,
        "ignored": false
       },
       {
        "key": "demoalbum002",
        "title": "The Lamplighters-Tidewater",
-       "firstSeenAt": "2026-12-07T00:07:55.853Z",
+       "firstSeenAt": "2026-12-07T00:25:52.812Z",
        "problem": "failed",
-       "problemSince": "2026-12-07T00:07:55.853Z",
+       "problemSince": "2026-12-07T00:25:52.812Z",
        "strikes": 1,
-       "lastStrikeAt": "2026-12-07T00:07:55.853Z",
-       "lastProgressAt": "2026-12-07T00:07:55.853Z",
+       "lastStrikeAt": "2026-12-07T00:25:52.812Z",
+       "lastProgressAt": "2026-12-07T00:25:52.812Z",
        "lastSizeLeft": 0,
        "ignored": false
       },
       {
        "key": "demoalbum003",
        "title": "Marrow & Pine-Low Tide",
-       "firstSeenAt": "2026-12-07T00:07:55.853Z",
+       "firstSeenAt": "2026-12-07T00:25:52.812Z",
        "problem": "failed",
-       "problemSince": "2026-12-07T00:07:55.853Z",
+       "problemSince": "2026-12-07T00:25:52.812Z",
        "strikes": 1,
-       "lastStrikeAt": "2026-12-07T00:07:55.853Z",
-       "lastProgressAt": "2026-12-07T00:07:55.853Z",
+       "lastStrikeAt": "2026-12-07T00:25:52.812Z",
+       "lastProgressAt": "2026-12-07T00:25:52.812Z",
        "lastSizeLeft": 0,
        "ignored": false
       }
@@ -16416,7 +16426,7 @@
      {
       "id": 5,
       "instanceId": "00000000-0000-4000-8000-000000000006",
-      "at": "2026-12-07T00:07:55.854Z",
+      "at": "2026-12-07T00:25:52.813Z",
       "downloadKey": "demoalbum003",
       "title": "Marrow & Pine-Low Tide",
       "kind": "strike",
@@ -16436,7 +16446,7 @@
      {
       "id": 4,
       "instanceId": "00000000-0000-4000-8000-000000000006",
-      "at": "2026-12-07T00:07:55.854Z",
+      "at": "2026-12-07T00:25:52.813Z",
       "downloadKey": "demoalbum002",
       "title": "The Lamplighters-Tidewater",
       "kind": "strike",
@@ -16456,7 +16466,7 @@
      {
       "id": 3,
       "instanceId": "00000000-0000-4000-8000-000000000006",
-      "at": "2026-12-07T00:07:55.854Z",
+      "at": "2026-12-07T00:25:52.813Z",
       "downloadKey": "demoalbum001",
       "title": "The Lamplighters-Night Shift",
       "kind": "strike",
@@ -17228,8 +17238,8 @@
          "count": 2,
          "everyMinutes": 60
         },
-        "lastRunAt": "2026-12-07T00:07:55.833Z",
-        "nextRunAt": "2026-12-07T01:07:55.833Z",
+        "lastRunAt": "2026-12-07T00:25:52.789Z",
+        "nextRunAt": "2026-12-07T01:25:52.789Z",
         "upcoming": [],
         "waiting": 0
        },
@@ -17238,8 +17248,8 @@
          "count": 1,
          "everyMinutes": 120
         },
-        "lastRunAt": "2026-12-07T00:07:55.834Z",
-        "nextRunAt": "2026-12-07T02:07:55.834Z",
+        "lastRunAt": "2026-12-07T00:25:52.791Z",
+        "nextRunAt": "2026-12-07T02:25:52.791Z",
         "upcoming": [],
         "waiting": 0
        }
@@ -17263,7 +17273,7 @@
           "count": 3
          }
         },
-        "at": "2026-12-07T00:07:55.833Z",
+        "at": "2026-12-07T00:25:52.789Z",
         "manual": false,
         "result": "pending"
        },
@@ -17275,7 +17285,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-12-07T00:07:55.832Z",
+        "at": "2026-12-07T00:25:52.785Z",
         "manual": false,
         "result": "pending"
        },
@@ -17287,7 +17297,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-12-04T22:25:09.779Z",
+        "at": "2026-12-04T22:43:06.753Z",
         "manual": false,
         "result": "imported"
        },
@@ -17299,7 +17309,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-12-02T20:42:18.350Z",
+        "at": "2026-12-02T21:00:15.324Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17311,7 +17321,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-30T18:59:26.922Z",
+        "at": "2026-11-30T19:17:23.896Z",
         "manual": false,
         "result": "imported"
        },
@@ -17323,7 +17333,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-28T17:16:35.493Z",
+        "at": "2026-11-28T17:34:32.467Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17335,7 +17345,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-26T15:33:44.065Z",
+        "at": "2026-11-26T15:51:41.039Z",
         "manual": false,
         "result": "imported"
        },
@@ -17347,7 +17357,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-24T13:50:52.636Z",
+        "at": "2026-11-24T14:08:49.610Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17359,7 +17369,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-22T12:08:01.208Z",
+        "at": "2026-11-22T12:25:58.182Z",
         "manual": false,
         "result": "imported"
        },
@@ -17371,7 +17381,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-20T10:25:09.779Z",
+        "at": "2026-11-20T10:43:06.753Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17383,7 +17393,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-18T08:42:18.350Z",
+        "at": "2026-11-18T09:00:15.324Z",
         "manual": false,
         "result": "grabbed"
        },
@@ -17395,7 +17405,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-16T06:59:26.922Z",
+        "at": "2026-11-16T07:17:23.896Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17407,7 +17417,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-14T05:16:35.493Z",
+        "at": "2026-11-14T05:34:32.467Z",
         "manual": false,
         "result": "grabbed"
        },
@@ -17419,7 +17429,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-12T03:33:44.065Z",
+        "at": "2026-11-12T03:51:41.039Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17431,7 +17441,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-10T01:50:52.636Z",
+        "at": "2026-11-10T02:08:49.610Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17443,7 +17453,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-08T00:08:01.208Z",
+        "at": "2026-11-08T00:25:58.182Z",
         "manual": false,
         "result": "nothing"
        }
@@ -17490,7 +17500,7 @@
          "everyMinutes": 60
         },
         "lastRunAt": null,
-        "nextRunAt": "2026-12-07T00:08:01.038Z",
+        "nextRunAt": "2026-12-07T00:25:57.998Z",
         "upcoming": [],
         "waiting": 0
        },
@@ -17500,7 +17510,7 @@
          "everyMinutes": 120
         },
         "lastRunAt": null,
-        "nextRunAt": "2026-12-07T00:08:01.038Z",
+        "nextRunAt": "2026-12-07T00:25:57.998Z",
         "upcoming": [],
         "waiting": 0
        }
@@ -17521,7 +17531,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-12-05T07:11:32.972Z",
+        "at": "2026-12-05T07:29:29.946Z",
         "manual": false,
         "result": "imported"
        },
@@ -17533,7 +17543,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-12-03T14:15:04.737Z",
+        "at": "2026-12-03T14:33:01.711Z",
         "manual": false,
         "result": "grabbed"
        },
@@ -17545,7 +17555,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-12-01T21:18:36.502Z",
+        "at": "2026-12-01T21:36:33.476Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17557,7 +17567,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-30T04:22:08.266Z",
+        "at": "2026-11-30T04:40:05.240Z",
         "manual": false,
         "result": "imported"
        },
@@ -17569,7 +17579,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-28T11:25:40.031Z",
+        "at": "2026-11-28T11:43:37.005Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17581,7 +17591,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-26T18:29:11.796Z",
+        "at": "2026-11-26T18:47:08.770Z",
         "manual": false,
         "result": "imported"
        },
@@ -17593,7 +17603,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-25T01:32:43.560Z",
+        "at": "2026-11-25T01:50:40.534Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17605,7 +17615,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-23T08:36:15.325Z",
+        "at": "2026-11-23T08:54:12.299Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17617,7 +17627,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-21T15:39:47.090Z",
+        "at": "2026-11-21T15:57:44.064Z",
         "manual": false,
         "result": "imported"
        },
@@ -17629,7 +17639,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-19T22:43:18.855Z",
+        "at": "2026-11-19T23:01:15.829Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17641,7 +17651,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-18T05:46:50.619Z",
+        "at": "2026-11-18T06:04:47.593Z",
         "manual": false,
         "result": "imported"
        },
@@ -17653,7 +17663,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-16T12:50:22.384Z",
+        "at": "2026-11-16T13:08:19.358Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17665,7 +17675,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-14T19:53:54.149Z",
+        "at": "2026-11-14T20:11:51.123Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17677,7 +17687,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-13T02:57:25.913Z",
+        "at": "2026-11-13T03:15:22.887Z",
         "manual": false,
         "result": "grabbed"
        },
@@ -17689,7 +17699,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-11T10:00:57.678Z",
+        "at": "2026-11-11T10:18:54.652Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17701,7 +17711,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-09T17:04:29.443Z",
+        "at": "2026-11-09T17:22:26.417Z",
         "manual": false,
         "result": "imported"
        },
@@ -17713,7 +17723,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-08T00:08:01.208Z",
+        "at": "2026-11-08T00:25:58.182Z",
         "manual": false,
         "result": "nothing"
        }
@@ -17764,8 +17774,8 @@
          "count": 2,
          "everyMinutes": 60
         },
-        "lastRunAt": "2026-12-07T00:07:55.841Z",
-        "nextRunAt": "2026-12-07T01:07:55.841Z",
+        "lastRunAt": "2026-12-07T00:25:52.798Z",
+        "nextRunAt": "2026-12-07T01:25:52.798Z",
         "upcoming": [],
         "waiting": 0
        },
@@ -17774,8 +17784,8 @@
          "count": 1,
          "everyMinutes": 120
         },
-        "lastRunAt": "2026-12-07T00:07:55.842Z",
-        "nextRunAt": "2026-12-07T02:07:55.842Z",
+        "lastRunAt": "2026-12-07T00:25:52.799Z",
+        "nextRunAt": "2026-12-07T02:25:52.799Z",
         "upcoming": [],
         "waiting": 0
        }
@@ -17796,7 +17806,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-12-07T00:07:55.841Z",
+        "at": "2026-12-07T00:25:52.797Z",
         "manual": false,
         "result": "pending"
        },
@@ -17808,7 +17818,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-12-05T13:20:01.209Z",
+        "at": "2026-12-05T13:37:58.182Z",
         "manual": false,
         "result": "imported"
        },
@@ -17820,7 +17830,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-12-04T02:32:01.209Z",
+        "at": "2026-12-04T02:49:58.182Z",
         "manual": false,
         "result": "grabbed"
        },
@@ -17832,7 +17842,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-12-02T15:44:01.209Z",
+        "at": "2026-12-02T16:01:58.182Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17844,7 +17854,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-12-01T04:56:01.209Z",
+        "at": "2026-12-01T05:13:58.182Z",
         "manual": false,
         "result": "imported"
        },
@@ -17856,7 +17866,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-29T18:08:01.209Z",
+        "at": "2026-11-29T18:25:58.182Z",
         "manual": false,
         "result": "grabbed"
        },
@@ -17868,7 +17878,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-28T07:20:01.209Z",
+        "at": "2026-11-28T07:37:58.182Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17880,7 +17890,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-26T20:32:01.209Z",
+        "at": "2026-11-26T20:49:58.182Z",
         "manual": false,
         "result": "imported"
        },
@@ -17892,7 +17902,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-25T09:44:01.209Z",
+        "at": "2026-11-25T10:01:58.182Z",
         "manual": false,
         "result": "grabbed"
        },
@@ -17904,7 +17914,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-23T22:56:01.209Z",
+        "at": "2026-11-23T23:13:58.182Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17916,7 +17926,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-22T12:08:01.209Z",
+        "at": "2026-11-22T12:25:58.182Z",
         "manual": false,
         "result": "imported"
        },
@@ -17928,7 +17938,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-21T01:20:01.209Z",
+        "at": "2026-11-21T01:37:58.182Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17940,7 +17950,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-19T14:32:01.209Z",
+        "at": "2026-11-19T14:49:58.182Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17952,7 +17962,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-18T03:44:01.209Z",
+        "at": "2026-11-18T04:01:58.182Z",
         "manual": false,
         "result": "imported"
        },
@@ -17964,7 +17974,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-16T16:56:01.209Z",
+        "at": "2026-11-16T17:13:58.182Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17976,7 +17986,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-15T06:08:01.209Z",
+        "at": "2026-11-15T06:25:58.182Z",
         "manual": false,
         "result": "nothing"
        },
@@ -17988,7 +17998,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-13T19:20:01.209Z",
+        "at": "2026-11-13T19:37:58.182Z",
         "manual": false,
         "result": "imported"
        },
@@ -18000,7 +18010,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-12T08:32:01.209Z",
+        "at": "2026-11-12T08:49:58.182Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18012,7 +18022,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-10T21:44:01.209Z",
+        "at": "2026-11-10T22:01:58.182Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18024,7 +18034,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-09T10:56:01.209Z",
+        "at": "2026-11-09T11:13:58.182Z",
         "manual": false,
         "result": "imported"
        },
@@ -18036,7 +18046,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-08T00:08:01.209Z",
+        "at": "2026-11-08T00:25:58.182Z",
         "manual": false,
         "result": "nothing"
        }
@@ -18082,8 +18092,8 @@
          "count": 2,
          "everyMinutes": 60
         },
-        "lastRunAt": "2026-12-07T00:07:55.851Z",
-        "nextRunAt": "2026-12-07T01:07:55.851Z",
+        "lastRunAt": "2026-12-07T00:25:52.809Z",
+        "nextRunAt": "2026-12-07T01:25:52.809Z",
         "upcoming": [
          {
           "key": "movie:202",
@@ -18101,7 +18111,7 @@
           "reason": {
            "key": "hunting.reason.neverSearched"
           },
-          "at": "2026-12-07T01:07:55.851Z"
+          "at": "2026-12-07T01:25:52.809Z"
          }
         ],
         "waiting": 1
@@ -18111,8 +18121,8 @@
          "count": 1,
          "everyMinutes": 120
         },
-        "lastRunAt": "2026-12-07T00:07:55.852Z",
-        "nextRunAt": "2026-12-07T02:07:55.852Z",
+        "lastRunAt": "2026-12-07T00:25:52.811Z",
+        "nextRunAt": "2026-12-07T02:25:52.811Z",
         "upcoming": [],
         "waiting": 0
        }
@@ -18133,7 +18143,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-12-07T00:07:55.851Z",
+        "at": "2026-12-07T00:25:52.809Z",
         "manual": false,
         "result": "pending"
        },
@@ -18145,7 +18155,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-12-07T00:07:55.850Z",
+        "at": "2026-12-07T00:25:52.808Z",
         "manual": false,
         "result": "pending"
        },
@@ -18157,7 +18167,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-12-05T17:52:22.078Z",
+        "at": "2026-12-05T18:10:19.051Z",
         "manual": false,
         "result": "imported"
        },
@@ -18169,7 +18179,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-12-04T11:36:42.948Z",
+        "at": "2026-12-04T11:54:39.921Z",
         "manual": false,
         "result": "imported"
        },
@@ -18181,7 +18191,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-12-03T05:21:03.817Z",
+        "at": "2026-12-03T05:39:00.790Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18193,7 +18203,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-12-01T23:05:24.687Z",
+        "at": "2026-12-01T23:23:21.660Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18205,7 +18215,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-30T16:49:45.556Z",
+        "at": "2026-11-30T17:07:42.529Z",
         "manual": false,
         "result": "imported"
        },
@@ -18217,7 +18227,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-29T10:34:06.426Z",
+        "at": "2026-11-29T10:52:03.399Z",
         "manual": false,
         "result": "grabbed"
        },
@@ -18229,7 +18239,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-28T04:18:27.295Z",
+        "at": "2026-11-28T04:36:24.268Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18241,7 +18251,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-26T22:02:48.165Z",
+        "at": "2026-11-26T22:20:45.138Z",
         "manual": false,
         "result": "imported"
        },
@@ -18253,7 +18263,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-25T15:47:09.035Z",
+        "at": "2026-11-25T16:05:06.008Z",
         "manual": false,
         "result": "grabbed"
        },
@@ -18265,7 +18275,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-24T09:31:29.904Z",
+        "at": "2026-11-24T09:49:26.877Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18277,7 +18287,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-23T03:15:50.774Z",
+        "at": "2026-11-23T03:33:47.747Z",
         "manual": false,
         "result": "imported"
        },
@@ -18289,7 +18299,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-21T21:00:11.643Z",
+        "at": "2026-11-21T21:18:08.616Z",
         "manual": false,
         "result": "imported"
        },
@@ -18301,7 +18311,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-20T14:44:32.513Z",
+        "at": "2026-11-20T15:02:29.486Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18313,7 +18323,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-19T08:28:53.382Z",
+        "at": "2026-11-19T08:46:50.355Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18325,7 +18335,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-18T02:13:14.252Z",
+        "at": "2026-11-18T02:31:11.225Z",
         "manual": false,
         "result": "imported"
        },
@@ -18337,7 +18347,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-16T19:57:35.122Z",
+        "at": "2026-11-16T20:15:32.095Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18349,7 +18359,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-15T13:41:55.991Z",
+        "at": "2026-11-15T13:59:52.964Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18361,7 +18371,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-14T07:26:16.861Z",
+        "at": "2026-11-14T07:44:13.834Z",
         "manual": false,
         "result": "imported"
        },
@@ -18373,7 +18383,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-13T01:10:37.730Z",
+        "at": "2026-11-13T01:28:34.703Z",
         "manual": false,
         "result": "grabbed"
        },
@@ -18385,7 +18395,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-11T18:54:58.600Z",
+        "at": "2026-11-11T19:12:55.573Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18397,7 +18407,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-10T12:39:19.469Z",
+        "at": "2026-11-10T12:57:16.442Z",
         "manual": false,
         "result": "imported"
        },
@@ -18409,7 +18419,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-09T06:23:40.339Z",
+        "at": "2026-11-09T06:41:37.312Z",
         "manual": false,
         "result": "grabbed"
        },
@@ -18421,7 +18431,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-08T00:08:01.209Z",
+        "at": "2026-11-08T00:25:58.182Z",
         "manual": false,
         "result": "nothing"
        }
@@ -18467,8 +18477,8 @@
          "count": 2,
          "everyMinutes": 60
         },
-        "lastRunAt": "2026-12-07T00:07:55.860Z",
-        "nextRunAt": "2026-12-07T01:07:55.860Z",
+        "lastRunAt": "2026-12-07T00:25:52.821Z",
+        "nextRunAt": "2026-12-07T01:25:52.821Z",
         "upcoming": [],
         "waiting": 0
        },
@@ -18477,8 +18487,8 @@
          "count": 1,
          "everyMinutes": 120
         },
-        "lastRunAt": "2026-12-07T00:07:55.861Z",
-        "nextRunAt": "2026-12-07T02:07:55.861Z",
+        "lastRunAt": "2026-12-07T00:25:52.823Z",
+        "nextRunAt": "2026-12-07T02:25:52.823Z",
         "upcoming": [],
         "waiting": 0
        }
@@ -18499,7 +18509,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-12-05T21:21:51.978Z",
+        "at": "2026-12-05T21:39:48.951Z",
         "manual": false,
         "result": "imported"
        },
@@ -18511,7 +18521,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-12-04T18:35:42.747Z",
+        "at": "2026-12-04T18:53:39.720Z",
         "manual": false,
         "result": "imported"
        },
@@ -18523,7 +18533,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-12-03T15:49:33.516Z",
+        "at": "2026-12-03T16:07:30.489Z",
         "manual": false,
         "result": "grabbed"
        },
@@ -18535,7 +18545,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-12-02T13:03:24.285Z",
+        "at": "2026-12-02T13:21:21.258Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18547,7 +18557,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-12-01T10:17:15.055Z",
+        "at": "2026-12-01T10:35:12.028Z",
         "manual": false,
         "result": "imported"
        },
@@ -18559,7 +18569,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-30T07:31:05.824Z",
+        "at": "2026-11-30T07:49:02.797Z",
         "manual": false,
         "result": "imported"
        },
@@ -18571,7 +18581,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-29T04:44:56.593Z",
+        "at": "2026-11-29T05:02:53.566Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18583,7 +18593,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-28T01:58:47.362Z",
+        "at": "2026-11-28T02:16:44.335Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18595,7 +18605,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-26T23:12:38.132Z",
+        "at": "2026-11-26T23:30:35.105Z",
         "manual": false,
         "result": "imported"
        },
@@ -18607,7 +18617,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-25T20:26:28.901Z",
+        "at": "2026-11-25T20:44:25.874Z",
         "manual": false,
         "result": "grabbed"
        },
@@ -18619,7 +18629,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-24T17:40:19.670Z",
+        "at": "2026-11-24T17:58:16.643Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18631,7 +18641,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-23T14:54:10.439Z",
+        "at": "2026-11-23T15:12:07.412Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18643,7 +18653,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-22T12:08:01.209Z",
+        "at": "2026-11-22T12:25:58.182Z",
         "manual": false,
         "result": "imported"
        },
@@ -18655,7 +18665,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-21T09:21:51.978Z",
+        "at": "2026-11-21T09:39:48.951Z",
         "manual": false,
         "result": "grabbed"
        },
@@ -18667,7 +18677,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-20T06:35:42.747Z",
+        "at": "2026-11-20T06:53:39.720Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18679,7 +18689,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-19T03:49:33.516Z",
+        "at": "2026-11-19T04:07:30.489Z",
         "manual": false,
         "result": "imported"
        },
@@ -18691,7 +18701,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-18T01:03:24.285Z",
+        "at": "2026-11-18T01:21:21.258Z",
         "manual": false,
         "result": "imported"
        },
@@ -18703,7 +18713,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-16T22:17:15.055Z",
+        "at": "2026-11-16T22:35:12.028Z",
         "manual": false,
         "result": "grabbed"
        },
@@ -18715,7 +18725,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-15T19:31:05.824Z",
+        "at": "2026-11-15T19:49:02.797Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18727,7 +18737,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-14T16:44:56.593Z",
+        "at": "2026-11-14T17:02:53.566Z",
         "manual": false,
         "result": "imported"
        },
@@ -18739,7 +18749,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-13T13:58:47.362Z",
+        "at": "2026-11-13T14:16:44.335Z",
         "manual": false,
         "result": "imported"
        },
@@ -18751,7 +18761,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-12T11:12:38.132Z",
+        "at": "2026-11-12T11:30:35.105Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18763,7 +18773,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-11T08:26:28.901Z",
+        "at": "2026-11-11T08:44:25.874Z",
         "manual": false,
         "result": "nothing"
        },
@@ -18775,7 +18785,7 @@
         "reason": {
          "key": "hunting.reason.upgradeNeverSearched"
         },
-        "at": "2026-11-10T05:40:19.670Z",
+        "at": "2026-11-10T05:58:16.643Z",
         "manual": false,
         "result": "imported"
        },
@@ -18787,7 +18797,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-09T02:54:10.439Z",
+        "at": "2026-11-09T03:12:07.412Z",
         "manual": false,
         "result": "grabbed"
        },
@@ -18799,7 +18809,7 @@
         "reason": {
          "key": "hunting.reason.neverSearched"
         },
-        "at": "2026-11-08T00:08:01.209Z",
+        "at": "2026-11-08T00:25:58.182Z",
         "manual": false,
         "result": "nothing"
        }
@@ -19333,8 +19343,8 @@
       "posterPath": "/demo-nanook.jpg",
       "is4k": false,
       "seasons": [],
-      "createdAt": "2026-12-06T23:32:50.853Z",
-      "updatedAt": "2026-12-06T23:32:50.853Z",
+      "createdAt": "2026-12-06T23:50:47.731Z",
+      "updatedAt": "2026-12-06T23:50:47.731Z",
       "requestedBy": {
        "id": 3,
        "name": "Jonas"
@@ -19355,8 +19365,8 @@
       "seasons": [
        1
       ],
-      "createdAt": "2026-12-06T21:27:50.853Z",
-      "updatedAt": "2026-12-06T21:27:50.853Z",
+      "createdAt": "2026-12-06T21:45:47.731Z",
+      "updatedAt": "2026-12-06T21:45:47.731Z",
       "requestedBy": {
        "id": 2,
        "name": "Mira"
@@ -19375,8 +19385,8 @@
       "posterPath": "/demo-intolerance.jpg",
       "is4k": true,
       "seasons": [],
-      "createdAt": "2026-12-06T19:07:50.853Z",
-      "updatedAt": "2026-12-06T19:07:50.853Z",
+      "createdAt": "2026-12-06T19:25:47.731Z",
+      "updatedAt": "2026-12-06T19:25:47.731Z",
       "requestedBy": {
        "id": 1,
        "name": "Demo Admin"
@@ -19397,8 +19407,8 @@
       "seasons": [
        2
       ],
-      "createdAt": "2026-12-05T22:07:50.853Z",
-      "updatedAt": "2026-12-05T22:07:50.853Z",
+      "createdAt": "2026-12-05T22:25:47.731Z",
+      "updatedAt": "2026-12-05T22:25:47.731Z",
       "requestedBy": {
        "id": 3,
        "name": "Jonas"
@@ -19417,8 +19427,8 @@
       "posterPath": "/demo-great-train-robbery.jpg",
       "is4k": false,
       "seasons": [],
-      "createdAt": "2026-12-04T22:07:50.853Z",
-      "updatedAt": "2026-12-04T22:07:50.853Z",
+      "createdAt": "2026-12-04T22:25:47.731Z",
+      "updatedAt": "2026-12-04T22:25:47.731Z",
       "requestedBy": {
        "id": 2,
        "name": "Mira"
@@ -19437,8 +19447,8 @@
       "posterPath": "/demo-nanook.jpg",
       "is4k": true,
       "seasons": [],
-      "createdAt": "2026-12-04T00:07:50.853Z",
-      "updatedAt": "2026-12-04T00:07:50.853Z",
+      "createdAt": "2026-12-04T00:25:47.731Z",
+      "updatedAt": "2026-12-04T00:25:47.731Z",
       "requestedBy": {
        "id": 2,
        "name": "Mira"
@@ -19460,8 +19470,8 @@
        1,
        2
       ],
-      "createdAt": "2026-12-01T00:07:50.853Z",
-      "updatedAt": "2026-12-01T00:07:50.853Z",
+      "createdAt": "2026-12-01T00:25:47.731Z",
+      "updatedAt": "2026-12-01T00:25:47.731Z",
       "requestedBy": {
        "id": 2,
        "name": "Mira"
@@ -19480,8 +19490,8 @@
       "posterPath": "/demo-nosferatu.jpg",
       "is4k": false,
       "seasons": [],
-      "createdAt": "2026-11-25T00:07:50.853Z",
-      "updatedAt": "2026-11-25T00:07:50.853Z",
+      "createdAt": "2026-11-25T00:25:47.731Z",
+      "updatedAt": "2026-11-25T00:25:47.731Z",
       "requestedBy": {
        "id": 1,
        "name": "Demo Admin"
@@ -19500,8 +19510,8 @@
       "posterPath": "/demo-trip-to-the-moon.jpg",
       "is4k": true,
       "seasons": [],
-      "createdAt": "2026-11-22T00:07:50.853Z",
-      "updatedAt": "2026-11-22T00:07:50.853Z",
+      "createdAt": "2026-11-22T00:25:47.731Z",
+      "updatedAt": "2026-11-22T00:25:47.731Z",
       "requestedBy": {
        "id": 3,
        "name": "Jonas"
@@ -19530,8 +19540,8 @@
       "posterPath": "/demo-intolerance.jpg",
       "is4k": true,
       "seasons": [],
-      "createdAt": "2026-12-06T19:07:50.853Z",
-      "updatedAt": "2026-12-06T19:07:50.853Z",
+      "createdAt": "2026-12-06T19:25:47.731Z",
+      "updatedAt": "2026-12-06T19:25:47.731Z",
       "requestedBy": {
        "id": 1,
        "name": "Demo Admin"
@@ -19550,8 +19560,8 @@
       "posterPath": "/demo-nosferatu.jpg",
       "is4k": false,
       "seasons": [],
-      "createdAt": "2026-11-25T00:07:50.853Z",
-      "updatedAt": "2026-11-25T00:07:50.853Z",
+      "createdAt": "2026-11-25T00:25:47.731Z",
+      "updatedAt": "2026-11-25T00:25:47.731Z",
       "requestedBy": {
        "id": 1,
        "name": "Demo Admin"
@@ -19579,8 +19589,8 @@
       "posterPath": "/demo-nanook.jpg",
       "is4k": false,
       "seasons": [],
-      "createdAt": "2026-12-06T23:32:50.853Z",
-      "updatedAt": "2026-12-06T23:32:50.853Z",
+      "createdAt": "2026-12-06T23:50:47.731Z",
+      "updatedAt": "2026-12-06T23:50:47.731Z",
       "requestedBy": {
        "id": 3,
        "name": "Jonas"
@@ -19619,8 +19629,8 @@
       "seasons": [
        1
       ],
-      "createdAt": "2026-12-06T21:27:50.853Z",
-      "updatedAt": "2026-12-06T21:27:50.853Z",
+      "createdAt": "2026-12-06T21:45:47.731Z",
+      "updatedAt": "2026-12-06T21:45:47.731Z",
       "requestedBy": {
        "id": 2,
        "name": "Mira"
@@ -19639,8 +19649,8 @@
       "posterPath": "/demo-intolerance.jpg",
       "is4k": true,
       "seasons": [],
-      "createdAt": "2026-12-06T19:07:50.853Z",
-      "updatedAt": "2026-12-06T19:07:50.853Z",
+      "createdAt": "2026-12-06T19:25:47.731Z",
+      "updatedAt": "2026-12-06T19:25:47.731Z",
       "requestedBy": {
        "id": 1,
        "name": "Demo Admin"
@@ -19661,8 +19671,8 @@
       "seasons": [
        2
       ],
-      "createdAt": "2026-12-05T22:07:50.853Z",
-      "updatedAt": "2026-12-05T22:07:50.853Z",
+      "createdAt": "2026-12-05T22:25:47.731Z",
+      "updatedAt": "2026-12-05T22:25:47.731Z",
       "requestedBy": {
        "id": 3,
        "name": "Jonas"
@@ -19681,8 +19691,8 @@
       "posterPath": "/demo-great-train-robbery.jpg",
       "is4k": false,
       "seasons": [],
-      "createdAt": "2026-12-04T22:07:50.853Z",
-      "updatedAt": "2026-12-04T22:07:50.853Z",
+      "createdAt": "2026-12-04T22:25:47.731Z",
+      "updatedAt": "2026-12-04T22:25:47.731Z",
       "requestedBy": {
        "id": 2,
        "name": "Mira"
@@ -19711,8 +19721,8 @@
       "posterPath": "/demo-intolerance.jpg",
       "is4k": true,
       "seasons": [],
-      "createdAt": "2026-12-06T19:07:50.853Z",
-      "updatedAt": "2026-12-06T19:07:50.853Z",
+      "createdAt": "2026-12-06T19:25:47.731Z",
+      "updatedAt": "2026-12-06T19:25:47.731Z",
       "requestedBy": {
        "id": 1,
        "name": "Demo Admin"
@@ -19742,8 +19752,8 @@
       "seasons": [
        1
       ],
-      "createdAt": "2026-12-06T21:27:50.853Z",
-      "updatedAt": "2026-12-06T21:27:50.853Z",
+      "createdAt": "2026-12-06T21:45:47.731Z",
+      "updatedAt": "2026-12-06T21:45:47.731Z",
       "requestedBy": {
        "id": 2,
        "name": "Mira"
@@ -19762,8 +19772,8 @@
       "posterPath": "/demo-intolerance.jpg",
       "is4k": true,
       "seasons": [],
-      "createdAt": "2026-12-06T19:07:50.853Z",
-      "updatedAt": "2026-12-06T19:07:50.853Z",
+      "createdAt": "2026-12-06T19:25:47.731Z",
+      "updatedAt": "2026-12-06T19:25:47.731Z",
       "requestedBy": {
        "id": 1,
        "name": "Demo Admin"
@@ -19784,8 +19794,8 @@
       "seasons": [
        2
       ],
-      "createdAt": "2026-12-05T22:07:50.853Z",
-      "updatedAt": "2026-12-05T22:07:50.853Z",
+      "createdAt": "2026-12-05T22:25:47.731Z",
+      "updatedAt": "2026-12-05T22:25:47.731Z",
       "requestedBy": {
        "id": 3,
        "name": "Jonas"
@@ -19804,8 +19814,8 @@
       "posterPath": "/demo-great-train-robbery.jpg",
       "is4k": false,
       "seasons": [],
-      "createdAt": "2026-12-04T22:07:50.853Z",
-      "updatedAt": "2026-12-04T22:07:50.853Z",
+      "createdAt": "2026-12-04T22:25:47.731Z",
+      "updatedAt": "2026-12-04T22:25:47.731Z",
       "requestedBy": {
        "id": 2,
        "name": "Mira"
@@ -19834,8 +19844,8 @@
       "posterPath": "/demo-intolerance.jpg",
       "is4k": true,
       "seasons": [],
-      "createdAt": "2026-12-06T19:07:50.853Z",
-      "updatedAt": "2026-12-06T19:07:50.853Z",
+      "createdAt": "2026-12-06T19:25:47.731Z",
+      "updatedAt": "2026-12-06T19:25:47.731Z",
       "requestedBy": {
        "id": 1,
        "name": "Demo Admin"
@@ -19866,8 +19876,8 @@
        1,
        2
       ],
-      "createdAt": "2026-12-01T00:07:50.853Z",
-      "updatedAt": "2026-12-01T00:07:50.853Z",
+      "createdAt": "2026-12-01T00:25:47.731Z",
+      "updatedAt": "2026-12-01T00:25:47.731Z",
       "requestedBy": {
        "id": 2,
        "name": "Mira"
@@ -19886,8 +19896,8 @@
       "posterPath": "/demo-nosferatu.jpg",
       "is4k": false,
       "seasons": [],
-      "createdAt": "2026-11-25T00:07:50.853Z",
-      "updatedAt": "2026-11-25T00:07:50.853Z",
+      "createdAt": "2026-11-25T00:25:47.731Z",
+      "updatedAt": "2026-11-25T00:25:47.731Z",
       "requestedBy": {
        "id": 1,
        "name": "Demo Admin"
@@ -19916,8 +19926,8 @@
       "posterPath": "/demo-nosferatu.jpg",
       "is4k": false,
       "seasons": [],
-      "createdAt": "2026-11-25T00:07:50.853Z",
-      "updatedAt": "2026-11-25T00:07:50.853Z",
+      "createdAt": "2026-11-25T00:25:47.731Z",
+      "updatedAt": "2026-11-25T00:25:47.731Z",
       "requestedBy": {
        "id": 1,
        "name": "Demo Admin"
@@ -19945,8 +19955,8 @@
       "posterPath": "/demo-trip-to-the-moon.jpg",
       "is4k": true,
       "seasons": [],
-      "createdAt": "2026-11-22T00:07:50.853Z",
-      "updatedAt": "2026-11-22T00:07:50.853Z",
+      "createdAt": "2026-11-22T00:25:47.731Z",
+      "updatedAt": "2026-11-22T00:25:47.731Z",
       "requestedBy": {
        "id": 3,
        "name": "Jonas"
@@ -19983,8 +19993,8 @@
       "posterPath": "/demo-nanook.jpg",
       "is4k": true,
       "seasons": [],
-      "createdAt": "2026-12-04T00:07:50.853Z",
-      "updatedAt": "2026-12-04T00:07:50.853Z",
+      "createdAt": "2026-12-04T00:25:47.731Z",
+      "updatedAt": "2026-12-04T00:25:47.731Z",
       "requestedBy": {
        "id": 2,
        "name": "Mira"
@@ -20012,8 +20022,8 @@
     "guide": {
      "version": "cfd2ca038b4a08ed119940df760cca5ca904a528",
      "date": null,
-     "fetchedAt": "2026-12-07T00:07:51.480Z",
-     "checkedAt": "2026-12-07T00:07:51.480Z",
+     "fetchedAt": "2026-12-07T00:25:48.358Z",
+     "checkedAt": "2026-12-07T00:25:48.358Z",
      "error": null,
      "source": "directory",
      "skipped": [
@@ -20049,7 +20059,7 @@
       "lastSyncAt": null,
       "neverSynced": true,
       "state": {
-       "checkedAt": "2026-12-07T00:07:51.585Z",
+       "checkedAt": "2026-12-07T00:25:48.463Z",
        "error": null,
        "counts": {
         "guide": 0,
@@ -20083,10 +20093,10 @@
       "templateId": "00000000-0000-4000-8000-000000000018",
       "templateName": "Movies HD",
       "guardMode": "auto",
-      "lastSyncAt": "2026-12-07T00:07:51.552Z",
+      "lastSyncAt": "2026-12-07T00:25:48.430Z",
       "neverSynced": false,
       "state": {
-       "checkedAt": "2026-12-07T00:07:51.575Z",
+       "checkedAt": "2026-12-07T00:25:48.454Z",
        "error": null,
        "counts": {
         "guide": 0,
@@ -20095,7 +20105,7 @@
        },
        "removable": 0,
        "lastSync": {
-        "at": "2026-12-07T00:07:51.552Z",
+        "at": "2026-12-07T00:25:48.430Z",
         "status": "ok",
         "historyId": "00000000-0000-4000-8000-000000000019",
         "error": null
@@ -20114,10 +20124,10 @@
       "templateId": "00000000-0000-4000-8000-000000000020",
       "templateName": "Movies 4K",
       "guardMode": "notify",
-      "lastSyncAt": "2026-12-07T00:07:51.565Z",
+      "lastSyncAt": "2026-12-07T00:25:48.443Z",
       "neverSynced": false,
       "state": {
-       "checkedAt": "2026-12-07T00:07:51.580Z",
+       "checkedAt": "2026-12-07T00:25:48.458Z",
        "error": null,
        "counts": {
         "guide": 0,
@@ -20126,7 +20136,7 @@
        },
        "removable": 0,
        "lastSync": {
-        "at": "2026-12-07T00:07:51.565Z",
+        "at": "2026-12-07T00:25:48.443Z",
         "status": "ok",
         "historyId": "00000000-0000-4000-8000-000000000021",
         "error": null
@@ -20160,8 +20170,8 @@
        },
        "rename": true
       },
-      "createdAt": "2026-12-07T00:07:51.525Z",
-      "updatedAt": "2026-12-07T00:07:51.525Z"
+      "createdAt": "2026-12-07T00:25:48.403Z",
+      "updatedAt": "2026-12-07T00:25:48.403Z"
      },
      {
       "id": "00000000-0000-4000-8000-000000000018",
@@ -20186,8 +20196,8 @@
        },
        "rename": true
       },
-      "createdAt": "2026-12-07T00:07:51.522Z",
-      "updatedAt": "2026-12-07T00:07:51.522Z"
+      "createdAt": "2026-12-07T00:25:48.400Z",
+      "updatedAt": "2026-12-07T00:25:48.400Z"
      },
      {
       "id": "00000000-0000-4000-8000-000000000017",
@@ -20224,8 +20234,8 @@
        },
        "rename": true
       },
-      "createdAt": "2026-12-07T00:07:51.527Z",
-      "updatedAt": "2026-12-07T00:07:51.527Z"
+      "createdAt": "2026-12-07T00:25:48.405Z",
+      "updatedAt": "2026-12-07T00:25:48.405Z"
      }
     ],
     "changelog": []
@@ -20239,7 +20249,7 @@
       "id": "00000000-0000-4000-8000-000000000021",
       "instanceId": "00000000-0000-4000-8000-000000000005",
       "templateName": "Movies 4K",
-      "at": "2026-12-07T00:07:51.565Z",
+      "at": "2026-12-07T00:25:48.443Z",
       "actor": "00000000-0000-4000-8000-000000000001",
       "kind": "sync",
       "status": "ok",
@@ -20325,7 +20335,7 @@
       "id": "00000000-0000-4000-8000-000000000019",
       "instanceId": "00000000-0000-4000-8000-000000000004",
       "templateName": "Movies HD",
-      "at": "2026-12-07T00:07:51.552Z",
+      "at": "2026-12-07T00:25:48.430Z",
       "actor": "00000000-0000-4000-8000-000000000001",
       "kind": "sync",
       "status": "ok",
@@ -22229,7 +22239,7 @@
   "/api/indexer-insights?range=24h": {
    "status": 200,
    "body": {
-    "generatedAt": "2026-12-07T00:08:01.095Z",
+    "generatedAt": "2026-12-07T00:25:58.063Z",
     "range": "24h",
     "from": "2026-12-06T01:00:00.000Z",
     "to": "2026-12-07T01:00:00.000Z",
@@ -22263,7 +22273,7 @@
     "collection": {
      "running": false,
      "sourcesPending": false,
-     "lastRunAt": "2026-12-07T00:07:52.178Z",
+     "lastRunAt": "2026-12-07T00:25:49.136Z",
      "since": "2026-12-05T01:00:00.000Z",
      "errors": []
     },
@@ -23289,9 +23299,9 @@
        "grabRate": 0.34843205574912894,
        "averageResponseMs": 4028,
        "averageGrabResponseMs": 3450,
-       "uptime": 0.6972936655071598,
+       "uptime": 0.701157303718555,
        "outages": 1,
-       "downMs": 25209715,
+       "downMs": 25209791,
        "arrGrabs": 1,
        "imported": 0,
        "failedDownloads": 1,
@@ -23418,8 +23428,8 @@
       },
       "downtime": [
        {
-        "start": "2026-12-06T17:07:51.380Z",
-        "end": "2026-12-07T00:08:01.095Z"
+        "start": "2026-12-06T17:25:48.272Z",
+        "end": "2026-12-07T00:25:58.063Z"
        }
       ],
       "observedFrom": "2026-12-06T01:00:00.000Z"
@@ -24049,7 +24059,7 @@
        ]
       },
       "downtime": [],
-      "observedFrom": "2026-12-07T00:07:51.395Z"
+      "observedFrom": "2026-12-07T00:25:48.278Z"
      },
      {
       "key": "d:pausedsite",
@@ -24830,7 +24840,7 @@
   "/api/indexer-insights?range=7d": {
    "status": 200,
    "body": {
-    "generatedAt": "2026-12-07T00:08:01.103Z",
+    "generatedAt": "2026-12-07T00:25:58.068Z",
     "range": "7d",
     "from": "2026-11-30T06:00:00.000Z",
     "to": "2026-12-07T06:00:00.000Z",
@@ -24868,7 +24878,7 @@
     "collection": {
      "running": false,
      "sourcesPending": false,
-     "lastRunAt": "2026-12-07T00:07:52.178Z",
+     "lastRunAt": "2026-12-07T00:25:49.136Z",
      "since": "2026-11-24T00:00:00.000Z",
      "errors": []
     },
@@ -26284,9 +26294,9 @@
        "grabRate": 0.30318342597271347,
        "averageResponseMs": 2956,
        "averageGrabResponseMs": 4082,
-       "uptime": 0.9383058269063064,
+       "uptime": 0.9384193259219811,
        "outages": 2,
-       "downMs": 36009723,
+       "downMs": 36009796,
        "arrGrabs": 6,
        "imported": 4,
        "failedDownloads": 2,
@@ -26429,12 +26439,12 @@
       },
       "downtime": [
        {
-        "start": "2026-12-02T20:07:52.135Z",
-        "end": "2026-12-02T23:07:52.135Z"
+        "start": "2026-12-02T20:25:49.088Z",
+        "end": "2026-12-02T23:25:49.088Z"
        },
        {
-        "start": "2026-12-06T17:07:51.380Z",
-        "end": "2026-12-07T00:08:01.103Z"
+        "start": "2026-12-06T17:25:48.272Z",
+        "end": "2026-12-07T00:25:58.068Z"
        }
       ],
       "observedFrom": "2026-11-30T06:00:00.000Z"
@@ -26957,7 +26967,7 @@
        ]
       },
       "downtime": [],
-      "observedFrom": "2026-12-07T00:07:51.395Z"
+      "observedFrom": "2026-12-07T00:25:48.278Z"
      },
      {
       "key": "d:pausedsite",
@@ -27594,7 +27604,7 @@
   "/api/indexer-insights?range=30d": {
    "status": 200,
    "body": {
-    "generatedAt": "2026-12-07T00:08:01.114Z",
+    "generatedAt": "2026-12-07T00:25:58.078Z",
     "range": "30d",
     "from": "2026-11-08T00:00:00.000Z",
     "to": "2026-12-08T00:00:00.000Z",
@@ -27634,7 +27644,7 @@
     "collection": {
      "running": false,
      "sourcesPending": false,
-     "lastRunAt": "2026-12-07T00:07:52.178Z",
+     "lastRunAt": "2026-12-07T00:25:49.136Z",
      "since": "2026-11-07T00:00:00.000Z",
      "errors": []
     },
@@ -28346,7 +28356,7 @@
        "grabRate": 0.6420245589976937,
        "averageResponseMs": 337,
        "averageGrabResponseMs": 471,
-       "uptime": 0.9985634942221587,
+       "uptime": 0.9985641112813789,
        "outages": 1,
        "downMs": 3600000,
        "arrGrabs": 103,
@@ -28499,8 +28509,8 @@
       },
       "downtime": [
        {
-        "start": "2026-11-26T14:07:52.135Z",
-        "end": "2026-11-26T15:07:52.135Z"
+        "start": "2026-11-26T14:25:49.088Z",
+        "end": "2026-11-26T15:25:49.088Z"
        }
       ],
       "observedFrom": "2026-11-08T00:00:00.000Z"
@@ -29095,9 +29105,9 @@
        "grabRate": 0.47500296876855475,
        "averageResponseMs": 2769,
        "averageGrabResponseMs": 3877,
-       "uptime": 0.9856310580695753,
+       "uptime": 0.9856372016124625,
        "outages": 2,
-       "downMs": 36009734,
+       "downMs": 36009806,
        "arrGrabs": 40,
        "imported": 23,
        "failedDownloads": 17,
@@ -29248,12 +29258,12 @@
       },
       "downtime": [
        {
-        "start": "2026-12-02T20:07:52.135Z",
-        "end": "2026-12-02T23:07:52.135Z"
+        "start": "2026-12-02T20:25:49.088Z",
+        "end": "2026-12-02T23:25:49.088Z"
        },
        {
-        "start": "2026-12-06T17:07:51.380Z",
-        "end": "2026-12-07T00:08:01.114Z"
+        "start": "2026-12-06T17:25:48.272Z",
+        "end": "2026-12-07T00:25:58.078Z"
        }
       ],
       "observedFrom": "2026-11-08T00:00:00.000Z"
@@ -29800,7 +29810,7 @@
        ]
       },
       "downtime": [],
-      "observedFrom": "2026-12-07T00:07:51.395Z"
+      "observedFrom": "2026-12-07T00:25:48.278Z"
      },
      {
       "key": "d:pausedsite",
@@ -30465,7 +30475,7 @@
   "/api/indexer-insights?range=90d": {
    "status": 200,
    "body": {
-    "generatedAt": "2026-12-07T00:08:01.122Z",
+    "generatedAt": "2026-12-07T00:25:58.089Z",
     "range": "90d",
     "from": "2026-09-09T00:00:00.000Z",
     "to": "2026-12-08T00:00:00.000Z",
@@ -30565,7 +30575,7 @@
     "collection": {
      "running": false,
      "sourcesPending": false,
-     "lastRunAt": "2026-12-07T00:07:52.178Z",
+     "lastRunAt": "2026-12-07T00:25:49.136Z",
      "since": "2026-11-07T00:00:00.000Z",
      "errors": []
     },
@@ -31098,7 +31108,7 @@
        "grabRate": 0.6445006625707745,
        "averageResponseMs": 337,
        "averageGrabResponseMs": 471,
-       "uptime": 0.9986111159266594,
+       "uptime": 0.9986111159341611,
        "outages": 1,
        "downMs": 3600000,
        "arrGrabs": 107,
@@ -31491,11 +31501,11 @@
       },
       "downtime": [
        {
-        "start": "2026-11-26T14:07:52.135Z",
-        "end": "2026-11-26T15:07:52.135Z"
+        "start": "2026-11-26T14:25:49.088Z",
+        "end": "2026-11-26T15:25:49.088Z"
        }
       ],
-      "observedFrom": "2026-11-07T00:07:52.135Z"
+      "observedFrom": "2026-11-07T00:25:49.088Z"
      },
      {
       "key": "p:00000000-0000-4000-8000-000000000007:3",
@@ -31930,7 +31940,7 @@
        ]
       },
       "downtime": [],
-      "observedFrom": "2026-11-07T00:07:52.135Z"
+      "observedFrom": "2026-11-07T00:25:49.088Z"
      },
      {
       "key": "d:kettle",
@@ -32772,7 +32782,7 @@
        ]
       },
       "downtime": [],
-      "observedFrom": "2026-11-07T00:07:52.135Z"
+      "observedFrom": "2026-11-07T00:25:49.088Z"
      },
      {
       "key": "d:tunesarchive",
@@ -33226,9 +33236,9 @@
        "grabRate": 0.4586104104563174,
        "averageResponseMs": 2770,
        "averageGrabResponseMs": 3878,
-       "uptime": 0.9861074007919711,
+       "uptime": 0.9861073719319233,
        "outages": 2,
-       "downMs": 36009742,
+       "downMs": 36009817,
        "arrGrabs": 40,
        "imported": 23,
        "failedDownloads": 17,
@@ -33619,15 +33629,15 @@
       },
       "downtime": [
        {
-        "start": "2026-12-02T20:07:52.135Z",
-        "end": "2026-12-02T23:07:52.135Z"
+        "start": "2026-12-02T20:25:49.088Z",
+        "end": "2026-12-02T23:25:49.088Z"
        },
        {
-        "start": "2026-12-06T17:07:51.380Z",
-        "end": "2026-12-07T00:08:01.122Z"
+        "start": "2026-12-06T17:25:48.272Z",
+        "end": "2026-12-07T00:25:58.089Z"
        }
       ],
-      "observedFrom": "2026-11-07T00:07:52.135Z"
+      "observedFrom": "2026-11-07T00:25:49.088Z"
      },
      {
       "key": "p:00000000-0000-4000-8000-000000000007:6",
@@ -34050,7 +34060,7 @@
        ]
       },
       "downtime": [],
-      "observedFrom": "2026-11-07T00:07:52.135Z"
+      "observedFrom": "2026-11-07T00:25:49.088Z"
      },
      {
       "key": "p:00000000-0000-4000-8000-000000000007:9",
@@ -34891,7 +34901,7 @@
        ]
       },
       "downtime": [],
-      "observedFrom": "2026-12-07T00:07:51.395Z"
+      "observedFrom": "2026-12-07T00:25:48.278Z"
      },
      {
       "key": "d:pausedsite",
@@ -36045,13 +36055,13 @@
      "mode": "preview"
     },
     "lastRun": {
-     "at": "2026-12-07T00:07:52.219Z",
+     "at": "2026-12-07T00:25:49.180Z",
      "trigger": "manual",
      "mode": "preview",
      "changed": 6,
      "failed": 0
     },
-    "nextRunAt": "2026-12-08T00:07:52.219Z",
+    "nextRunAt": "2026-12-08T00:25:49.180Z",
     "available": true,
     "items": [
      {
@@ -36381,7 +36391,7 @@
     ],
     "log": [
      {
-      "at": "2026-12-07T00:07:52.219Z",
+      "at": "2026-12-07T00:25:49.180Z",
       "target": "app",
       "instanceId": "00000000-0000-4000-8000-000000000005",
       "instanceName": "Radarr 4K",
@@ -36394,7 +36404,7 @@
       "error": null
      },
      {
-      "at": "2026-12-07T00:07:52.219Z",
+      "at": "2026-12-07T00:25:49.180Z",
       "target": "app",
       "instanceId": "00000000-0000-4000-8000-000000000004",
       "instanceName": "Radarr",
@@ -36407,7 +36417,7 @@
       "error": null
      },
      {
-      "at": "2026-12-07T00:07:52.219Z",
+      "at": "2026-12-07T00:25:49.180Z",
       "target": "app",
       "instanceId": "00000000-0000-4000-8000-000000000003",
       "instanceName": "Sonarr 4K",
@@ -36420,7 +36430,7 @@
       "error": null
      },
      {
-      "at": "2026-12-07T00:07:52.219Z",
+      "at": "2026-12-07T00:25:49.180Z",
       "target": "prowlarr",
       "instanceId": "00000000-0000-4000-8000-000000000007",
       "instanceName": "Prowlarr",
@@ -36433,7 +36443,7 @@
       "error": null
      },
      {
-      "at": "2026-12-07T00:07:52.219Z",
+      "at": "2026-12-07T00:25:49.180Z",
       "target": "prowlarr",
       "instanceId": "00000000-0000-4000-8000-000000000007",
       "instanceName": "Prowlarr",
@@ -36446,7 +36456,7 @@
       "error": null
      },
      {
-      "at": "2026-12-07T00:07:52.219Z",
+      "at": "2026-12-07T00:25:49.180Z",
       "target": "prowlarr",
       "instanceId": "00000000-0000-4000-8000-000000000007",
       "instanceName": "Prowlarr",
@@ -36464,7 +36474,7 @@
   "/api/storage?days=30": {
    "status": 200,
    "body": {
-    "refreshedAt": "2026-12-07T00:07:56.923Z",
+    "refreshedAt": "2026-12-07T00:25:53.998Z",
     "refreshing": false,
     "settings": {
      "warnDays": 30,
@@ -36507,13 +36517,13 @@
     ],
     "disks": [
      {
-      "key": "d1fc6eaed",
+      "key": "d6e2e3fc3",
       "label": "/uhd",
       "media": true,
       "totalBytes": 8796093022208,
       "freeBytes": 633507676160,
       "usedBytes": 8162585346048,
-      "lastSeenAt": "2026-12-07T00:07:56.922Z",
+      "lastSeenAt": "2026-12-07T00:25:53.997Z",
       "members": [
        {
         "instanceId": "00000000-0000-4000-8000-000000000003",
@@ -36538,22 +36548,22 @@
        "status": "filling",
        "bytesPerDay": 25944607248,
        "daysLeft": 24.4,
-       "fullAt": "2026-12-31T10:09:26.335Z",
-       "earliestAt": "2026-12-30T08:34:47.196Z",
-       "latestAt": "2027-01-01T21:57:39.936Z",
+       "fullAt": "2026-12-31T10:27:23.410Z",
+       "earliestAt": "2026-12-30T08:52:44.271Z",
+       "latestAt": "2027-01-01T22:15:37.011Z",
        "basisDays": 29.1
       },
       "level": "warning",
       "reason": "forecast"
      },
      {
-      "key": "dcdc87561",
+      "key": "d068abf46",
       "label": "/data",
       "media": true,
       "totalBytes": 17592186044416,
       "freeBytes": 3738339534438,
       "usedBytes": 13853846509978,
-      "lastSeenAt": "2026-12-07T00:07:56.922Z",
+      "lastSeenAt": "2026-12-07T00:25:53.997Z",
       "members": [
        {
         "instanceId": "00000000-0000-4000-8000-000000000002",
@@ -36587,22 +36597,22 @@
        "status": "filling",
        "bytesPerDay": 33224005212,
        "daysLeft": 112.5,
-       "fullAt": "2027-03-29T12:35:38.526Z",
-       "earliestAt": "2027-03-27T17:11:49.980Z",
-       "latestAt": "2027-03-31T06:18:04.030Z",
+       "fullAt": "2027-03-29T12:53:35.601Z",
+       "earliestAt": "2027-03-27T17:29:47.055Z",
+       "latestAt": "2027-03-31T06:36:01.105Z",
        "basisDays": 29.1
       },
       "level": "ok",
       "reason": null
      },
      {
-      "key": "d1206a38e",
+      "key": "d3e0f5b3d",
       "label": "/",
       "media": false,
       "totalBytes": 128849018880,
       "freeBytes": 76235669504,
       "usedBytes": 52613349376,
-      "lastSeenAt": "2026-12-07T00:07:56.922Z",
+      "lastSeenAt": "2026-12-07T00:25:53.997Z",
       "members": [
        {
         "instanceId": "00000000-0000-4000-8000-000000000002",
@@ -36633,6 +36643,20 @@
         "adapter": "sonarr"
        },
        {
+        "instanceId": "00000000-0000-4000-8000-000000000005",
+        "path": "/",
+        "rootFolders": [],
+        "instanceName": "Radarr 4K",
+        "adapter": "radarr"
+       },
+       {
+        "instanceId": "00000000-0000-4000-8000-000000000005",
+        "path": "/config",
+        "rootFolders": [],
+        "instanceName": "Radarr 4K",
+        "adapter": "radarr"
+       },
+       {
         "instanceId": "00000000-0000-4000-8000-000000000006",
         "path": "/",
         "rootFolders": [],
@@ -36658,20 +36682,6 @@
         "path": "/config",
         "rootFolders": [],
         "instanceName": "Radarr",
-        "adapter": "radarr"
-       },
-       {
-        "instanceId": "00000000-0000-4000-8000-000000000005",
-        "path": "/",
-        "rootFolders": [],
-        "instanceName": "Radarr 4K",
-        "adapter": "radarr"
-       },
-       {
-        "instanceId": "00000000-0000-4000-8000-000000000005",
-        "path": "/config",
-        "rootFolders": [],
-        "instanceName": "Radarr 4K",
         "adapter": "radarr"
        }
       ],
@@ -36689,7 +36699,7 @@
      }
     ],
     "history": {
-     "d1fc6eaed": [
+     "d6e2e3fc3": [
       {
        "day": "2026-11-07",
        "usedBytes": 7449022540159,
@@ -36846,7 +36856,7 @@
        "totalBytes": 8796093022208
       }
      ],
-     "dcdc87561": [
+     "d068abf46": [
       {
        "day": "2026-11-07",
        "usedBytes": 12890881684546,
@@ -37003,7 +37013,7 @@
        "totalBytes": 17592186044416
       }
      ],
-     "d1206a38e": [
+     "d3e0f5b3d": [
       {
        "day": "2026-11-07",
        "usedBytes": 52022766004,
@@ -37166,7 +37176,7 @@
   "/api/storage?days=90": {
    "status": 200,
    "body": {
-    "refreshedAt": "2026-12-07T00:07:56.923Z",
+    "refreshedAt": "2026-12-07T00:25:53.998Z",
     "refreshing": false,
     "settings": {
      "warnDays": 30,
@@ -37209,13 +37219,13 @@
     ],
     "disks": [
      {
-      "key": "d1fc6eaed",
+      "key": "d6e2e3fc3",
       "label": "/uhd",
       "media": true,
       "totalBytes": 8796093022208,
       "freeBytes": 633507676160,
       "usedBytes": 8162585346048,
-      "lastSeenAt": "2026-12-07T00:07:56.922Z",
+      "lastSeenAt": "2026-12-07T00:25:53.997Z",
       "members": [
        {
         "instanceId": "00000000-0000-4000-8000-000000000003",
@@ -37240,22 +37250,22 @@
        "status": "filling",
        "bytesPerDay": 25944607248,
        "daysLeft": 24.4,
-       "fullAt": "2026-12-31T10:09:26.335Z",
-       "earliestAt": "2026-12-30T08:34:47.196Z",
-       "latestAt": "2027-01-01T21:57:39.936Z",
+       "fullAt": "2026-12-31T10:27:23.410Z",
+       "earliestAt": "2026-12-30T08:52:44.271Z",
+       "latestAt": "2027-01-01T22:15:37.011Z",
        "basisDays": 29.1
       },
       "level": "warning",
       "reason": "forecast"
      },
      {
-      "key": "dcdc87561",
+      "key": "d068abf46",
       "label": "/data",
       "media": true,
       "totalBytes": 17592186044416,
       "freeBytes": 3738339534438,
       "usedBytes": 13853846509978,
-      "lastSeenAt": "2026-12-07T00:07:56.922Z",
+      "lastSeenAt": "2026-12-07T00:25:53.997Z",
       "members": [
        {
         "instanceId": "00000000-0000-4000-8000-000000000002",
@@ -37289,22 +37299,22 @@
        "status": "filling",
        "bytesPerDay": 33224005212,
        "daysLeft": 112.5,
-       "fullAt": "2027-03-29T12:35:38.526Z",
-       "earliestAt": "2027-03-27T17:11:49.980Z",
-       "latestAt": "2027-03-31T06:18:04.030Z",
+       "fullAt": "2027-03-29T12:53:35.601Z",
+       "earliestAt": "2027-03-27T17:29:47.055Z",
+       "latestAt": "2027-03-31T06:36:01.105Z",
        "basisDays": 29.1
       },
       "level": "ok",
       "reason": null
      },
      {
-      "key": "d1206a38e",
+      "key": "d3e0f5b3d",
       "label": "/",
       "media": false,
       "totalBytes": 128849018880,
       "freeBytes": 76235669504,
       "usedBytes": 52613349376,
-      "lastSeenAt": "2026-12-07T00:07:56.922Z",
+      "lastSeenAt": "2026-12-07T00:25:53.997Z",
       "members": [
        {
         "instanceId": "00000000-0000-4000-8000-000000000002",
@@ -37335,6 +37345,20 @@
         "adapter": "sonarr"
        },
        {
+        "instanceId": "00000000-0000-4000-8000-000000000005",
+        "path": "/",
+        "rootFolders": [],
+        "instanceName": "Radarr 4K",
+        "adapter": "radarr"
+       },
+       {
+        "instanceId": "00000000-0000-4000-8000-000000000005",
+        "path": "/config",
+        "rootFolders": [],
+        "instanceName": "Radarr 4K",
+        "adapter": "radarr"
+       },
+       {
         "instanceId": "00000000-0000-4000-8000-000000000006",
         "path": "/",
         "rootFolders": [],
@@ -37360,20 +37384,6 @@
         "path": "/config",
         "rootFolders": [],
         "instanceName": "Radarr",
-        "adapter": "radarr"
-       },
-       {
-        "instanceId": "00000000-0000-4000-8000-000000000005",
-        "path": "/",
-        "rootFolders": [],
-        "instanceName": "Radarr 4K",
-        "adapter": "radarr"
-       },
-       {
-        "instanceId": "00000000-0000-4000-8000-000000000005",
-        "path": "/config",
-        "rootFolders": [],
-        "instanceName": "Radarr 4K",
         "adapter": "radarr"
        }
       ],
@@ -37391,7 +37401,7 @@
      }
     ],
     "history": {
-     "d1fc6eaed": [
+     "d6e2e3fc3": [
       {
        "day": "2026-09-08",
        "usedBytes": 5861219027411,
@@ -37848,7 +37858,7 @@
        "totalBytes": 8796093022208
       }
      ],
-     "dcdc87561": [
+     "d068abf46": [
       {
        "day": "2026-09-08",
        "usedBytes": 11642968848769,
@@ -38305,7 +38315,7 @@
        "totalBytes": 17592186044416
       }
      ],
-     "d1206a38e": [
+     "d3e0f5b3d": [
       {
        "day": "2026-09-08",
        "usedBytes": 51748758278,
@@ -38768,7 +38778,7 @@
   "/api/storage?days=365": {
    "status": 200,
    "body": {
-    "refreshedAt": "2026-12-07T00:07:56.923Z",
+    "refreshedAt": "2026-12-07T00:25:53.998Z",
     "refreshing": false,
     "settings": {
      "warnDays": 30,
@@ -38811,13 +38821,13 @@
     ],
     "disks": [
      {
-      "key": "d1fc6eaed",
+      "key": "d6e2e3fc3",
       "label": "/uhd",
       "media": true,
       "totalBytes": 8796093022208,
       "freeBytes": 633507676160,
       "usedBytes": 8162585346048,
-      "lastSeenAt": "2026-12-07T00:07:56.922Z",
+      "lastSeenAt": "2026-12-07T00:25:53.997Z",
       "members": [
        {
         "instanceId": "00000000-0000-4000-8000-000000000003",
@@ -38842,22 +38852,22 @@
        "status": "filling",
        "bytesPerDay": 25944607248,
        "daysLeft": 24.4,
-       "fullAt": "2026-12-31T10:09:26.335Z",
-       "earliestAt": "2026-12-30T08:34:47.196Z",
-       "latestAt": "2027-01-01T21:57:39.936Z",
+       "fullAt": "2026-12-31T10:27:23.410Z",
+       "earliestAt": "2026-12-30T08:52:44.271Z",
+       "latestAt": "2027-01-01T22:15:37.011Z",
        "basisDays": 29.1
       },
       "level": "warning",
       "reason": "forecast"
      },
      {
-      "key": "dcdc87561",
+      "key": "d068abf46",
       "label": "/data",
       "media": true,
       "totalBytes": 17592186044416,
       "freeBytes": 3738339534438,
       "usedBytes": 13853846509978,
-      "lastSeenAt": "2026-12-07T00:07:56.922Z",
+      "lastSeenAt": "2026-12-07T00:25:53.997Z",
       "members": [
        {
         "instanceId": "00000000-0000-4000-8000-000000000002",
@@ -38891,22 +38901,22 @@
        "status": "filling",
        "bytesPerDay": 33224005212,
        "daysLeft": 112.5,
-       "fullAt": "2027-03-29T12:35:38.526Z",
-       "earliestAt": "2027-03-27T17:11:49.980Z",
-       "latestAt": "2027-03-31T06:18:04.030Z",
+       "fullAt": "2027-03-29T12:53:35.601Z",
+       "earliestAt": "2027-03-27T17:29:47.055Z",
+       "latestAt": "2027-03-31T06:36:01.105Z",
        "basisDays": 29.1
       },
       "level": "ok",
       "reason": null
      },
      {
-      "key": "d1206a38e",
+      "key": "d3e0f5b3d",
       "label": "/",
       "media": false,
       "totalBytes": 128849018880,
       "freeBytes": 76235669504,
       "usedBytes": 52613349376,
-      "lastSeenAt": "2026-12-07T00:07:56.922Z",
+      "lastSeenAt": "2026-12-07T00:25:53.997Z",
       "members": [
        {
         "instanceId": "00000000-0000-4000-8000-000000000002",
@@ -38937,6 +38947,20 @@
         "adapter": "sonarr"
        },
        {
+        "instanceId": "00000000-0000-4000-8000-000000000005",
+        "path": "/",
+        "rootFolders": [],
+        "instanceName": "Radarr 4K",
+        "adapter": "radarr"
+       },
+       {
+        "instanceId": "00000000-0000-4000-8000-000000000005",
+        "path": "/config",
+        "rootFolders": [],
+        "instanceName": "Radarr 4K",
+        "adapter": "radarr"
+       },
+       {
         "instanceId": "00000000-0000-4000-8000-000000000006",
         "path": "/",
         "rootFolders": [],
@@ -38962,20 +38986,6 @@
         "path": "/config",
         "rootFolders": [],
         "instanceName": "Radarr",
-        "adapter": "radarr"
-       },
-       {
-        "instanceId": "00000000-0000-4000-8000-000000000005",
-        "path": "/",
-        "rootFolders": [],
-        "instanceName": "Radarr 4K",
-        "adapter": "radarr"
-       },
-       {
-        "instanceId": "00000000-0000-4000-8000-000000000005",
-        "path": "/config",
-        "rootFolders": [],
-        "instanceName": "Radarr 4K",
         "adapter": "radarr"
        }
       ],
@@ -38993,7 +39003,7 @@
      }
     ],
     "history": {
-     "d1fc6eaed": [
+     "d6e2e3fc3": [
       {
        "day": "2026-08-09",
        "usedBytes": 5121214442938,
@@ -39600,7 +39610,7 @@
        "totalBytes": 8796093022208
       }
      ],
-     "dcdc87561": [
+     "d068abf46": [
       {
        "day": "2026-08-09",
        "usedBytes": 10648219817164,
@@ -40207,7 +40217,7 @@
        "totalBytes": 17592186044416
       }
      ],
-     "d1206a38e": [
+     "d3e0f5b3d": [
       {
        "day": "2026-08-09",
        "usedBytes": 51731277991,
@@ -40965,7 +40975,7 @@
       "missing": [],
       "unreachable": [],
       "lastApplied": {
-       "at": "2026-12-07T00:07:52.147Z",
+       "at": "2026-12-07T00:25:49.101Z",
        "error": null
       }
      },
@@ -41017,7 +41027,7 @@
       "missing": [],
       "unreachable": [],
       "lastApplied": {
-       "at": "2026-12-07T00:07:52.149Z",
+       "at": "2026-12-07T00:25:49.103Z",
        "error": null
       }
      },
@@ -41086,7 +41096,7 @@
        "wsf"
       ],
       "lastApplied": {
-       "at": "2026-12-07T00:07:52.143Z",
+       "at": "2026-12-07T00:25:49.097Z",
        "error": null
       }
      },
@@ -41221,7 +41231,7 @@
        "wsf"
       ],
       "lastApplied": {
-       "at": "2026-12-07T00:07:52.139Z",
+       "at": "2026-12-07T00:25:49.093Z",
        "error": null
       }
      },
@@ -41414,7 +41424,7 @@
      {
       "downloadId": "demosonarr0027",
       "name": "Harbor.Nights.S01E04.1080p.WEB",
-      "at": "2026-12-01T09:51:28.000Z",
+      "at": "2026-12-01T10:09:25.000Z",
       "extensions": [
        "exe"
       ],
@@ -41483,7 +41493,7 @@
       "error": null
      }
     ],
-    "lastRun": "2026-12-07T00:07:52.156Z"
+    "lastRun": "2026-12-07T00:25:49.111Z"
    }
   },
   "/api/gatekeeper?range=30d": {
@@ -41634,7 +41644,7 @@
       "missing": [],
       "unreachable": [],
       "lastApplied": {
-       "at": "2026-12-07T00:07:52.147Z",
+       "at": "2026-12-07T00:25:49.101Z",
        "error": null
       }
      },
@@ -41686,7 +41696,7 @@
       "missing": [],
       "unreachable": [],
       "lastApplied": {
-       "at": "2026-12-07T00:07:52.149Z",
+       "at": "2026-12-07T00:25:49.103Z",
        "error": null
       }
      },
@@ -41755,7 +41765,7 @@
        "wsf"
       ],
       "lastApplied": {
-       "at": "2026-12-07T00:07:52.143Z",
+       "at": "2026-12-07T00:25:49.097Z",
        "error": null
       }
      },
@@ -41890,7 +41900,7 @@
        "wsf"
       ],
       "lastApplied": {
-       "at": "2026-12-07T00:07:52.139Z",
+       "at": "2026-12-07T00:25:49.093Z",
        "error": null
       }
      },
@@ -42240,7 +42250,7 @@
      {
       "downloadId": "demosonarr0027",
       "name": "Harbor.Nights.S01E04.1080p.WEB",
-      "at": "2026-12-01T09:51:28.000Z",
+      "at": "2026-12-01T10:09:25.000Z",
       "extensions": [
        "exe"
       ],
@@ -42269,7 +42279,7 @@
      {
       "downloadId": "demoradarr0021",
       "name": "Kestrel.Station.1921.1080p.WEB",
-      "at": "2026-11-29T22:09:03.433Z",
+      "at": "2026-11-29T22:27:00.398Z",
       "extensions": [
        "scr"
       ],
@@ -42291,7 +42301,7 @@
      {
       "downloadId": "demoradarr4k0018",
       "name": "The.Long.Watch.1918.2160p.WEB",
-      "at": "2026-11-24T22:42:17.957Z",
+      "at": "2026-11-24T23:00:14.923Z",
       "extensions": [
        "exe"
       ],
@@ -42313,7 +42323,7 @@
      {
       "downloadId": "demosonarr0068",
       "name": "The.Long.Watch.S03E09.1080p.WEB",
-      "at": "2026-11-23T06:32:24.000Z",
+      "at": "2026-11-23T06:50:21.000Z",
       "extensions": [
        "lnk"
       ],
@@ -42342,7 +42352,7 @@
      {
       "downloadId": "demoradarr4k0021",
       "name": "Kestrel.Station.1921.2160p.WEB",
-      "at": "2026-11-22T20:22:25.997Z",
+      "at": "2026-11-22T20:40:22.963Z",
       "extensions": [
        "scr"
       ],
@@ -42364,7 +42374,7 @@
      {
       "downloadId": "demosonarr0072",
       "name": "Harbor.Nights.S01E01.1080p.WEB",
-      "at": "2026-11-22T12:25:14.229Z",
+      "at": "2026-11-22T12:43:11.192Z",
       "extensions": [
        "exe"
       ],
@@ -42386,7 +42396,7 @@
      {
       "downloadId": "demoradarr4k0025",
       "name": "Lanternfall.1925.2160p.WEB",
-      "at": "2026-11-20T04:30:06.677Z",
+      "at": "2026-11-20T04:48:03.643Z",
       "extensions": [
        "lnk"
       ],
@@ -42408,7 +42418,7 @@
      {
       "downloadId": "demoradarr4k0031",
       "name": "Kestrel.Station.1901.2160p.WEB",
-      "at": "2026-11-16T08:27:45.167Z",
+      "at": "2026-11-16T08:45:42.133Z",
       "extensions": [
        "lnk"
       ],
@@ -42430,7 +42440,7 @@
      {
       "downloadId": "demoradarr0063",
       "name": "The.Long.Watch.1903.1080p.WEB",
-      "at": "2026-11-16T01:52:50.893Z",
+      "at": "2026-11-16T02:10:47.858Z",
       "extensions": [
        "scr"
       ],
@@ -42452,7 +42462,7 @@
      {
       "downloadId": "demoradarr0065",
       "name": "Lanternfall.1905.1080p.WEB",
-      "at": "2026-11-15T07:07:10.393Z",
+      "at": "2026-11-15T07:25:07.358Z",
       "extensions": [
        "zipx"
       ],
@@ -42474,7 +42484,7 @@
      {
       "downloadId": "demoradarr0070",
       "name": "Lanternfall.1910.1080p.WEB",
-      "at": "2026-11-13T15:24:55.033Z",
+      "at": "2026-11-13T15:42:51.998Z",
       "extensions": [
        "bat"
       ],
@@ -42496,7 +42506,7 @@
      {
       "downloadId": "demoradarr0073",
       "name": "The.Long.Watch.1913.1080p.WEB",
-      "at": "2026-11-12T15:14:25.063Z",
+      "at": "2026-11-12T15:32:22.028Z",
       "extensions": [
        "lnk"
       ],
@@ -42518,7 +42528,7 @@
      {
       "downloadId": "demoradarr0075",
       "name": "Lanternfall.1915.1080p.WEB",
-      "at": "2026-11-11T19:24:08.443Z",
+      "at": "2026-11-11T19:42:05.408Z",
       "extensions": [
        "scr"
       ],
@@ -42540,7 +42550,7 @@
      {
       "downloadId": "demoradarr0083",
       "name": "The.Long.Watch.1923.1080p.WEB",
-      "at": "2026-11-09T07:56:50.473Z",
+      "at": "2026-11-09T08:14:47.438Z",
       "extensions": [
        "zipx"
       ],
@@ -42562,7 +42572,7 @@
      {
       "downloadId": "demoradarr0085",
       "name": "Lanternfall.1925.1080p.WEB",
-      "at": "2026-11-08T13:09:06.973Z",
+      "at": "2026-11-08T13:27:03.938Z",
       "extensions": [
        "lnk"
       ],
@@ -42624,7 +42634,7 @@
       "error": null
      }
     ],
-    "lastRun": "2026-12-07T00:07:52.156Z"
+    "lastRun": "2026-12-07T00:25:49.111Z"
    }
   },
   "/api/gatekeeper?range=90d": {
@@ -42775,7 +42785,7 @@
       "missing": [],
       "unreachable": [],
       "lastApplied": {
-       "at": "2026-12-07T00:07:52.147Z",
+       "at": "2026-12-07T00:25:49.101Z",
        "error": null
       }
      },
@@ -42827,7 +42837,7 @@
       "missing": [],
       "unreachable": [],
       "lastApplied": {
-       "at": "2026-12-07T00:07:52.149Z",
+       "at": "2026-12-07T00:25:49.103Z",
        "error": null
       }
      },
@@ -42896,7 +42906,7 @@
        "wsf"
       ],
       "lastApplied": {
-       "at": "2026-12-07T00:07:52.143Z",
+       "at": "2026-12-07T00:25:49.097Z",
        "error": null
       }
      },
@@ -43031,7 +43041,7 @@
        "wsf"
       ],
       "lastApplied": {
-       "at": "2026-12-07T00:07:52.139Z",
+       "at": "2026-12-07T00:25:49.093Z",
        "error": null
       }
      },
@@ -43621,7 +43631,7 @@
      {
       "downloadId": "demosonarr0027",
       "name": "Harbor.Nights.S01E04.1080p.WEB",
-      "at": "2026-12-01T09:51:28.000Z",
+      "at": "2026-12-01T10:09:25.000Z",
       "extensions": [
        "exe"
       ],
@@ -43650,7 +43660,7 @@
      {
       "downloadId": "demoradarr0021",
       "name": "Kestrel.Station.1921.1080p.WEB",
-      "at": "2026-11-29T22:09:03.433Z",
+      "at": "2026-11-29T22:27:00.398Z",
       "extensions": [
        "scr"
       ],
@@ -43672,7 +43682,7 @@
      {
       "downloadId": "demoradarr4k0018",
       "name": "The.Long.Watch.1918.2160p.WEB",
-      "at": "2026-11-24T22:42:17.957Z",
+      "at": "2026-11-24T23:00:14.923Z",
       "extensions": [
        "exe"
       ],
@@ -43694,7 +43704,7 @@
      {
       "downloadId": "demosonarr0068",
       "name": "The.Long.Watch.S03E09.1080p.WEB",
-      "at": "2026-11-23T06:32:24.000Z",
+      "at": "2026-11-23T06:50:21.000Z",
       "extensions": [
        "lnk"
       ],
@@ -43723,7 +43733,7 @@
      {
       "downloadId": "demoradarr4k0021",
       "name": "Kestrel.Station.1921.2160p.WEB",
-      "at": "2026-11-22T20:22:25.997Z",
+      "at": "2026-11-22T20:40:22.963Z",
       "extensions": [
        "scr"
       ],
@@ -43745,7 +43755,7 @@
      {
       "downloadId": "demosonarr0072",
       "name": "Harbor.Nights.S01E01.1080p.WEB",
-      "at": "2026-11-22T12:25:14.229Z",
+      "at": "2026-11-22T12:43:11.192Z",
       "extensions": [
        "exe"
       ],
@@ -43767,7 +43777,7 @@
      {
       "downloadId": "demoradarr4k0025",
       "name": "Lanternfall.1925.2160p.WEB",
-      "at": "2026-11-20T04:30:06.677Z",
+      "at": "2026-11-20T04:48:03.643Z",
       "extensions": [
        "lnk"
       ],
@@ -43789,7 +43799,7 @@
      {
       "downloadId": "demoradarr4k0031",
       "name": "Kestrel.Station.1901.2160p.WEB",
-      "at": "2026-11-16T08:27:45.167Z",
+      "at": "2026-11-16T08:45:42.133Z",
       "extensions": [
        "lnk"
       ],
@@ -43811,7 +43821,7 @@
      {
       "downloadId": "demoradarr0063",
       "name": "The.Long.Watch.1903.1080p.WEB",
-      "at": "2026-11-16T01:52:50.893Z",
+      "at": "2026-11-16T02:10:47.858Z",
       "extensions": [
        "scr"
       ],
@@ -43833,7 +43843,7 @@
      {
       "downloadId": "demoradarr0065",
       "name": "Lanternfall.1905.1080p.WEB",
-      "at": "2026-11-15T07:07:10.393Z",
+      "at": "2026-11-15T07:25:07.358Z",
       "extensions": [
        "zipx"
       ],
@@ -43855,7 +43865,7 @@
      {
       "downloadId": "demoradarr0070",
       "name": "Lanternfall.1910.1080p.WEB",
-      "at": "2026-11-13T15:24:55.033Z",
+      "at": "2026-11-13T15:42:51.998Z",
       "extensions": [
        "bat"
       ],
@@ -43877,7 +43887,7 @@
      {
       "downloadId": "demoradarr0073",
       "name": "The.Long.Watch.1913.1080p.WEB",
-      "at": "2026-11-12T15:14:25.063Z",
+      "at": "2026-11-12T15:32:22.028Z",
       "extensions": [
        "lnk"
       ],
@@ -43899,7 +43909,7 @@
      {
       "downloadId": "demoradarr0075",
       "name": "Lanternfall.1915.1080p.WEB",
-      "at": "2026-11-11T19:24:08.443Z",
+      "at": "2026-11-11T19:42:05.408Z",
       "extensions": [
        "scr"
       ],
@@ -43921,7 +43931,7 @@
      {
       "downloadId": "demoradarr0083",
       "name": "The.Long.Watch.1923.1080p.WEB",
-      "at": "2026-11-09T07:56:50.473Z",
+      "at": "2026-11-09T08:14:47.438Z",
       "extensions": [
        "zipx"
       ],
@@ -43943,7 +43953,7 @@
      {
       "downloadId": "demoradarr0085",
       "name": "Lanternfall.1925.1080p.WEB",
-      "at": "2026-11-08T13:09:06.973Z",
+      "at": "2026-11-08T13:27:03.938Z",
       "extensions": [
        "lnk"
       ],
@@ -44005,7 +44015,7 @@
       "error": null
      }
     ],
-    "lastRun": "2026-12-07T00:07:52.156Z"
+    "lastRun": "2026-12-07T00:25:49.111Z"
    }
   },
   "/api/library?days=7": {
@@ -44017,7 +44027,7 @@
       "instanceName": "Jellyfin",
       "adapter": "jellyfin",
       "adapterName": "Jellyfin",
-      "refreshedAt": "2026-12-07T00:07:51.817Z",
+      "refreshedAt": "2026-12-07T00:25:48.750Z",
       "error": null,
       "refreshing": false,
       "libraries": [
@@ -44064,7 +44074,7 @@
      "days": 7,
      "perHour": [
       [
-       2,
+       4,
        0,
        0,
        0,
@@ -44243,17 +44253,17 @@
        1,
        0,
        0,
-       3
+       1
       ]
      ],
      "plays": 20,
-     "playedMs": 41788281,
+     "playedMs": 41789445,
      "transcodes": 7,
      "users": [
       {
        "user": "Jonas",
        "plays": 7,
-       "playedMs": 16863081
+       "playedMs": 16864245
       },
       {
        "user": "Mira",
@@ -44321,11 +44331,11 @@
       },
       {
        "day": "2026-12-06",
-       "plays": 7
+       "plays": 5
       },
       {
        "day": "2026-12-07",
-       "plays": 2
+       "plays": 4
       }
      ]
     }
@@ -44352,13 +44362,13 @@
       "SD": 4
      },
      "sizeBytes": 686600000000,
-     "refreshedAt": "2026-12-07T00:07:51.817Z"
+     "refreshedAt": "2026-12-07T00:25:48.750Z"
     },
     "streams": {
      "days": 7,
      "perHour": [
       [
-       2,
+       4,
        0,
        0,
        0,
@@ -44537,11 +44547,11 @@
        1,
        0,
        0,
-       3
+       1
       ]
      ],
      "plays": 20,
-     "playedMs": 41788281,
+     "playedMs": 41789445,
      "transcodes": 7,
      "topTitles": [
       {
@@ -44598,11 +44608,11 @@
       },
       {
        "day": "2026-12-06",
-       "plays": 7
+       "plays": 5
       },
       {
        "day": "2026-12-07",
-       "plays": 2
+       "plays": 4
       }
      ]
     }
@@ -44617,7 +44627,7 @@
       "instanceName": "Jellyfin",
       "adapter": "jellyfin",
       "adapterName": "Jellyfin",
-      "refreshedAt": "2026-12-07T00:07:51.817Z",
+      "refreshedAt": "2026-12-07T00:25:48.750Z",
       "error": null,
       "refreshing": false,
       "libraries": [
@@ -44664,7 +44674,7 @@
      "days": 30,
      "perHour": [
       [
-       2,
+       4,
        0,
        0,
        0,
@@ -44843,11 +44853,11 @@
        4,
        2,
        2,
-       3
+       1
       ]
      ],
      "plays": 75,
-     "playedMs": 248839281,
+     "playedMs": 248840445,
      "transcodes": 15,
      "users": [
       {
@@ -44863,7 +44873,7 @@
       {
        "user": "Jonas",
        "plays": 15,
-       "playedMs": 39759081
+       "playedMs": 39760245
       }
      ],
      "topTitles": [
@@ -45019,11 +45029,11 @@
       },
       {
        "day": "2026-12-06",
-       "plays": 7
+       "plays": 5
       },
       {
        "day": "2026-12-07",
-       "plays": 2
+       "plays": 4
       }
      ]
     }
@@ -45050,13 +45060,13 @@
       "SD": 4
      },
      "sizeBytes": 686600000000,
-     "refreshedAt": "2026-12-07T00:07:51.817Z"
+     "refreshedAt": "2026-12-07T00:25:48.750Z"
     },
     "streams": {
      "days": 30,
      "perHour": [
       [
-       2,
+       4,
        0,
        0,
        0,
@@ -45235,11 +45245,11 @@
        4,
        2,
        2,
-       3
+       1
       ]
      ],
      "plays": 75,
-     "playedMs": 248839281,
+     "playedMs": 248840445,
      "transcodes": 15,
      "topTitles": [
       {
@@ -45394,11 +45404,11 @@
       },
       {
        "day": "2026-12-06",
-       "plays": 7
+       "plays": 5
       },
       {
        "day": "2026-12-07",
-       "plays": 2
+       "plays": 4
       }
      ]
     }
@@ -45413,7 +45423,7 @@
       "instanceName": "Jellyfin",
       "adapter": "jellyfin",
       "adapterName": "Jellyfin",
-      "refreshedAt": "2026-12-07T00:07:51.817Z",
+      "refreshedAt": "2026-12-07T00:25:48.750Z",
       "error": null,
       "refreshing": false,
       "libraries": [
@@ -45460,7 +45470,7 @@
      "days": 90,
      "perHour": [
       [
-       2,
+       4,
        0,
        0,
        0,
@@ -45639,11 +45649,11 @@
        5,
        4,
        2,
-       3
+       1
       ]
      ],
      "plays": 101,
-     "playedMs": 344764281,
+     "playedMs": 344765445,
      "transcodes": 19,
      "users": [
       {
@@ -45659,7 +45669,7 @@
       {
        "user": "Jonas",
        "plays": 19,
-       "playedMs": 52179081
+       "playedMs": 52180245
       }
      ],
      "topTitles": [
@@ -45871,11 +45881,11 @@
       },
       {
        "day": "2026-12-06",
-       "plays": 7
+       "plays": 5
       },
       {
        "day": "2026-12-07",
-       "plays": 2
+       "plays": 4
       }
      ]
     }
@@ -45902,13 +45912,13 @@
       "SD": 4
      },
      "sizeBytes": 686600000000,
-     "refreshedAt": "2026-12-07T00:07:51.817Z"
+     "refreshedAt": "2026-12-07T00:25:48.750Z"
     },
     "streams": {
      "days": 90,
      "perHour": [
       [
-       2,
+       4,
        0,
        0,
        0,
@@ -46087,11 +46097,11 @@
        5,
        4,
        2,
-       3
+       1
       ]
      ],
      "plays": 101,
-     "playedMs": 344764281,
+     "playedMs": 344765445,
      "transcodes": 19,
      "topTitles": [
       {
@@ -46302,11 +46312,11 @@
       },
       {
        "day": "2026-12-06",
-       "plays": 7
+       "plays": 5
       },
       {
        "day": "2026-12-07",
-       "plays": 2
+       "plays": 4
       }
      ]
     }
@@ -46321,7 +46331,7 @@
       "instanceName": "Jellyfin",
       "adapter": "jellyfin",
       "adapterName": "Jellyfin",
-      "refreshedAt": "2026-12-07T00:07:51.817Z",
+      "refreshedAt": "2026-12-07T00:25:48.750Z",
       "error": null,
       "refreshing": false,
       "libraries": [
@@ -46368,7 +46378,7 @@
      "days": 365,
      "perHour": [
       [
-       2,
+       4,
        0,
        0,
        0,
@@ -46547,11 +46557,11 @@
        6,
        4,
        2,
-       3
+       1
       ]
      ],
      "plays": 155,
-     "playedMs": 510772881,
+     "playedMs": 510774045,
      "transcodes": 34,
      "users": [
       {
@@ -46567,7 +46577,7 @@
       {
        "user": "Jonas",
        "plays": 34,
-       "playedMs": 101327481
+       "playedMs": 101328645
       }
      ],
      "topTitles": [
@@ -46975,11 +46985,11 @@
       },
       {
        "day": "2026-12-06",
-       "plays": 7
+       "plays": 5
       },
       {
        "day": "2026-12-07",
-       "plays": 2
+       "plays": 4
       }
      ]
     }
@@ -47006,13 +47016,13 @@
       "SD": 4
      },
      "sizeBytes": 686600000000,
-     "refreshedAt": "2026-12-07T00:07:51.817Z"
+     "refreshedAt": "2026-12-07T00:25:48.750Z"
     },
     "streams": {
      "days": 365,
      "perHour": [
       [
-       2,
+       4,
        0,
        0,
        0,
@@ -47191,11 +47201,11 @@
        6,
        4,
        2,
-       3
+       1
       ]
      ],
      "plays": 155,
-     "playedMs": 510772881,
+     "playedMs": 510774045,
      "transcodes": 34,
      "topTitles": [
       {
@@ -47602,11 +47612,11 @@
       },
       {
        "day": "2026-12-06",
-       "plays": 7
+       "plays": 5
       },
       {
        "day": "2026-12-07",
-       "plays": 2
+       "plays": 4
       }
      ]
     }
@@ -48452,8 +48462,8 @@
    "body": {
     "feed": {
      "id": "00000000-0000-4000-8000-000000000022",
-     "createdAt": "2026-12-07T00:08:01.201Z",
-     "lastUsedAt": "2026-12-07T00:08:01.202Z"
+     "createdAt": "2026-12-07T00:25:58.175Z",
+     "lastUsedAt": "2026-12-07T00:25:58.176Z"
     }
    }
   },
@@ -48466,8 +48476,8 @@
       "userId": "00000000-0000-4000-8000-000000000001",
       "username": "demo",
       "displayName": "Demo Admin",
-      "createdAt": "2026-12-07T00:08:01.201Z",
-      "lastUsedAt": "2026-12-07T00:08:01.202Z"
+      "createdAt": "2026-12-07T00:25:58.175Z",
+      "lastUsedAt": "2026-12-07T00:25:58.176Z"
      }
     ]
    }
@@ -48477,361 +48487,361 @@
    "body": {
     "points": [
      {
-      "at": "2026-12-06T23:09:00.000Z",
+      "at": "2026-12-06T23:26:00.000Z",
       "speed": 21510886,
       "downloads": 3,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:10:00.000Z",
+      "at": "2026-12-06T23:27:00.000Z",
       "speed": 29082170,
       "downloads": 4,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:11:00.000Z",
+      "at": "2026-12-06T23:28:00.000Z",
       "speed": 35167858,
       "downloads": 4,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:12:00.000Z",
+      "at": "2026-12-06T23:29:00.000Z",
       "speed": 38739511,
       "downloads": 4,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:13:00.000Z",
+      "at": "2026-12-06T23:30:00.000Z",
       "speed": 39531001,
       "downloads": 5,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:14:00.000Z",
+      "at": "2026-12-06T23:31:00.000Z",
       "speed": 38090720,
       "downloads": 4,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:15:00.000Z",
+      "at": "2026-12-06T23:32:00.000Z",
       "speed": 35564763,
       "downloads": 4,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:16:00.000Z",
+      "at": "2026-12-06T23:33:00.000Z",
       "speed": 33285271,
       "downloads": 4,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:17:00.000Z",
+      "at": "2026-12-06T23:34:00.000Z",
       "speed": 32303364,
       "downloads": 4,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:18:00.000Z",
+      "at": "2026-12-06T23:35:00.000Z",
       "speed": 33024443,
       "downloads": 4,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:19:00.000Z",
+      "at": "2026-12-06T23:36:00.000Z",
       "speed": 35068909,
       "downloads": 4,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:20:00.000Z",
+      "at": "2026-12-06T23:37:00.000Z",
       "speed": 37405239,
       "downloads": 4,
       "streams": 2
      },
      {
-      "at": "2026-12-06T23:21:00.000Z",
+      "at": "2026-12-06T23:38:00.000Z",
       "speed": 38710461,
       "downloads": 4,
       "streams": 2
      },
      {
-      "at": "2026-12-06T23:22:00.000Z",
+      "at": "2026-12-06T23:39:00.000Z",
       "speed": 37836319,
       "downloads": 4,
       "streams": 3
      },
      {
-      "at": "2026-12-06T23:23:00.000Z",
+      "at": "2026-12-06T23:40:00.000Z",
       "speed": 34223548,
       "downloads": 4,
       "streams": 3
      },
      {
-      "at": "2026-12-06T23:24:00.000Z",
+      "at": "2026-12-06T23:41:00.000Z",
       "speed": 28123889,
       "downloads": 4,
       "streams": 3
      },
      {
-      "at": "2026-12-06T23:25:00.000Z",
+      "at": "2026-12-06T23:42:00.000Z",
       "speed": 20553845,
       "downloads": 3,
       "streams": 4
      },
      {
-      "at": "2026-12-06T23:26:00.000Z",
+      "at": "2026-12-06T23:43:00.000Z",
       "speed": 12994195,
       "downloads": 2,
       "streams": 3
      },
      {
-      "at": "2026-12-06T23:27:00.000Z",
+      "at": "2026-12-06T23:44:00.000Z",
       "speed": 6934635,
       "downloads": 2,
       "streams": 3
      },
      {
-      "at": "2026-12-06T23:28:00.000Z",
+      "at": "2026-12-06T23:45:00.000Z",
       "speed": 3414928,
       "downloads": 1,
       "streams": 3
      },
      {
-      "at": "2026-12-06T23:29:00.000Z",
+      "at": "2026-12-06T23:46:00.000Z",
       "speed": 2715134,
       "downloads": 1,
       "streams": 3
      },
      {
-      "at": "2026-12-06T23:30:00.000Z",
+      "at": "2026-12-06T23:47:00.000Z",
       "speed": 4297471,
       "downloads": 2,
       "streams": 3
      },
      {
-      "at": "2026-12-06T23:31:00.000Z",
+      "at": "2026-12-06T23:48:00.000Z",
       "speed": 7017911,
       "downloads": 2,
       "streams": 3
      },
      {
-      "at": "2026-12-06T23:32:00.000Z",
+      "at": "2026-12-06T23:49:00.000Z",
       "speed": 9535158,
       "downloads": 2,
       "streams": 3
      },
      {
-      "at": "2026-12-06T23:33:00.000Z",
+      "at": "2026-12-06T23:50:00.000Z",
       "speed": 10778552,
       "downloads": 2,
       "streams": 3
      },
      {
-      "at": "2026-12-06T23:34:00.000Z",
+      "at": "2026-12-06T23:51:00.000Z",
       "speed": 10316923,
       "downloads": 2,
       "streams": 3
      },
      {
-      "at": "2026-12-06T23:35:00.000Z",
+      "at": "2026-12-06T23:52:00.000Z",
       "speed": 8504062,
       "downloads": 2,
       "streams": 3
      },
      {
-      "at": "2026-12-06T23:36:00.000Z",
+      "at": "2026-12-06T23:53:00.000Z",
       "speed": 6351875,
       "downloads": 2,
       "streams": 2
      },
      {
-      "at": "2026-12-06T23:37:00.000Z",
+      "at": "2026-12-06T23:54:00.000Z",
       "speed": 5174170,
       "downloads": 2,
       "streams": 2
      },
      {
-      "at": "2026-12-06T23:38:00.000Z",
+      "at": "2026-12-06T23:55:00.000Z",
       "speed": 6121485,
       "downloads": 2,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:39:00.000Z",
+      "at": "2026-12-06T23:56:00.000Z",
       "speed": 9764232,
       "downloads": 2,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:40:00.000Z",
+      "at": "2026-12-06T23:57:00.000Z",
       "speed": 15865518,
       "downloads": 3,
       "streams": 0
      },
      {
-      "at": "2026-12-06T23:41:00.000Z",
+      "at": "2026-12-06T23:58:00.000Z",
       "speed": 23421402,
       "downloads": 3,
       "streams": 0
      },
      {
-      "at": "2026-12-06T23:42:00.000Z",
+      "at": "2026-12-06T23:59:00.000Z",
       "speed": 30956636,
       "downloads": 4,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:43:00.000Z",
+      "at": "2026-12-07T00:00:00.000Z",
       "speed": 36978133,
       "downloads": 4,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:44:00.000Z",
+      "at": "2026-12-07T00:01:00.000Z",
       "speed": 40435418,
       "downloads": 5,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:45:00.000Z",
+      "at": "2026-12-07T00:02:00.000Z",
       "speed": 41034942,
       "downloads": 5,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:46:00.000Z",
+      "at": "2026-12-07T00:03:00.000Z",
       "speed": 39304122,
       "downloads": 4,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:47:00.000Z",
+      "at": "2026-12-07T00:04:00.000Z",
       "speed": 36384991,
       "downloads": 4,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:48:00.000Z",
+      "at": "2026-12-07T00:05:00.000Z",
       "speed": 33627958,
       "downloads": 4,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:49:00.000Z",
+      "at": "2026-12-07T00:06:00.000Z",
       "speed": 32123145,
       "downloads": 4,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:50:00.000Z",
+      "at": "2026-12-07T00:07:00.000Z",
       "speed": 32327419,
       "downloads": 4,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:51:00.000Z",
+      "at": "2026-12-07T00:08:00.000Z",
       "speed": 33912769,
       "downloads": 4,
       "streams": 1
      },
      {
-      "at": "2026-12-06T23:52:00.000Z",
+      "at": "2026-12-07T00:09:00.000Z",
       "speed": 35886908,
       "downloads": 4,
       "streams": 2
      },
      {
-      "at": "2026-12-06T23:53:00.000Z",
+      "at": "2026-12-07T00:10:00.000Z",
       "speed": 36945149,
       "downloads": 4,
       "streams": 2
      },
      {
-      "at": "2026-12-06T23:54:00.000Z",
+      "at": "2026-12-07T00:11:00.000Z",
       "speed": 35934546,
       "downloads": 4,
       "streams": 3
      },
      {
-      "at": "2026-12-06T23:55:00.000Z",
+      "at": "2026-12-07T00:12:00.000Z",
       "speed": 32273244,
       "downloads": 4,
       "streams": 3
      },
      {
-      "at": "2026-12-06T23:56:00.000Z",
+      "at": "2026-12-07T00:13:00.000Z",
       "speed": 26182817,
       "downloads": 3,
       "streams": 4
      },
      {
-      "at": "2026-12-06T23:57:00.000Z",
+      "at": "2026-12-07T00:14:00.000Z",
       "speed": 18654019,
       "downloads": 3,
       "streams": 4
      },
      {
-      "at": "2026-12-06T23:58:00.000Z",
+      "at": "2026-12-07T00:15:00.000Z",
       "speed": 11155853,
       "downloads": 2,
       "streams": 3
      },
      {
-      "at": "2026-12-06T23:59:00.000Z",
+      "at": "2026-12-07T00:16:00.000Z",
       "speed": 5184092,
       "downloads": 2,
       "streams": 3
      },
      {
-      "at": "2026-12-07T00:00:00.000Z",
+      "at": "2026-12-07T00:17:00.000Z",
       "speed": 1799314,
       "downloads": 1,
       "streams": 3
      },
      {
-      "at": "2026-12-07T00:01:00.000Z",
+      "at": "2026-12-07T00:18:00.000Z",
       "speed": 1308137,
       "downloads": 1,
       "streams": 3
      },
      {
-      "at": "2026-12-07T00:02:00.000Z",
+      "at": "2026-12-07T00:19:00.000Z",
       "speed": 3193275,
       "downloads": 1,
       "streams": 3
      },
      {
-      "at": "2026-12-07T00:03:00.000Z",
+      "at": "2026-12-07T00:20:00.000Z",
       "speed": 6314641,
       "downloads": 2,
       "streams": 3
      },
      {
-      "at": "2026-12-07T00:04:00.000Z",
+      "at": "2026-12-07T00:21:00.000Z",
       "speed": 9312778,
       "downloads": 2,
       "streams": 3
      },
      {
-      "at": "2026-12-07T00:05:00.000Z",
+      "at": "2026-12-07T00:22:00.000Z",
       "speed": 11078220,
       "downloads": 2,
       "streams": 3
      },
      {
-      "at": "2026-12-07T00:06:00.000Z",
+      "at": "2026-12-07T00:23:00.000Z",
       "speed": 11128499,
       "downloads": 2,
       "streams": 3
      },
      {
-      "at": "2026-12-07T00:07:00.000Z",
+      "at": "2026-12-07T00:24:00.000Z",
       "speed": 9765903,
       "downloads": 2,
       "streams": 3
      },
      {
-      "at": "2026-12-07T00:08:00.000Z",
+      "at": "2026-12-07T00:25:00.000Z",
       "speed": 26888608,
       "downloads": 3,
       "streams": 4

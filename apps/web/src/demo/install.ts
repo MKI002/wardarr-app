@@ -656,6 +656,11 @@ function streamAction(
     .map(obj)
     .find((s) => s.instanceId === instanceId && s.id === sessionId);
   if (!session) return { status: 409, body: { error: 'sessionGone' } };
+  if (
+    session.title !== input.expectedTitle ||
+    (session.subtitle ?? null) !== (input.expectedSubtitle ?? null)
+  )
+    return { status: 409, body: { error: 'sessionChanged' } };
   const raw = action === 'message' ? input.text : input.reason;
   const text = raw === undefined || raw === '' ? null : cleanMessage(raw);
   if (input.confirm !== true) return { status: 400, body: { error: 'invalidInput' } };
@@ -674,6 +679,7 @@ function streamAction(
     text,
     result: 'sent',
     error: null,
+    partial: false,
   };
   const ends = action === 'end';
   const sessions = list(live.sessions).filter((s) => !(ends && obj(s) === session));

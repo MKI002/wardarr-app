@@ -1,10 +1,13 @@
 // The moments a stream's minutes make worth marking, and the sentence's numbers.
 import { describe, expect, it } from 'vitest';
 import {
+  byTrouble,
   codecName,
   factsOf,
   isConverted,
+  isSlow,
   marksOf,
+  reportedMethod,
   samplesOf,
   summarize,
   type LiveSession,
@@ -134,22 +137,52 @@ const session = (over: Partial<LiveSession>): LiveSession =>
   }) as LiveSession;
 
 describe('the sentence of the page', () => {
-  it('counts converted streams, the reasons they gave (most common first) and what is sent', () => {
+  it('counts converted, direct and unsaid streams, and the reasons (most common first, from servers that list them all)', () => {
     const sum = summarize([
-      session({ transcoding: true, reasons: ['subtitle', 'bitrate'], targetKbps: 2800 }),
-      session({ transcoding: true, reasons: ['subtitle'], targetKbps: 3000 }),
-      session({ playMethod: 'audioTranscode', transcoding: false, targetKbps: 6000, state: 'paused' }),
-      session({ targetKbps: 8000, state: 'buffering' }),
+      session({
+        transcoding: true,
+        playMethod: 'videoTranscode',
+        reasons: ['subtitle', 'bitrate'],
+        targetKbps: 2800,
+      }),
+      session({ transcoding: true, playMethod: 'videoTranscode', reasons: ['subtitle'], targetKbps: 3000 }),
+      session({ playMethod: 'audioTranscode', targetKbps: 6000, state: 'paused' }),
+      session({ playMethod: 'directPlay', targetKbps: 8000, state: 'buffering' }),
+      session({ adapter: 'plex', transcoding: true, reasons: ['subtitle'] }),
+      session({}),
     ]);
     expect(sum).toMatchObject({
-      total: 4,
-      converted: 3,
-      explained: 2,
-      buffering: 1,
+      total: 6,
+      converted: 4,
+      direct: 1,
+      unknown: 1,
+      unexplained: 2,
       paused: 1,
       kbps: 13_800,
     });
     expect(sum.reasons).toEqual(['subtitle', 'bitrate']);
+    expect(sum.waiting).toHaveLength(1);
+  });
+
+  it('does not call a stream unchanged when its server never said how it plays', () => {
+    const sum = summarize([session({}), session({ playMethod: 'directStream' })]);
+    expect(sum).toMatchObject({ direct: 1, unknown: 1, converted: 0 });
+    expect(reportedMethod(session({}))).toBeNull();
+    expect(reportedMethod(session({ transcoding: true }))).toBe('videoTranscode');
+  });
+
+  it('puts the stalled and the starving first, then conversions, keeping the servers order otherwise', () => {
+    const order = byTrouble([
+      session({ id: 'a' }),
+      session({ id: 'b', transcoding: true, playMethod: 'videoTranscode' }),
+      session({ id: 'c', state: 'buffering' }),
+      session({ id: 'd', transcoding: true, playMethod: 'videoTranscode', speed: 0.6 }),
+      session({ id: 'e' }),
+    ]).map((s) => s.id);
+    expect(order).toEqual(['c', 'd', 'b', 'a', 'e']);
+    expect(isSlow(session({ speed: 0.5 }))).toBe(false); // not converted, so no conversion to be slow
+    expect(isSlow(session({ transcoding: true, speed: 1.4 }))).toBe(false);
+    expect(summarize([session({ transcoding: true, speed: 0.6 })]).slow).toHaveLength(1);
   });
 
   it('says nothing about a rate no stream reported', () => {

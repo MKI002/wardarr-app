@@ -1,22 +1,32 @@
 {
   "title": "Now",
-  "intro": "Every stream that runs right now: who watches, how it reaches the player and what it costs the server.",
+  "intro": "Who watches what right now, and how it reaches the player.",
   "facts": {
     "streams_one": "1 stream",
     "streams_other": "{{count}} streams",
-    "converted": "{{count}} converted",
-    "rate": "{{rate}} sent"
+    "converted": "{{count}} converted"
+  },
+  "trouble": {
+    "waiting_one": "{{count}} viewer is waiting on a stalled stream:",
+    "waiting_other": "{{count}} viewers are waiting on stalled streams:",
+    "slow_one": "{{count}} conversion runs slower than the player plays and will run dry:",
+    "slow_other": "{{count}} conversions run slower than the player plays and will run dry:",
+    "none": "Nobody is waiting on a stalled stream.",
+    "noneBlind": "Nothing is wrong that {{servers}} can tell us."
   },
   "finding": {
     "direct_one": "The stream reaches its player unchanged.",
     "direct_other": "All {{count}} streams reach their players unchanged.",
+    "someDirect_one": "1 of {{total}} streams reaches its player unchanged.",
+    "someDirect_other": "{{count}} of {{total}} streams reach their players unchanged.",
     "converted_one": "1 of {{total}} streams is converted for playback.",
     "converted_other": "{{count}} of {{total}} streams are converted for playback.",
     "why": "Because of: {{reasons}}.",
-    "whyUnknown": "The server does not say why.",
-    "buffering_one": "1 viewer is waiting on a buffering stream.",
-    "buffering_other": "{{count}} viewers are waiting on a buffering stream.",
-    "ratePart": "Together they send {{rate}}, from {{from}} of {{total}} streams that report a rate."
+    "whyUnknown": "The servers do not say why.",
+    "unexplained_one": "For 1 the server does not say why.",
+    "unexplained_other": "For {{count}} the server does not say why.",
+    "unknown_one": "1 did not say how it is delivered.",
+    "unknown_other": "{{count}} did not say how they are delivered."
   },
   "reason": {
     "videoCodec": "video format (codec)",
@@ -44,18 +54,14 @@
     "playbackError": "Playback error",
     "other": "Other"
   },
+  "reasonPartial": "{{server}} only tells us this one, so there may be more.",
   "servers": {
-    "label": "Media servers",
-    "line": "{{streams}} · {{rate}}",
-    "streams_one": "1 stream",
-    "streams_other": "{{count}} streams",
-    "rateFrom": "{{rate}} (from {{from}} of {{count}})",
-    "noRate": "no bit rate reported",
     "down": "{{name}} does not answer, so its streams are not shown.",
-    "idle": "nothing plays"
+    "rate": "{{name}} sends {{rate}} ({{from}} of {{count}} streams report it; paused ones are left out).",
+    "noRate": "{{name}} does not report a bit rate.",
+    "blind": "{{name}} cannot tell buffering from playing, so a stall shows only as a gap."
   },
   "state": {
-    "playing": "Playing",
     "paused": "Paused",
     "buffering": "Buffering"
   },
@@ -65,6 +71,7 @@
     "address": "Player address {{address}}"
   },
   "progress": "{{position}} of {{duration}}",
+  "details": "Details",
   "delivery": {
     "file": "The file",
     "sent": "What the player gets",
@@ -87,30 +94,25 @@
   },
   "why": {
     "label": "Why it is converted",
-    "unknown": "{{server}} does not say why.",
-    "unknownKnown": "{{server}} did not say why this stream is converted."
+    "unknown": "{{server}} does not say why."
   },
   "cost": {
     "label": "What it costs the server",
-    "direct": "The file reaches the player unchanged, so the server does little work.",
-    "stream": "The server repackages the stream, which is cheap.",
     "software": "Converted by the processor.",
     "hardware": "Converted by a graphics card.",
     "unknownHardware": "{{server}} does not say whether a graphics card or the processor converts it.",
     "speed": "Runs at {{speed}} times real time.",
-    "slow": "Slower than real time: the player will run dry.",
-    "rate": "Sends {{rate}} to the player."
+    "slow": "Slower than real time: the player will run dry."
   },
   "notReported": {
-    "bitrate": "{{server}} does not report the bit rate.",
-    "buffering": "{{server}} cannot tell buffering from playing, so a stall shows only as a gap."
+    "bitrate": "{{server}} does not report the bit rate."
   },
   "timeline": {
     "ago": "{{minutes}} min ago",
     "now": "now",
     "just": "just started",
     "label": "Minutes of this stream: {{finding}}",
-    "how": "Line: bit rate sent. Lower bars: paused or buffering, then how it was delivered. Use the arrow keys to step through the minutes.",
+    "how": "Each strip shows the last minutes of a stream. The line is the bit rate sent; the bars below show paused and stalled minutes, then how it was delivered. Arrow keys step through the minutes.",
     "noRate": "no bit rate reported",
     "young": "Just started. The strip fills in one minute at a time.",
     "steady": "Steady for {{minutes}} min at about {{rate}}.",
@@ -138,36 +140,43 @@
   "control": {
     "message": "Send message",
     "end": "End stream",
+    "thePlayer": "the player",
     "noMessage": "{{server}} cannot show a message on a player. End the stream with a reason instead.",
     "noEnd": "{{server}} cannot end streams from here.",
     "noControl": "{{server}} cannot be controlled from Wardarr.",
+    "noRemote": "This player cannot be controlled remotely.",
+    "noId": "Wardarr cannot address this stream safely.",
     "messageTitle": "Send a message to {{user}}",
-    "messageBody": "{{user}} sees this on {{device}}. {{title}} keeps playing.",
+    "messageBody": "Asks {{device}} to show this to {{user}}. {{title}} keeps playing.",
     "messageLabel": "Message",
     "messageHelp": "Plain text, one line, up to {{max}} characters.",
     "messageConfirm": "Send message",
     "endTitle": "End the stream of {{user}}?",
     "endBody": "Playback of {{title}} stops on {{device}} right away. {{user}} can start it again.",
     "reasonLabel": "Reason (optional)",
-    "reasonHelp": "{{user}} reads this before playback stops. Plain text, up to {{max}} characters.",
+    "reasonHelp": "{{user}} sees this as playback stops. Plain text, up to {{max}} characters.",
     "endConfirm": "End stream",
     "previewTitle": "What {{user}} will see",
-    "previewMessage": "A message from Wardarr on the player:",
-    "previewReason": "A message from Wardarr, then playback stops:",
+    "previewMessage": "A message on the player, gone after 10 seconds:",
+    "previewReason": "A message on the player as playback stops:",
     "previewStop": "Playback stops. {{user}} gets no explanation.",
     "previewPlex": "Plex shows the reason in the player when it stops the stream.",
     "previewEmpty": "Nothing to show yet. Type a message.",
     "sent": {
-      "message": "Message sent to {{user}}.",
-      "end": "Stream of {{user}} ended."
+      "message": "Message sent to {{server}} for {{user}}.",
+      "end": "Stop sent to {{server}} for {{user}}."
     },
     "err": {
       "gone": "This stream has already ended. Nothing was sent.",
+      "changed": "This player has started something else since you opened this. Nothing was sent.",
+      "running": "This action is already on its way.",
       "unsupported": "{{server}} cannot do this.",
-      "unauthorized": "{{server}} refused. Check the key or token of this connection; Plex needs Plex Pass to end streams.",
+      "notControllable": "This player cannot be controlled remotely. Nothing was sent.",
+      "unauthorized": "{{server}} refused. Check the key or token of this connection; as far as we know, Plex needs a Plex Pass to end streams.",
       "unreachable": "{{server}} does not answer. Nothing was sent.",
       "rate": "Too many actions in a minute. Wait a moment, then try again.",
       "text": "This text cannot be sent. Use plain text, one line, up to {{max}} characters.",
+      "partial": "The message was shown, but {{server}} did not stop the stream.",
       "other": "{{server}} could not do this."
     }
   },
@@ -179,6 +188,8 @@
     "endReason": "{{actor}} ended the stream of {{viewer}}: “{{text}}”",
     "on": "{{title}} on {{server}}",
     "failed": "Failed: {{why}}",
+    "partial": "Message shown, stream not stopped: {{why}}",
+    "more": "Show earlier actions",
     "kind": {
       "unauthorized": "the server refused",
       "unreachable": "the server did not answer",
@@ -195,6 +206,6 @@
     "load": "Could not load the streams."
   },
   "home": {
-    "link": "Full view"
+    "link": "See all streams"
   }
 }

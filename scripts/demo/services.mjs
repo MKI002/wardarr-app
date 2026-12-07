@@ -929,6 +929,7 @@ const TICKS = 10_000;
 const SESSIONS = [
   {
     Id: 'session-1',
+    SupportsRemoteControl: true,
     UserName: 'Mira',
     Client: 'Jellyfin Web',
     DeviceName: 'Living room TV',
@@ -953,6 +954,7 @@ const SESSIONS = [
   },
   {
     Id: 'session-2',
+    SupportsRemoteControl: true,
     UserName: 'Jonas',
     Client: 'Jellyfin Android',
     DeviceName: 'Phone',
@@ -991,6 +993,7 @@ const SESSIONS = [
   },
   {
     Id: 'session-3',
+    SupportsRemoteControl: true,
     UserName: 'Demo',
     Client: 'Jellyfin Media Player',
     DeviceName: 'Desk',
@@ -1017,6 +1020,8 @@ const SESSIONS = [
   },
   {
     Id: 'session-4',
+    // This TV client takes no commands from the server: they would be accepted and show nothing.
+    SupportsRemoteControl: false,
     UserName: 'Mira',
     Client: 'Jellyfin for Android TV',
     DeviceName: 'Kitchen TV',
@@ -1056,6 +1061,7 @@ const SESSIONS = [
   // mock below removes a stream when it is told to stop.
   {
     Id: 'session-5',
+    SupportsRemoteControl: true,
     UserName: 'Jonas',
     Client: 'Jellyfin Web',
     DeviceName: 'Tablet',
