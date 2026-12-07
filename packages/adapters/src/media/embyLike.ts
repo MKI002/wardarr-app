@@ -186,6 +186,25 @@ function embySubtitles(s: SessionInfo, streams: MediaStream[], method: PlayMetho
   return sub?.IsExternal ? 'external' : 'embedded';
 }
 
+/**
+ * Whether the server's reason is that the player does not support the HDR range, only where the server says
+ * so: Jellyfin names it in the reasons of a conversion ("VideoRangeTypeNotSupported"). That is not "tone
+ * mapping happened" (it may be off, or the server converted Dolby Vision to HDR10). A conversion whose reasons
+ * do not include it is "no"; without reasons (Emby, older servers) it is not known, and an HDR video
+ * conversion is not guessed to be it.
+ */
+function tonemapped(
+  hdr: string | undefined,
+  method: string | undefined,
+  s: SessionInfo,
+): boolean | undefined {
+  if (!hdr) return undefined;
+  if (method !== 'videoTranscode') return false;
+  const reasons = s.TranscodingInfo?.TranscodeReasons;
+  const text = Array.isArray(reasons) ? reasons.join(',') : reasons;
+  return text ? /VideoRange/i.test(text) : undefined;
+}
+
 function embyDetails(
   s: SessionInfo,
   item: NonNullable<SessionInfo['NowPlayingItem']>,
@@ -238,7 +257,7 @@ function embyDetails(
     audioCodecOut: t && t.IsAudioDirect === false ? lower(t.AudioCodec) : undefined,
     subtitles: embySubtitles(s, streams, playMethod),
     hdr,
-    tonemapped: hdr ? playMethod === 'videoTranscode' : undefined,
+    tonemapped: tonemapped(hdr, playMethod, s),
     library,
     item: sessionItem,
     ...embyConversion(t, playMethod),

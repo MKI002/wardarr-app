@@ -94,8 +94,9 @@ describe('Plex session details', () => {
       videoCodec: 'hevc',
       videoCodecOut: 'h264',
       hdr: 'hdr10',
-      tonemapped: true,
     });
+    // Plex does not say whether HDR was tone-mapped: an HDR conversion is not guessed to be one.
+    expect(s.tonemapped).toBeUndefined();
     // Ids that are not plain tokens are dropped rather than stored.
     expect(s.item).toMatchObject({ imdb: 'tt0000001', tmdb: '42' });
     expect(s.item?.tvdb).toBeUndefined();
@@ -231,9 +232,28 @@ describe('Jellyfin and Emby session details', () => {
       targetKbps: 3500,
       videoCodecOut: 'h264',
       subtitles: 'burned',
-      tonemapped: true,
     });
     expect(s.audioCodecOut).toBeUndefined();
+  });
+
+  it('says HDR was turned into SDR only when the server names it, and never guesses it', () => {
+    const hdrItem = { ...item, MediaStreams: [{ Type: 'Video', Codec: 'hevc', VideoRangeType: 'HDR10' }] };
+    const t = (reasons: string[] | string | undefined) =>
+      mapSession(
+        {
+          ...base,
+          NowPlayingItem: hdrItem,
+          PlayMethod: 'Transcode',
+          TranscodingInfo: { IsVideoDirect: false, VideoCodec: 'h264', TranscodeReasons: reasons },
+        },
+        undefined,
+      )!.tonemapped;
+    expect(t(['VideoRangeTypeNotSupported', 'ContainerBitrateExceedsLimit'])).toBe(true);
+    expect(t('VideoRangeNotSupported')).toBe(true);
+    // Reasons without a range one: it was converted for something else.
+    expect(t(['ContainerBitrateExceedsLimit'])).toBe(false);
+    // No reasons at all: not known, so not claimed.
+    expect(t(undefined)).toBeUndefined();
   });
 
   it('tells an audio-only transcode and a direct stream', () => {
