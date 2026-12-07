@@ -357,6 +357,8 @@ describe('backup routes', () => {
       httpTimeoutMs: 5000,
       publicUrl: undefined,
       trashDir: undefined,
+      geoipCity: undefined,
+      geoipAsn: undefined,
     };
     const server = await startServer(config, path.join(dataDir, 'no-web'));
     const base = server.address();
