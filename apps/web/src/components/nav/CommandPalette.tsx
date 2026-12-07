@@ -71,6 +71,8 @@ const SYNONYMS: Record<string, string> = {
     'gatekeeper malware virus fake exe blocklist extensions file types torwache dateiendungen sperren schutz',
   trash: 'trash guides profiles custom formats profile',
   now: 'now playing live streams sessions watching who viewers converted transcode buffering message end stop kick läuft gerade jetzt zuschauer wiedergabe umgewandelt puffert nachricht beenden',
+  origins:
+    'origins where from map places location country town city geo ip vpn hosting home network outside two places herkunft woher karte orte standort land stadt ort heimnetz außerhalb zwei orte',
   streamPause:
     'pause streaming throttle bandwidth speed limit playback watching jellyfin plex emby sabnzbd tdarr drosseln wiedergabe schauen geschwindigkeit',
   indexers: 'prowlarr jackett indexer',

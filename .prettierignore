@@ -6,3 +6,4 @@ apps/web/src/demo/fixtures.json
 coverage/
 playwright-report/
 test-results/
+apps/web/src/assets/world.json
