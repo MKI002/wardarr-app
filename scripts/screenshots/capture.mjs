@@ -47,6 +47,7 @@ const PAGES = [
   ['library', '/library'],
   ['quality', '/quality'],
   ['catalog', '/catalog'],
+  ['catalog-posters', '/catalog?view=list&layout=poster'],
   ['converted-streams', '/converted-streams'],
   ['calendar', '/calendar'],
   ['cleaner', '/cleaner'],
