@@ -92,7 +92,8 @@
     "storage": "Speicher",
     "tdarr": "Transkodierung",
     "gatekeeper": "Gesperrte Dateien",
-    "streamPause": "Pause beim Streamen"
+    "streamPause": "Pause beim Streamen",
+    "people": "Personen"
   },
   "hubs": {
     "home": "Start",
@@ -100,7 +101,8 @@
     "library": "Bibliothek",
     "quality": "Qualität",
     "downloads": "Downloads",
-    "indexers": "Indexer"
+    "indexers": "Indexer",
+    "people": "Personen"
   },
   "errors": {
     "serverUnreachable": "Der Wardarr-Server antwortet nicht.",

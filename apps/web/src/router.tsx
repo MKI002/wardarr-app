@@ -12,6 +12,7 @@ import { IndexersPage } from './pages/Indexers';
 import { IndexerInsightsPage } from './pages/IndexerInsights';
 import { IndexerPrioritiesPage } from './pages/IndexerPriorities';
 import { LibraryPage } from './pages/Library';
+import { PeoplePage } from './pages/People';
 import { RequestsPage } from './pages/Requests';
 import { QualityPage } from './pages/Quality';
 import { StoragePage } from './pages/Storage';
@@ -108,6 +109,16 @@ const libraryRoute = createRoute({
     range: [7, 90, 365].includes(Number(s.range)) ? (Number(s.range) as 7 | 90 | 365) : undefined,
   }),
   component: LibraryPage,
+});
+const peopleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/people',
+  // `person` opens one person's page; `range` is how many days the plays reach back.
+  validateSearch: (s: Record<string, unknown>): { range?: 7 | 90 | 365; person?: number } => ({
+    range: [7, 90, 365].includes(Number(s.range)) ? (Number(s.range) as 7 | 90 | 365) : undefined,
+    person: Number.isInteger(Number(s.person)) && Number(s.person) > 0 ? Number(s.person) : undefined,
+  }),
+  component: PeoplePage,
 });
 const calendarRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -314,6 +325,7 @@ const routeTree = rootRoute.addChildren([
   storageRoute,
   gatekeeperRoute,
   streamPauseRoute,
+  peopleRoute,
   qualityRoute,
   settingsRoute,
   settingsInstanceRoute,

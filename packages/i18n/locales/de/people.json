@@ -1,0 +1,179 @@
+{
+  "intro": "Wer schaut, und auf welchen Servern. Wardarr schlägt vor, welche Konten zu einer Person gehören, und zeigt, warum. Zusammengeführt wird nichts, bevor du es sagst.",
+  "introPerson": "Eine Person: wo und wann sie geschaut hat, und welche Geräte aus ihren Wiedergaben bekannt sind.",
+  "range": "Zeitraum",
+  "days_one": "1 Tag",
+  "days_other": "{{count}} Tage",
+  "back": "Alle Personen",
+  "removedServer": "eine entfernte Verbindung",
+  "serversCount_one": "1 Server",
+  "serversCount_other": "{{count}} Servern",
+  "playsCount_one": "1 Wiedergabe",
+  "playsCount_other": "{{count}} Wiedergaben",
+  "watchedIn_one": "Person hat in den letzten {{days}} Tagen geschaut, auf {{servers}}.",
+  "watchedIn_other": "Personen haben in den letzten {{days}} Tagen geschaut, auf {{servers}}.",
+  "finding": {
+    "nobody": "In den letzten {{count}} Tagen hat niemand geschaut.",
+    "oneEach": "Alle haben nur auf einem Server geschaut.",
+    "several": "{{several}} von {{total}} haben auf mehr als einem Server geschaut.",
+    "pending_one": "1 Treffer wartet auf deine Entscheidung.",
+    "pending_other": "{{count}} Treffer warten auf deine Entscheidung.",
+    "linked_one": "1 Person hat mehrere zusammengeführte Konten.",
+    "linked_other": "{{count}} Personen haben mehrere zusammengeführte Konten.",
+    "person": {
+      "none": "In den letzten {{count}} Tagen keine Wiedergabe.",
+      "one_one": "Die einzige Wiedergabe lief auf {{server}}.",
+      "one_other": "Alle {{count}} Wiedergaben liefen auf {{server}}.",
+      "several": "Die meisten Wiedergaben liefen auf {{server}} ({{percent}} %), der Rest auf {{others}}.",
+      "day": "Am häufigsten: {{day}}."
+    }
+  },
+  "lastWatched": "Zuletzt geschaut {{when}}",
+  "showAll": "Alle {{count}} Personen zeigen",
+  "showFewer": "Weniger zeigen",
+  "waiting": {
+    "title": "Noch hat niemand geschaut",
+    "body_one": "Sobald jemand auf {{servers}} etwas abspielt, erscheint sein Konto hier als Person. Wardarr schlägt dann vor, welche Konten auf verschiedenen Servern zusammengehören, und zeigt, warum. Du entscheidest; nichts wird von allein zusammengeführt.",
+    "body_other": "Sobald jemand auf einem von {{servers}} etwas abspielt, erscheint sein Konto hier als Person. Wardarr schlägt dann vor, welche Konten auf verschiedenen Servern zusammengehören, und zeigt, warum. Du entscheidest; nichts wird von allein zusammengeführt."
+  },
+  "row": {
+    "part": "{{count}} auf {{server}}",
+    "label_one": "{{name}}: 1 Wiedergabe ({{parts}}). Person öffnen.",
+    "label_other": "{{name}}: {{count}} Wiedergaben ({{parts}}). Person öffnen.",
+    "none_one": "{{name}}: keine Wiedergabe am letzten Tag. Person öffnen.",
+    "none_other": "{{name}}: keine Wiedergabe in den letzten {{count}} Tagen. Person öffnen."
+  },
+  "chart": {
+    "label": "Wiedergaben pro Person und Server",
+    "value_one": "{{name}} auf {{server}}: 1 Wiedergabe",
+    "value_other": "{{name}} auf {{server}}: {{count}} Wiedergaben",
+    "zero": "{{name}} auf {{server}}: keine Wiedergabe",
+    "legend_one": "Ein größerer Punkt heißt mehr Wiedergaben am letzten Tag. Eine Linie verbindet die Server einer Person.",
+    "legend_other": "Ein größerer Punkt heißt mehr Wiedergaben in den letzten {{count}} Tagen. Eine Linie verbindet die Server einer Person."
+  },
+  "account": "{{account}} auf {{server}}",
+  "accountSeerr": "{{name}} (Seerr)",
+  "same": {
+    "title": "Das könnte dieselbe Person sein",
+    "titleOne": "Weitere Konten, die zu dieser Person gehören könnten",
+    "intro": "Wardarr schlägt nur vor. Jeder Vorschlag nennt, worauf er beruht, und ein Name allein ist nie mehr als eine Möglichkeit.",
+    "aria": "{{a}} und {{b}} könnten dieselbe Person sein",
+    "noneFirm": "Vorerst nur schwache Treffer.",
+    "showMore_one": "1 weiteren zeigen",
+    "showMore_other": "{{count}} weitere zeigen",
+    "weak_one": "1 schwacher Treffer (nur der Name)",
+    "weak_other": "{{count}} schwache Treffer (nur der Name)",
+    "merge": "In „{{name}}“ zusammenführen",
+    "linkSeerr": "Mit „{{name}}“ verknüpfen",
+    "apart": "Nicht dieselbe Person",
+    "undoable": "Das lässt sich rückgängig machen."
+  },
+  "tier": {
+    "strong": "Sehr wahrscheinlich dieselbe Person",
+    "likely": "Wahrscheinlich dieselbe Person",
+    "possible": "Vielleicht dieselbe Person"
+  },
+  "why": "Warum diese beiden",
+  "evidence": {
+    "notCounted": "(nicht gezählt)",
+    "email": "Beide Konten verwenden die E-Mail-Adresse {{email}}.",
+    "name": "Derselbe Name auf zwei Servern: „{{a}}“ auf {{sa}} und „{{b}}“ auf {{sb}}.",
+    "device": "Dasselbe Gerät wurde auf beiden Servern benutzt, und von sonst niemandem.",
+    "address": "Beide haben von derselben öffentlichen Adresse geschaut, und sonst niemand.",
+    "seerrAlias": "Der Seerr-Benutzer „{{seerr}}“ heißt auf {{server}} „{{name}}“.",
+    "seerrBoth": "Der Seerr-Benutzer „{{seerr}}“ führt beide Namen auf, „{{a}}“ und „{{b}}“.",
+    "ignored": {
+      "sameServer": "Beide liegen auf {{server}}, wo ein gemeinsamer Name oder ein gemeinsames Gerät in einem Haushalt normal ist.",
+      "sharedDevice": "Mehr als zwei Personen haben dieses Gerät benutzt, es beweist also nichts.",
+      "sharedAddress": "Diese Adresse ist ein Heimnetz oder wurde von mehreren Personen benutzt, sie beweist also nichts.",
+      "tooShort": "Der Name „{{a}}“ ist zu kurz, um Personen zu unterscheiden.",
+      "generic": "Ein Name wie „{{a}}“ ist zu gewöhnlich, um etwas zu bedeuten.",
+      "ambiguous": "Der Name passt zu Konten auf mehreren Servern und sagt daher nicht, welches der Seerr-Benutzer ist."
+    }
+  },
+  "toast": {
+    "undone": "Rückgängig gemacht.",
+    "merged": "{{a}} und {{b}} sind jetzt eine Person.",
+    "linkedSeerr": "Der Seerr-Benutzer „{{seerr}}“ ist mit {{name}} verknüpft.",
+    "apart": "{{a}} und {{b}} werden nicht mehr vorgeschlagen.",
+    "takenOut": "{{account}} gehört nicht mehr zu {{name}}.",
+    "renamed": "Umbenannt in {{name}}."
+  },
+  "changes": {
+    "title_one": "Letzte Änderung (1)",
+    "title_other": "Letzte Änderungen ({{count}})",
+    "intro": "Alles, was du hier entschieden hast, das Neueste zuerst. Eine Änderung lässt sich rückgängig machen, solange danach nichts darauf aufgebaut wurde.",
+    "undone": "rückgängig gemacht",
+    "kind": {
+      "merge": "{{b}} wurde in {{a}} zusammengeführt",
+      "unlink": "{{b}} wurde aus {{a}} herausgenommen",
+      "linkSeerr": "Seerr-Benutzer {{b}} wurde mit {{a}} verknüpft",
+      "rename": "{{a}} wurde in {{b}} umbenannt",
+      "apart": "{{a}} und {{b}} als verschiedene Personen markiert"
+    }
+  },
+  "person": {
+    "summary": "{{plays}}, {{time}} geschaut in den letzten {{days}} Tagen",
+    "accounts": "Konten",
+    "takeOut": "Herausnehmen",
+    "takeOutLabel": "{{account}} aus dieser Person herausnehmen",
+    "oneAccount": "Eine Person mit nur einem Konto hat nichts, wovon sie getrennt werden könnte. Zusammengeführte Konten lassen sich wieder herausnehmen."
+  },
+  "rename": {
+    "button": "Umbenennen",
+    "title": "Person umbenennen",
+    "body": "Der Name gilt nur in Wardarr. Konten auf den Servern bleiben unverändert.",
+    "label": "Name",
+    "save": "Speichern"
+  },
+  "where": {
+    "title": "Wo und wann",
+    "label": "Wiedergaben pro Tag und Server",
+    "cell_one": "{{server}}, {{date}}: 1 Wiedergabe",
+    "cell_other": "{{server}}, {{date}}: {{count}} Wiedergaben",
+    "cellWeek_one": "{{server}}, Woche ab {{date}}: 1 Wiedergabe",
+    "cellWeek_other": "{{server}}, Woche ab {{date}}: {{count}} Wiedergaben",
+    "caption": "Eine Spalte pro Tag",
+    "captionWeek": "Eine Spalte pro Woche",
+    "less": "Weniger",
+    "more": "Mehr"
+  },
+  "devices": {
+    "title": "Geräte",
+    "intro": "Bekannt aus den Wiedergaben dieser Person. Ein Gerät, das auch andere benutzt haben, ist markiert, denn es könnte dem Haushalt gehören.",
+    "unknownApp": "App nicht gemeldet",
+    "shared_one": "auch von 1 anderen Konto benutzt",
+    "shared_other": "auch von {{count}} anderen Konten benutzt"
+  },
+  "recent": {
+    "title": "Letzte Wiedergaben",
+    "where": "{{account}} auf {{server}}"
+  },
+  "err": {
+    "load": "Die Personen konnten nicht geladen werden.",
+    "suggestions": "Die Vorschläge konnten nicht berechnet werden.",
+    "person": "Diese Person konnte nicht geladen werden.",
+    "gone": "Diese Person gibt es nicht mehr.",
+    "goneNext": "Vielleicht wurde sie in jemand anderen zusammengeführt. Geh zurück zur Liste."
+  },
+  "errors": {
+    "alone": "Das ist das einzige Konto dieser Person. Es gibt nichts, wovon man es trennen könnte.",
+    "changedSince": "Das lässt sich nicht mehr rückgängig machen: Danach wurde noch etwas geändert. Mach zuerst die spätere Änderung rückgängig.",
+    "alreadyUndone": "Das wurde schon rückgängig gemacht.",
+    "taken": "Dieser Seerr-Benutzer ist schon mit jemandem verknüpft."
+  },
+  "confidence": {
+    "label": "Wie sicher: {{tier}}. Beruht auf {{parts}}.",
+    "possible": "Möglich",
+    "likely": "Wahrscheinlich",
+    "strong": "Sehr wahrscheinlich",
+    "part": "{{kind}}: {{points}} Punkte",
+    "kind": {
+      "email": "Gleiche E-Mail",
+      "seerr": "Seerr",
+      "name": "Gleicher Name",
+      "device": "Gleiches Gerät",
+      "address": "Gleiche Adresse"
+    }
+  }
+}

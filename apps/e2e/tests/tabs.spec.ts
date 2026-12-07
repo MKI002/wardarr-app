@@ -321,6 +321,26 @@ test('the command palette jumps to pages, settings and services', async () => {
   await expect(input).toHaveCount(0);
 });
 
+// People is a place of its own for admins, once a media server is connected
+// (stage 3 connects Jellyfin). No one has played yet, so it says what will appear.
+test('People is reachable from the sidebar and the palette, and says what will appear', async () => {
+  await page.goto('/');
+  await sidebar().getByRole('link', { name: 'People', exact: true }).click();
+  await expect(page).toHaveURL(/\/people$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'People' })).toBeVisible();
+  await expect(page.getByText('No one has watched yet')).toBeVisible();
+  await settled(page);
+
+  await page.goto('/');
+  await expect(sidebar()).toBeVisible();
+  await page.keyboard.press('Control+k');
+  const input = page.getByRole('combobox', { name: 'Where to?' });
+  await input.fill('who watches');
+  await expect(page.getByRole('option').first()).toContainText('People');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/people$/);
+});
+
 test('on a phone the bottom bar opens a menu with the other places and their pages', async () => {
   await page.setViewportSize({ width: 400, height: 860 });
   await page.goto('/');

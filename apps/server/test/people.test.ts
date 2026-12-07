@@ -1,0 +1,442 @@
+// People: accounts of one person across servers, suggestions with their
+// evidence, merge and undo, and the join from plays to people. Plays are
+// written straight into the history; servers and Seerr are fakes. All names
+// are invented.
+import { defineAdapter } from '@wardarr/core';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { streamDevices, streamHistory } from '../src/db/schema.js';
+import { authHeaders, createTestApp, FAKE_KEY, setupAdmin } from './helpers.js';
+
+const fakeMedia = defineAdapter({
+  id: 'fakemedia',
+  name: 'Fake Media',
+  category: 'mediaServer',
+  lifecycle: 'active',
+  homepage: 'https://example.com',
+  fields: [{ key: 'apiKey', kind: 'secret', label: 'fields.apiKey', required: true }],
+  credentials: z.object({ apiKey: z.string().min(1) }),
+  capabilities: ['sessions'],
+  create: () => ({
+    testConnection: async () => ({ version: '10.11.0' }),
+    sessions: async () => [],
+  }),
+});
+
+const seerrUsers = [
+  { id: 7, name: 'Marlene Example', aliases: ['marlene_p', 'marlene_j', 'Marlene Example'] },
+  { id: 8, name: 'Ole', aliases: ['ole'] },
+];
+const fakeSeerr = defineAdapter({
+  id: 'fakeseerr',
+  name: 'Fake Seerr',
+  category: 'requests',
+  lifecycle: 'active',
+  homepage: 'https://example.com',
+  fields: [{ key: 'apiKey', kind: 'secret', label: 'fields.apiKey', required: true }],
+  credentials: z.object({ apiKey: z.string().min(1) }),
+  capabilities: ['requests'],
+  create: () => ({
+    testConnection: async () => ({ version: '2.0.0' }),
+    users: async () => seerrUsers,
+  }),
+});
+
+let t: Awaited<ReturnType<typeof createTestApp>>;
+let admin: Record<string, string>;
+let viewer: Record<string, string>;
+const ids: Record<string, string> = {};
+
+async function add(adapter: string, name: string) {
+  const res = await t.app.inject({
+    method: 'POST',
+    url: '/api/instances',
+    headers: admin,
+    payload: { adapter, name, baseUrl: 'http://svc.example.test', fields: { apiKey: FAKE_KEY } },
+  });
+  expect(res.statusCode).toBe(201);
+  return res.json().id as string;
+}
+
+let n = 0;
+const DAY = 86_400_000;
+const daysAgo = (d: number) => new Date(Date.now() - d * DAY).toISOString();
+function play(instanceId: string, user: string, over: Partial<typeof streamHistory.$inferInsert> = {}) {
+  t.db
+    .insert(streamHistory)
+    .values({
+      instanceId,
+      sessionId: `s${++n}`,
+      user,
+      title: `Example Film ${n}`,
+      mediaType: 'movie',
+      startedAt: daysAgo(1),
+      lastSeenAt: daysAgo(1),
+      endedAt: daysAgo(1),
+      playedMs: 3_600_000,
+      ...over,
+    })
+    .run();
+}
+function device(instanceId: string, key: string, name = 'Example Phone') {
+  return t.db
+    .insert(streamDevices)
+    .values({ instanceId, deviceKey: key, name, firstSeenAt: daysAgo(5), lastSeenAt: daysAgo(1) })
+    .returning({ id: streamDevices.id })
+    .get().id;
+}
+
+const call = (
+  headers: Record<string, string>,
+  method: 'GET' | 'POST' | 'PUT',
+  url: string,
+  payload?: object,
+) => t.app.inject({ method, url, headers, payload });
+const get = async (url: string) => (await call(admin, 'GET', url)).json();
+
+beforeAll(async () => {
+  t = await createTestApp({ adapters: [fakeMedia, fakeSeerr] });
+  admin = await setupAdmin(t);
+  ids.plex = await add('fakemedia', 'Plex Home');
+  ids.jf = await add('fakemedia', 'Jellyfin Attic');
+  ids.seerr = await add('fakeseerr', 'Requests');
+
+  // Marlene: two accounts under two names, Seerr knows both. Same phone on both servers.
+  const phoneP = device(ids.plex!, 'id:phone-m');
+  const phoneJ = device(ids.jf!, 'id:phone-m');
+  play(ids.plex!, 'marlene_p', { deviceRef: phoneP, address: '203.0.113.5' });
+  play(ids.plex!, 'marlene_p', { deviceRef: phoneP, address: '203.0.113.5', startedAt: daysAgo(3) });
+  play(ids.jf!, 'marlene_j', { deviceRef: phoneJ, address: '203.0.113.5' });
+  // Two people called Ole, one on each server, with nothing else in common.
+  play(ids.plex!, 'Ole', { address: '198.51.100.20' });
+  play(ids.jf!, 'ole', { address: '192.0.2.77' });
+  // A household: one living-room TV used by three accounts on one server.
+  const tv = device(ids.plex!, 'id:tv-living', 'Living room TV');
+  for (const u of ['Mum', 'Dad', 'Kid']) play(ids.plex!, u, { deviceRef: tv, address: '192.168.1.40' }); // privacy-allow
+  // Someone with a play too old for the default window.
+  play(ids.jf!, 'ancient', { startedAt: daysAgo(200), endedAt: daysAgo(200) });
+
+  const login = await t.app.inject({
+    method: 'POST',
+    url: '/api/users',
+    headers: admin,
+    payload: { username: 'viewer', password: 'viewer-password-1', role: 'user' },
+  });
+  expect(login.statusCode).toBeLessThan(300);
+  const res = await t.app.inject({
+    method: 'POST',
+    url: '/api/auth/login',
+    headers: { 'x-wardarr-request': '1' },
+    payload: { username: 'viewer', password: 'viewer-password-1' },
+  });
+  viewer = authHeaders(res);
+});
+afterAll(async () => t.close());
+
+type Person = {
+  id: number;
+  name: string;
+  plays: number;
+  accounts: Array<{ id: number; account: string; kind: string }>;
+  perServer: Record<string, { plays: number }>;
+};
+const byName = (people: Person[], name: string) => people.find((p) => p.name === name)!;
+
+describe('who may see people', () => {
+  it('is admin only: every route answers a normal user with 403', async () => {
+    for (const [method, url] of [
+      ['GET', '/api/people'],
+      ['GET', '/api/people/suggestions'],
+      ['GET', '/api/people/changes'],
+      ['GET', '/api/people/1'],
+      ['POST', '/api/people/merge'],
+      ['POST', '/api/people/unlink'],
+      ['POST', '/api/people/link-seerr'],
+      ['POST', '/api/people/apart'],
+      ['PUT', '/api/people/1/name'],
+      ['POST', '/api/people/changes/1/undo'],
+    ] as const) {
+      const res = await call(viewer, method, url, method === 'GET' ? undefined : {});
+      expect(res.statusCode, `${method} ${url}`).toBe(403);
+    }
+  });
+  it('shows the People page to admins when a media server is connected, and to no one else', async () => {
+    expect((await call(admin, 'GET', '/api/capabilities')).json().tabs).toContain('people');
+    expect((await call(viewer, 'GET', '/api/capabilities')).json().tabs).not.toContain('people');
+  });
+});
+
+describe('people from plays', () => {
+  it('gives each account a person of its own, once, and joins plays to them per server', async () => {
+    const first = await get('/api/people?days=30');
+    const again = await get('/api/people?days=30');
+    expect(again.people).toHaveLength(first.people.length);
+    // marlene_p, marlene_j, Ole, ole, Mum, Dad, Kid, ancient
+    expect(first.people).toHaveLength(8);
+    expect(first.hasPlays).toBe(true);
+    const m = byName(first.people, 'marlene_p');
+    expect(m.plays).toBe(2);
+    expect(m.perServer[ids.plex!]!.plays).toBe(2);
+    // Outside the window: the person is listed, without plays.
+    expect(byName(first.people, 'ancient').plays).toBe(0);
+    expect(first.servers.map((s: { id: string }) => s.id).sort()).toEqual([ids.plex, ids.jf].sort());
+  });
+  it('picks up accounts from plays that arrive later and keeps those whose plays are gone', async () => {
+    play(ids.jf!, 'latecomer');
+    expect(byName((await get('/api/people')).people, 'latecomer')).toBeTruthy();
+    t.db.run(sql`delete from stream_history where user = 'latecomer'`);
+    expect(byName((await get('/api/people')).people, 'latecomer').plays).toBe(0);
+  });
+  it('says nothing about addresses or device ids anywhere', async () => {
+    const body = JSON.stringify([
+      await get('/api/people'),
+      await get('/api/people/suggestions'),
+      await get(`/api/people/${byName((await get('/api/people')).people, 'marlene_p').id}`),
+    ]);
+    expect(body).not.toContain('203.0.113.5');
+    expect(body).not.toContain('phone-m');
+    expect(body).not.toContain('192.168.1.40'); // privacy-allow
+  });
+});
+
+describe('suggestions', () => {
+  it('suggests the two Marlene accounts with their reasons, and ranks it above the Oles', async () => {
+    const { suggestions } = await get('/api/people/suggestions');
+    const names = (s: { left: { name: string }; right: { name: string } }) =>
+      [s.left.name, s.right.name].sort();
+    const marlene = suggestions.find(
+      (s: { left: { name: string }; right: { name: string } }) => names(s).join() === 'marlene_j,marlene_p',
+    );
+    expect(marlene.tier).toBe('strong');
+    expect(marlene.evidence.map((e: { kind: string }) => e.kind)).toEqual(
+      expect.arrayContaining(['seerr', 'device', 'address']),
+    );
+    const ole = suggestions.find(
+      (s: { left: { name: string; kind: string }; right: { name: string; kind: string } }) =>
+        names(s).join() === 'Ole,ole' && s.left.kind === 'viewer' && s.right.kind === 'viewer',
+    );
+    expect(ole.tier).toBe('possible');
+    expect(ole.evidence.every((e: { kind: string }) => e.kind === 'name')).toBe(true);
+    expect(suggestions.indexOf(marlene)).toBeLessThan(suggestions.indexOf(ole));
+  });
+  it('never offers the household accounts as one person', async () => {
+    const { suggestions } = await get('/api/people/suggestions');
+    const household = ['Mum', 'Dad', 'Kid'];
+    expect(
+      suggestions.filter(
+        (s: { left: { name: string }; right: { name: string } }) =>
+          household.includes(s.left.name) && household.includes(s.right.name),
+      ),
+    ).toEqual([]);
+  });
+  it('offers a Seerr user for the accounts it names, and links it only when asked', async () => {
+    const { suggestions } = await get('/api/people/suggestions');
+    const seerr = suggestions.filter(
+      (s: { left: { kind: string }; right: { kind: string } }) =>
+        s.left.kind === 'seerr' || s.right.kind === 'seerr',
+    );
+    expect(seerr.length).toBeGreaterThan(0);
+    const people = (await get('/api/people')).people as Person[];
+    expect(people.every((p) => p.accounts.every((a) => a.kind === 'media'))).toBe(true);
+  });
+});
+
+describe('merge, unlink and undo', () => {
+  let into = 0;
+  let from = 0;
+  let change = 0;
+
+  it('merges two people into one with both accounts, plays across both servers, and nothing rewritten', async () => {
+    const people = (await get('/api/people')).people as Person[];
+    into = byName(people, 'marlene_p').id;
+    from = byName(people, 'marlene_j').id;
+    const before = t.db.all(sql`select count(*) as n from stream_history`) as Array<{ n: number }>;
+    const res = await call(admin, 'POST', '/api/people/merge', { into, from });
+    expect(res.statusCode).toBe(200);
+    change = res.json().change.id;
+    const merged = byName((await get('/api/people')).people, 'marlene_p');
+    expect(merged.accounts.map((a) => a.account).sort()).toEqual(['marlene_j', 'marlene_p']);
+    expect(merged.plays).toBe(3);
+    expect(Object.keys(merged.perServer).sort()).toEqual([ids.plex, ids.jf].sort());
+    expect((await get('/api/people')).people.some((p: Person) => p.name === 'marlene_j')).toBe(false);
+    expect(t.db.all(sql`select count(*) as n from stream_history`)).toEqual(before);
+  });
+
+  it('shows one history and the devices behind it, with the household count', async () => {
+    const p = await get(`/api/people/${into}?days=90`);
+    expect(p.plays).toBe(3);
+    expect(p.recent).toHaveLength(3);
+    expect(p.devices).toHaveLength(2);
+    expect(p.devices.every((d: { sharedWith: number }) => d.sharedWith === 0)).toBe(true);
+    expect(p.perDay.reduce((s: number, d: { plays: number }) => s + d.plays, 0)).toBe(3);
+    const mum = byName((await get('/api/people')).people, 'Mum');
+    expect((await get(`/api/people/${mum.id}`)).devices[0].sharedWith).toBe(2);
+  });
+
+  it('logs the change, undoes it, and refuses to undo it twice', async () => {
+    expect((await get('/api/people/changes')).changes[0]).toMatchObject({
+      id: change,
+      kind: 'merge',
+      undoneAt: null,
+      names: ['marlene_p', 'marlene_j'],
+    });
+    expect((await call(admin, 'POST', `/api/people/changes/${change}/undo`, {})).statusCode).toBe(200);
+    const people = (await get('/api/people')).people as Person[];
+    expect(byName(people, 'marlene_p').accounts).toHaveLength(1);
+    expect(byName(people, 'marlene_j').plays).toBe(1);
+    expect((await call(admin, 'POST', `/api/people/changes/${change}/undo`, {})).statusCode).toBe(409);
+  });
+
+  it('refuses an undo when later changes built on it', async () => {
+    const people = (await get('/api/people')).people as Person[];
+    const a = byName(people, 'marlene_p').id;
+    const b = byName(people, 'marlene_j').id;
+    const c = byName(people, 'Ole').id;
+    const first = (await call(admin, 'POST', '/api/people/merge', { into: a, from: b })).json().change.id;
+    await call(admin, 'POST', '/api/people/merge', { into: c, from: a });
+    const res = await call(admin, 'POST', `/api/people/changes/${first}/undo`, {});
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toBe('changedSince');
+  });
+
+  it('takes an account out as a person of its own, and puts it back on undo; the last account of a person cannot leave', async () => {
+    const people = (await get('/api/people')).people as Person[];
+    const big = people.find((p) => p.accounts.length === 3)!;
+    const leaving = big.accounts.find((a) => a.account === 'marlene_j')!;
+    const out = await call(admin, 'POST', '/api/people/unlink', { account: leaving.id });
+    expect(out.statusCode).toBe(200);
+    const after = (await get('/api/people')).people as Person[];
+    expect(byName(after, 'marlene_j').accounts).toHaveLength(1);
+    expect(after.find((p) => p.id === big.id)!.accounts).toHaveLength(2);
+    expect((await call(admin, 'POST', '/api/people/unlink', { account: leaving.id })).statusCode).toBe(409);
+    expect(
+      (await call(admin, 'POST', `/api/people/changes/${out.json().change.id}/undo`, {})).statusCode,
+    ).toBe(200);
+    expect((await get('/api/people')).people.find((p: Person) => p.id === big.id).accounts).toHaveLength(3);
+  });
+
+  it('renames a person and undoes the rename', async () => {
+    const id = byName((await get('/api/people')).people, 'Dad').id;
+    const res = await call(admin, 'PUT', `/api/people/${id}/name`, { name: 'Father Example' });
+    expect(res.statusCode).toBe(200);
+    expect(byName((await get('/api/people')).people, 'Father Example')).toBeTruthy();
+    await call(admin, 'POST', `/api/people/changes/${res.json().change.id}/undo`, {});
+    expect(byName((await get('/api/people')).people, 'Dad')).toBeTruthy();
+    expect((await call(admin, 'PUT', `/api/people/${id}/name`, { name: '  ' })).statusCode).toBe(400);
+  });
+
+  it('rejects merging a person into themselves and unknown people', async () => {
+    expect((await call(admin, 'POST', '/api/people/merge', { into: into, from: into })).statusCode).toBe(400);
+    expect((await call(admin, 'POST', '/api/people/merge', { into: into, from: 99999 })).statusCode).toBe(
+      404,
+    );
+    expect((await call(admin, 'GET', '/api/people/99999')).statusCode).toBe(404);
+  });
+});
+
+describe('not the same person, and Seerr', () => {
+  it('remembers "not the same person", and brings the suggestion back on undo', async () => {
+    const { suggestions } = await get('/api/people/suggestions');
+    const ole = suggestions.find(
+      (s: { left: { name: string; kind: string }; right: { name: string; kind: string } }) =>
+        [s.left.name, s.right.name].sort().join() === 'Ole,ole' &&
+        s.left.kind === 'viewer' &&
+        s.right.kind === 'viewer',
+    );
+    const res = await call(admin, 'POST', '/api/people/apart', { pairs: ole.pairs, names: ['Ole', 'ole'] });
+    expect(res.statusCode).toBe(200);
+    const after = (await get('/api/people/suggestions')).suggestions;
+    expect(after.some((s: { key: string }) => s.key === ole.key)).toBe(false);
+    await call(admin, 'POST', `/api/people/changes/${res.json().change.id}/undo`, {});
+    expect(
+      (await get('/api/people/suggestions')).suggestions.some((s: { key: string }) => s.key === ole.key),
+    ).toBe(true);
+  });
+
+  it('links a Seerr user to a person, once, and unlinks it again', async () => {
+    const id = byName((await get('/api/people')).people, 'Ole').id;
+    const link = await call(admin, 'POST', '/api/people/link-seerr', {
+      viewer: id,
+      instanceId: ids.seerr,
+      externalId: 8,
+    });
+    expect(link.statusCode).toBe(200);
+    const person = byName((await get('/api/people')).people, 'Ole');
+    const seerr = person.accounts.find((a) => a.kind === 'seerr')!;
+    expect(seerr).toBeTruthy();
+    expect(
+      (
+        await call(admin, 'POST', '/api/people/link-seerr', {
+          viewer: id,
+          instanceId: ids.seerr,
+          externalId: 8,
+        })
+      ).statusCode,
+    ).toBe(409);
+    expect(
+      (
+        await call(admin, 'POST', '/api/people/link-seerr', {
+          viewer: id,
+          instanceId: ids.seerr,
+          externalId: 999,
+        })
+      ).statusCode,
+    ).toBe(404);
+    const out = await call(admin, 'POST', '/api/people/unlink', { account: seerr.id });
+    expect(out.statusCode).toBe(200);
+    expect(byName((await get('/api/people')).people, 'Ole').accounts.every((a) => a.kind === 'media')).toBe(
+      true,
+    );
+    // Undo of the unlink links it again.
+    expect(
+      (await call(admin, 'POST', `/api/people/changes/${out.json().change.id}/undo`, {})).statusCode,
+    ).toBe(200);
+    expect(byName((await get('/api/people')).people, 'Ole').accounts.some((a) => a.kind === 'seerr')).toBe(
+      true,
+    );
+  });
+});
+
+describe('the join stays an index range', () => {
+  it('answers for 200 000 plays by 600 accounts without reading them all', async () => {
+    const s = await createTestApp({ adapters: [fakeMedia] });
+    const h = await setupAdmin(s);
+    const inst = (
+      await s.app.inject({
+        method: 'POST',
+        url: '/api/instances',
+        headers: h,
+        payload: {
+          adapter: 'fakemedia',
+          name: 'Big',
+          baseUrl: 'http://big.example.test',
+          fields: { apiKey: FAKE_KEY },
+        },
+      })
+    ).json().id as string;
+    // Two years of plays, 200 000 rows, one insert.
+    s.db.run(sql`
+      with recursive n(i) as (select 1 union all select i + 1 from n where i < 200000)
+      insert into stream_history (instance_id, session_id, user, title, media_type, started_at, last_seen_at, played_ms)
+      select ${inst}, 's' || i, 'user' || (i % 600), 'Example Film', 'movie',
+        strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-' || (i % 730) || ' days', '-' || (i % 1440) || ' minutes'),
+        strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), 3600000
+      from n
+    `);
+    const time = async (url: string) => {
+      const t0 = performance.now();
+      const res = await s.app.inject({ url, headers: h });
+      expect(res.statusCode).toBe(200);
+      return { ms: performance.now() - t0, body: res.json() };
+    };
+    await time('/api/people?days=30'); // includes the one-time account sync
+    const warm = await time('/api/people?days=30');
+    expect(warm.body.people).toHaveLength(600);
+    const one = await time(`/api/people/${warm.body.people[0].id}?days=90`);
+    expect((await time('/api/people/suggestions')).ms).toBeLessThan(3000);
+    expect(warm.ms).toBeLessThan(1500);
+    expect(one.ms).toBeLessThan(1500);
+    await s.close();
+  }, 60_000);
+});

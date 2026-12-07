@@ -2,7 +2,7 @@
 // icons. The server decides which pages a user may see (/api/capabilities);
 // this file only decides where they go.
 
-export type HubId = 'home' | 'discover' | 'library' | 'quality' | 'downloads' | 'indexers';
+export type HubId = 'home' | 'discover' | 'people' | 'library' | 'quality' | 'downloads' | 'indexers';
 
 /**
  * The places in the sidebar, in order. Each answers one question and holds
@@ -13,6 +13,8 @@ export const HUBS: Array<{ id: HubId; tabs: string[] }> = [
   { id: 'home', tabs: ['overview', 'issues', 'map'] },
   // What to add next, and when it arrives.
   { id: 'discover', tabs: ['discover', 'requests', 'calendar'] },
+  // Who watches, across servers: admins only, and only with a media server connected.
+  { id: 'people', tabs: ['people'] },
   { id: 'library', tabs: ['library', 'storage', 'streamPause'] },
   // Better files: scores, searches for upgrades, profiles, and conversions.
   { id: 'quality', tabs: ['quality', 'hunting', 'trash', 'tdarr'] },
@@ -27,6 +29,7 @@ export const TAB_PATHS: Record<string, string> = {
   discover: '/discover',
   requests: '/requests',
   library: '/library',
+  people: '/people',
   quality: '/quality',
   calendar: '/calendar',
   cleaner: '/cleaner',
@@ -118,7 +121,7 @@ export const isHubActive = (hub: NavHub, pathname: string) => hub.tabs.some((id)
  * most used, in the sidebar's order. Downloads before Quality: a stuck
  * download is checked on the go, scores and profiles at a desk.
  */
-const PHONE_PRIORITY: string[] = ['home', 'library', 'discover', 'downloads', 'quality'];
+const PHONE_PRIORITY: string[] = ['home', 'library', 'discover', 'downloads', 'quality', 'people'];
 
 export function phoneHubs(hubs: NavHub[], settings: boolean): { primary: NavHub[]; rest: boolean } {
   if (hubs.length <= (settings ? 4 : 5)) return { primary: hubs, rest: settings };
@@ -168,6 +171,7 @@ const ICONS: Record<string, string> = {
   service: 'M4 6h16v5H4zM4 13h16v5H4zM8 8.5h.01M8 15.5h.01',
   appearance:
     'M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.6 0-1.5-1.1-1.9-1.1-3 0-.9.7-1.4 1.6-1.4H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8zM7.5 12h.01M9.5 8h.01M14.5 8h.01',
+  people: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M18 14a6 6 0 0 1 4 6',
   users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M18 14a6 6 0 0 1 4 6',
   notifications: 'M6 17V11a6 6 0 1 1 12 0v6l2 2H4zM10 21h4',
 };

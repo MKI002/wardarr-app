@@ -9,7 +9,7 @@ point. The move of Calendar and Tdarr is [decision 0013](../decisions/0013-calen
 | 1   | Deep session capture                         | in progress | –            | –                  |
 | 2   | Faster, cheaper detection                    | open        | –            | –                  |
 | 3   | Offline geolocation                          | open        | –            | –                  |
-| 4   | Identities across servers                    | open        | –            | –                  |
+| 4   | Identities across servers                    | in review   | –            | –                  |
 | 5   | Live sessions and stream control             | open        | –            | –                  |
 | 6   | Stream origin map                            | open        | –            | –                  |
 | 7   | Bandwidth and delivery                       | open        | –            | –                  |
@@ -31,3 +31,4 @@ change merges once all three are 7 or above.
 
 - Places: decisions 0013 (the move) and 0014 (where Watching and People go).
 - The Tdarr page keeps its name, Transcoding; media-server conversions are "Converted streams".
+- Identities: [00NN](../decisions/00NN-identities.md), guide [People](../guide/people.md). People is a place of its own, admin only, first page People.
