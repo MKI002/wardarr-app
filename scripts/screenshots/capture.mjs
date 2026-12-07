@@ -37,6 +37,8 @@ const PAGES = [
   ['requests', '/requests'],
   ['now', '/now'],
   ['origins', '/origins'],
+  ['live-tv', '/live-tv'],
+  ['music', '/music'],
   ['people', '/people'],
   ['devices', '/devices'],
   ['library', '/library'],

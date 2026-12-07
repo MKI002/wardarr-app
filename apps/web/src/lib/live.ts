@@ -15,7 +15,7 @@ export interface LiveSession {
   user: string;
   title: string;
   subtitle?: string;
-  mediaType: 'movie' | 'episode' | 'track' | 'other';
+  mediaType: 'movie' | 'episode' | 'track' | 'live' | 'other';
   state: 'playing' | 'paused' | 'buffering';
   progress: number;
   durationMs: number | null;

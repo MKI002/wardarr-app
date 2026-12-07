@@ -4,6 +4,8 @@ import { Root } from './components/Root';
 import { CalendarPage } from './pages/Calendar';
 import { IssuesPage } from './pages/Issues';
 import { NowPage } from './pages/Now';
+import { LiveTvPage } from './pages/LiveTv';
+import { MusicPage } from './pages/Music';
 import { OriginsPage } from './pages/Origins';
 import { OverviewPage } from './pages/Overview';
 import { CleanerPage } from './pages/Cleaner';
@@ -121,6 +123,27 @@ const originsRoute = createRoute({
     by: s.by === 'people' ? 'people' : undefined,
   }),
   component: OriginsPage,
+});
+const liveTvRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/live-tv',
+  // `range`: days to look back, 30 by default. `server` picks the media server whose tuners are drawn.
+  validateSearch: (s: Record<string, unknown>): { range?: 7 | 90 | 365; server?: string } => ({
+    range: [7, 90, 365].includes(Number(s.range)) ? (Number(s.range) as 7 | 90 | 365) : undefined,
+    server:
+      typeof s.server === 'string' && s.server.length > 0 && s.server.length <= 100 ? s.server : undefined,
+  }),
+  component: LiveTvPage,
+});
+const musicRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/music',
+  // `range`: days to look back, 30 by default. `by` is what the ranking lists.
+  validateSearch: (s: Record<string, unknown>): { range?: 7 | 90 | 365; by?: 'albums' | 'tracks' } => ({
+    range: [7, 90, 365].includes(Number(s.range)) ? (Number(s.range) as 7 | 90 | 365) : undefined,
+    by: s.by === 'albums' || s.by === 'tracks' ? s.by : undefined,
+  }),
+  component: MusicPage,
 });
 const libraryRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -407,6 +430,8 @@ const routeTree = rootRoute.addChildren([
   requestsRoute,
   nowRoute,
   originsRoute,
+  liveTvRoute,
+  musicRoute,
   libraryRoute,
   catalogRoute,
   calendarRoute,

@@ -39,6 +39,7 @@ import { LibraryService } from './library/service.js';
 import { registerRequestRoutes } from './requests/routes.js';
 import { RequestService } from './requests/service.js';
 import { registerConvertedRoutes } from './streams/convertedRoutes.js';
+import { registerListeningRoutes } from './streams/listeningRoutes.js';
 import { registerDevicesRoutes } from './streams/devicesRoutes.js';
 import { registerOriginRoutes } from './streams/originsRoutes.js';
 import { StreamHistoryService } from './streams/history.js';
@@ -350,6 +351,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   registerDeliveryRoutes(app, { db: opts.db, runtime, playback });
   registerDevicesRoutes(app, { db: opts.db, people });
   registerOriginRoutes(app, { db: opts.db, people, geo, privacy });
+  registerListeningRoutes(app, { db: opts.db, runtime });
   registerLiveRoutes(app, { live });
   registerIndexerRoutes(app, { indexers });
   registerTopologyRoutes(app, { topology });

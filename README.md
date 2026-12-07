@@ -117,6 +117,14 @@ The **Overview** answers the question on one screen: what needs you, what is str
     <td valign="top"><b>Delivery: can my upload carry my streams?</b> You tell Wardarr your upload speed; it says how many more streams would have fit at the busiest time and when the upload was nearly full. Players at home never count against it. Another view shows the data each person moved. <a href="docs/guide/delivery.md">Guide</a></td>
     <td valign="top"><b>Pause while streaming</b>, also in Delivery. While someone watches, SABnzbd pauses or slows down and Tdarr nodes wait, each with its own rule (any stream or converted ones, at home or outside, how many). Wardarr only gives back what it paused itself.</td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/live-tv.png" alt="Live TV: the channels by time watched, when the TV is on, and how many different channels ran at once against the tuners" /></td>
+    <td width="50%"><img src="docs/screenshots/music.png" alt="Music: time listened, the week as ridges by hour, how long a sitting lasts and what is new" /></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Live TV.</b> Which channels are watched and when, and whether your tuners keep up: viewers of one channel share a tuner, so what counts is how many different channels run at once. When the server does not say how many tuners it has, the page shows the demand and gives no verdict. <a href="docs/guide/live-tv-music.md">Guide</a></td>
+    <td valign="top"><b>Music.</b> Counted in listening time and sittings, not plays per day: when the week is musical, how long a sitting lasts, how much was new to the listener, and the artists, albums and tracks that carry it. Statistics counts films and shows only and says how much it leaves out. <a href="docs/guide/live-tv-music.md">Guide</a></td>
+  </tr>
 </table>
 
 ### People: who watches, and on what?
@@ -132,7 +140,7 @@ The **Overview** answers the question on one screen: what needs you, what is str
   </tr>
 </table>
 
-Now, Origins, People and Devices are for admins and appear once a media server is connected.
+Now, Origins, Live TV, Music, People and Devices are for admins and appear once a media server is connected.
 
 ### Library: what do I have, and is there room?
 
@@ -362,6 +370,8 @@ Found a vulnerability? Please read [SECURITY.md](SECURITY.md).
   say, and how sending a message or ending a stream works.
 - [Origins](docs/guide/origins.md): the map of where plays came from, what a place means and the
   limits of the page.
+- [Live TV and Music](docs/guide/live-tv-music.md): channels, whether the tuners are enough, and
+  music counted in listening time and sittings.
 - [Delivery](docs/guide/delivery.md): how much of your upload streams use and when it was nearly
   full, what each person moved, and Pause while streaming: what Wardarr pauses while people watch,
   when, and how it gives back only what it paused itself.

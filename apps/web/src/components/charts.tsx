@@ -2532,6 +2532,8 @@ export interface AreaLine {
   markLabel?: string;
   /** What a marked day says in the readout and the table, e.g. "Nearly full: 89 % of 18 Mbit/s"; else `markLabel`. */
   markDetail?: (i: number) => string;
+  /** A value of this line in the readout and the table, when it is not counted in the units of the areas. */
+  format?: (n: number) => string;
 }
 
 /**
@@ -2559,6 +2561,7 @@ export function StackedArea({
   limit,
   bands,
   bandsLabel,
+  stepped = false,
 }: {
   days: AreaDay[];
   series: AreaSeries[];
@@ -2592,6 +2595,8 @@ export function StackedArea({
   /** Runs of days (first and last index) marked under the chart, such as when downloads were held back. */
   bands?: Array<{ from: number; to: number }>;
   bandsLabel?: string;
+  /** Each day is a level held across its own width instead of a point joined to the next: for whole counts. */
+  stepped?: boolean;
 }) {
   const calm = useCalm();
   const [ref, width] = useWidth<HTMLDivElement>();
@@ -2633,9 +2638,21 @@ export function StackedArea({
   });
   const cum = (i: number, upTo: number) =>
     days[i]!.values.slice(0, upTo).reduce<number>((s, v) => s + (v ?? 0), 0);
+  // A day as a level: from half a step before it to half a step after, never past the plot.
+  const span = (i: number): [number, number] => [
+    Math.max(left, x(i) - step / 2),
+    Math.min(left + innerW, x(i) + step / 2),
+  ];
+  const steps = (idx: number[], at: (i: number) => number) =>
+    idx.map((i, j) => `${j ? 'L' : 'M'} ${span(i)[0]} ${at(i)} H ${span(i)[1]}`).join(' ');
   const layer = (k: number) =>
     runs
       .map(([a, b]) => {
+        if (stepped) {
+          const idx = Array.from({ length: b - a + 1 }, (_, j) => a + j);
+          const down = [...idx].reverse().map((i) => `L ${span(i)[1]} ${y(cum(i, k))} H ${span(i)[0]}`);
+          return `${steps(idx, (i) => y(cum(i, k + 1)))} ${down.join(' ')} Z`;
+        }
         // One day alone is a short block, since a line needs two points.
         if (a === b) {
           const half = Math.max(2, Math.min(step, 24) * 0.4);
@@ -2687,7 +2704,7 @@ export function StackedArea({
           ...(day.values.every((v) => v === null)
             ? [noRecord]
             : series.map((s, j) => `${s.label} ${format(day.values[j] ?? 0)}`)),
-          ...(line && lineAt(at!) !== null ? [`${line.label} ${format(lineAt(at!)!)}`] : []),
+          ...(line && lineAt(at!) !== null ? [`${line.label} ${(line.format ?? format)(lineAt(at!)!)}`] : []),
           ...(line?.marks?.[at!] && lineAt(at!) !== null
             ? [line.markDetail?.(at!) ?? line.markLabel ?? '']
             : []),
@@ -2701,6 +2718,11 @@ export function StackedArea({
   const edge = (k: number) =>
     runs
       .map(([a, b]) => {
+        if (stepped)
+          return steps(
+            Array.from({ length: b - a + 1 }, (_, j) => a + j),
+            (i) => y(cum(i, k + 1)),
+          );
         if (a === b) {
           const half = Math.max(2, Math.min(step, 24) * 0.4);
           return `M ${x(a) - half} ${y(cum(a, k + 1))} H ${x(a) + half}`;
@@ -2719,12 +2741,13 @@ export function StackedArea({
     else lineRuns.push([i, i]);
   });
   const linePath = lineRuns
-    .filter(([a, b]) => a !== b)
-    .map(([a, b]) =>
-      Array.from({ length: b - a + 1 }, (_, j) => a + j)
-        .map((i, j) => `${j ? 'L' : 'M'} ${x(i)} ${y(line!.values[i]!)}`)
-        .join(' '),
-    )
+    .filter(([a, b]) => stepped || a !== b)
+    .map(([a, b]) => {
+      const idx = Array.from({ length: b - a + 1 }, (_, j) => a + j);
+      return stepped
+        ? steps(idx, (i) => y(line!.values[i]!))
+        : idx.map((i, j) => `${j ? 'L' : 'M'} ${x(i)} ${y(line!.values[i]!)}`).join(' ');
+    })
     .join(' ');
   // Three labels fit a wide chart; under about 400 px they would run into each other, so the ends only.
   const xTicks =
@@ -2875,7 +2898,7 @@ export function StackedArea({
               <g aria-hidden>
                 <path d={linePath} fill="none" stroke="var(--text)" strokeWidth={2} strokeLinejoin="round" />
                 {lineRuns
-                  .filter(([a, b]) => a === b)
+                  .filter(([a, b]) => !stepped && a === b)
                   .map(([a]) => (
                     <circle key={a} cx={x(a)} cy={y(line.values[a]!)} r={2.5} fill="var(--text)" />
                   ))}
@@ -3026,7 +3049,7 @@ export function StackedArea({
               {series.map((s, j) => (
                 <td key={s.key}>{d.values[j] === null ? noRecord : format(d.values[j] ?? 0)}</td>
               ))}
-              {line ? <td>{lineAt(i) === null ? noRecord : format(lineAt(i)!)}</td> : null}
+              {line ? <td>{lineAt(i) === null ? noRecord : (line.format ?? format)(lineAt(i)!)}</td> : null}
               {line?.marks && line.markLabel ? (
                 <td>{line.marks[i] ? (line.markDetail?.(i) ?? line.markLabel) : ''}</td>
               ) : null}
@@ -3147,5 +3170,414 @@ export function RankedBars({
         );
       })}
     </ul>
+  );
+}
+
+// --------------------------------------------------------------- ridgeline
+
+/**
+ * A week as stacked ridges: one smooth ridge per weekday, hours across, all on one scale, so the height of a
+ * ridge is how much happened, and where the ridges peak is the rhythm of the week. A day without anything is a
+ * flat line, never a missing row. One tab stop; the arrow keys move a marker (Home and End jump along a row),
+ * the pointer and a tap move it too, and the line under the chart reads out the hour it is on. The same numbers
+ * are in a table for screen readers.
+ */
+export function Ridgeline({
+  rows,
+  values,
+  label,
+  cellLabel,
+  format,
+  columnNames,
+  columnTicks,
+  caption,
+  summary,
+  heading,
+}: {
+  /** The row names, top to bottom (Monday first). */
+  rows: string[];
+  /** One list of hourly values per row. */
+  values: number[][];
+  label: string;
+  /** What one hour says in the readout, e.g. "Sat, 16:00 to 17:00: 2 h 10 min". */
+  cellLabel: (row: number, col: number, value: number) => string;
+  /** A value in short form, for the table. */
+  format: (value: number) => string;
+  /** The column names, for the table. */
+  columnNames: string[];
+  /** Tick positions in columns; `columns` itself marks the right edge. */
+  columnTicks: Array<[number, string]>;
+  /** What the readout says while nothing is selected. */
+  caption?: string;
+  /** One sentence with the answer, read before the chart. */
+  summary?: string;
+  /** Header of the first column of the table. */
+  heading: string;
+}) {
+  const calm = useCalm();
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const clip = useId();
+  const columns = columnNames.length;
+  const [at, setAt] = useState<[number, number] | null>(null);
+  const [keyboard, setKeyboard] = useState(false);
+  const [stop, setStop] = useState<[number, number]>([0, 0]);
+  const narrow = width > 0 && width < 520;
+  const rowH = narrow ? 44 : 28;
+  const reach = rowH * 1.7;
+  const left = narrow ? 34 : 40;
+  const right = 4;
+  const axis = 20;
+  const height = Math.round(reach + (rows.length - 1) * rowH + axis + 4);
+  const innerW = Math.max(0, width - left - right);
+  const step = innerW / columns;
+  const max = Math.max(1e-9, ...values.flat());
+  const base = (r: number) => reach + r * rowH;
+  const x = (c: number) => left + (c + 0.5) * step;
+  const y = (r: number, v: number) => base(r) - (v / max) * reach;
+  /** Where the smoothed ridge really is above column c: its end points are exact, between them it is weighted by the neighbours. */
+  const onCrest = (r: number, c: number) => {
+    const row = values[r] ?? [];
+    const v = row[c] ?? 0;
+    const smooth =
+      c <= 0 || c >= row.length - 1 ? v : 0.125 * (row[c - 1] ?? 0) + 0.75 * v + 0.125 * (row[c + 1] ?? 0);
+    return y(r, smooth);
+  };
+  const crest = (r: number) => {
+    const pts = (values[r] ?? []).map((v, c) => [x(c), y(r, v)] as const);
+    if (pts.length === 0) return '';
+    // Smooth through the midpoints of the segments, so the line never overshoots a value.
+    let d = `M ${left} ${pts[0]![1]} L ${pts[0]![0]} ${pts[0]![1]}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x0, y0] = pts[i]!;
+      const [x1, y1] = pts[i + 1]!;
+      d += ` Q ${x0} ${y0} ${(x0 + x1) / 2} ${(y0 + y1) / 2}`;
+    }
+    const last = pts[pts.length - 1]!;
+    return `${d} L ${last[0]} ${last[1]} L ${left + innerW} ${last[1]}`;
+  };
+  const peak = ((): [number, number] | null => {
+    let best: [number, number] | null = null;
+    values.forEach((row, r) =>
+      row.forEach((v, c) => {
+        if (v > 0 && (!best || v > (values[best[0]]?.[best[1]] ?? 0))) best = [r, c];
+      }),
+    );
+    return best;
+  })();
+  const move = (e: ReactKeyboardEvent) => {
+    const [r, c] = stop;
+    const to: [number, number] | null =
+      e.key === 'ArrowRight'
+        ? [r, c + 1]
+        : e.key === 'ArrowLeft'
+          ? [r, c - 1]
+          : e.key === 'ArrowDown'
+            ? [r + 1, c]
+            : e.key === 'ArrowUp'
+              ? [r - 1, c]
+              : e.key === 'Home'
+                ? [r, 0]
+                : e.key === 'End'
+                  ? [r, columns - 1]
+                  : null;
+    if (!to) return;
+    e.preventDefault();
+    const next: [number, number] = [
+      Math.max(0, Math.min(rows.length - 1, to[0])),
+      Math.max(0, Math.min(columns - 1, to[1])),
+    ];
+    setKeyboard(true);
+    setStop(next);
+    setAt(next);
+  };
+  const point = (e: { clientX: number; clientY: number; currentTarget: SVGSVGElement }) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const c = Math.max(0, Math.min(columns - 1, Math.floor((e.clientX - box.left - left) / step)));
+    const r = Math.max(
+      0,
+      Math.min(rows.length - 1, Math.floor((e.clientY - box.top - reach + rowH * 0.6) / rowH)),
+    );
+    setAt([r, c]);
+    setStop([r, c]);
+  };
+  const shown = at ? cellLabel(at[0], at[1], values[at[0]]?.[at[1]] ?? 0) : null;
+  return (
+    <div className="flex flex-col gap-2">
+      {summary ? <p className="text-sm text-pretty">{summary}</p> : null}
+      <div ref={ref} className="relative w-full" style={{ height }}>
+        {width > 0 ? (
+          <svg
+            width={width}
+            height={height}
+            role="group"
+            aria-label={label}
+            aria-describedby={`${clip}-table`}
+            tabIndex={0}
+            onKeyDown={move}
+            onFocus={() => setAt((a) => a ?? stop)}
+            onBlur={() => {
+              setAt(null);
+              setKeyboard(false);
+            }}
+            onPointerMove={(e) => {
+              if (e.pointerType !== 'touch') point(e);
+            }}
+            onPointerDown={(e) => {
+              setKeyboard(false);
+              point(e);
+            }}
+            onPointerLeave={(e) => {
+              if (e.pointerType !== 'touch') setAt(null);
+            }}
+            className="block rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <defs>
+              <clipPath id={clip}>
+                <motion.rect
+                  x={left}
+                  y={0}
+                  height={height}
+                  initial={calm ? false : { width: 0 }}
+                  animate={{ width: innerW + right }}
+                  transition={{ duration: 0.6, ease: [0.2, 0.8, 0.2, 1] }}
+                />
+              </clipPath>
+            </defs>
+            {rows.map((name, r) => (
+              <text
+                key={name}
+                x={0}
+                y={base(r) - 2}
+                fontSize={12}
+                fill="var(--muted)"
+                aria-hidden
+                className="select-none"
+              >
+                {name}
+              </text>
+            ))}
+            <g clipPath={`url(#${clip})`}>
+              {rows.map((name, r) => {
+                const d = crest(r);
+                return (
+                  <g key={name}>
+                    <path
+                      d={`${d} L ${left + innerW} ${base(r)} L ${left} ${base(r)} Z`}
+                      fill={tint('accent', 28)}
+                    />
+                    <path d={d} fill="none" stroke="var(--accent)" strokeWidth={1.5} />
+                  </g>
+                );
+              })}
+            </g>
+            {peak ? (
+              <circle
+                cx={x(peak[1])}
+                cy={onCrest(peak[0], peak[1])}
+                r={3.5}
+                fill="var(--accent)"
+                stroke="var(--surface)"
+                strokeWidth={1.5}
+                aria-hidden
+              />
+            ) : null}
+            {at ? (
+              <g aria-hidden>
+                <line
+                  x1={x(at[1])}
+                  x2={x(at[1])}
+                  y1={y(at[0], max)}
+                  y2={base(at[0])}
+                  stroke="var(--text)"
+                  strokeWidth={1}
+                />
+                <circle
+                  cx={x(at[1])}
+                  cy={onCrest(at[0], at[1])}
+                  r={4.5}
+                  fill="var(--surface)"
+                  stroke="var(--text)"
+                  strokeWidth={2}
+                />
+              </g>
+            ) : null}
+            {columnTicks.map(([c, text]) => (
+              <text
+                key={c}
+                x={left + c * step}
+                y={height - 5}
+                fontSize={12}
+                fill="var(--muted)"
+                textAnchor={c >= columns ? 'end' : c === 0 ? 'start' : 'middle'}
+                aria-hidden
+                className="select-none"
+              >
+                {text}
+              </text>
+            ))}
+          </svg>
+        ) : null}
+      </div>
+      <p className="min-h-4 text-xs tabular-nums" aria-live={keyboard ? 'polite' : 'off'}>
+        {shown ?? <span className="text-muted">{caption}</span>}
+      </p>
+      <table id={`${clip}-table`} className="sr-only">
+        <caption>{label}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{heading}</th>
+            {columnNames.map((n) => (
+              <th key={n} scope="col">
+                {n}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((name, r) => (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              {(values[r] ?? []).map((v, c) => (
+                <td key={c}>{format(v)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ----------------------------------------------------------- dot histogram
+
+export interface DotBin {
+  key: string;
+  /** The class, e.g. "10 to 30 min". */
+  label: string;
+  count: number;
+  /** What the class says in the readout and to screen readers, e.g. "10 to 30 min: 41 sessions". */
+  detail: string;
+}
+
+/** The most dots a column stacks; one dot then stands for as many things as it takes to fit. */
+const DOT_ROWS = 10;
+
+/**
+ * Classes side by side, each a stack of dots: where the pile is high is where things happen. One dot is one
+ * thing, or a few when there are many (`unitNote` says how many, so the picture is never read as a count of dots).
+ * A class with nothing in it is an empty column with its zero, not a gap. One tab stop; the arrow keys, the
+ * pointer and a tap select a class, and the line under the chart reads it out.
+ */
+export function DotHistogram({
+  bins,
+  label,
+  unitNote,
+  caption,
+}: {
+  bins: DotBin[];
+  label: string;
+  /** Said under the chart when a dot stands for more than one thing. */
+  unitNote: (unit: number) => string;
+  /** What the readout says while no class is selected. */
+  caption?: string;
+}) {
+  const calm = useCalm();
+  const [at, setAt] = useState<number | null>(null);
+  const [keyboard, setKeyboard] = useState(false);
+  const [stopAt, setStop] = useState(0);
+  const cols = useRef<Array<HTMLDivElement | null>>([]);
+  const max = Math.max(1, ...bins.map((b) => b.count));
+  const unit = Math.max(1, Math.ceil(max / DOT_ROWS));
+  // Rounded, but a class with anything in it keeps at least one dot.
+  const dots = (count: number) => (count === 0 ? 0 : Math.max(1, Math.round(count / unit)));
+  const n = bins.length;
+  const stop = Math.max(0, Math.min(stopAt, n - 1));
+  const onKey = (e: ReactKeyboardEvent) => {
+    const to =
+      e.key === 'ArrowRight'
+        ? stop + 1
+        : e.key === 'ArrowLeft'
+          ? stop - 1
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? n - 1
+              : null;
+    if (to === null) return;
+    e.preventDefault();
+    const next = Math.max(0, Math.min(n - 1, to));
+    setKeyboard(true);
+    setStop(next);
+    cols.current[next]?.focus();
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <div
+        role="group"
+        aria-label={label}
+        onKeyDown={onKey}
+        onPointerLeave={(e) => {
+          if (e.pointerType !== 'touch') setAt(null);
+        }}
+        className="flex items-end gap-1 border-b border-border"
+        style={{ height: DOT_ROWS * 14 + 8 }}
+      >
+        {bins.map((b, i) => (
+          <div
+            key={b.key}
+            ref={(el) => {
+              cols.current[i] = el;
+            }}
+            role="img"
+            aria-label={b.detail}
+            tabIndex={i === stop ? 0 : -1}
+            onPointerEnter={() => setAt(i)}
+            onPointerDown={() => {
+              setKeyboard(false);
+              setAt(i);
+            }}
+            onFocus={() => {
+              setAt(i);
+              setStop(i);
+            }}
+            onBlur={() => {
+              setAt(null);
+              setKeyboard(false);
+            }}
+            className={`flex h-full min-w-0 flex-1 flex-col-reverse items-center gap-1 rounded-md pb-1 outline-none focus-visible:ring-2 focus-visible:ring-accent pointer-coarse:min-w-11 ${at === i ? 'bg-surface-2' : ''}`}
+          >
+            {Array.from({ length: dots(b.count) }, (_, k) => (
+              <motion.span
+                key={k}
+                className="size-2.5 shrink-0 rounded-full bg-accent"
+                initial={calm ? false : { scale: 0 }}
+                animate={{ scale: 1 }}
+                transition={{
+                  type: 'spring',
+                  stiffness: 380,
+                  damping: 24,
+                  delay: Math.min(0.4, i * 0.04 + k * 0.015),
+                }}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-1 text-xs text-muted tabular-nums" aria-hidden>
+        {bins.map((b) => (
+          <span
+            key={b.key}
+            className="flex min-w-0 flex-1 flex-col items-center text-center pointer-coarse:min-w-11"
+          >
+            <span className="text-text">{b.count}</span>
+            <span className="text-pretty">{b.label}</span>
+          </span>
+        ))}
+      </div>
+      <p className="min-h-4 text-xs" aria-live={keyboard ? 'polite' : 'off'}>
+        {at !== null && bins[at] ? bins[at].detail : <span className="text-muted">{caption}</span>}
+      </p>
+      {unit > 1 ? <p className="text-xs text-muted">{unitNote(unit)}</p> : null}
+    </div>
   );
 }

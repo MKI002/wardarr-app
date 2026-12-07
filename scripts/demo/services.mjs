@@ -1095,6 +1095,9 @@ async function jellyfin(server, path, url, req, res) {
   const { libraries, items } = MEDIA_SERVERS[server];
   if (path === '/System/Info') return json(res, { Version: '10.10.7', ProductName: 'Jellyfin Server' });
   if (path === '/Sessions') return json(res, server === 'main' ? SESSIONS : []);
+  // Two tuners on one host, and the count is given in full.
+  if (path === '/System/Configuration/livetv')
+    return json(res, { TunerHosts: [{ Type: 'hdhomerun', Url: 'http://192.0.2.60', TunerCount: 2 }] });
   // Stream control: the calls are recorded, and a stop ends the stream.
   const control = /^\/Sessions\/([A-Za-z0-9._:=-]+)\/(Message|Playing\/Stop)$/.exec(path);
   if (control && req.method === 'POST') {
@@ -1142,6 +1145,9 @@ function emby(path, url, res) {
   const p = path.replace(/^\/emby/, '');
   if (p === '/System/Info') return json(res, { Version: '4.8.8.0', ProductName: 'Emby Server' });
   if (p === '/Sessions') return json(res, []);
+  // An IPTV list: the server does not say how many tuners it has, so Wardarr does not judge the demand.
+  if (p === '/System/Configuration/livetv')
+    return json(res, { TunerHosts: [{ Type: 'm3u', TunerCount: 0 }] });
   if (p === '/Library/VirtualFolders')
     return json(res, [
       { Name: 'Family films', CollectionType: 'movies', ItemId: 'lib-family', Locations: ['/media/family'] },

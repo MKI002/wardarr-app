@@ -1,0 +1,115 @@
+{
+  "intro": "What is listened to on your media servers, counted in listening time and sittings: music comes in many short plays, so a play count says little.",
+  "range": {
+    "label": "Time range",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "updating": "Updating…"
+  },
+  "errors": {
+    "load": "Music could not be loaded.",
+    "range": "The last {{count}} days could not be loaded. The numbers shown are the earlier ones."
+  },
+  "empty": {
+    "title": "No music in this time",
+    "body": "Plays of tracks show up here once a media server reports them. Try a longer time range."
+  },
+  "hero": {
+    "of_one": "of music listened to in the last day",
+    "of_other": "of music listened to in the last {{count}} days",
+    "line": "In {{sessions}}, by {{accounts}}.",
+    "sessions_one": "{{formatted}} sitting",
+    "sessions_other": "{{formatted}} sittings",
+    "accounts_one": "{{formatted}} account",
+    "accounts_other": "{{formatted}} accounts",
+    "typical": "A typical sitting lasts {{length}} and runs {{tracks}}. {{plays}} in all.",
+    "tracks_one": "{{count}} track",
+    "tracks_other": "{{count}} tracks",
+    "plays_one": "{{formatted}} play",
+    "plays_other": "{{formatted}} plays"
+  },
+  "rhythm": {
+    "title": "When the week is musical",
+    "heading": "Day",
+    "label": "Minutes of music by weekday and hour of the day, one ridge per weekday",
+    "peak": "Listening peaks on {{day}} from {{from}} to {{to}}, with {{time}} of listening.",
+    "hint": "Move over the ridges, or use the arrow keys, to read an hour.",
+    "cell": "{{day}}, {{from}} to {{to}}: {{time}} of music"
+  },
+  "sittings": {
+    "title": "How long a sitting lasts",
+    "none": "No sittings in this time.",
+    "common_one": "Most sittings last {{label}}: {{count}} of {{total}}.",
+    "common_other": "Most sittings last {{label}}: {{count}} of {{total}}.",
+    "chart": "Number of listening sittings by length",
+    "hint": "Move over a pile, or use the arrow keys, to read it.",
+    "detail_one": "{{label}}: {{formatted}} sitting",
+    "detail_other": "{{label}}: {{formatted}} sittings",
+    "unit_one": "One dot is about {{count}} sitting. The length classes are not equally wide.",
+    "unit_other": "One dot is about {{count}} sittings. The length classes are not equally wide.",
+    "bin": {
+      "0": "under 10 min",
+      "1": "10 to 30 min",
+      "2": "30 to 60 min",
+      "3": "1 to 2 h",
+      "4": "over 2 h"
+    }
+  },
+  "discovery": {
+    "title": "New and familiar",
+    "finding": "{{percent}} % of the plays Wardarr can judge were a track that account had not played before.",
+    "notYet": "Too early to say what is new. Plays are judged from {{date}} on, two weeks after Wardarr first saw music.",
+    "label": "New, familiar and not judged plays of music",
+    "fresh": "New to that account",
+    "again": "Played before",
+    "unjudged": "Cannot be judged",
+    "rest": "The rest happened before {{date}} or have no track recorded, so nothing is said about them."
+  },
+  "top": {
+    "title": "What carries it",
+    "by": "Rank by",
+    "artists": "Artists",
+    "albums": "Albums",
+    "tracks": "Tracks",
+    "none": "No names were recorded for the music in this time.",
+    "showAll": "Show all {{count}}",
+    "showFewer": "Show fewer",
+    "label": {
+      "artists": "Artists ranked by time listened",
+      "albums": "Albums ranked by time listened",
+      "tracks": "Tracks ranked by time listened"
+    },
+    "lead": {
+      "artists": "{{name}} fills {{percent}} % of all listening.",
+      "albums": "{{name}} fills {{percent}} % of all listening.",
+      "tracks": "{{name}} alone fills {{percent}} % of all listening."
+    },
+    "albumsCount_one": "{{count}} album",
+    "albumsCount_other": "{{count}} albums",
+    "noAlbum": "no album",
+    "captionArtist": "{{tracks}} on {{albums}}, {{plays}}",
+    "captionAlbum": "{{artist}} · {{tracks}}, {{plays}}",
+    "captionTrack": "{{artist}} · {{album}} · {{plays}}",
+    "of": {
+      "artists_one": "{{formatted}} artist heard in this time.",
+      "artists_other": "{{formatted}} artists heard in this time.",
+      "albums_one": "{{formatted}} album heard in this time.",
+      "albums_other": "{{formatted}} albums heard in this time.",
+      "tracks_one": "{{formatted}} track heard in this time.",
+      "tracks_other": "{{formatted}} tracks heard in this time."
+    },
+    "unnamed_one": "{{formatted}} play has no name recorded and is left out of the ranking.",
+    "unnamed_other": "{{formatted}} plays have no name recorded and are left out of the ranking."
+  },
+  "notes": {
+    "title": "How this is counted",
+    "session": "A sitting is a run of music by one account on one server, ended by a pause of more than 30 minutes.",
+    "plays": "A play counts for the time it was actually listened to, not for the length of the track. A track skipped after a few seconds adds a few seconds.",
+    "fresh": "A play is new when that account had not played the same track before. It is judged only from two weeks after Wardarr first saw music, and only for plays with a track recorded.",
+    "pooled": "Names that differ only in capitals or spacing are one artist, album or track. The artist is the album artist where the server has one, so \"Various Artists\" can top the ranking.",
+    "repeat": "A track played again straight after itself in one sitting counts as one play.",
+    "hours": "Hours follow the clock of the browser you are looking from.",
+    "since": "Wardarr has recorded plays since {{date}}.",
+    "truncated": "This range has more plays than are read at once. The last {{max}} are counted, back to {{date}}."
+  }
+}

@@ -47,7 +47,7 @@ export function StreamCover({
   className = '',
 }: {
   url: string | null | undefined;
-  mediaType: 'movie' | 'episode' | 'track' | 'other';
+  mediaType: 'movie' | 'episode' | 'track' | 'live' | 'other';
   className?: string;
 }) {
   const src = streamArtUrl(url);
@@ -77,12 +77,14 @@ export function StreamCover({
   );
 }
 
-const KIND_ICON: Record<'movie' | 'episode' | 'track' | 'other', string> = {
+const KIND_ICON: Record<'movie' | 'episode' | 'track' | 'live' | 'other', string> = {
   // A film frame.
   movie: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4',
   // A screen on a stand.
   episode: 'M3 6h18v11H3zM9 21h6M12 17v4',
   // A note.
   track: 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  // A broadcast mast.
+  live: 'M12 12v9M8 21h8M8.5 8.5a5 5 0 0 1 7 0M5.5 5.5a9 9 0 0 1 13 0M12 12a1 1 0 1 0 0-.01',
   other: 'M8 5v14l11-7z',
 };

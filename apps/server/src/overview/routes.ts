@@ -21,6 +21,9 @@ const TABS: Array<{ id: string; needs: Capability | Capability[] | null; role: '
   { id: 'delivery', needs: ['sessions', 'playbackPause'], role: 'admin' },
   // Where plays came from: needs a media server that reports sessions; without a location database it still tells home from outside.
   { id: 'origins', needs: 'sessions', role: 'admin' },
+  // What is listened to and what channels are watched: they need a media server that reports sessions.
+  { id: 'liveTv', needs: 'sessions', role: 'admin' },
+  { id: 'music', needs: 'sessions', role: 'admin' },
   { id: 'cleaner', needs: 'queueActions', role: 'admin' },
   { id: 'hunting', needs: 'search', role: 'admin' },
   { id: 'library', needs: 'library', role: 'user' },

@@ -5,6 +5,7 @@ import {
   RESOLUTION_RANK,
   type CatalogEntry,
   type LibraryStats,
+  type LiveTvInfo,
 } from '@wardarr/core';
 
 export const MAX_LIBRARY_PAGES = 200;
@@ -140,6 +141,23 @@ export const ratio = (v: unknown): number | undefined => {
 export function sessionPath(prefix: string, id: string, tail: string): string {
   if (!isSessionId(id)) throw new AdapterError('badResponse', 'not a session id');
   return `${prefix}/Sessions/${encodeURIComponent(id)}/${tail}`;
+}
+
+/** A channel or programme name as the server gives it: trimmed, short, or nothing. */
+export const nameOf = (v: unknown): string | undefined =>
+  typeof v === 'string' && v.trim() ? v.trim().slice(0, 120) : undefined;
+
+/**
+ * The tuners of a live TV setup from the counts its sources report. A source that does not say (a missing or
+ * zero count: IPTV lists often have no limit, and an HDHomeRun may be left to ask the box) makes the sum a
+ * floor; without any count the answer is "not said", never zero.
+ */
+export function tunersOf(counts: unknown[]): LiveTvInfo {
+  const known = counts.map(count).filter((n): n is number => n !== undefined);
+  const sum = known.reduce((s, n) => s + n, 0);
+  return sum > 0
+    ? { tuners: Math.min(sum, 1000), atLeast: known.length < counts.length }
+    : { tuners: null, atLeast: false };
 }
 
 /** The first of these that does not throw: a session with odd details still shows, with fewer of them. */

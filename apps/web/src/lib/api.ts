@@ -159,7 +159,7 @@ export interface Overview {
     transcoding: boolean;
     device?: string;
     resolution?: string;
-    mediaType: 'movie' | 'episode' | 'track' | 'other';
+    mediaType: 'movie' | 'episode' | 'track' | 'live' | 'other';
     /** Cover through Wardarr's proxy; null when the media server has none. */
     artwork?: string | null;
     instanceId: string;

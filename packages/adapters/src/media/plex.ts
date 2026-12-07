@@ -31,8 +31,10 @@ import {
   externalId,
   hdrOf,
   lower,
+  nameOf,
   normalizeCodec,
   ratio,
+  tunersOf,
 } from './library.js';
 
 interface PlexStream {
@@ -57,6 +59,9 @@ interface PlexMedia {
   audioCodec?: string;
   audioChannels?: number;
   Part?: Array<{ Stream?: PlexStream[] }>;
+  /** Live TV only: the channel the stream is tuned to. */
+  channelTitle?: string;
+  channelCallSign?: string;
 }
 
 /** What the file is, from the item's own metadata; the session only says what is sent. */
@@ -73,6 +78,8 @@ interface PlexSession {
   librarySectionTitle?: string;
   Guid?: Array<{ id?: string }>;
   type?: string;
+  /** "1" while the stream is live TV. */
+  live?: boolean | number | string;
   title?: string;
   grandparentTitle?: string;
   thumb?: string;
@@ -200,18 +207,45 @@ function plexRemote(s: PlexSession): { remote?: boolean } {
 }
 
 export function mapPlexSession(s: PlexSession, facts: PlexItemFacts = {}): StreamSession {
-  const isEpisode = s.type === 'episode';
+  // Live TV is an episode or a movie to Plex, with the channel on its media: it is not a film or a show here.
+  const live = yes(s.live);
+  const channel = live
+    ? (nameOf(s.Media?.[0]?.channelTitle) ?? nameOf(s.Media?.[0]?.channelCallSign))
+    : undefined;
+  const isEpisode = s.type === 'episode' && !live;
   const pad = (n: number | undefined) => String(n ?? 0).padStart(2, '0');
   const state =
     s.Player?.state === 'paused' ? 'paused' : s.Player?.state === 'buffering' ? 'buffering' : 'playing';
+  // What is on: the show's name for an episode, else the title.
+  const programme = nameOf(s.type === 'episode' ? (s.grandparentTitle ?? s.title) : s.title);
   return {
     id: s.Session?.id ?? s.sessionKey ?? '',
     // Terminate wants the session id; the session key is another number and would stop the wrong stream.
     ...(s.Session?.id ? {} : { controllable: false }),
     user: s.User?.title ?? '',
-    title: isEpisode ? (s.grandparentTitle ?? s.title ?? '') : (s.title ?? ''),
-    subtitle: isEpisode ? `S${pad(s.parentIndex)}E${pad(s.index)} · ${s.title ?? ''}` : undefined,
-    mediaType: s.type === 'movie' ? 'movie' : isEpisode ? 'episode' : s.type === 'track' ? 'track' : 'other',
+    // A live stream is named by its channel: a programme change is no new play.
+    title: live
+      ? (channel ?? programme ?? '')
+      : isEpisode
+        ? (s.grandparentTitle ?? s.title ?? '')
+        : (s.title ?? ''),
+    subtitle: live
+      ? channel
+        ? programme
+        : undefined
+      : isEpisode
+        ? `S${pad(s.parentIndex)}E${pad(s.index)} · ${s.title ?? ''}`
+        : undefined,
+    mediaType: live
+      ? 'live'
+      : s.type === 'movie'
+        ? 'movie'
+        : isEpisode
+          ? 'episode'
+          : s.type === 'track'
+            ? 'track'
+            : 'other',
+    ...(channel ? { channel } : {}),
     state,
     progress: s.duration && s.viewOffset !== undefined ? Math.min(1, s.viewOffset / s.duration) : 0,
     durationMs: s.duration ?? null,
@@ -238,17 +272,19 @@ function plexDetails(s: PlexSession, facts: PlexItemFacts): Partial<StreamSessio
   const hdr = hdrOf({ transfer: video?.colorTrc, dolbyVision: yes(video?.DOVIPresent) });
   const isEpisode = s.type === 'episode';
   const isTrack = s.type === 'track';
-  const item: SessionItem | undefined = s.ratingKey
-    ? {
-        key: String(s.ratingKey),
-        grandparentTitle: isEpisode || isTrack ? s.grandparentTitle : undefined,
-        parentTitle: isEpisode || isTrack ? s.parentTitle : undefined,
-        season: isEpisode ? s.parentIndex : undefined,
-        episode: isEpisode ? s.index : undefined,
-        year: count(s.year),
-        ...plexIds([...(facts.guids ?? []), ...(s.Guid ?? []).map((g) => g.id ?? '')]),
-      }
-    : undefined;
+  // A live programme is not a library item: no item to match across servers, and no row per programme.
+  const item: SessionItem | undefined =
+    s.ratingKey && !yes(s.live)
+      ? {
+          key: String(s.ratingKey),
+          grandparentTitle: isEpisode || isTrack ? s.grandparentTitle : undefined,
+          parentTitle: isEpisode || isTrack ? s.parentTitle : undefined,
+          season: isEpisode ? s.parentIndex : undefined,
+          episode: isEpisode ? s.index : undefined,
+          year: count(s.year),
+          ...plexIds([...(facts.guids ?? []), ...(s.Guid ?? []).map((g) => g.id ?? '')]),
+        }
+      : undefined;
   const sourceKbps = count(file?.bitrate);
   return {
     address: normalizeAddress(s.Player?.address),
@@ -385,7 +421,7 @@ export const plex = defineAdapter({
         const res = await get<{ MediaContainer?: { Metadata?: PlexSession[] } }>('/status/sessions');
         const list = res.MediaContainer?.Metadata ?? [];
         await eachDistinct(
-          list.map((s) => (s.ratingKey ? String(s.ratingKey) : undefined)),
+          list.map((s) => (s.ratingKey && !yes(s.live) ? String(s.ratingKey) : undefined)),
           4,
           itemFacts,
         );
@@ -402,6 +438,15 @@ export const plex = defineAdapter({
             ),
           )
           .filter((s): s is StreamSession => s !== undefined);
+      },
+      // The tuners of the DVRs: each tuner box says how many it has, or the answer is "not said".
+      async liveTv() {
+        const res = await get<{
+          MediaContainer?: { Dvr?: Array<{ Device?: Array<{ tuners?: unknown }> | null }> };
+        }>('/livetv/dvrs');
+        const dvrs = res.MediaContainer?.Dvr;
+        if (!Array.isArray(dvrs)) throw new AdapterError('badResponse', 'no DVR list');
+        return tunersOf(dvrs.flatMap((d) => (Array.isArray(d.Device) ? d.Device : []).map((x) => x?.tuners)));
       },
       // Plex has no command that shows a message on a player, so only ending a stream is offered.
       // The reason is shown by the player when Plex stops the stream (as far as we know this needs Plex Pass on the server).

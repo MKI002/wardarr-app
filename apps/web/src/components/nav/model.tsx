@@ -14,8 +14,8 @@ export const HUBS: Array<{ id: HubId; tabs: string[] }> = [
   { id: 'home', tabs: ['overview', 'issues', 'map'] },
   // What to add next, and when it arrives.
   { id: 'discover', tabs: ['discover', 'requests', 'calendar'] },
-  // Who plays what, where from, and how it reaches them. History joins it with its work.
-  { id: 'watching', tabs: ['now', 'origins', 'delivery'] },
+  // Who plays what, where from, how it reaches them, and what channels and music make of the week.
+  { id: 'watching', tabs: ['now', 'origins', 'delivery', 'liveTv', 'music'] },
   // Who watches, across servers, and on which devices: admins only, and only with a media server connected.
   { id: 'people', tabs: ['people', 'devices'] },
   { id: 'library', tabs: ['library', 'catalog', 'storage'] },
@@ -40,6 +40,8 @@ export const TAB_PATHS: Record<string, string> = {
   now: '/now',
   delivery: '/delivery',
   origins: '/origins',
+  liveTv: '/live-tv',
+  music: '/music',
   cleaner: '/cleaner',
   hunting: '/hunting',
   trash: '/trash',
@@ -171,6 +173,10 @@ const ICONS: Record<string, string> = {
   // A pin: where plays came from.
   origins:
     'M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 1 1 13 0c0 5.4-6.5 11-6.5 11zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  // A screen with an aerial: channels and tuners.
+  liveTv: 'M3 9h18v11H3zM8 3.5 12 9l4-5.5M7 20v1.5M17 20v1.5',
+  // A note: listening.
+  music: 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
   requests: 'M8 4h8l1 3H7zM5 7h14v13H5zM9 12h6M9 16h4',
   library: 'M4 4h4v16H4zM10 4h4v16h-4zM16 5l3.5-1 2 15.5-3.5 1z',
   // Shelves with a tag on one: what is on them, and what is worth keeping.

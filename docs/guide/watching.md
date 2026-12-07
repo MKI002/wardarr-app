@@ -53,4 +53,5 @@ keeps the log for a year (at most 5000 entries).
 
 At 360 px the rows stack and the buttons sit under the title.
 
-See also [Origins](origins.md): where plays came from over 7 to 365 days.
+See also [Origins](origins.md): where plays came from over 7 to 365 days, and
+[Live TV and Music](live-tv-music.md): channels, tuners and listening.
