@@ -17,6 +17,7 @@ import {
   fullSpells,
   moreStreams,
   normalizeDeliverySettings,
+  serversWithoutUplink,
   uplinkFor,
 } from '../src/streams/delivery.js';
 
@@ -102,10 +103,18 @@ describe('delivery settings', () => {
     const s = { uplinkKbps: 100_000, servers: { a: 20_000, b: 30_000 } };
     expect(uplinkFor(s, ['a'])).toBe(20_000);
     expect(uplinkFor(s, ['c'])).toBe(100_000);
-    expect(uplinkFor(s, ['a', 'b'])).toBe(100_000);
-    // Without a shared speed, servers that each have their own add up; one without says nothing.
+    // Each server with its own speed has a line of its own; the shared line is added once, for those without.
+    expect(uplinkFor(s, ['a', 'b'])).toBe(50_000);
+    expect(uplinkFor(s, ['a', 'c'])).toBe(120_000);
+    expect(uplinkFor(s, ['c', 'd'])).toBe(100_000);
     expect(uplinkFor({ uplinkKbps: null, servers: s.servers }, ['a', 'b'])).toBe(50_000);
+    // A server without a speed and no shared one: it cannot be said, and the server is named.
     expect(uplinkFor({ uplinkKbps: null, servers: s.servers }, ['a', 'c'])).toBeNull();
+    expect(serversWithoutUplink({ uplinkKbps: null, servers: s.servers }, ['a', 'c', 'd'])).toEqual([
+      'c',
+      'd',
+    ]);
+    expect(serversWithoutUplink(s, ['c'])).toEqual([]);
     expect(uplinkFor(DEFAULT_DELIVERY_SETTINGS, [])).toBeNull();
   });
 

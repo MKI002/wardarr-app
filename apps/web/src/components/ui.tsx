@@ -961,6 +961,7 @@ export function NumberField({
   unit,
   invalid = false,
   placeholder,
+  step,
 }: {
   label: string;
   help?: string;
@@ -969,6 +970,8 @@ export function NumberField({
   min?: number;
   max?: number;
   unit?: string;
+  /** Allowed steps; 'any' takes decimals (1.5). Whole numbers when left out. */
+  step?: number | 'any';
   /** What an empty field means ("Any"), for a field that may stay empty. */
   placeholder?: string;
   /** Marks the field that breaks a rule; a text says which rule when it is not the range. */
@@ -995,7 +998,8 @@ export function NumberField({
         <input
           id={id}
           type="number"
-          inputMode="numeric"
+          inputMode={step === undefined ? 'numeric' : 'decimal'}
+          step={step}
           min={min}
           max={max}
           value={Number.isFinite(value) ? value : ''}

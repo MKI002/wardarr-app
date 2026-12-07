@@ -3,24 +3,28 @@
 **Watching → Delivery** answers one question: _could my upload carry more streams, and when was it
 nearly full?_ It also shows how much data each person moved, and holds **Pause while streaming**, the
 way to keep downloads from competing with a stream. Only admins see it, and only with a media server
-(Jellyfin, Plex or Emby) connected. Its three views are **Bandwidth**, **Data moved** and
-**Pause while streaming**.
+(Jellyfin, Plex or Emby) or a download client Wardarr can hold back (SABnzbd, Tdarr) connected.
+Without a media server the page is **Pause while streaming** alone. Its three views are
+**Bandwidth**, **Data moved** and **Pause while streaming**.
 
 ## Bandwidth
 
 At the top is the answer, in a sentence and one number: how many more streams like yours would have
-fit at the busiest time, when that was, and how much of the upload it used. Under it, whether the
-upload was ever nearly full (85 % or more) and when it last was. Choose 7, 30, 90 or 365 days; with
-several media servers you can look at one.
+fit at the busiest time, when that was, and how much of the upload it used. When no whole stream
+would have fit, the number is what was still free, or the sentence says that the upload was full. Under
+**Load on your upload** you read whether it was ever nearly full (85 % or more) and when it last was.
+Choose 7, 30, 90 or 365 days; with several media servers you can look at one.
 
 ### Your upload speed
 
 Wardarr cannot measure your upload, so you tell it: **Set your upload speed** under the answer. It is
-a whole number of Mbit/s from 1 to 100 000, kept in the database. With one media server there is one
-field. With several, one speed is shared by default, because the servers usually leave through the same
-line; give a server its own speed when it does not, and the speeds of servers with their own add up
-when you look at all of them. Without a speed the page still shows the busiest load, and says what is
-missing to say more.
+a number of Mbit/s from 1 to 100 000 (decimals such as 1.5 are fine), kept in the database. With one
+media server there is one field. With several, the first speed is shared by all of them, because the
+servers usually leave through the same line. Give a server its own speed when it has a line of its own:
+it then counts as a separate connection, and when you look at all servers the speeds add up (the own
+speeds, plus the shared one once for the servers that have none). If some server has no speed and there
+is no shared one, the page names the server. Without a speed the page still shows the busiest load, and
+says what is missing to say more.
 
 ### What the upload carries
 
@@ -29,6 +33,11 @@ _class_ of the player's address, never from the address itself: private and loop
 public and carrier-grade ranges are outside, and a player whose place is not known counts as outside,
 so the load is never understated. The class is kept for every play whatever your
 [privacy setting](session-capture.md) says about addresses.
+
+If your players reach the media server through a **reverse proxy or a VPN on your own network**, the
+server sees the proxy's private address for all of them. Wardarr then takes them for players at home and
+none of them counts against the upload. When every play of the range was at home, the page asks whether
+that is what happens to you.
 
 - **Load on your upload**: what the streams that leave your network used, as an average (the area)
   and as the busiest minute of each period (the line), against your upload speed (the dashed line). A
@@ -50,9 +59,17 @@ the same numbers. One tab stop enters a chart; the arrow keys, Home and End move
 - A bit rate a server does not report is **unknown, never zero**. Plex may give none for direct play.
   The servers that give none are named, their streams are left out of the bandwidth, and the answer
   says so instead of "0".
-- Per-minute measurements are kept for 14 days. Older hours come from the hourly summary, which keeps
-  each hour's average and its busiest minute. Hours summarised before this page existed have only the
-  average: they are marked as such and are neither full nor free.
+- Per-minute measurements are kept for as many days as you set for stream history (14 by default).
+  Older hours come from the hourly summary, which keeps each hour's average and its busiest minute.
+  Hours summarised before this page existed have only the average: the page says so, and they are
+  neither full nor free.
+- The time before Wardarr recorded anything is blank, not zero, and the busiest-hours map only counts
+  the weeks since the first record. An hour in which nobody streamed is drawn as quiet; so is an hour in
+  which Wardarr was not running, because it leaves no record to tell them apart.
+- The times downloads were held back are kept for 90 days (the last 50 pauses). On a longer range an empty
+  bar before that does not mean nothing was held; the notes say from when it can be trusted.
+- Days are cut by your clock's current offset, so over a daylight saving change in the 90 and 365 day
+  views a day can start an hour off.
 - With several servers the busiest minutes are added together, so the real peak was at most that high.
   The page says "up to" when that is so.
 - A gap in a chart means nothing was recorded then. A quiet hour is drawn as quiet.
@@ -65,7 +82,8 @@ How much each person moved in the range, and where it went (home or outside). Th
 **measured** when Wardarr has its per-minute rates: the rate times the minutes it played, with minutes
 the server did not report scaled up and paused minutes left out. Otherwise it is an **estimate**: the
 file's own bit rate for direct play, or the server's average rate for a converted stream. The page says
-how much of the total is an estimate, and each person's line says how much of theirs is. A play with
+how much of the total is an estimate (one line when all of it is), and each person's line says how
+much of theirs is. With several media servers you can look at one. A play with
 neither a measurement nor a rate is counted apart ("plays without a rate") and adds nothing. People are
 the [people Wardarr knows](people.md); accounts it has not joined are listed by account. The biggest 12
 are listed and the rest are added up in one line.

@@ -578,6 +578,7 @@ export function SegmentBar({
   format = (n) => String(n),
   onSelect,
   numbers = true,
+  percent = (share) => `${Math.round(share * 100)} %`,
 }: {
   segments: Segment[];
   label: string;
@@ -586,6 +587,8 @@ export function SegmentBar({
   /** Prints each wide part's share in it; off where a legend beside the bar already says the numbers. */
   numbers?: boolean;
   format?: (n: number) => string;
+  /** A share (0 to 1) as text, in the reader's language. */
+  percent?: (share: number) => string;
   /** Makes every part (and its legend entry) a button, for example to list its items. */
   onSelect?: (key: string) => void;
 }) {
@@ -604,7 +607,7 @@ export function SegmentBar({
         {total > 0
           ? parts.map((s, i) => {
               const share = s.value / total;
-              const text = `${s.label}: ${format(s.value)} (${Math.round(share * 100)} %)`;
+              const text = `${s.label}: ${format(s.value)} (${percent(share)})`;
               return (
                 <Part
                   key={s.key}
@@ -626,7 +629,7 @@ export function SegmentBar({
                     <span
                       className={`text-xs font-semibold tabular-nums ${(s.shade ?? 1) < 0.55 ? 'text-text' : 'text-accent-contrast'}`}
                     >
-                      {Math.round(share * 100)} %
+                      {percent(share)}
                     </span>
                   ) : null}
                 </Part>
@@ -673,7 +676,7 @@ export function SegmentBar({
 // ------------------------------------------------------------------ heatmap
 
 /** Opacity steps for the sequential accent scale, light to dark. */
-const STEPS = [0.12, 0.3, 0.5, 0.72, 1];
+const STEPS = [0.22, 0.38, 0.55, 0.76, 1];
 
 /**
  * A grid of counts (rows × columns), darker for more. Each cell names its
@@ -2063,7 +2066,9 @@ export function StackedArea({
         .join(' '),
     )
     .join(' ');
-  const xTicks = n > 2 ? [0, Math.floor((n - 1) / 2), n - 1] : days.map((_, i) => i);
+  // Three labels fit a wide chart; under about 400 px they would run into each other, so the ends only.
+  const xTicks =
+    n > 2 ? (width < 400 ? [0, n - 1] : [0, Math.floor((n - 1) / 2), n - 1]) : days.map((_, i) => i);
   return (
     <div className="flex flex-col gap-1.5">
       <div
@@ -2106,14 +2111,7 @@ export function StackedArea({
                 patternUnits="userSpaceOnUse"
                 patternTransform="rotate(45)"
               >
-                <line
-                  x1={0}
-                  y1={0}
-                  x2={0}
-                  y2={6}
-                  strokeWidth={2.5}
-                  style={{ stroke: 'color-mix(in srgb, var(--surface) 75%, transparent)' }}
-                />
+                <line x1={0} y1={0} x2={0} y2={6} strokeWidth={2.5} style={{ stroke: 'var(--surface)' }} />
               </pattern>
               <clipPath id={clip}>
                 <motion.rect
@@ -2198,15 +2196,6 @@ export function StackedArea({
                   strokeWidth={1.5}
                   strokeDasharray="6 4"
                 />
-                <text
-                  x={width - right}
-                  y={y(limit.value) - 5}
-                  fontSize={12}
-                  textAnchor="end"
-                  fill="var(--muted)"
-                >
-                  {limit.label}
-                </text>
               </g>
             ) : null}
             {line ? (

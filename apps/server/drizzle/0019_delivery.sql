@@ -10,21 +10,28 @@ ALTER TABLE `stream_hourly` ADD `home_kbps_sum` integer;--> statement-breakpoint
 ALTER TABLE `stream_hourly` ADD `home_kbps_n` integer;--> statement-breakpoint
 CREATE INDEX `stream_hourly_hour` ON `stream_hourly` (`hour`);--> statement-breakpoint
 -- Hours whose measurements are still kept can say what they carried: fold those into the new columns
--- now. Older hours stay empty (unknown), never zero. Plays at home are those on a private or loopback address.
+-- now, in one pass over the kept samples (the same fold the live roll-up uses). Hours whose samples are
+-- gone are not matched and stay null (unknown), never zero. Plays at home are those on a private or
+-- loopback address. Cost: one scan of stream_samples, then one update per hour: well under a second for
+-- 200 000 samples (a first version with four subqueries per hour took 162 s at 950 000).
 UPDATE `stream_hourly` SET
-  `peak_total_kbps` = (select max(t) from (select sum(s.kbps) as t from stream_samples s
-    join stream_history h on h.id = s.play_id
-    where h.instance_id = stream_hourly.instance_id and s.minute / 60 = stream_hourly.hour group by s.minute)),
-  `away_peak_kbps` = (select max(t) from (select
-      sum(case when coalesce(h.geo_kind, '') in ('private', 'loopback') then 0 else s.kbps end) as t
+  `peak_total_kbps` = f.pt,
+  `away_peak_kbps` = f.away,
+  `home_kbps_sum` = f.home,
+  `home_kbps_n` = f.hn
+FROM (
+  select instance_id, minute / 60 as hour, max(kbps_sum) as pt, max(away) as away, sum(home) as home,
+    sum(home_n) as hn, sum(kbps_n) as kn
+  from (
+    select h.instance_id as instance_id, s.minute as minute, coalesce(sum(s.kbps), 0) as kbps_sum,
+      count(s.kbps) as kbps_n,
+      coalesce(sum(case when coalesce(h.geo_kind, '') in ('private', 'loopback') then 0 else s.kbps end), 0) as away,
+      coalesce(sum(case when coalesce(h.geo_kind, '') in ('private', 'loopback') then s.kbps end), 0) as home,
+      count(case when coalesce(h.geo_kind, '') in ('private', 'loopback') then s.kbps end) as home_n
     from stream_samples s join stream_history h on h.id = s.play_id
-    where h.instance_id = stream_hourly.instance_id and s.minute / 60 = stream_hourly.hour group by s.minute)),
-  `home_kbps_sum` = case when `kbps_n` > 0 then (select coalesce(sum(s.kbps), 0) from stream_samples s
-    join stream_history h on h.id = s.play_id
-    where h.instance_id = stream_hourly.instance_id and s.minute / 60 = stream_hourly.hour
-      and coalesce(h.geo_kind, '') in ('private', 'loopback')) end,
-  `home_kbps_n` = case when `kbps_n` > 0 then (select count(s.kbps) from stream_samples s
-    join stream_history h on h.id = s.play_id
-    where h.instance_id = stream_hourly.instance_id and s.minute / 60 = stream_hourly.hour
-      and coalesce(h.geo_kind, '') in ('private', 'loopback')) end
-WHERE `hour` >= (select min(minute) / 60 from stream_samples);
+    group by h.instance_id, s.minute
+  )
+  group by instance_id, minute / 60
+) f
+WHERE f.instance_id = `stream_hourly`.`instance_id` AND f.hour = `stream_hourly`.`hour`
+  AND f.kn > 0 AND `stream_hourly`.`kbps_n` > 0;

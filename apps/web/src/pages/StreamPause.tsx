@@ -162,7 +162,6 @@ export function PauseSection({
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="max-w-prose text-sm text-muted">{t('streamPause.intro')}</p>
       {failed.error ? (
         <InlineError
           {...loadError(t, 'streamPause.err.load', failed.error)}

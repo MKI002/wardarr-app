@@ -11,13 +11,16 @@ import {
   fullSpells,
   moreStreams,
   normalizeDeliverySettings,
+  normalizeStreamSettings,
+  serversWithoutUplink,
   uplinkFor,
   type DeliverySettings,
   type FullSpell,
 } from '@wardarr/core';
 import { eq, sql } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
-import { deliverySettings } from '../db/schema.js';
+import { deliverySettings, streamSettings } from '../db/schema.js';
+import { KEEP_EPISODE_DAYS, KEEP_EPISODES } from '../playback/service.js';
 import { hourlyFold } from '../streams/history.js';
 
 export const DELIVERY_RANGES = [7, 30, 90, 365] as const;
@@ -207,7 +210,8 @@ export interface DeliveryReport {
   servers: Array<MediaServer & { reportsRate: boolean; streams: boolean; uplinkKbps: number | null }>;
   /** The media servers that had streams and told no bit rate: their load is not in the numbers. */
   silentRate: string[];
-  uplink: { kbps: number | null; shared: number | null };
+  /** The upload that applies, the shared speed, and the servers (names) that lack one when that is why it is not known. */
+  uplink: { kbps: number | null; shared: number | null; missing: string[] };
   /** The hour (since 1970) of the oldest minute kept; before it the numbers come from the roll-up. */
   exactFrom: string | null;
   buckets: Bucket[];
@@ -240,6 +244,12 @@ export interface DeliveryReport {
   placeSilent: string[];
   /** When downloads were held back (Pause while streaming), within the range. */
   held: Array<{ from: string; to: string | null; names: string[] }>;
+  /** Earlier than this, Wardarr no longer has the times downloads were held; null when the whole range is covered. */
+  heldFrom: string | null;
+  /** The first hour anything was recorded; before it the numbers are unknown, not zero. */
+  recordedFrom: string | null;
+  /** How many days Wardarr keeps the per-minute record, so the page can say how far back it is exact. */
+  sampleKeepDays: number;
 }
 
 export interface DeliveryDeps {
@@ -268,6 +278,39 @@ function placesOf(db: Db, since: string, server: string | null, servers: MediaSe
   }
   const nameOf = new Map(servers.map((s) => [s.id, s.name]));
   return { places, silent: [...seen].filter((id) => !placed.has(id)).map((id) => nameOf.get(id) ?? id) };
+}
+
+/** The first hour (since 1970) anything was recorded for, in all servers or one; null when nothing was. */
+function firstRecordedHour(db: Db, server: string | null): number | null {
+  const rolled = db.get<{ h: number | null }>(
+    server
+      ? sql`select min(hour) as h from stream_hourly where instance_id = ${server}`
+      : sql`select min(hour) as h from stream_hourly`,
+  )?.h;
+  const kept = db.get<{ h: number | null }>(
+    server
+      ? sql`select min(s.minute) / 60 as h from stream_samples s join stream_history p on p.id = s.play_id where p.instance_id = ${server}`
+      : sql`select min(minute) / 60 as h from stream_samples`,
+  )?.h;
+  const all = [rolled, kept].filter((v): v is number => typeof v === 'number');
+  return all.length ? Math.min(...all) : null;
+}
+
+/** A bucket before anything was recorded: every number unknown. */
+function unrecorded(from: string): Bucket {
+  return {
+    from,
+    away: null,
+    home: null,
+    unplaced: null,
+    load: null,
+    loadAt: null,
+    direct: null,
+    repackaged: null,
+    converted: null,
+    peakStreams: 0,
+    atMost: false,
+  };
 }
 
 export function deliveryReport(
@@ -336,7 +379,11 @@ export function deliveryReport(
     atMost: false,
   };
   const loads: Array<{ hour: number; kbps: number | null }> = [];
-  for (let h = startHour; h <= nowHour; h++) {
+  // Wardarr records nothing before its first hour with a stream, so the time before it is unknown, not quiet:
+  // it is not drawn as zero and does not water down the busiest hour of the week.
+  const first = firstRecordedHour(db, o.server);
+  // With nothing recorded at all, nothing played: the page then says so rather than drawing unknown.
+  for (let h = Math.max(startHour, first ?? startHour); h <= nowHour; h++) {
     const j = join(byHour.get(h) ?? []);
     const mid = h * 3600 + 1800;
     const i = Math.floor((mid - startSec) / (bh * 3600));
@@ -371,7 +418,8 @@ export function deliveryReport(
 
   const mean = (v: number, hours: number) => (hours > 0 ? v / (60 * hours) : 0);
   const out: Bucket[] = buckets.map((b, i) => {
-    const hours = b.hours.length || bh;
+    if (b.rows.length === 0) return unrecorded(new Date(start + i * bh * 3_600_000).toISOString());
+    const hours = b.hours.length;
     const sum = (f: (j: Joined) => number) => b.rows.reduce((s, j) => s + f(j), 0);
     const streams = b.rows.some((j) => j.streams);
     const rateKnown = !streams || b.rows.some((j) => j.kn > 0);
@@ -436,9 +484,9 @@ export function deliveryReport(
   // ---- the upload
   const settings = readDeliverySettings(db);
   const present = o.server ? [o.server] : [...perServer.keys()];
-  const known = new Set(d.servers.map((s) => s.id));
-  const scope = o.server ? [o.server] : d.servers.map((s) => s.id);
-  const uplink = uplinkFor(settings, scope.length ? scope : present);
+  const listed = o.server ? [o.server] : d.servers.map((s) => s.id);
+  const scope = listed.length ? listed : present;
+  const uplink = uplinkFor(settings, scope);
   // The next stream is likely to leave home like the ones that did; when none did, any stream is the guide.
   const usualKbps = awayKnTotal > 0 ? awayKsTotal / awayKnTotal : knTotal > 0 ? ksTotal / knTotal : null;
   const peakKbps = (peak as { kbps: number; at: number; atMost: boolean } | null)?.kbps ?? null;
@@ -454,6 +502,12 @@ export function deliveryReport(
   // ---- where players were
   const { places, silent: placeSilent } = placesOf(db, since, o.server, d.servers);
 
+  // Wardarr keeps the last episodes of the last 90 days: before that, "no band" does not mean "not held".
+  const keptFrom = Math.max(
+    now - KEEP_EPISODE_DAYS * DAY_MS,
+    d.held.length >= KEEP_EPISODES ? Math.min(...d.held.map((e) => Date.parse(e.start))) : 0,
+  );
+  const heldFrom = keptFrom > start ? new Date(keptFrom).toISOString() : null;
   const heldIn = d.held
     .filter((e) => Date.parse(e.end ?? d.now.toISOString()) >= start)
     .map((e) => ({ from: e.start, to: e.end, names: e.targets.map((t) => t.name) }));
@@ -481,19 +535,8 @@ export function deliveryReport(
       uplinkKbps: settings.servers[s.id] ?? null,
     };
   });
-  // Servers that are gone from Wardarr still have hours in the roll-up: they count, under their id.
-  for (const id of present) {
-    if (known.has(id)) continue;
-    const x = perServer.get(id);
-    servers.push({
-      id,
-      name: id,
-      adapter: '',
-      reportsRate: (x?.kn ?? 0) > 0,
-      streams: (x?.ps ?? 0) > 0,
-      uplinkKbps: null,
-    });
-  }
+  // A server that is gone from Wardarr still has hours in the roll-up: they count in the totals, but it is not
+  // listed (it has no name to show) and takes no upload speed.
   const silentRate = servers.filter((s) => s.streams && !s.reportsRate).map((s) => s.name);
 
   return {
@@ -503,7 +546,14 @@ export function deliveryReport(
     server: o.server,
     servers,
     silentRate,
-    uplink: { kbps: uplink, shared: settings.uplinkKbps },
+    uplink: {
+      kbps: uplink,
+      shared: settings.uplinkKbps,
+      missing:
+        uplink === null
+          ? serversWithoutUplink(settings, scope).map((id) => d.servers.find((s) => s.id === id)?.name ?? id)
+          : [],
+    },
     exactFrom: oldestSample === null ? null : new Date(oldestSample * 60_000).toISOString(),
     // A bucket that has not begun is not a quiet one: it is left off.
     buckets: out.filter((b) => Date.parse(b.from) <= now),
@@ -528,6 +578,11 @@ export function deliveryReport(
     places,
     placeSilent,
     held: heldIn,
+    heldFrom,
+    recordedFrom: first === null ? null : new Date(first * 3_600_000).toISOString(),
+    sampleKeepDays: normalizeStreamSettings(
+      db.select().from(streamSettings).where(eq(streamSettings.id, 1)).get()?.config,
+    ).sampleKeepDays,
   };
 }
 

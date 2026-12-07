@@ -79,7 +79,18 @@ export function registerDeliveryRoutes(
       req.body,
     );
     const known = new Set(servers().map((s) => s.id));
-    if (Object.keys(body.servers).some((id) => !known.has(id))) throw new HttpError(400, 'unknownServer');
-    return { settings: saveDeliverySettings(deps.db, body, now().toISOString()) };
+    // A speed stored for a server that is switched off or gone is kept as it is: the form does not list it, so
+    // it cannot send it, and a save must not lose it (nor fail because of it).
+    const stored = readDeliverySettings(deps.db).servers;
+    const absent = Object.fromEntries(Object.entries(stored).filter(([id]) => !known.has(id)));
+    if (Object.keys(body.servers).some((id) => !known.has(id) && !(id in absent)))
+      throw new HttpError(400, 'unknownServer');
+    return {
+      settings: saveDeliverySettings(
+        deps.db,
+        { ...body, servers: { ...absent, ...body.servers } },
+        now().toISOString(),
+      ),
+    };
   });
 }

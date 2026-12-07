@@ -7,7 +7,12 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { openDatabase } from '../src/db/index.js';
-import { deliveryReport, movedReport, type DeliveryDeps } from '../src/delivery/service.js';
+import {
+  deliveryReport,
+  movedReport,
+  saveDeliverySettings,
+  type DeliveryDeps,
+} from '../src/delivery/service.js';
 import type { GeoFields } from '../src/geo/privacy.js';
 import { StreamHistoryService } from '../src/streams/history.js';
 import { authHeaders, createTestApp, setupAdmin } from './helpers.js';
@@ -304,6 +309,62 @@ describe('the migration fills what the minutes can still say', () => {
   });
 });
 
+describe('the migration is one pass', () => {
+  it('fills 14 days of kept minutes in seconds, not minutes, and keeps hours without minutes null', () => {
+    const { sqlite } = openDatabase(':memory:');
+    sqlite
+      .prepare(
+        "insert into instances (id, adapter, name, base_url) values ('i1', 'jellyfin', 'J', 'http://x.test')",
+      )
+      .run();
+    const hours = 14 * 24;
+    const base = Math.floor(NOW / HOUR) - hours;
+    const insertPlay = sqlite.prepare(
+      `insert into stream_history (instance_id, session_id, user, title, media_type, started_at, last_seen_at,
+        played_ms, geo_kind) values ('i1', ?, 'u', 't', 'movie', ?, ?, 3600000, ?)`,
+    );
+    const insertSample = sqlite.prepare(
+      'insert into stream_samples (play_id, minute, kbps, state, method) values (?, ?, 4000, 0, 0)',
+    );
+    const insertHour = sqlite.prepare(
+      "insert into stream_hourly (instance_id, hour, direct_play_min, kbps_sum, kbps_n) values ('i1', ?, 600, 2400000, 600)",
+    );
+    sqlite.transaction(() => {
+      // Ten plays an hour, five at home and five outside, a rate every minute: 200 000 samples.
+      for (let h = 0; h < hours; h++) {
+        insertHour.run(base + h);
+        for (let p = 0; p < 10; p++) {
+          const at = new Date((base + h) * HOUR).toISOString();
+          const id = Number(
+            insertPlay.run(`s${h}-${p}`, at, at, p < 5 ? 'private' : 'public').lastInsertRowid,
+          );
+          for (let m = 0; m < 60; m++) insertSample.run(id, (base + h) * 60 + m);
+        }
+      }
+      // An hour whose minutes are long gone.
+      insertHour.run(base - 5000);
+    })();
+    const file = readdirSync(path.join(__dirname, '../drizzle')).find((f) => f.includes('_delivery.sql'))!;
+    const fill = readFileSync(path.join(__dirname, '../drizzle', file), 'utf8')
+      .split('--> statement-breakpoint')
+      .find((chunk) => chunk.includes('UPDATE `stream_hourly`'))!;
+    const t0 = Date.now();
+    sqlite.exec(fill);
+    const took = Date.now() - t0;
+    // The old version scanned the samples four times per hour (162 s at 950 000 samples); this scans them once.
+    expect(took).toBeLessThan(5_000);
+    const rows = sqlite
+      .prepare(
+        'select hour, peak_total_kbps as pt, away_peak_kbps as away, home_kbps_sum as home, home_kbps_n as hn from stream_hourly order by hour',
+      )
+      .all() as Array<Record<string, number | null>>;
+    expect(rows[0]).toEqual({ hour: base - 5000, pt: null, away: null, home: null, hn: null });
+    expect(rows).toHaveLength(hours + 1);
+    for (const r of rows.slice(1))
+      expect(r).toMatchObject({ pt: 40_000, away: 20_000, home: 5 * 4000 * 60, hn: 300 });
+  });
+});
+
 describe('an empty history', () => {
   it('answers every range with the right number of buckets and no invented numbers', () => {
     const w = world();
@@ -547,8 +608,11 @@ describe('streams at once by delivery', () => {
     const w = world();
     for (let h = 5; h < 11; h++) w.hourly({ hoursAgo: h, dp: 60, ps: 1 });
     const r = report(w, 30);
-    const total = r.buckets.reduce((s, b) => s + (b.direct ?? 0) * 60 * r.bucketHours, 0);
-    expect(Math.round(total)).toBe(360);
+    expect(r.bucketHours).toBe(6);
+    // The bucket in which recording began averages the hours it has a record for, not the whole six.
+    expect(bucketOf(r, 10).direct).toBe(1);
+    // A later bucket mixes busy and quiet hours: 2 busy hours of its 6.
+    expect(bucketOf(r, 5).direct).toBeCloseTo(2 / 6, 5);
   });
 });
 
@@ -566,11 +630,10 @@ describe('the hours of the week', () => {
     }
     // 14 June 2026 20:00 UTC is a Sunday, and 22:00 in a UTC+2 viewer's day.
     const utc = report(w, 30);
-    // Two Sundays had 4 streams at 20:00; the average counts every Sunday of the range, busy or not.
-    expect(utc.busiest).toMatchObject({ weekday: 6, hour: 20 });
-    expect(utc.busiest!.times).toBeGreaterThanOrEqual(4);
-    expect(utc.busiest!.streams).toBeCloseTo(8 / utc.busiest!.times, 1);
-    expect(utc.week[6]![20]).toBeGreaterThan(0);
+    // Recording began on the first of the two Sundays: only the Sundays since then are counted, and both had 4
+    // streams at 20:00, so the average is 4 (not 4 spread over the 4 Sundays of a month, most before any record).
+    expect(utc.busiest).toMatchObject({ weekday: 6, hour: 20, streams: 4, times: 2 });
+    expect(utc.week[6]![20]).toBe(4);
     const plus2 = report(w, 30, null, 120);
     expect(plus2.busiest).toMatchObject({ weekday: 6, hour: 22 });
     // A viewer whose evening is already Monday morning sees the next weekday.
@@ -580,6 +643,25 @@ describe('the hours of the week', () => {
 
   it('is empty without streams', () => {
     expect(report(world(), 30).busiest).toBeNull();
+  });
+
+  it('does not count the time before the first record as quiet, in the week or in the charts', () => {
+    const w = world();
+    const hour = nowHour - 3 * 24; // the first hour anything was recorded: three days ago
+    w.sqlite
+      .prepare(
+        "insert into stream_hourly (instance_id, hour, direct_play_min, kbps_sum, kbps_n, peak_streams) values ('i1', ?, 60, 6000, 60, 2)",
+      )
+      .run(hour);
+    const r = report(w, 30);
+    expect(r.busiest!.times).toBe(1);
+    expect(r.busiest!.streams).toBe(2);
+    // Six-hour buckets of the days before the record are unknown, not zero; after it they are known.
+    const before = r.buckets.filter((b) => Date.parse(b.from) + 6 * HOUR <= hour * HOUR);
+    expect(before.length).toBeGreaterThan(40);
+    for (const b of before) expect([b.away, b.load, b.direct]).toEqual([null, null, null]);
+    expect(bucketOf(r, 10).direct).toBe(0);
+    expect(bucketOf(r, 3 * 24).direct).not.toBeNull();
   });
 });
 
@@ -611,18 +693,34 @@ describe('where players are', () => {
 });
 
 describe('the upload speed that applies', () => {
-  it('uses the speed of one server for that server, and the shared one for all', () => {
+  it('gives a server with its own speed a line of its own, and the rest the shared line once', () => {
     const w = world();
     w.settings({ uplinkKbps: 100_000, servers: { i1: 20_000 } });
-    expect(report(w).uplink).toEqual({ kbps: 100_000, shared: 100_000 });
+    expect(report(w).uplink).toEqual({ kbps: 120_000, shared: 100_000, missing: [] });
     expect(report(w, 7, 'i1').uplink.kbps).toBe(20_000);
     expect(report(w, 7, 'i2').uplink.kbps).toBe(100_000);
     expect(report(w).servers.find((s) => s.id === 'i1')!.uplinkKbps).toBe(20_000);
+  });
+  it('names the server that has no speed when that is why the upload is not known', () => {
+    const w = world();
+    w.settings({ uplinkKbps: null, servers: { i1: 20_000 } });
+    expect(report(w).uplink).toEqual({ kbps: null, shared: null, missing: ['Plex'] });
+    expect(report(w, 7, 'i1').uplink.kbps).toBe(20_000);
   });
   it('ignores a stored value that is not wholesome', () => {
     const w = world();
     w.settings({ uplinkKbps: -1, servers: { i1: 'fast' } });
     expect(report(w).uplink.kbps).toBeNull();
+  });
+});
+
+describe('how far back the held times go', () => {
+  it('says where the record of held downloads begins when the range is longer than Wardarr keeps it', () => {
+    const w = world();
+    expect(report(w, 30).heldFrom).toBeNull();
+    const r = report(w, 365);
+    expect(Date.parse(r.heldFrom!)).toBe(NOW - 90 * DAY);
+    expect(r.sampleKeepDays).toBe(14);
   });
 });
 
@@ -850,7 +948,11 @@ describe('who may ask, and what may be saved', () => {
       uplinkKbps: 50_000,
       servers: { [server]: 20_000 },
     });
-    expect((await get(admin, '/api/delivery')).json().uplink).toEqual({ kbps: 20_000, shared: 50_000 });
+    expect((await get(admin, '/api/delivery')).json().uplink).toEqual({
+      kbps: 20_000,
+      shared: 50_000,
+      missing: [],
+    });
     for (const bad of [
       { uplinkKbps: 0, servers: {} },
       { uplinkKbps: -5, servers: {} },
@@ -869,9 +971,30 @@ describe('who may ask, and what may be saved', () => {
     // A connection that is not there has no upload speed.
     expect((await put(admin, { uplinkKbps: 1_000, servers: { nope: 5_000 } })).statusCode).toBe(400);
     expect((await get(admin, '/api/delivery/settings')).json().settings.uplinkKbps).toBe(50_000);
+    // A speed stored for a server that is not connected (switched off, removed) survives a save from the form,
+    // which does not list it, and does not make the save fail.
+    const { db } = t;
+    saveDeliverySettings(
+      db,
+      { uplinkKbps: 50_000, servers: { [server]: 20_000, gone: 8_000 } },
+      new Date().toISOString(),
+    );
+    expect((await put(admin, { uplinkKbps: 60_000, servers: { [server]: 25_000 } })).statusCode).toBe(200);
+    expect((await get(admin, '/api/delivery/settings')).json().settings).toEqual({
+      uplinkKbps: 60_000,
+      servers: { [server]: 25_000, gone: 8_000 },
+    });
+    expect((await get(admin, '/api/delivery')).json().servers.map((s: { id: string }) => s.id)).toEqual([
+      server,
+    ]);
+    saveDeliverySettings(db, { uplinkKbps: 50_000, servers: {} }, new Date().toISOString());
     // Clearing both is allowed: the headroom view then asks again.
     expect((await put(admin, { uplinkKbps: null, servers: {} })).statusCode).toBe(200);
-    expect((await get(admin, '/api/delivery')).json().uplink).toEqual({ kbps: null, shared: null });
+    expect((await get(admin, '/api/delivery')).json().uplink).toEqual({
+      kbps: null,
+      shared: null,
+      missing: ['Main server'],
+    });
   });
 
   it('lists the page for admins only', async () => {

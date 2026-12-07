@@ -17,7 +17,8 @@ const TABS: Array<{ id: string; needs: Capability | Capability[] | null; role: '
   // Watching: who plays what right now. Admin only until viewers are tied to logins.
   { id: 'now', needs: 'sessions', role: 'admin' },
   // How playback reaches people: bandwidth against the upload, what each person moved, and Pause while streaming.
-  { id: 'delivery', needs: 'sessions', role: 'admin' },
+  // Pause works with a download client alone, so the page is there for that too (it then opens on Pause).
+  { id: 'delivery', needs: ['sessions', 'playbackPause'], role: 'admin' },
   { id: 'cleaner', needs: 'queueActions', role: 'admin' },
   { id: 'hunting', needs: 'search', role: 'admin' },
   { id: 'library', needs: 'library', role: 'user' },

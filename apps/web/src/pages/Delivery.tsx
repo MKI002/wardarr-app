@@ -5,10 +5,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { NEARLY_FULL } from '@wardarr/core';
 import type { TFunction } from 'i18next';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Heatmap, RankedBars, SegmentBar, StackedArea, tint } from '../components/charts';
 import { BIG_NUMBER, InstanceChips, Odometer, PageHeader } from '../components/dash';
+import { useCapabilityTabs } from '../components/nav/state';
 import { useToast } from '../components/Toast';
 import {
   Button,
@@ -61,7 +62,7 @@ interface Report {
   server: string | null;
   servers: Server[];
   silentRate: string[];
-  uplink: { kbps: number | null; shared: number | null };
+  uplink: { kbps: number | null; shared: number | null; missing: string[] };
   exactFrom: string | null;
   buckets: Bucket[];
   usualKbps: number | null;
@@ -83,6 +84,9 @@ interface Report {
   places: { home: number; outside: number; unknown: number };
   placeSilent: string[];
   held: Array<{ from: string; to: string | null; names: string[] }>;
+  heldFrom: string | null;
+  recordedFrom: string | null;
+  sampleKeepDays: number;
 }
 
 interface Person {
@@ -129,7 +133,10 @@ export function DeliveryPage() {
   const { t } = useTranslation();
   const search = useSearch({ from: '/delivery' });
   const navigate = useNavigate({ from: '/delivery' });
-  const view: View = search.view ?? 'bandwidth';
+  // Pause while streaming works with a download client alone: without a media server it is the whole page.
+  const caps = useCapabilityTabs();
+  const noMediaServer = !!caps.data?.capabilities && !caps.data.capabilities.includes('sessions');
+  const view: View = noMediaServer ? 'pause' : (search.view ?? 'bandwidth');
   const days = search.range ?? 30;
   const go: Go = (patch) =>
     void navigate({
@@ -149,29 +156,41 @@ export function DeliveryPage() {
     });
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={t('ui.tabs.delivery')} intro={t('delivery.intro')} />
-      <Tabs
-        variant="pills"
-        label={t('delivery.views')}
-        panel="delivery-view"
-        value={view}
-        onChange={(v) => go({ view: v })}
-        options={[
-          ['bandwidth', t('delivery.view.bandwidth')],
-          ['moved', t('delivery.view.moved')],
-          ['pause', t('delivery.view.pause')],
-        ]}
+      <PageHeader
+        title={t('ui.tabs.delivery')}
+        intro={t(
+          view === 'pause'
+            ? 'streamPause.intro'
+            : view === 'moved'
+              ? 'delivery.introMoved'
+              : 'delivery.intro',
+        )}
       />
+      {noMediaServer ? null : (
+        <Tabs
+          variant="pills"
+          label={t('delivery.views')}
+          panel="delivery-view"
+          value={view}
+          onChange={(v) => go({ view: v })}
+          options={[
+            ['bandwidth', t('delivery.view.bandwidth')],
+            ['moved', t('delivery.view.moved')],
+            ['pause', t('delivery.view.pause')],
+          ]}
+        />
+      )}
       <div
         role="tabpanel"
         id="delivery-view"
-        aria-labelledby={tabId('delivery-view', view)}
+        aria-labelledby={noMediaServer ? undefined : tabId('delivery-view', view)}
+        aria-label={noMediaServer ? t('delivery.view.pause') : undefined}
         className="flex flex-col gap-6"
       >
         {view === 'bandwidth' ? (
           <Bandwidth days={days} server={search.server} go={go} />
         ) : view === 'moved' ? (
-          <MovedView days={days} go={go} />
+          <MovedView days={days} server={search.server} go={go} />
         ) : (
           <PauseSection tab={search.tab} onTab={(tab) => go({ tab: tab ?? null })} />
         )}
@@ -182,13 +201,26 @@ export function DeliveryPage() {
 
 // ------------------------------------------------------------------ shared
 
-/** "Sat 14 Jun" in the viewer's language and clock. */
+/** "Sat 14 Jun" in the viewer's language, for a chart's readout. */
 const dayName = (d: Date, lang: string) =>
   new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short' }).format(d);
 
-/** The hour (since 1970) as "Sat 14 Jun, 8:00 PM". */
+/** The hour (since 1970) in a sentence: "Saturday, June 14, 8:00 PM", written out so abbreviations do not pile up. */
 const hourName = (hour: number, lang: string) =>
-  `${dayName(new Date(hour * HOUR_MS), lang)}, ${formatClock(hour * HOUR_MS, lang)}`;
+  `${new Intl.DateTimeFormat(lang, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(hour * HOUR_MS))}, ${formatClock(hour * HOUR_MS, lang)}`;
+
+/** Whether a media query holds now, and keeps holding as the window changes. */
+function useMedia(query: string): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      const m = window.matchMedia(query);
+      m.addEventListener('change', notify);
+      return () => m.removeEventListener('change', notify);
+    },
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
+}
 
 const percent = (share: number, lang: string) =>
   new Intl.NumberFormat(lang, { style: 'percent', maximumFractionDigits: 0 }).format(share);
@@ -198,13 +230,18 @@ const number = (n: number, lang: string, digits = 1) =>
 
 function RangeChoice({ days, go }: { days: number; go: Go }) {
   const { t } = useTranslation();
+  // "365 days" does not fit beside three others on a phone: "365 d" does.
+  const phone = useMedia('(max-width: 430px)');
   return (
     <Choice
       hideLabel
       label={t('delivery.range.label')}
       value={String(days)}
       onChange={(v) => go({ range: Number(v) })}
-      options={RANGES.map((d) => [String(d), t('delivery.range.days', { count: d })])}
+      options={RANGES.map((d) => [
+        String(d),
+        t(phone ? 'delivery.range.short' : 'delivery.range.days', { count: d }),
+      ])}
     />
   );
 }
@@ -278,11 +315,12 @@ function Bandwidth({ days, server, go }: { days: number; server: string | undefi
         <>
           {r.usualKbps !== null ? (
             <>
-              <UploadCard r={r} />
+              {/* The arrow-key hint is said once, under the first chart. */}
+              <UploadCard r={r} hint />
               <BandwidthCard r={r} />
             </>
           ) : null}
-          <AtOnceCard r={r} />
+          <AtOnceCard r={r} hint={r.usualKbps === null} />
           <WeekCard r={r} />
           <Caveats r={r} />
         </>
@@ -293,6 +331,12 @@ function Bandwidth({ days, server, go }: { days: number; server: string | undefi
 
 // ------------------------------------------------------------------ answer
 
+/** Hours were recorded before the busiest minute was kept: they show averages only. */
+const hasOnlyAverages = (r: Report) =>
+  !!r.load.knownFrom &&
+  !!r.recordedFrom &&
+  Date.parse(r.load.knownFrom) > Date.parse(r.recordedFrom) + HOUR_MS;
+
 function Answer({ r, days, go, updating }: { r: Report; days: number; go: Go; updating: boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -301,12 +345,15 @@ function Answer({ r, days, go, updating }: { r: Report; days: number; go: Go; up
   const upTo = (v: string, atMost: boolean) => (atMost ? t('delivery.upTo', { value: v }) : v);
   const peak = load.peakKbps !== null ? upTo(formatBitrate(load.peakKbps, lang), load.atMost) : null;
   const when = load.peakAt !== null ? hourName(load.peakAt, lang) : '';
-  const last = load.spells[0];
+  const names = new Intl.ListFormat(lang, { type: 'conjunction' });
+  const date = (iso: string) => new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(iso));
 
   let big: string | null = null;
   let caption: string | null = null;
   let sentence: string;
   let more: string | null = null;
+  // What changes the answer without being the answer: a server that says no rate, hours kept only as averages.
+  const extra: string[] = [];
   if (r.streamMinutes === 0) {
     sentence = t('delivery.answer.none', { count: days });
     more = t('delivery.answer.noneBody');
@@ -320,26 +367,43 @@ function Answer({ r, days, go, updating }: { r: Report; days: number; go: Go; up
     sentence = t('delivery.answer.noPeak');
     more = t('delivery.answer.noPeakBody', { usual: formatBitrate(r.usualKbps, lang) });
   } else if (uplink !== null && load.more !== null && load.share !== null) {
-    big = String(load.more);
-    caption = t('delivery.answer.more', { count: load.more, usual: formatBitrate(r.usualKbps, lang) });
-    sentence = t('delivery.answer.busiest', {
-      when,
-      peak,
-      percent: percent(load.share, lang),
-      uplink: formatBitrate(uplink, lang),
-    });
-    more = last
-      ? t('delivery.answer.nearly', {
-          count: load.spells.length,
-          when: hourName(last.from, lang),
-          percent: percent(last.share, lang),
-        })
-      : t('delivery.answer.never', { count: days });
+    const usual = formatBitrate(r.usualKbps, lang);
+    const free = uplink - load.peakKbps;
+    // A peak that adds up several servers is at most that high: the room is at least what is said.
+    if (load.more > 0) {
+      big = `${load.more}${load.atMost ? '+' : ''}`;
+      caption = t(load.atMost ? 'delivery.answer.moreAtLeast' : 'delivery.answer.more', {
+        count: load.more,
+        usual,
+      });
+    } else if (free > 0) {
+      // Not a cold "0 more streams": what was free, and that it is less than one more stream.
+      big = formatBitrate(free, lang);
+      caption = t(load.atMost ? 'delivery.answer.freeAtLeast' : 'delivery.answer.free', { usual });
+    }
+    sentence =
+      free <= 0 && !load.atMost
+        ? t('delivery.answer.full', { when, peak, uplink: formatBitrate(uplink, lang) })
+        : t('delivery.answer.busiest', {
+            when,
+            peak,
+            percent: upTo(percent(load.share, lang), load.atMost),
+            uplink: formatBitrate(uplink, lang),
+          });
   } else {
     big = formatBitrate(load.peakKbps, lang);
     caption = t('delivery.answer.peak', { when });
-    sentence = t('delivery.answer.setUplink');
+    sentence =
+      r.uplink.missing.length > 0
+        ? t('delivery.answer.setUplinkFor', { names: names.format(r.uplink.missing) })
+        : t('delivery.answer.setUplink');
   }
+  if (r.usualKbps !== null && r.silentRate.length > 0)
+    extra.push(
+      t('delivery.answer.silentSome', { names: names.format(r.silentRate), count: r.silentRate.length }),
+    );
+  if (r.usualKbps !== null && hasOnlyAverages(r))
+    extra.push(t('delivery.answer.before', { date: date(load.knownFrom!) }));
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -358,6 +422,11 @@ function Answer({ r, days, go, updating }: { r: Report; days: number; go: Go; up
             {sentence}
           </p>
           {more ? <p className="text-sm text-pretty text-muted">{more}</p> : null}
+          {extra.map((line) => (
+            <p key={line} className="text-sm text-pretty text-muted">
+              {line}
+            </p>
+          ))}
         </div>
         <div className="flex max-w-full min-w-0 items-center gap-3 sm:shrink-0">
           <span role="status" className="text-sm text-muted empty:hidden">
@@ -389,22 +458,22 @@ function Answer({ r, days, go, updating }: { r: Report; days: number; go: Go; up
 
 /** The upload speed, which the headroom is measured against. Open while it is not set. */
 function UplinkSetting({ r }: { r: Report }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const set =
     r.uplink.kbps !== null || r.uplink.shared !== null || r.servers.some((s) => s.uplinkKbps !== null);
-  const title = set
-    ? r.uplink.kbps !== null
-      ? t('delivery.uplink.current', { value: formatBitrate(r.uplink.kbps, i18n.language) })
-      : t('delivery.uplink.change')
-    : t('delivery.uplink.set');
+  // Open on arrival while nothing is set. Saving must not fold it away under the person's hands, so the
+  // first answer stays: the state is read once.
+  const [openAtFirst] = useState(!set);
+  const title = set ? t('delivery.uplink.change') : t('delivery.uplink.set');
   return (
-    <Disclosure title={title} defaultOpen={!set}>
+    <Disclosure title={title} defaultOpen={openAtFirst}>
       <UplinkForm servers={r.servers} />
     </Disclosure>
   );
 }
 
-const mbit = (kbps: number | null | undefined) => (kbps ? Math.round(kbps / 1000) : NaN);
+/** kbit/s as Mbit/s, kept to what was typed: 1500 is 1.5, not 2. */
+const mbit = (kbps: number | null | undefined) => (kbps ? kbps / 1000 : NaN);
 
 function UplinkForm({ servers }: { servers: Server[] }) {
   const stored = useQuery({
@@ -425,16 +494,21 @@ function UplinkFields({ servers, settings }: { servers: Server[]; settings: Upli
     all: mbit(settings.uplinkKbps),
     servers: Object.fromEntries(servers.map((s) => [s.id, mbit(settings.servers[s.id])])),
   };
-  const valid = (v: number) => Number.isNaN(v) || (Number.isInteger(v) && v >= 1 && v <= 100_000);
+  // A decimal is fine (1.5 Mbit/s): the server keeps whole kbit/s.
+  const valid = (v: number) => Number.isNaN(v) || (v >= 1 && v <= 100_000);
   const ok = valid(value.all) && Object.values(value.servers).every(valid);
   const body = {
-    uplinkKbps: Number.isNaN(value.all) ? null : value.all * 1000,
+    uplinkKbps: Number.isNaN(value.all) ? null : Math.round(value.all * 1000),
+    // With one server there is one line: a speed of its own would hide the one shown.
     servers: Object.fromEntries(
-      Object.entries(value.servers)
+      (servers.length > 1 ? Object.entries(value.servers) : [])
         .filter(([, v]) => !Number.isNaN(v))
-        .map(([id, v]) => [id, v * 1000]),
+        .map(([id, v]) => [id, Math.round(v * 1000)]),
     ),
   };
+  const form = useRef<HTMLFormElement>(null);
+  // Focus stays in the form after Save or Discard (their buttons go away or turn off).
+  const refocus = () => form.current?.querySelector('input')?.focus();
   const save = useMutation({
     mutationFn: (b: typeof body) => api('/api/delivery/settings', { method: 'PUT', body: b }),
     onMutate: () => toast(null),
@@ -445,12 +519,14 @@ function UplinkFields({ servers, settings }: { servers: Server[]; settings: Upli
         client.invalidateQueries({ queryKey: ['deliverySettings'] }),
       ]);
       toast({ text: t('delivery.uplink.saved') });
+      refocus();
     },
   });
   const dirty = draft !== null;
   const invalid = t('delivery.uplink.invalid');
   return (
     <form
+      ref={form}
       className="mt-3 flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
@@ -465,6 +541,7 @@ function UplinkFields({ servers, settings }: { servers: Server[]; settings: Upli
           min={1}
           max={100_000}
           unit="Mbit/s"
+          step="any"
           invalid={valid(value.all) ? false : invalid}
           onChange={(all) => setDraft({ ...value, all })}
         />
@@ -477,6 +554,7 @@ function UplinkFields({ servers, settings }: { servers: Server[]; settings: Upli
                 min={1}
                 max={100_000}
                 unit="Mbit/s"
+                step="any"
                 placeholder={t('delivery.uplink.same')}
                 invalid={valid(value.servers[s.id] ?? NaN) ? false : invalid}
                 onChange={(v) => setDraft({ ...value, servers: { ...value.servers, [s.id]: v } })}
@@ -484,12 +562,22 @@ function UplinkFields({ servers, settings }: { servers: Server[]; settings: Upli
             ))
           : null}
       </div>
+      {servers.length > 1 ? (
+        <p className="max-w-prose text-sm text-muted">{t('delivery.uplink.servers')}</p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" variant="primary" busy={save.isPending} disabled={!dirty || !ok}>
           {t('delivery.uplink.save')}
         </Button>
         {dirty ? (
-          <Button type="button" variant="ghost" onClick={() => setDraft(null)}>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setDraft(null);
+              refocus();
+            }}
+          >
             {t('delivery.uplink.discard')}
           </Button>
         ) : null}
@@ -518,12 +606,15 @@ function bucketNames(b: Bucket, hours: number, lang: string): { label: string; t
   }
   const end = new Date(start.getTime() + hours * HOUR_MS);
   return {
-    label: `${dayName(start, lang)}, ${formatClock(start, lang)}–${formatClock(end, lang)}`,
-    tick: `${new Intl.DateTimeFormat(lang, { weekday: 'short' }).format(start)} ${formatClock(start, lang)}`,
+    // A dot between the day and the hours: in German the day already ends in an abbreviation point.
+    label: `${dayName(start, lang)} · ${formatClock(start, lang)}–${formatClock(end, lang)}`,
+    // Day and month on every tick: a week by the hour spans days, and a bare clock time does not say which.
+    tick: `${new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(start)}, ${formatClock(start, lang)}`,
   };
 }
 
 function BandwidthCard({ r }: { r: Report }) {
+  // The arrow-key hint is said under the first chart only (see Bandwidth).
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const days = r.buckets.map((b) => ({
@@ -546,6 +637,8 @@ function BandwidthCard({ r }: { r: Report }) {
         {stays !== null && stays > 0
           ? t('delivery.bw.finding', { percent: percent(stays, lang) })
           : t('delivery.bw.findingNone')}
+        {/* Everything at home is rare for a server people also watch from outside: say what can hide it. */}
+        {r.places.home > 0 && r.places.outside === 0 ? ` ${t('delivery.bw.allHome')}` : ''}
       </p>
       <StackedArea
         days={days}
@@ -559,7 +652,6 @@ function BandwidthCard({ r }: { r: Report }) {
         format={(n) => formatBitrate(n, lang)}
         axisFormat={(n) => bitrateAxis(n, lang)}
         noRecord={t('delivery.bw.noRecord')}
-        caption={t('delivery.bw.hint')}
         gapNote={t('delivery.bw.gap')}
         startNote={(d) => t('delivery.bw.start', { day: d })}
         dayHeading={t('delivery.bw.time')}
@@ -569,7 +661,7 @@ function BandwidthCard({ r }: { r: Report }) {
 }
 
 /** What the upload carried: the streams that leave the network, against the upload speed. */
-function UploadCard({ r }: { r: Report }) {
+function UploadCard({ r, hint = false }: { r: Report; hint?: boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const uplink = r.uplink.kbps;
@@ -597,11 +689,22 @@ function UploadCard({ r }: { r: Report }) {
     })
     .filter((b) => b.from >= 0 && b.to >= b.from);
   const unit = r.bucketHours === 1 ? 'hour' : r.bucketHours === 24 ? 'day' : 'six';
+  const last = r.load.spells[0];
   return (
     <Card className="flex min-w-0 flex-col gap-3">
       <SectionTitle>{t('delivery.up.title')}</SectionTitle>
       <p className="-mt-2 text-sm text-pretty">
-        {uplink === null ? t('delivery.up.noUplink') : t('delivery.up.intro')}
+        {uplink === null
+          ? t('delivery.up.noUplink')
+          : `${t('delivery.up.intro')} ${
+              last
+                ? t('delivery.answer.nearly', {
+                    count: r.load.spells.length,
+                    when: hourName(last.from, lang),
+                    percent: percent(last.share, lang),
+                  })
+                : t('delivery.answer.never', { count: r.days })
+            }`}
       </p>
       <StackedArea
         days={days}
@@ -628,7 +731,7 @@ function UploadCard({ r }: { r: Report }) {
         format={(n) => formatBitrate(n, lang)}
         axisFormat={(n) => bitrateAxis(n, lang)}
         noRecord={t('delivery.bw.noRecord')}
-        caption={t('delivery.bw.hint')}
+        caption={hint ? t('delivery.bw.hint') : undefined}
         gapNote={t('delivery.bw.gap')}
         startNote={(d) => t('delivery.bw.start', { day: d })}
         dayHeading={t('delivery.bw.time')}
@@ -639,7 +742,7 @@ function UploadCard({ r }: { r: Report }) {
 
 /** A bit rate on the axis: a bare zero, not "0 kbit/s". */
 const bitrateAxis = (n: number, lang: string) => (n === 0 ? '0' : formatBitrate(n, lang));
-function AtOnceCard({ r }: { r: Report }) {
+function AtOnceCard({ r, hint = false }: { r: Report; hint?: boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const days = r.buckets.map((b) => ({
@@ -677,7 +780,7 @@ function AtOnceCard({ r }: { r: Report }) {
         format={(n) => t('delivery.once.streams', { count: Math.round(n * 10) / 10, formatted: count(n) })}
         axisFormat={(n) => count(n)}
         noRecord={t('delivery.once.noRecord')}
-        caption={t('delivery.once.hint')}
+        caption={hint ? `${t('delivery.bw.hint')} ${t('delivery.once.hint')}` : t('delivery.once.hint')}
         gapNote={t('delivery.once.gap')}
         startNote={(d) => t('delivery.bw.start', { day: d })}
         dayHeading={t('delivery.bw.time')}
@@ -692,6 +795,8 @@ function AtOnceCard({ r }: { r: Report }) {
 function WeekCard({ r }: { r: Report }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
+  // Labels like "12:00 AM" need room: a phone gets one every eight hours. It follows the window as it changes.
+  const narrow = useMedia('(max-width: 640px)');
   const b = r.busiest;
   if (!b) return null;
   // 2024-01-01 was a Monday.
@@ -702,8 +807,6 @@ function WeekCard({ r }: { r: Report }) {
     new Date(2024, 0, 1 + i).toLocaleDateString(lang, { weekday: 'long' }),
   );
   const hour = (h: number) => formatClock(new Date(2024, 0, 1, h % 24), lang);
-  // Labels like "12:00 AM" need room: a phone gets one every eight hours.
-  const narrow = typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches;
   const streams = (n: number) => t('delivery.week.streams', { count: n, formatted: number(n, lang) });
   return (
     <Card className="flex min-w-0 flex-col gap-3">
@@ -729,10 +832,8 @@ function WeekCard({ r }: { r: Report }) {
             streams: streams(value),
           })
         }
-        columnTicks={(narrow ? [0, 8, 16, 24] : [0, 6, 12, 18, 24]).map((h): [number, string] => [
-          h,
-          hour(h),
-        ])}
+        // No label at the right edge: "12:00 AM" there would run into the one before it.
+        columnTicks={(narrow ? [0, 8, 16] : [0, 6, 12, 18]).map((h): [number, string] => [h, hour(h)])}
         less={t('delivery.week.less')}
         more={t('delivery.week.more')}
       />
@@ -750,13 +851,14 @@ function Caveats({ r }: { r: Report }) {
     t('delivery.notes.rate'),
     t('delivery.notes.home'),
     t('delivery.notes.nearly'),
-    t('delivery.notes.peak'),
+    t('delivery.notes.peak', { count: r.sampleKeepDays }),
   ];
   if (r.servers.length > 1) notes.push(t('delivery.notes.several'));
   if (r.silentRate.length)
     notes.push(t('delivery.notes.silent', { names: names.format(r.silentRate), count: r.silentRate.length }));
-  if (r.load.knownFrom && Date.parse(r.load.knownFrom) > Date.parse(r.since) + HOUR_MS)
-    notes.push(t('delivery.notes.before', { date: date(r.load.knownFrom) }));
+  if (hasOnlyAverages(r)) notes.push(t('delivery.notes.before', { date: date(r.load.knownFrom!) }));
+  if (r.heldFrom) notes.push(t('delivery.notes.heldFrom', { date: date(r.heldFrom) }));
+  if (r.days >= 90) notes.push(t('delivery.notes.dst'));
   notes.push(t('delivery.notes.idle'));
   return (
     <Disclosure title={t('delivery.notes.title')}>
@@ -771,19 +873,32 @@ function Caveats({ r }: { r: Report }) {
 
 // ------------------------------------------------------------- data moved
 
-function MovedView({ days, go }: { days: number; go: Go }) {
+function MovedView({ days, server, go }: { days: number; server: string | undefined; go: Go }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const q = useQuery({
-    queryKey: ['deliveryMoved', days, tz()],
-    queryFn: () => api<Moved>(`/api/delivery/moved?days=${days}&tz=${tz()}`),
+    queryKey: ['deliveryMoved', days, server ?? null, tz()],
+    queryFn: () =>
+      api<Moved>(
+        `/api/delivery/moved?days=${days}&tz=${tz()}${server ? `&server=${encodeURIComponent(server)}` : ''}`,
+      ),
     placeholderData: (prev) => prev,
     staleTime: 60_000,
   });
   const failed = useLoadError(q);
+  // The media servers, for the filter; the same list the upload form uses.
+  const servers = useQuery({
+    queryKey: ['deliverySettings'],
+    queryFn: () => api<UplinkSettings>('/api/delivery/settings'),
+    staleTime: 60_000,
+  }).data?.servers;
+  const gone = q.error instanceof ApiError && q.error.status === 404 && !!server;
+  useEffect(() => {
+    if (gone) go({ server: null });
+  }, [gone, go]);
   const m = q.data;
   if (!m)
-    return failed.error ? (
+    return failed.error && !gone ? (
       <InlineError
         {...loadError(t, 'delivery.errors.moved', failed.error)}
         onRetry={() => void q.refetch()}
@@ -795,6 +910,8 @@ function MovedView({ days, go }: { days: number; go: Go }) {
   const total = m.total;
   const names = new Intl.ListFormat(lang, { type: 'conjunction' });
   const shareOf = (bytes: number) => (total.bytes > 0 ? percent(bytes / total.bytes, lang) : '');
+  // When every byte is an estimate, one line says so: not "100% estimated" under every person.
+  const allEstimated = total.bytes > 0 && total.estimatedBytes >= total.bytes;
   const known = m.where.filter((w) => w.place !== 'unknown');
   const placeLabel: Record<string, string> = {
     home: t('delivery.moved.home'),
@@ -803,7 +920,7 @@ function MovedView({ days, go }: { days: number; go: Go }) {
   };
   return (
     <div className="flex flex-col gap-6" aria-busy={q.isPlaceholderData || undefined}>
-      {q.isError ? (
+      {q.isError && !gone ? (
         <InlineError
           message={t('delivery.errors.range', { count: days })}
           onRetry={() => void q.refetch()}
@@ -822,9 +939,13 @@ function MovedView({ days, go }: { days: number; go: Go }) {
                   {t('delivery.moved.caption', { count: days, plays: total.plays })}
                 </span>
                 <p className="text-base font-medium text-balance">
-                  {total.estimatedBytes > 0
-                    ? t('delivery.moved.estimate', { percent: shareOf(total.estimatedBytes) })
-                    : t('delivery.moved.measured')}
+                  {allEstimated
+                    ? t('delivery.moved.estimateAll')
+                    : total.estimatedBytes > 0
+                      ? t('delivery.moved.estimate', { percent: shareOf(total.estimatedBytes) })
+                      : total.unknownPlays > 0
+                        ? t('delivery.moved.measuredSome', { count: total.unknownPlays })
+                        : t('delivery.moved.measured')}
                 </p>
               </>
             ) : (
@@ -838,6 +959,22 @@ function MovedView({ days, go }: { days: number; go: Go }) {
             <RangeChoice days={days} go={go} />
           </div>
         </div>
+        {servers && servers.length > 1 ? (
+          <InstanceChips
+            label={t('delivery.servers')}
+            current={server ?? 'all'}
+            onPick={(id) => go({ server: id === 'all' ? null : id })}
+            items={[
+              { id: 'all', name: t('delivery.allServers'), tone: 'neutral' },
+              ...servers.map((s) => ({
+                id: s.id,
+                name: s.name,
+                adapter: s.adapter,
+                tone: 'neutral' as const,
+              })),
+            ]}
+          />
+        ) : null}
         {total.plays > 0 ? (
           <div className="flex flex-col gap-2 border-t border-border pt-4">
             <p className="text-sm font-medium">
@@ -852,6 +989,9 @@ function MovedView({ days, go }: { days: number; go: Go }) {
               <SegmentBar
                 label={t('delivery.moved.whereLabel')}
                 tall
+                // The sentence above says the split; the legend gives the sizes. Not a third time in the bar.
+                numbers={false}
+                percent={(share) => percent(share, lang)}
                 format={(n) => formatBytes(n, lang)}
                 segments={m.where.map((w) => ({
                   key: w.place,
@@ -884,7 +1024,7 @@ function MovedView({ days, go }: { days: number; go: Go }) {
                 label: p.name,
                 value: p.bytes,
                 display: p.bytes > 0 ? formatBytes(p.bytes, lang) : t('delivery.moved.noData'),
-                caption: personCaption(t, p, lang),
+                caption: personCaption(t, p, lang, !allEstimated),
               }))}
             />
           ) : (
@@ -925,9 +1065,9 @@ function MovedView({ days, go }: { days: number; go: Go }) {
   );
 }
 
-function personCaption(t: TFunction, p: Person, lang: string): string {
+function personCaption(t: TFunction, p: Person, lang: string, showEstimate: boolean): string {
   const parts = [t('delivery.moved.plays', { count: p.plays }), formatDuration(p.playedMs / 1000)];
-  if (p.bytes > 0 && p.estimatedBytes > 0)
+  if (showEstimate && p.bytes > 0 && p.estimatedBytes > 0)
     parts.push(t('delivery.moved.estimated', { percent: percent(p.estimatedBytes / p.bytes, lang) }));
   if (p.unknownPlays > 0) parts.push(t('delivery.moved.unknownPlays', { count: p.unknownPlays }));
   return parts.join(' · ');

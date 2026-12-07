@@ -281,16 +281,23 @@ test('Delivery is a tab of Watching, keeps the old pause address working and sav
   const field = page.getByLabel('Upload speed', { exact: true });
   if (!(await field.isVisible()))
     await page
-      .getByText(/Upload speeds|Upload speed:/)
+      .getByText(/Set your upload speed|Change upload speed/)
       .first()
       .click();
   await field.fill('0');
-  await expect(page.getByText('Enter a whole number from 1 to 100000.')).toBeVisible();
+  await expect(page.getByText('Enter a speed from 1 to 100000 Mbit/s.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save upload speed' })).toBeDisabled();
+  // A decimal is a speed too: 1.5 Mbit/s is kept as 1.5, not rounded to 2.
+  await field.fill('1.5');
+  await page.getByRole('button', { name: 'Save upload speed' }).click();
+  await expect(page.getByText('Upload speed saved.')).toBeVisible();
+  await expect(field).toHaveValue('1.5');
   await field.fill('50');
   await page.getByRole('button', { name: 'Save upload speed' }).click();
   await expect(page.getByText('Upload speed saved.')).toBeVisible();
-  await expect(page.getByText('Upload speed: 50 Mbit/s')).toBeVisible();
+  // The form stays open under the person's hands after a save, with focus in it.
+  await expect(field).toHaveValue('50');
+  await expect(field).toBeFocused();
   // The data moved per person is its own view.
   await page.getByRole('tab', { name: 'Data moved' }).click();
   await expect(page).toHaveURL(/view=moved/);

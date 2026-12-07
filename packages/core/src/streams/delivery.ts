@@ -34,15 +34,23 @@ export function normalizeDeliverySettings(raw: unknown): DeliverySettings {
 }
 
 /**
- * The upload that applies to some servers: the shared one, unless every server of the group has its own,
- * in which case they add up. Null when it cannot be said (a server without one and no shared speed).
+ * The upload that applies to some servers. A server with a speed of its own has a line of its own; the
+ * servers without one share the one shared line. So: the own speeds add up, and the shared speed is added once
+ * if any server of the group has no speed of its own. For one server that is its own speed, else the shared
+ * one. Null when it cannot be said (a server without a speed of its own and no shared speed).
  */
 export function uplinkFor(settings: DeliverySettings, serverIds: string[]): number | null {
   if (serverIds.length === 0) return settings.uplinkKbps;
-  const own = serverIds.map((id) => settings.servers[id]);
-  if (serverIds.length === 1) return own[0] ?? settings.uplinkKbps;
-  if (settings.uplinkKbps !== null) return settings.uplinkKbps;
-  return own.every((v) => v !== undefined) ? own.reduce<number>((s, v) => s + (v ?? 0), 0) : null;
+  const without = serverIds.filter((id) => settings.servers[id] === undefined);
+  if (without.length > 0 && settings.uplinkKbps === null) return null;
+  const own = serverIds.reduce((s, id) => s + (settings.servers[id] ?? 0), 0);
+  return own + (without.length > 0 ? (settings.uplinkKbps ?? 0) : 0);
+}
+
+/** The servers of a group that have no upload speed, when that is why the group's upload cannot be said. */
+export function serversWithoutUplink(settings: DeliverySettings, serverIds: string[]): string[] {
+  if (settings.uplinkKbps !== null) return [];
+  return serverIds.filter((id) => settings.servers[id] === undefined);
 }
 
 /**
