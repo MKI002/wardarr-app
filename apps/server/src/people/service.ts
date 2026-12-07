@@ -49,6 +49,9 @@ export interface AccountView {
   lastPlayAt: string | null;
 }
 
+/** NUL cannot be in a name, so two accounts never make one key. */
+export const ownerKey = (instanceId: string, account: string) => `${instanceId}\0${account}`;
+
 const accountKey = (a: { kind: string; instanceId: string; account: string }) =>
   `${a.kind}:${a.instanceId}:${a.account}`;
 
@@ -101,6 +104,23 @@ export class PeopleService {
     }
     for (const id of extra) if (!known.has(id)) known.set(id, { id, name: null, adapter: null });
     return [...known.values()];
+  }
+
+  /**
+   * Which person each media account belongs to, for pages that name people next to plays (Devices). Keyed by
+   * the connection and the account name; every account seen in a play has one.
+   */
+  owners(): Map<string, { id: number; name: string }> {
+    this.sync();
+    const rows = this.db.all(sql`
+      select a.instance_id as instanceId, a.account as account, v.id as id, v.name as name
+      from viewer_accounts a join viewers v on v.id = a.viewer_id where a.kind = 'media'`) as Array<{
+      instanceId: string;
+      account: string;
+      id: number;
+      name: string;
+    }>;
+    return new Map(rows.map((r) => [ownerKey(r.instanceId, r.account), { id: r.id, name: r.name }]));
   }
 
   /**

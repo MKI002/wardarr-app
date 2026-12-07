@@ -56,6 +56,8 @@ const SYNONYMS: Record<string, string> = {
     'plex jellyfin emby streams watching watched plays history statistics stats overview bibliothek wiedergabe gesehen statistik verlauf',
   people:
     'people viewers viewer accounts identities merge link who watches users jellyfin emby seerr personen zuschauer konten identitäten zusammenführen verknüpfen wer schaut',
+  devices:
+    'devices device clients client players player tv phone tablet browser app converts converting transcode transcoding cpu health bad new shared hevc h264 geräte gerät clients wiedergabegeräte fernseher handy umwandeln umgewandelt neu geteilt',
   quality:
     'quality score custom formats perfect file codec audio hdr language subtitles qualität punkte sprache untertitel',
   calendar: 'ical upcoming releases kalender termine discover entdecken',

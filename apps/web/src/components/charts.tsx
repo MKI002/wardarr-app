@@ -1795,6 +1795,213 @@ export function Monogram({ name, size = 'size-8' }: { name: string; size?: strin
   );
 }
 
+// ---------------------------------------------------------------- load bars
+
+/** How a cause is drawn: each has its own pattern, so no two look alike in either theme, or in grey. */
+export type LoadPattern = 'solid' | 'lines' | 'stripes' | 'check' | 'dots' | 'cross';
+
+/** The palest ink of any pattern: 3:1 against the card in both themes (checked at 0.7: 3.2 light, 3.6 dark). */
+export const LOAD_MIN_SHADE = 0.7;
+
+export interface LoadKey {
+  key: string;
+  label: string;
+  /** Lightness of the accent, 0-1. */
+  shade: number;
+  pattern: LoadPattern;
+}
+
+export interface LoadRow {
+  key: string;
+  name: string;
+  /** A quieter line under the name. */
+  sub?: string;
+  /** The bar's parts, by key of `keys`; their sum is the bar's length. */
+  parts: Array<{ key: string; value: number }>;
+  /** The total as printed at the end of the bar. */
+  display: string;
+  /** What a screen reader hears for the row. */
+  label: string;
+  /** What the line under the chart says while the row is under the pointer or has the focus. */
+  readout: string;
+}
+
+/**
+ * A part's fill. Ink and ground are both the accent (conversion is not a fault, so no alarm colour), the ground
+ * lighter; the pattern is what tells causes apart, never the lightness alone, and no ink is paler than
+ * LOAD_MIN_SHADE. Lines are 3 px thick on a 16 px bar so they stay readable.
+ */
+export function loadFill(shade: number, pattern: LoadPattern): string {
+  const ink = tint('accent', Math.max(LOAD_MIN_SHADE, shade) * 100);
+  const ground = tint('accent', 24);
+  switch (pattern) {
+    case 'lines':
+      return `repeating-linear-gradient(0deg, ${ink} 0 3px, ${ground} 3px 6px)`;
+    case 'stripes':
+      return `repeating-linear-gradient(45deg, ${ink} 0 3px, ${ground} 3px 7px)`;
+    case 'check':
+      return `conic-gradient(${ink} 25%, ${ground} 0 50%, ${ink} 0 75%, ${ground} 0) 0 0 / 8px 8px`;
+    case 'dots':
+      return `radial-gradient(circle at 50% 50%, ${ink} 2px, transparent 2.6px) 0 0 / 7px 7px, ${ground}`;
+    case 'cross':
+      return `repeating-linear-gradient(45deg, ${ink} 0 2px, transparent 2px 7px), repeating-linear-gradient(-45deg, ${ink} 0 2px, transparent 2px 7px), ${ground}`;
+    default:
+      return ink;
+  }
+}
+
+/**
+ * Who weighs most, and why: one row per item, a bar as long as its total (the longest fills the
+ * width), split into parts by cause with a colour and a pattern each. A row is a button (opens the
+ * item). One tab stop: the arrow keys move between rows, Home and End jump, and the line under the
+ * chart says what the row under the pointer, or else the row with the focus, holds. The bars draw
+ * in unless motion is reduced.
+ */
+export function LoadBars({
+  rows,
+  keys,
+  label,
+  onPick,
+  hint,
+  help,
+}: {
+  rows: LoadRow[];
+  keys: LoadKey[];
+  label: string;
+  onPick: (row: number) => void;
+  /** What the line under the chart says while no row is under the pointer or has the focus. */
+  hint: string;
+  /** The keys, for a screen reader only: sighted users see the hint and the pointer needs none. */
+  help: string;
+}) {
+  const calm = useCalm();
+  const helpId = useId();
+  const max = Math.max(1, ...rows.map((r) => r.parts.reduce((s, p) => s + Math.max(0, p.value), 0)));
+  const [stopAt, setStop] = useState(0);
+  const [hover, setHover] = useState<number | null>(null);
+  const [focus, setFocus] = useState<number | null>(null);
+  const buttons = useRef<Array<HTMLButtonElement | null>>([]);
+  const stop = Math.max(0, Math.min(stopAt, rows.length - 1));
+  // The pointer wins while it is over a row; when it leaves, the row with the focus is shown again.
+  const active = hover ?? focus;
+  const focusRow = (r: number) => {
+    const next = Math.max(0, Math.min(rows.length - 1, r));
+    setStop(next);
+    buttons.current[next]?.focus();
+  };
+  const onKey = (e: ReactKeyboardEvent, r: number) => {
+    if (e.key === 'ArrowDown') focusRow(r + 1);
+    else if (e.key === 'ArrowUp') focusRow(r - 1);
+    else if (e.key === 'Home') focusRow(0);
+    else if (e.key === 'End') focusRow(rows.length - 1);
+    else return;
+    e.preventDefault();
+  };
+  const byKey = new Map(keys.map((k) => [k.key, k]));
+  const used = new Set(rows.flatMap((r) => r.parts.filter((p) => p.value > 0).map((p) => p.key)));
+  return (
+    <div className="flex flex-col gap-2">
+      <p id={helpId} className="sr-only">
+        {help}
+      </p>
+      <ul
+        className="flex flex-col"
+        aria-label={label}
+        aria-describedby={helpId}
+        onPointerLeave={() => setHover(null)}
+      >
+        {rows.map((row, r) => {
+          const total = row.parts.reduce((s, p) => s + Math.max(0, p.value), 0);
+          return (
+            <li key={row.key}>
+              <button
+                ref={(el) => {
+                  buttons.current[r] = el;
+                }}
+                type="button"
+                data-load-row={row.key}
+                aria-label={row.label}
+                tabIndex={r === stop ? 0 : -1}
+                onClick={() => onPick(r)}
+                onKeyDown={(e) => onKey(e, r)}
+                onFocus={() => {
+                  setStop(r);
+                  setFocus(r);
+                }}
+                onBlur={(e) => {
+                  if (!(e.relatedTarget as HTMLElement | null)?.closest('[data-load-row]')) setFocus(null);
+                }}
+                onPointerEnter={() => setHover(r)}
+                className={`grid min-h-11 w-full grid-cols-1 items-center gap-x-4 gap-y-1 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent sm:grid-cols-[minmax(8rem,14rem)_minmax(0,1fr)] ${
+                  active === r ? 'bg-surface-2' : ''
+                }`}
+              >
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-sm font-medium">{row.name}</span>
+                  {row.sub ? <span className="text-xs text-pretty text-muted">{row.sub}</span> : null}
+                </span>
+                <span className="flex min-w-0 items-center gap-3" aria-hidden>
+                  <span className="flex h-4 min-w-0 flex-1 items-center">
+                    <span
+                      className="flex h-4 max-w-full gap-0.5"
+                      style={{
+                        width: `${Math.max(3, (total / max) * 100)}%`,
+                        // Each part keeps room for its pattern to be read (14 px), whatever its share.
+                        minWidth: `${row.parts.filter((p) => p.value > 0).length * 14 + 2}px`,
+                      }}
+                    >
+                      {row.parts
+                        .filter((p) => p.value > 0)
+                        .map((p, i) => {
+                          const k = byKey.get(p.key);
+                          return (
+                            <motion.span
+                              key={p.key}
+                              className="block h-full min-w-3.5 first:rounded-l-full last:rounded-r-full"
+                              style={{
+                                flexGrow: p.value,
+                                flexBasis: 0,
+                                originX: 0,
+                                background: loadFill(k?.shade ?? 1, k?.pattern ?? 'solid'),
+                              }}
+                              initial={calm ? false : { scaleX: 0 }}
+                              animate={{ scaleX: 1 }}
+                              transition={{
+                                duration: 0.45,
+                                delay: 0.05 + r * 0.05 + i * 0.03,
+                                ease: [0.2, 0.8, 0.2, 1],
+                              }}
+                            />
+                          );
+                        })}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs text-muted tabular-nums">{row.display}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="flex flex-col gap-1">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-hidden>
+          {keys
+            .filter((k) => used.has(k.key))
+            .map((k) => (
+              <li key={k.key} className="flex items-center gap-1.5">
+                <span className="h-4 w-6 rounded-sm" style={{ background: loadFill(k.shade, k.pattern) }} />
+                {k.label}
+              </li>
+            ))}
+        </ul>
+        <p className="min-h-5 text-xs text-muted tabular-nums" aria-hidden>
+          {active !== null ? <span className="text-text">{rows[active]?.readout}</span> : hint}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 // --------------------------------------------------------------- confidence
 
 /** The colour of the i-th segment of a confidence bar, so a list row can carry the same swatch. */
@@ -2432,6 +2639,8 @@ export interface RankedBar {
   display: string;
   /** What this bar found, in a sentence. Chart and sentence say the same thing. */
   caption: string;
+  /** A CSS background for the bar (a pattern), where the bar stands for something drawn elsewhere in that look. */
+  fill?: string;
 }
 
 /**
@@ -2472,10 +2681,14 @@ export function RankedBars({
               </span>
               <span className="text-xs text-muted tabular-nums">{b.display}</span>
             </span>
-            <span className="block h-2 w-full rounded-full bg-surface-2" aria-hidden>
+            <span className={`block w-full rounded-full bg-surface-2 ${b.fill ? 'h-3' : 'h-2'}`} aria-hidden>
               <motion.span
-                className="block h-full rounded-full bg-accent"
-                style={{ width: `${Math.max(2, (b.value / max) * 100)}%`, originX: 0 }}
+                className={`block h-full rounded-full ${b.fill ? '' : 'bg-accent'}`}
+                style={{
+                  width: `${Math.max(2, (b.value / max) * 100)}%`,
+                  originX: 0,
+                  ...(b.fill ? { background: b.fill, minWidth: 14 } : {}),
+                }}
                 initial={calm ? false : { scaleX: 0 }}
                 animate={{ scaleX: 1 }}
                 transition={{ duration: 0.5, delay: 0.05 + i * 0.06, ease: [0.2, 0.8, 0.2, 1] }}

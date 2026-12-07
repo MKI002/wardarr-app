@@ -278,14 +278,17 @@ More than six parts fold into "Other".
 - Progress is the accent: downloads, plays, processed files. A load meter
   (CPU, memory) is neutral; amber and red only where a rule says the value
   needs a look.
+- `StackedArea` with a `limit` draws it as a dashed line, named on the line itself and in the legend (the legend
+  swatch is dashed too). A limit more than four times the data is not drawn (it would flatten the data); the
+  legend says so. A `line` is the busiest moment of each period, with a dot where it came near the limit (said
+  in the readout and the table too); `bands` mark runs of periods under the chart (when downloads were held
+  back). A period with no record is a gap, never a zero, and the axis makes room for its longest label. The
+  axis ends on 1, 2, 4, 6, 8 or 10 times a power of ten, so its middle tick is round.
+- A `Heatmap` cell that was never observed is a dashed outline with no fill, named in the legend: it is not a
+  quiet hour.
 - A `Heatmap` cell is a low, wide block (16 px high), the map says its answer
   in a sentence above, and the cells have the same keyboard and hover
   readout as `Columns`.
-- `StackedArea` with a `limit` draws it as a dashed line, labelled in the legend. A limit more than four
-  times the data is not drawn (it would flatten the data); the legend says so. A `line` is the busiest
-  moment of each period, with a dot where it came near the limit; `bands` mark runs of periods under the
-  chart (when downloads were held back). A period with no record is a gap, never a zero, and the axis
-  makes room for its longest label.
 - Every chart has an accessible name and a hover/focus tooltip where values
   are not printed. One series needs no legend; two or more always get one.
 
@@ -311,6 +314,8 @@ More than six parts fold into "Other".
 | video converted, audio converted                   | Video umgewandelt, Ton umgewandelt                 | video transcoded                                       |
 | HDR format not supported by the player (the cause) | HDR-Format vom Player nicht unterstützt            | HDR turned into SDR, tone-mapped, umgerechnet          |
 | player (an app on a platform, not one device)      | Player                                             | Gerät (that is the device itself), Client              |
+| device (one piece of hardware a viewer plays on)   | Gerät                                              | Client, Endgerät                                       |
+| conversion load (weighted minutes a week)          | Umwandlungslast (gewichtete Minuten pro Woche)     | CPU load, Serverlast, score                            |
 | how a stream was delivered                         | Übertragungsart                                    | Auslieferung                                           |
 | Delivery (the page: bandwidth, data moved)         | Übertragung                                        | Auslieferung, Bandbreite (as the page name)            |
 | upload speed (what leaves your network)            | Uploadgeschwindigkeit                              | Upstream, Uplink                                       |

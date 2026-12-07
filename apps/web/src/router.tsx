@@ -15,6 +15,7 @@ import { IndexerInsightsPage } from './pages/IndexerInsights';
 import { IndexerPrioritiesPage } from './pages/IndexerPriorities';
 import { LibraryPage } from './pages/Library';
 import { PeoplePage } from './pages/People';
+import { DevicesPage } from './pages/Devices';
 import { RequestsPage } from './pages/Requests';
 import { QualityPage } from './pages/Quality';
 import { StoragePage } from './pages/Storage';
@@ -137,6 +138,19 @@ const peopleRoute = createRoute({
     person: Number.isInteger(Number(s.person)) && Number(s.person) > 0 ? Number(s.person) : undefined,
   }),
   component: PeoplePage,
+});
+const devicesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/devices',
+  // `device` opens one device's page; `range` is how many days the plays reach back; `show` filters the list.
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { range?: 7 | 90 | 365; device?: number; show?: 'converted' | 'new' | 'shared' } => ({
+    range: [7, 90, 365].includes(Number(s.range)) ? (Number(s.range) as 7 | 90 | 365) : undefined,
+    device: Number.isInteger(Number(s.device)) && Number(s.device) > 0 ? Number(s.device) : undefined,
+    show: s.show === 'converted' || s.show === 'new' || s.show === 'shared' ? s.show : undefined,
+  }),
+  component: DevicesPage,
 });
 const calendarRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -374,6 +388,7 @@ const routeTree = rootRoute.addChildren([
   deliveryRoute,
   streamPauseRoute,
   peopleRoute,
+  devicesRoute,
   qualityRoute,
   settingsRoute,
   settingsInstanceRoute,
