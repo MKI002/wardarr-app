@@ -118,7 +118,7 @@ export function NowPage() {
     : null;
 
   // The line on reading a strip sits with the first strip, not in the answer at the top.
-  const firstStrip = data?.sessions.find((x) => x.timeline.length > 0)?.key;
+  const firstStrip = data && byTrouble(data.sessions).find((x) => x.timeline.length > 0)?.key;
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t('live.title')} intro={t('live.intro')} eyebrow={facts} />
