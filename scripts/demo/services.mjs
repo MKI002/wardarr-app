@@ -1144,6 +1144,31 @@ async function jellyfin(path, url, req, res) {
   return json(res, {}, 404);
 }
 
+// ---------------------------------------------------------------------- Emby
+
+const EMBY_ITEMS = repeat(24, (i) => media(4e9 + i * 1e8, 1080, i % 3 ? 'h264' : 'hevc'));
+
+/** A second media server, so the demo has people who watch in two places. It has no live sessions. */
+function emby(path, url, res) {
+  const p = path.replace(/^\/emby/, '');
+  if (p === '/System/Info') return json(res, { Version: '4.8.8.0', ProductName: 'Emby Server' });
+  if (p === '/Sessions') return json(res, []);
+  if (p === '/Library/VirtualFolders')
+    return json(res, [
+      { Name: 'Family films', CollectionType: 'movies', ItemId: 'lib-family', Locations: ['/media/family'] },
+    ]);
+  if (p === '/Items') {
+    const limit = Number(url.searchParams.get('Limit') ?? 100);
+    const start = Number(url.searchParams.get('StartIndex') ?? 0);
+    const list = url.searchParams.get('ParentId') === 'lib-family' ? EMBY_ITEMS : [];
+    return json(res, {
+      TotalRecordCount: list.length,
+      Items: limit === 0 ? [] : list.slice(start, start + limit),
+    });
+  }
+  return json(res, {}, 404);
+}
+
 // --------------------------------------------------------------------- Seerr
 
 const TITLES = [
@@ -1171,7 +1196,8 @@ const TITLES = [
 ];
 const SEERR_USERS = [
   { id: 1, displayName: 'Demo Admin', username: 'demo', jellyfinUsername: 'Demo' },
-  { id: 2, displayName: 'Mira', jellyfinUsername: 'Mira' },
+  // Mira signs in as "mira.k" on the second server: Seerr knows both names.
+  { id: 2, displayName: 'Mira', username: 'mira.k', jellyfinUsername: 'Mira' },
   { id: 3, displayName: 'Jonas', jellyfinUsername: 'Jonas' },
 ];
 const SERVERS = {
@@ -1408,6 +1434,7 @@ http
     if (prefix === 'qbittorrent') return qbittorrent(path, req, res);
     if (prefix === 'sabnzbd') return sabnzbd(url, res);
     if (prefix === 'jellyfin') return jellyfin(path, url, req, res);
+    if (prefix === 'emby') return emby(path, url, res);
     if (prefix === 'prowlarr') return prowlarr(path, req, res);
     if (prefix === 'seerr') return seerr(path, url, req, res);
     if (prefix === 'tdarr') return tdarr(path, req, res);

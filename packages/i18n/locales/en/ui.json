@@ -94,7 +94,8 @@
     "convertedStreams": "Converted streams",
     "gatekeeper": "Blocked files",
     "streamPause": "Pause while streaming",
-    "now": "Now"
+    "now": "Now",
+    "people": "People"
   },
   "hubs": {
     "home": "Home",
@@ -103,7 +104,8 @@
     "library": "Library",
     "quality": "Quality",
     "downloads": "Downloads",
-    "indexers": "Indexers"
+    "indexers": "Indexers",
+    "people": "People"
   },
   "errors": {
     "serverUnreachable": "Wardarr's server does not answer.",
@@ -572,7 +574,7 @@
     "notifications": "Notifications",
     "instanceMissing": "This connection no longer exists.",
     "instanceMissingNext": "It was deleted, or the link is wrong.",
-    "usersIntro": "Everyone who can sign in to Wardarr, and what they may do.",
+    "usersIntro": "Everyone who can sign in to Wardarr, and what they may do. These are logins; the people who watch your servers are under People.",
     "roleUserHelp": "Sees every page and sets their own appearance.",
     "roleAdminHelp": "Also manages connections, users, notifications and backups.",
     "err": {

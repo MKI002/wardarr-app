@@ -28,6 +28,8 @@ import { registerIndexerInsightRoutes } from './indexers/insightsRoutes.js';
 import { PriorityWatchdog } from './indexers/insights/priorities.js';
 import { IndexerInsightsService } from './indexers/insights/service.js';
 import { registerLibraryRoutes } from './library/routes.js';
+import { registerPeopleRoutes } from './people/routes.js';
+import { PeopleService } from './people/service.js';
 import { registerNotificationRoutes } from './notifications/routes.js';
 import { NotificationService, type NotificationOptions } from './notifications/service.js';
 import { LibraryService } from './library/service.js';
@@ -223,6 +225,19 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   const live = new LiveService(opts.db, runtime, bus);
   const library = new LibraryService(features, runtime, bus, app.log);
   const requests = new RequestService(opts.db, runtime, users, bus);
+  const people = new PeopleService(opts.db, runtime, async () => {
+    // Seerr's users and the names they have on the servers; one that does not answer is left out.
+    const found = await Promise.all(
+      runtime
+        .snapshots()
+        .filter(({ row, def }) => row.enabled && def.capabilities.includes('requests'))
+        .map(async ({ row }) =>
+          (await requests.externalUsers(row.id).catch(() => [])).map((u) => ({ ...u, instanceId: row.id })),
+        ),
+    );
+    return found.flat();
+  });
+  people.sync();
   const indexers = new IndexerService(runtime, { features, bus });
   const quality = new QualityService(runtime, { features, bus });
   const trend = new TrendSampler(runtime);
@@ -320,6 +335,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   registerHuntingRoutes(app, { hunting });
   registerRequestRoutes(app, { requests });
   registerLibraryRoutes(app, { library, history });
+  registerPeopleRoutes(app, { people });
   registerConvertedRoutes(app, { db: opts.db });
   registerLiveRoutes(app, { live });
   registerIndexerRoutes(app, { indexers });

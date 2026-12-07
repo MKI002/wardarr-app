@@ -349,6 +349,77 @@ export const streamSettings = sqliteTable('stream_settings', {
   updatedAt: text('updated_at').notNull().default(now),
 });
 
+/**
+ * A person who watches: one or more accounts on media servers (and a Seerr
+ * user), under one name. Tiny and kept for good; plays are not changed by
+ * linking, the join is made when asked.
+ */
+export const viewers = sqliteTable('viewers', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  createdAt: text('created_at').notNull().default(now),
+});
+
+/**
+ * An account of a viewer: the name a media server shows (`stream_history.user`,
+ * per connection) or a Seerr user (its id as text). Each account belongs to
+ * exactly one viewer. The unique index is the account → viewer lookup a play
+ * is joined through; the other one is the way back.
+ */
+export const viewerAccounts = sqliteTable(
+  'viewer_accounts',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    viewerId: integer('viewer_id').notNull(),
+    kind: text('kind', { enum: ['media', 'seerr'] }).notNull(),
+    instanceId: text('instance_id').notNull(),
+    account: text('account').notNull(),
+    /** Seerr: the user's display name. */
+    label: text('label'),
+    email: text('email'),
+    createdAt: text('created_at').notNull().default(now),
+  },
+  (t) => [
+    uniqueIndex('viewer_accounts_account').on(t.kind, t.instanceId, t.account),
+    index('viewer_accounts_viewer').on(t.viewerId),
+  ],
+);
+
+/** What a person decided about who is who, so any of it can be undone. */
+export const viewerChanges = sqliteTable(
+  'viewer_changes',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    at: text('at').notNull(),
+    kind: text('kind', { enum: ['merge', 'unlink', 'linkSeerr', 'rename', 'apart'] }).notNull(),
+    /** The user who did it. */
+    actor: text('actor'),
+    /** The names it was about (`names`) for the list, and the ids before and after, which undo needs. */
+    data: text('data', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+    undoneAt: text('undone_at'),
+  },
+  (t) => [index('viewer_changes_at').on(t.at)],
+);
+
+/** Pairs of accounts a person said are not the same: they are not suggested again. */
+export const viewerApart = sqliteTable(
+  'viewer_apart',
+  {
+    a: text('a').notNull(),
+    b: text('b').notNull(),
+    at: text('at').notNull(),
+    /** The change that made it. A pair can be recorded by several changes; undo takes back only its own. */
+    changeId: integer('change_id').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.a, t.b, t.changeId] }), index('viewer_apart_change').on(t.changeId)],
+);
+
+/** Which plays were folded into viewers: everything with a higher id still needs its accounts looked up. */
+export const viewerState = sqliteTable('viewer_state', {
+  id: integer('id').primaryKey(),
+  syncedPlayId: integer('synced_play_id').notNull().default(0),
+});
+
 /** Which Seerr user a Wardarr user requests as. */
 export const requestLinks = sqliteTable(
   'request_links',

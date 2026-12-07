@@ -94,7 +94,8 @@
     "convertedStreams": "Umgewandelte Streams",
     "gatekeeper": "Gesperrte Dateien",
     "streamPause": "Pause beim Streamen",
-    "now": "Läuft gerade"
+    "now": "Läuft gerade",
+    "people": "Personen"
   },
   "hubs": {
     "home": "Start",
@@ -103,7 +104,8 @@
     "library": "Bibliothek",
     "quality": "Qualität",
     "downloads": "Downloads",
-    "indexers": "Indexer"
+    "indexers": "Indexer",
+    "people": "Personen"
   },
   "errors": {
     "serverUnreachable": "Der Wardarr-Server antwortet nicht.",
@@ -572,7 +574,7 @@
     "notifications": "Benachrichtigungen",
     "instanceMissing": "Diese Verbindung gibt es nicht mehr.",
     "instanceMissingNext": "Sie wurde gelöscht, oder der Link stimmt nicht.",
-    "usersIntro": "Alle, die sich bei Wardarr anmelden können, und was sie dürfen.",
+    "usersIntro": "Alle, die sich bei Wardarr anmelden können, und was sie dürfen. Das sind Anmeldungen; die Menschen, die auf deinen Servern schauen, findest du unter Personen.",
     "roleUserHelp": "Sieht jede Seite und stellt die eigene Darstellung ein.",
     "roleAdminHelp": "Verwaltet zusätzlich Verbindungen, Benutzer, Benachrichtigungen und Backups.",
     "err": {

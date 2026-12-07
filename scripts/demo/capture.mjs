@@ -35,6 +35,7 @@ const HOSTS = [
   [`${MOCK}/qbittorrent`, 'http://qbittorrent:8080'],
   [`${MOCK}/sabnzbd`, 'http://sabnzbd:8080'],
   [`${MOCK}/jellyfin`, 'http://jellyfin:8096'],
+  [`${MOCK}/emby`, 'http://emby:8096'],
   [`${MOCK}/seerr`, 'http://seerr:5055'],
   [`${MOCK}/tdarr`, 'http://tdarr:8265'],
   [`${MOCK}/hook`, 'https://hooks.example.com'],
@@ -52,6 +53,7 @@ const INSTANCES = [
   ['qbittorrent', 'qBittorrent', 'qbittorrent', { username: 'demo', password: 'demo-password' }],
   ['sabnzbd', 'SABnzbd', 'sabnzbd', { apiKey: DEMO_KEY }],
   ['jellyfin', 'Jellyfin', 'jellyfin', { apiKey: DEMO_KEY }],
+  ['emby', 'Emby', 'emby', { apiKey: DEMO_KEY }],
   ['seerr', 'Seerr', 'seerr', { apiKey: DEMO_KEY }],
   ['tdarr', 'Tdarr', 'tdarr', {}],
 ];
@@ -426,6 +428,160 @@ function seedStreamHistory(instanceId) {
 }
 
 /**
+ * People who watch on two servers: a second server (Emby) with plays of its own, and
+ * devices for the plays the first one already has. Mira signs in as "mira.k" there
+ * (Seerr knows both names), Jonas as "jonas" on the same phone and home address, and
+ * two different people are both called Sam. All names and addresses are invented
+ * (documentation ranges). Deterministic, like the rest.
+ */
+function seedPeople(jellyfinId, embyId) {
+  const require = createRequire(path.join(root, 'apps/server/package.json'));
+  const Database = require('better-sqlite3');
+  const db = new Database(path.join(dataDir, 'wardarr.db'));
+  let seed = 11;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const pick = (list) => list[Math.floor(rand() * list.length)];
+  const now = Date.now();
+  const stamp = new Date(now).toISOString();
+  const device = (instanceId, key, name, client, platform) => {
+    db.prepare(
+      `INSERT OR IGNORE INTO stream_devices (instance_id, device_key, name, client, platform, app_version,
+         first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, '1.0', ?, ?)`,
+    ).run(instanceId, `id:${key}`, name, client, platform, stamp, stamp);
+    return db
+      .prepare('SELECT id FROM stream_devices WHERE instance_id = ? AND device_key = ?')
+      .get(instanceId, `id:${key}`).id;
+  };
+  // The plays the first server already has get the devices they were played on.
+  const mine = (instanceId, user, ref) =>
+    db
+      .prepare('UPDATE stream_history SET device_ref = ? WHERE instance_id = ? AND user = ? AND id < 100000')
+      .run(ref, instanceId, user);
+  const phone = device(jellyfinId, 'demo-phone-mira', 'Mira’s phone', 'Jellyfin Android', 'Android');
+  const tv = device(jellyfinId, 'demo-device-1', 'Living room TV', 'Jellyfin Web', 'Web');
+  mine(jellyfinId, 'Mira', tv);
+  db.prepare(
+    `UPDATE stream_history SET device_ref = ? WHERE instance_id = ? AND user = 'Mira' AND id < 100000 AND id % 5 < 2`,
+  ).run(phone, jellyfinId);
+  mine(jellyfinId, 'Jonas', device(jellyfinId, 'demo-device-2', 'Phone', 'Jellyfin Android', 'Android'));
+  mine(jellyfinId, 'Demo', device(jellyfinId, 'demo-device-3', 'Desk', 'Jellyfin Media Player', 'Windows'));
+
+  const insert = db.prepare(
+    `INSERT INTO stream_history (instance_id, session_id, user, title, subtitle, media_type, started_at,
+       last_seen_at, ended_at, played_ms, duration_ms, progress, transcoding, resolution, client, address,
+       device_ref, play_method, library) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'directPlay', ?)`,
+  );
+  const SHOWS = ['Lanternfall', 'The Salt Archive', 'Kestrel Station'];
+  // [server, user, plays, device, client, address, weekday hours, weekend hours]
+  const WORKDAY = [7, 8, 12, 13, 18, 19];
+  const EVENING = [19, 20, 20, 21, 21, 22];
+  const PEOPLE = [
+    [
+      jellyfinId,
+      'Sam',
+      18,
+      device(jellyfinId, 'demo-sam-tablet', 'Tablet', 'Jellyfin iOS', 'iOS'),
+      'Jellyfin iOS',
+      '203.0.113.60',
+      EVENING,
+      EVENING,
+    ],
+    [
+      embyId,
+      'mira.k',
+      34,
+      device(embyId, 'demo-phone-mira', 'Mira’s phone', 'Emby for Android', 'Android'),
+      'Emby for Android',
+      '192.0.2.20',
+      WORKDAY,
+      [11, 14, 15],
+    ],
+    [
+      embyId,
+      'jonas',
+      22,
+      device(embyId, 'demo-device-2', 'Phone', 'Emby for Android', 'Android'),
+      'Emby for Android',
+      '198.51.100.11',
+      EVENING,
+      [14, 15, 16, 20],
+    ],
+    [
+      embyId,
+      'Lena',
+      28,
+      device(embyId, 'demo-lena-tv', 'Bedroom TV', 'Emby for Android TV', 'Android TV'),
+      'Emby for Android TV',
+      '203.0.113.88',
+      EVENING,
+      [10, 11, 15, 16],
+    ],
+    [
+      embyId,
+      'Tobi',
+      12,
+      device(embyId, 'demo-tobi-laptop', 'Laptop', 'Emby Web', 'Web'),
+      'Emby Web',
+      '203.0.113.99',
+      EVENING,
+      [13, 14, 21],
+    ],
+    [
+      embyId,
+      'Sam',
+      14,
+      device(embyId, 'demo-sam-desktop', 'Desktop', 'Emby Web', 'Web'),
+      'Emby Web',
+      '198.51.100.70',
+      [22, 23],
+      [22, 23],
+    ],
+  ];
+  let n = 0;
+  db.transaction(() => {
+    for (const [instanceId, user, plays, ref, client, address, weekday, weekend] of PEOPLE) {
+      for (let i = 0; i < plays; i++) {
+        const daysAgo = 1 + Math.floor(rand() * (rand() < 0.7 ? 28 : 300));
+        const day = new Date(now - daysAgo * 86_400_000);
+        const end = day.getUTCDay() === 0 || day.getUTCDay() === 6;
+        day.setUTCHours(pick(end ? weekend : weekday), Math.floor(rand() * 60), 0, 0);
+        const start = Math.min(day.getTime(), now - 3_600_000);
+        const film = rand() < 0.5;
+        const minutes = film ? 80 + Math.floor(rand() * 20) : 48 + Math.floor(rand() * 10);
+        const played = minutes * 60_000;
+        const stop = new Date(start + played).toISOString();
+        const title = film ? pick(FILMS).title : pick(SHOWS);
+        insert.run(
+          instanceId,
+          `demo-people-${n++}`,
+          user,
+          title,
+          film ? null : `S01E0${1 + Math.floor(rand() * 6)}`,
+          film ? 'movie' : 'episode',
+          new Date(start).toISOString(),
+          stop,
+          stop,
+          played,
+          played,
+          100,
+          '1080p',
+          client,
+          address,
+          ref,
+          film ? 'Films' : 'Shows',
+        );
+      }
+    }
+    // The history lists newest first by id, so every play that is not running now is numbered by its start.
+    const rows = db.prepare('SELECT id FROM stream_history WHERE id < 100000 ORDER BY started_at, id').all();
+    db.prepare('UPDATE stream_history SET id = id + 200000 WHERE id < 100000').run();
+    const renumber = db.prepare('UPDATE stream_history SET id = ? WHERE id = ?');
+    rows.forEach((r, i) => renumber.run(i + 1, r.id + 200000));
+  })();
+  db.close();
+}
+
+/**
  * The minutes of the streams running now, written straight into the database
  * like the plays before them: Wardarr only measures while it runs, and the
  * Now page should show strips with something in them. Each stream has a short
@@ -735,6 +891,7 @@ try {
   for (const key of Object.keys(trashTemplates)) await must('POST', `/api/trash/instances/${ids[key]}/check`);
 
   seedStreamHistory(ids.jellyfin);
+  seedPeople(ids.jellyfin, ids.emby);
   await must('POST', '/api/backups', {});
   seedBackupHistory(path.join(dataDir, 'backups'));
   await must('POST', '/api/storage/refresh');
@@ -742,6 +899,7 @@ try {
   await must('POST', '/api/storage/refresh');
   seedTranscodeHistory(ids.tdarr);
   await must('POST', `/api/library/${ids.jellyfin}/refresh`);
+  await must('POST', `/api/library/${ids.emby}/refresh`);
 
   // Read 30 days of invented indexer statistics and grab history.
   await must('POST', '/api/indexer-insights/collect');
@@ -932,6 +1090,22 @@ try {
     await get(`/api/library?days=${days}`);
     await get(`/api/stats?days=${days}`);
     await get(`/api/streams/converted?days=${days}`);
+  }
+
+  // People: Jonas has two accounts and one person is merged on purpose, so the page shows a
+  // merged person and a change that can be undone. The other matches stay open.
+  {
+    const list = (await call('GET', '/api/people?days=30')).data.people;
+    const onJellyfin = list.find((p) => p.accounts.some((a) => a.account === 'Jonas'));
+    const onEmby = list.find((p) => p.accounts.some((a) => a.account === 'jonas'));
+    await must('POST', '/api/people/merge', { into: onJellyfin.id, from: onEmby.id });
+    for (const days of [7, 30, 90, 365]) {
+      const view = await get(`/api/people?days=${days}`);
+      for (const p of view.people) await get(`/api/people/${p.id}?days=${days}`);
+    }
+    await get('/api/people/suggestions');
+    await get('/api/people/changes');
+    await get('/api/people/marks');
   }
 
   // The calendar asks for ranges around the visitor's today. The demo cuts

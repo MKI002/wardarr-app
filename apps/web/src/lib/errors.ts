@@ -29,6 +29,8 @@ const BACKUP_ERRORS = new Set([
   'demo',
 ]);
 
+const PEOPLE_ERRORS = new Set(['alone', 'changedSince', 'alreadyUndone', 'taken', 'sameServer']);
+
 const KNOWN = new Set([
   'invalidCredentials',
   'tooManyAttempts',
@@ -79,6 +81,7 @@ export function errorText(t: T, err: unknown): { message: string; next?: string 
       return { message: t('ui.errors.validation') };
     if (KNOWN.has(err.code)) return { message: t(`ui.errors.${err.code}`) };
     if (TRASH_ERRORS.has(err.code)) return { message: t(`trash.errors.${err.code}`) };
+    if (PEOPLE_ERRORS.has(err.code)) return { message: t(`people.errors.${err.code}`) };
     if (BACKUP_ERRORS.has(err.code)) return { message: t(`backups.errors.${err.code}`) };
     if (err.status === 413) return { message: t('backups.errors.tooLarge') };
     if (err.status === 403) return { message: t('ui.errors.forbidden') };

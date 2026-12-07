@@ -45,7 +45,7 @@ screens long, and words nobody outside the project understands.
 
 ## Places and pages
 
-Wardarr has seven places, one per question a person opens it with. A place
+Wardarr has eight places, one per question a person opens it with. A place
 can hold several pages. Settings sits apart at the bottom of the sidebar. Where
 the places are heading, and why, is in
 [decision 0013](decisions/0013-calendar-and-tdarr-move.md) and
@@ -56,6 +56,7 @@ the places are heading, and why, is in
 | Home      | Is everything fine, and what do I need to do?     | Overview, Issues, Service map                                          |
 | Discover  | What can I ask for, and when does it arrive?      | Browse, Requests, Calendar                                             |
 | Watching  | Who is watching what, and how does it reach them? | Now                                                                    |
+| People    | Who watches, and which accounts are one person?   | People (admins, with a media server connected)                         |
 | Library   | What do I have, and is there room?                | Statistics, Storage, Pause while streaming                             |
 | Quality   | How good are my files, and what does Wardarr do?  | File scores, Auto search, Profile sync, Transcoding, Converted streams |
 | Downloads | What is stuck, and what was kept out?             | Stuck downloads, Blocked files                                         |
