@@ -155,14 +155,15 @@ describe('what would stop it', () => {
       strength: 'unconfirmed',
     });
   });
-  it('suggests text subtitles, supported when the player shows other subtitles itself', () => {
-    expect(suggestFix(input({ reason: 'subtitles' }))).toMatchObject({
-      kind: 'textSubtitles',
-      strength: 'unconfirmed',
-    });
-    expect(
-      suggestFix(input({ reason: 'subtitles', evidence: { ...none, subtitlesDirect: 5 } })).strength,
-    ).toBe('supported');
+  it('suggests text subtitles, never more than the usual remedy, since the subtitle format is not visible', () => {
+    for (const subtitlesDirect of [0, 5])
+      expect(
+        suggestFix(input({ reason: 'subtitles', evidence: { ...none, subtitlesDirect } })),
+      ).toMatchObject({
+        kind: 'textSubtitles',
+        strength: 'unconfirmed',
+        facts: { n: subtitlesDirect },
+      });
   });
   it('suggests an SDR copy for tone-mapping unless the player plays HDR directly', () => {
     expect(suggestFix(input({ reason: 'hdr', evidence: { ...none, sdrDirect: 4 } }))).toMatchObject({
@@ -173,19 +174,51 @@ describe('what would stop it', () => {
       'checkClient',
     );
   });
-  it('blames a limit only when less was sent than the file has', () => {
+  it('never says a limit is shown by the data, and does not blame one when the file rate was sent', () => {
     expect(suggestFix(input({ reason: 'limit', sourceKbps: 20000, peakKbps: 4000 }))).toMatchObject({
-      kind: 'raiseLimit',
-      strength: 'supported',
+      kind: 'sameCodec',
+      strength: 'unconfirmed',
     });
     expect(suggestFix(input({ reason: 'limit', sourceKbps: 8000, peakKbps: 7600 }))).toMatchObject({
       kind: 'none',
       strength: 'none',
     });
     expect(suggestFix(input({ reason: 'limit' }))).toMatchObject({
-      kind: 'raiseLimit',
+      kind: 'sameCodec',
       strength: 'unconfirmed',
     });
+  });
+  it('compares no codec the server did not report: every such cluster is unconfirmed with nothing to suggest', () => {
+    const lots = { ...none, sourceDirect: 9, targetDirect: 9, sdrDirect: 9 };
+    for (const over of [
+      { sourceVideo: null },
+      { targetVideo: null },
+      { sourceVideo: null, targetVideo: null },
+    ])
+      expect(suggestFix(input({ evidence: lots, ...over }))).toEqual({
+        kind: 'none',
+        strength: 'unconfirmed',
+        facts: {},
+      });
+    for (const over of [{ sourceAudio: null }, { targetAudio: null }])
+      expect(suggestFix(input({ reason: 'audio', evidence: lots, ...over })).strength).toBe('unconfirmed');
+    // An HDR cluster with no codec cannot be supported by SDR plays of "no codec".
+    expect(suggestFix(input({ reason: 'hdr', sourceVideo: null, evidence: lots }))).toMatchObject({
+      kind: 'sdrCopy',
+      strength: 'unconfirmed',
+    });
+  });
+  it('names a channel change, not a copy, when the sound codec stays the same', () => {
+    expect(
+      suggestFix(
+        input({
+          reason: 'audio',
+          sourceAudio: 'aac',
+          targetAudio: 'aac',
+          evidence: { ...none, targetDirect: 9 },
+        }),
+      ),
+    ).toEqual({ kind: 'channels', strength: 'unconfirmed', facts: { codec: 'aac' } });
   });
   it('has nothing to suggest for an unclear reason', () => {
     expect(suggestFix(input({ reason: 'unclear' }))).toEqual({ kind: 'none', strength: 'none', facts: {} });

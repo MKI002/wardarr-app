@@ -554,6 +554,15 @@ export interface Segment {
   tone: ChartTone;
   /** Opacity for steps of one hue (sequential), 0-1. */
   shade?: number;
+  /** Diagonal stripes over the colour: a part that differs from its neighbour by more than lightness. */
+  hatched?: boolean;
+}
+
+/** A part's fill: its colour, or its colour striped. */
+export function stripedFill(color: string, hatched?: boolean): string {
+  return hatched
+    ? `repeating-linear-gradient(45deg, ${color} 0 3px, color-mix(in srgb, var(--surface) 70%, ${color}) 3px 6px)`
+    : color;
 }
 
 /**
@@ -604,7 +613,11 @@ export function SegmentBar({
                     ? { type: 'button' as const, 'aria-label': text, onClick: () => onSelect(s.key) }
                     : {})}
                   className={`flex h-full min-w-1 items-center overflow-hidden ${tall ? 'rounded-[4px] px-2' : ''} ${onSelect ? 'cursor-pointer transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none' : ''}`}
-                  style={{ flexGrow: share, flexBasis: 0, background: tint(s.tone, (s.shade ?? 1) * 100) }}
+                  style={{
+                    flexGrow: share,
+                    flexBasis: 0,
+                    background: stripedFill(tint(s.tone, (s.shade ?? 1) * 100), s.hatched),
+                  }}
                   initial={calm ? false : { scaleX: 0, originX: 0 }}
                   animate={{ scaleX: 1 }}
                   transition={{ duration: 0.45, delay: 0.05 + i * 0.05, ease: [0.2, 0.8, 0.2, 1] }}
@@ -628,7 +641,7 @@ export function SegmentBar({
               <>
                 <span
                   className="size-2.5 rounded-sm"
-                  style={{ background: tint(s.tone, (s.shade ?? 1) * 100) }}
+                  style={{ background: stripedFill(tint(s.tone, (s.shade ?? 1) * 100), s.hatched) }}
                   aria-hidden
                 />
                 {s.label}
@@ -1099,6 +1112,8 @@ export interface AreaSeries {
   label: string;
   /** A CSS colour, e.g. `tint('accent', 40)`. */
   color: string;
+  /** Draw diagonal stripes over the layer, so two neighbours differ by more than their lightness. */
+  hatched?: boolean;
 }
 
 export interface AreaDay {
@@ -1125,6 +1140,8 @@ export function StackedArea({
   axisFormat = format,
   noRecord,
   caption,
+  startNote,
+  dayHeading,
 }: {
   days: AreaDay[];
   series: AreaSeries[];
@@ -1138,17 +1155,22 @@ export function StackedArea({
   noRecord: string;
   /** What the readout line says while no day is selected. */
   caption?: string;
+  /** Said when the keyboard enters the chart, before the day itself, e.g. "Starting at Mon 15 Jun." */
+  startNote?: (dayLabel: string) => string;
+  /** Header of the first column of the table for screen readers. */
+  dayHeading?: string;
 }) {
   const calm = useCalm();
   const [ref, width] = useWidth<HTMLDivElement>();
   const clip = useId();
+  const stripes = useId();
   const [at, setAt] = useState<number | null>(null);
   const [keyboard, setKeyboard] = useState(false);
   const n = days.length;
-  const left = 44;
+  const left = 50;
   const right = 6;
-  const top = 8;
-  const axis = 18;
+  const top = 10;
+  const axis = 22;
   const plot = height - top - axis;
   const innerW = Math.max(0, width - left - right);
   const totals = days.map((d) =>
@@ -1193,9 +1215,14 @@ export function StackedArea({
             ? 0
             : e.key === 'End'
               ? n - 1
-              : null;
+              : e.key === 'PageUp'
+                ? from - 7
+                : e.key === 'PageDown'
+                  ? from + 7
+                  : null;
     if (to === null) return;
     e.preventDefault();
+    setEntered(true);
     setKeyboard(true);
     setAt(Math.max(0, Math.min(n - 1, to)));
   };
@@ -1206,11 +1233,14 @@ export function StackedArea({
     setAt(Math.max(0, Math.min(n - 1, i)));
   };
   const day = at === null ? null : (days[at] ?? null);
-  const readout = day
+  const said = day
     ? day.values.every((v) => v === null)
       ? `${day.label}: ${noRecord}`
       : `${day.label}: ${series.map((s, j) => `${s.label} ${format(day.values[j] ?? 0)}`).join(', ')}`
     : null;
+  // The first reading after the keyboard arrives also says where it starts.
+  const [entered, setEntered] = useState(false);
+  const readout = said && startNote && keyboard && !entered && day ? `${startNote(day.label)} ${said}` : said;
   const ticks = [0, 0.5, 1].map((f) => Math.round(max * f));
   const xTicks = n > 2 ? [0, Math.floor((n - 1) / 2), n - 1] : days.map((_, i) => i);
   return (
@@ -1222,12 +1252,16 @@ export function StackedArea({
         aria-label={label}
         aria-roledescription="chart"
         onKeyDown={onKey}
-        onFocus={() => {
-          if (at === null && n > 0) setAt(n - 1);
+        onFocus={(e) => {
+          if (at !== null || n === 0) return;
+          setAt(n - 1);
+          // Keyboard focus is announced, with the day it starts on; a click is not.
+          if (e.currentTarget.matches(':focus-visible')) setKeyboard(true);
         }}
         onBlur={() => {
           setAt(null);
           setKeyboard(false);
+          setEntered(false);
         }}
         className="relative w-full rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent"
         style={{ height }}
@@ -1244,6 +1278,15 @@ export function StackedArea({
             }}
           >
             <defs>
+              <pattern
+                id={stripes}
+                width={6}
+                height={6}
+                patternUnits="userSpaceOnUse"
+                patternTransform="rotate(45)"
+              >
+                <line x1={0} y1={0} x2={0} y2={6} stroke="var(--surface)" strokeWidth={2.5} opacity={0.75} />
+              </pattern>
               <clipPath id={clip}>
                 <motion.rect
                   x={0}
@@ -1265,29 +1308,31 @@ export function StackedArea({
                   stroke="var(--border)"
                   strokeWidth={1}
                 />
-                <text x={left - 6} y={y(v) + 3.5} fontSize={10} textAnchor="end" fill="var(--muted)">
+                <text x={left - 6} y={y(v) + 4} fontSize={12} textAnchor="end" fill="var(--muted)">
                   {axisFormat(v)}
                 </text>
               </g>
             ))}
             <g clipPath={`url(#${clip})`}>
               {series.map((s, k) => (
-                <path
-                  key={s.key}
-                  d={layer(k)}
-                  fill={s.color}
-                  stroke="var(--surface)"
-                  strokeWidth={1}
-                  strokeLinejoin="round"
-                />
+                <g key={s.key}>
+                  <path
+                    d={layer(k)}
+                    fill={s.color}
+                    stroke="var(--surface)"
+                    strokeWidth={1}
+                    strokeLinejoin="round"
+                  />
+                  {s.hatched ? <path d={layer(k)} fill={`url(#${stripes})`} /> : null}
+                </g>
               ))}
             </g>
             {xTicks.map((i) => (
               <text
                 key={i}
                 x={x(i)}
-                y={height - 4}
-                fontSize={10}
+                y={height - 5}
+                fontSize={12}
                 textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}
                 fill="var(--muted)"
               >
@@ -1324,11 +1369,41 @@ export function StackedArea({
         {/* Top of the stack first, as the areas lie. */}
         {[...series].reverse().map((s) => (
           <li key={s.key} className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-sm" style={{ background: s.color }} aria-hidden />
+            <span
+              className="size-3 rounded-sm"
+              style={{
+                background: stripedFill(s.color, s.hatched),
+              }}
+              aria-hidden
+            />
             {s.label}
           </li>
         ))}
       </ul>
+      {/* The numbers as a table for screen readers: the chart is a picture of it. */}
+      <table className="sr-only">
+        <caption>{label}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{dayHeading ?? ''}</th>
+            {series.map((s) => (
+              <th key={s.key} scope="col">
+                {s.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {days.map((d) => (
+            <tr key={d.key}>
+              <th scope="row">{d.label}</th>
+              {series.map((s, j) => (
+                <td key={s.key}>{d.values[j] === null ? noRecord : format(d.values[j] ?? 0)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
       {/* Heard only from the keyboard: a pointer passing over would chatter. */}
       <p className="min-h-5 text-xs tabular-nums" aria-live={keyboard ? 'polite' : 'off'}>
         {readout ?? <span className="text-muted">{caption}</span>}
@@ -1380,9 +1455,16 @@ export function RankedBars({
         const on = selected === b.key;
         const body = (
           <>
-            <span className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="min-w-0 truncate font-medium">{b.label}</span>
-              <span className="shrink-0 text-xs text-muted tabular-nums">{b.display}</span>
+            <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+              <span className="flex min-w-0 items-baseline gap-1.5 font-medium text-pretty">
+                {onSelect && on ? (
+                  <svg viewBox="0 0 12 12" className="size-3 shrink-0 self-center text-accent" aria-hidden>
+                    <path d="M2 6.5 5 9.5 10 3" fill="none" stroke="currentColor" strokeWidth={2} />
+                  </svg>
+                ) : null}
+                {b.label}
+              </span>
+              <span className="text-xs text-muted tabular-nums">{b.display}</span>
             </span>
             <span className="block h-2 w-full rounded-full bg-surface-2" aria-hidden>
               <motion.span
@@ -1403,7 +1485,7 @@ export function RankedBars({
                 type="button"
                 aria-pressed={on}
                 onClick={() => onSelect(on ? null : b.key)}
-                className={`flex w-full flex-col gap-1 rounded-lg px-2 py-2 text-left transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11 ${on ? 'bg-surface-2 ring-1 ring-border' : ''}`}
+                className={`flex w-full flex-col gap-1 rounded-lg px-2 py-2 text-left transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11 ${on ? 'bg-surface-2 ring-2 ring-accent' : ''}`}
               >
                 {body}
               </button>

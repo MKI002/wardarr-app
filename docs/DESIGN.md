@@ -300,6 +300,8 @@ More than six parts fold into "Other".
 | converted for playback (Jellyfin, Plex, Emby)      | für die Wiedergabe umgewandelt                  | transcoded (that word is Tdarr's)                      |
 | direct play, direct stream (what reaches a player) | direkt abgespielt, direkt gestreamt             | passthrough, remux                                     |
 | video converted, audio converted                   | Video umgewandelt, Ton umgewandelt              | video transcoded                                       |
+| player (an app on a platform, not one device)      | Player                                          | Gerät (that is the device itself), Client              |
+| how a stream was delivered                         | Übertragungsart                                 | Auslieferung                                           |
 | up to 2.8 Mbit/s (highest bit rate of a play)      | bis 2,8 Mbit/s                                  | peak, max                                              |
 | Service map                                        | Dienstekarte                                    | Stack map, Map                                         |
 | connection (a configured app)                      | Verbindung                                      | service, instance                                      |

@@ -6,63 +6,87 @@ for administrators only and names players and titles, not people.
 
 It is not **Transcoding**, which is Tdarr converting files on disk.
 
+A **player** on this page is an app on a platform (such as an app on Android TV), not one device.
+The devices that played are listed in each card's evidence.
+
 ## What the page shows
 
-- **Converted time** in the range, and its share of all stream time whose delivery is known, split
-  into direct play, direct stream and converted.
+- **Converted time** in the range: the minutes people watched while the server changed the picture
+  or the sound for their player. It is stream time, not a measure of server load. Under it, the
+  share of the stream time whose delivery is known, the biggest cause, and a bar of direct play,
+  direct stream (striped) and converted.
 - **Per day**, the same three as stacked areas. Point at the chart, or focus it and use the arrow
-  keys (Home and End jump to the first and last day), to read a day. A day without a record is a
-  gap, not zero.
-- **Why streams were converted**, largest cause first. Each bar says its finding in a sentence.
-  Choose a bar to see only its players below; choose it again to see all.
-- **What would stop it**, one card per player and format, largest first, with a suggestion and a
-  line saying how sure it is. **Evidence** lists the titles, devices and dates behind it.
+  keys to read a day. Home and End jump to the first and last day, Page Up and Page Down move by a
+  week. A day without a record is a gap, not zero. Screen readers also find the numbers as a table.
+- **Why streams were converted**, largest cause first, with plays and titles. Choose a bar to show
+  only its suggestions; a line says what is shown and how many suggestions there are, with a link to
+  them. Choose the bar again, or "Show all causes", to see all.
+- **What would stop it**, one card per player and format, largest first (three at first, then "Show
+  more"), with a suggestion and a line saying how sure it is. **Evidence** shows what the suggestion
+  was judged on (counts of this player's plays), the titles, devices and dates.
 
 The range is 7, 30, 90 or 365 days. It is part of the address, so a link keeps it.
 
 ## The causes
 
-| Cause                  | Shown when                                                 |
-| ---------------------- | ---------------------------------------------------------- |
-| Subtitles burned in    | the server drew the subtitles into the picture             |
-| Video format           | the picture's codec on the way out differs from the file's |
-| HDR turned into SDR    | the server tone-mapped an HDR file                         |
-| Bit rate or size limit | the codec is the same on both sides and nothing else shows |
-| Audio format           | only the sound was converted                               |
-| Reason not reported    | the server converted and did not say to what               |
+| Cause                        | Shown when                                                 |
+| ---------------------------- | ---------------------------------------------------------- |
+| Subtitles burned in          | the server drew the subtitles into the picture             |
+| Video format                 | the picture's codec on the way out differs from the file's |
+| HDR turned into SDR          | the server tone-mapped an HDR file                         |
+| Same codec, converted anyway | the codec is the same on both sides and nothing else shows |
+| Audio format                 | only the sound was converted                               |
+| Reason not reported          | the server converted and did not say to what               |
 
-A play with several reasons is counted under the first of subtitles, video format, HDR, limit,
-and the others are shown on the card as "Also". Direct streams (only repackaged into another
-container) are not converted. They cost the server little, so they are only counted in a line at
-the end.
+"Same codec, converted anyway" is often a bit rate limit, but it can also be a 10-bit picture for a
+player that takes 8-bit only, a profile or level the player does not take (such as Hi10P in a
+browser), downscaling, an anamorphic or interlaced picture, or too many reference frames. Wardarr
+cannot tell them apart. If a bit rate limit is the cause, the setting is the remote stream bit rate
+in Plex, or the remote bit rate limit of the user in Jellyfin or Emby. Those limits usually protect
+your upload bandwidth, so change one only if you know there is room.
+
+A play with several reasons is counted under the first of subtitles, video format, HDR, same codec,
+and the others are shown on the card as "Also".
+
+Direct stream is only repackaged into another container. It costs the server little and is not
+converted, so it is counted only in a line at the end. Plex also calls a play "Direct Stream" when
+the picture is copied but the sound is converted; Wardarr counts that as converted, because the
+server converts the sound.
 
 ## How sure a suggestion is
 
-- **Backed by this player's own plays**: the same player played the format the suggestion names
-  directly in this time range. "A copy in H.264 would play directly" says so only then.
+- **Backed by this player's own plays**: the same player played exactly the format the suggestion
+  names, without a conversion, in this time range. Unknown formats are never compared, and HDR is
+  only matched with HDR.
 - **The usual remedy, not shown by the data**: no play of that player shows it. The text says what
-  to check.
-- **Nothing to suggest**: the server did not report enough, or the data speaks against the cause
-  (a limit is not blamed when the player was sent about as much as the file has).
+  to check. Subtitles are always this: Wardarr cannot see whether they are picture or styled text
+  (ASS, SSA) subtitles.
+- **Nothing to suggest**: the server did not report enough, or the data speaks against the cause (a
+  bit rate limit is not blamed when the player was sent about as much as the file has).
 
 When the same player plays the codec directly at other times, the page does not blame the codec; it
-points at the settings of the converted plays, such as a quality limit.
+points at what differs in the converted plays. An SDR copy loses HDR for every player, and the card
+says so.
 
 Wardarr does not make copies. Making one is what Transcoding does for files on disk.
 
 ## What is counted
 
 Cost is the minutes the server converted. For the last days (the per-minute record, 14 days by
-default, see [what Wardarr remembers about a play](session-capture.md)) it is counted per minute.
-Older plays count their whole played time, and the page says how much of the total that is. Minutes
-per day come from the hourly roll-up, which is kept as long as you keep it.
+default, see [what Wardarr remembers about a play](session-capture.md)) it is counted per minute: a
+play flagged as converted whose recorded minutes were all direct counts as zero. A play from before
+the record, or without one, counts its whole played time, at most; the card and the cause note say
+"up to" and from which day. The figure at the top comes from the hourly roll-up and is exact.
 
 A server that does not report how streams are delivered is named, and its plays are left out. They
-are never counted as direct play. Media servers do not report the size they convert to, so a
-change of resolution shows up under "bit rate or size limit".
+are never counted as direct play. Media servers do not report the size they convert to, so a change
+of resolution shows up under "Same codec, converted anyway".
 
-At most the newest 20 000 converted plays of a range are read; if there are more, the page says
-the causes are a floor and not a total.
+Days follow your browser's offset from UTC, one offset for the whole range. Across a change of
+clocks an evening hour can land on the neighbouring day.
+
+At most the newest 20,000 converted plays of a range are read; if there are more, the page says the
+causes are a floor and not a total.
 
 ## Access
 
@@ -70,5 +94,4 @@ the causes are a floor and not a total.
 GET /api/streams/converted?days=30&tz=120     administrators only
 ```
 
-`days` is 7, 30, 90 or 365; `tz` is the viewer's offset from UTC in minutes, so a day is the
-viewer's day. Nothing is written.
+`days` is 7, 30, 90 or 365; `tz` is the viewer's offset from UTC in minutes. Nothing is written.

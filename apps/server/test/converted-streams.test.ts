@@ -141,6 +141,16 @@ describe('a server that says nothing about delivery', () => {
     expect(r.causes).toEqual([]);
     expect(r.clusters).toEqual([]);
   });
+  it('is named by what it does now: old plays without a method do not make a server silent', () => {
+    const w = world();
+    w.add({ method: null });
+    w.add({ method: 'directPlay' });
+    expect(report(w).silent).toEqual([]);
+    const v = world();
+    v.add({ method: 'directPlay' });
+    v.add({ method: null });
+    expect(report(v).silent).toEqual([{ instanceId: 'i1', name: 'Jellyfin', plays: 1 }]);
+  });
   it('is not named when it only has imported plays, and a server that does report stays out of it', () => {
     const w = world();
     w.add({ method: null, source: 'import' });
@@ -233,7 +243,8 @@ describe('the diagnosis', () => {
       ['subtitles', 3, 3],
     ]);
     expect(r.causes[0]!.share).toBeCloseTo(840 / 930);
-    expect(r.causes[0]!.lead).toMatchObject({ client: 'Example TV App', videoCodec: 'hevc', minutes: 840 });
+    expect(r.causes[0]).toMatchObject({ minutes: 840, estimatedMinutes: 0 });
+    expect(first.evidence).toMatchObject({ targetDirect: 9, sourceDirect: 0 });
     expect(r.estimatedMinutes).toBe(0);
   });
 
@@ -259,6 +270,89 @@ describe('the diagnosis', () => {
     const r = report(w);
     expect(r.clusters[0]).toMatchObject({ plays: 2, minutes: 70 });
     expect(r.estimatedMinutes).toBe(30);
+  });
+
+  it('counts a converted play whose recorded minutes were all unconverted as zero, not as its whole time', () => {
+    const w = world();
+    // The server named an audio conversion, but 120 recorded minutes were direct: nothing to charge.
+    w.add({
+      method: 'audioTranscode',
+      audio: 'truehd',
+      audioOut: 'aac',
+      minutes: 120,
+      samples: 120,
+      sampleMethod: 0,
+    });
+    const r = report(w);
+    expect(r.clusters[0]).toMatchObject({ plays: 1, minutes: 0, estimatedMinutes: 0 });
+    expect(r.estimatedMinutes).toBe(0);
+  });
+
+  it('estimates a play that began before the oldest kept minute, and says it is at most that long', () => {
+    const w = world();
+    // A recent play keeps the minute record from 2 days ago; a play from 20 days ago lost its minutes.
+    w.add({ videoOut: 'h264', daysAgo: 2, minutes: 30, samples: 30, title: 'Recent' });
+    w.add({ videoOut: 'h264', daysAgo: 20, minutes: 90, samples: 0, title: 'Old' });
+    const r = report(w);
+    expect(r.clusters[0]).toMatchObject({ plays: 2, minutes: 120, estimatedMinutes: 90 });
+    expect(r.estimatedMinutes).toBe(90);
+    expect(r.causes[0]!.estimatedMinutes).toBe(90);
+    expect(r.exactFrom).toBe(
+      new Date(Math.floor((NOW - 2 * DAY - 3 * 3_600_000) / 60_000) * 60_000).toISOString(),
+    );
+    // A play older than the record, with samples that survive elsewhere in the table, is also estimated.
+    expect(report(world()).exactFrom).toBeNull();
+  });
+
+  it('never compares a codec the server did not report', () => {
+    const w = world();
+    w.add({ method: 'audioTranscode', audio: undefined, audioOut: 'aac', minutes: 10 });
+    const id = w.add({ method: 'directPlay', title: 'x' });
+    w.sqlite.prepare('update stream_history set audio_codec = null, video_codec = null where id = ?').run(id);
+    w.sqlite.prepare('update stream_history set audio_codec = null where id = 1').run();
+    const c = report(w).clusters.find((x) => x.reason === 'audio')!;
+    expect(c.evidence).toMatchObject({ sourceDirect: 0, targetDirect: 0 });
+    expect(c.fix).toMatchObject({ kind: 'none', strength: 'unconfirmed' });
+  });
+
+  it('answers an HDR cluster only with plays of the same HDR, and takes a converted sound as proof of the picture', () => {
+    const w = world();
+    // HEVC HDR10 converted to H.264 on a player that plays plain HEVC directly: that is no proof for HDR10.
+    w.add({ video: 'hevc', videoOut: 'h264', hdr: 'hdr10', tonemapped: true, minutes: 20, samples: 20 });
+    for (let i = 0; i < 4; i++) w.add({ video: 'hevc', method: 'directPlay', hdr: null, title: `sdr ${i}` });
+    const a = report(w).clusters[0]!;
+    expect(a.evidence.sourceDirect).toBe(0);
+    expect(a.fix.kind).toBe('copy');
+    // The same player plays HEVC HDR10 directly elsewhere: it is not the codec.
+    const v = world();
+    v.add({ video: 'hevc', videoOut: 'h264', hdr: 'hdr10', tonemapped: true, minutes: 20, samples: 20 });
+    v.add({ video: 'hevc', method: 'directPlay', hdr: 'hdr10', title: 'hdr direct' });
+    expect(report(v).clusters[0]!.fix).toMatchObject({ kind: 'checkClient', strength: 'unconfirmed' });
+    // A play with only its sound converted passed the picture through: the player decodes HEVC.
+    const x = world();
+    x.add({ video: 'hevc', videoOut: 'h264', minutes: 20, samples: 20 });
+    x.add({ video: 'hevc', method: 'audioTranscode', audio: 'truehd', audioOut: 'aac', title: 'sound only' });
+    const c = report(x).clusters.find((y) => y.reason === 'video')!;
+    expect(c.evidence.sourceDirect).toBe(1);
+    expect(c.fix.kind).toBe('checkClient');
+  });
+
+  it('counts devices by their own row, so two devices with one name are two', () => {
+    const w = world();
+    w.add({ videoOut: 'h264', device: 'Chrome', title: 'a' });
+    w.sqlite
+      .prepare(
+        "insert into stream_devices (instance_id, device_key, name, client, platform, first_seen_at, last_seen_at) values ('i1', 'other-chrome', 'Chrome', 'Example TV App', 'Android TV', 'a', 'a')",
+      )
+      .run();
+    const other = Number(
+      w.sqlite.prepare("select id from stream_devices where device_key = 'other-chrome'").pluck().get(),
+    );
+    const id = w.add({ videoOut: 'h264', device: 'Chrome', title: 'b' });
+    w.sqlite.prepare('update stream_history set device_ref = ? where id = ?').run(other, id);
+    const c = report(w).clusters[0]!;
+    expect(c.deviceCount).toBe(2);
+    expect(c.devices).toEqual(['Chrome', 'Chrome']);
   });
 
   it('breaks ties by plays and then by id, so the same data always gives the same order', () => {
@@ -316,8 +410,8 @@ describe('the diagnosis', () => {
       new Set(['video', 'audio', 'limit', 'hdr', 'unclear']),
     );
     expect(r.clusters.find((c) => c.reason === 'limit')!.fix).toMatchObject({
-      kind: 'raiseLimit',
-      strength: 'supported',
+      kind: 'sameCodec',
+      strength: 'unconfirmed',
     });
     expect(r.clusters.find((c) => c.reason === 'audio')!.fix).toMatchObject({ kind: 'copy' });
   });
@@ -413,6 +507,25 @@ describe('the trend', () => {
         .run(id, Math.floor(NOW / 60_000) - 30 + m, m === 0 ? 0 : 3);
     const r = report(w, 7);
     expect(r.minutes).toEqual({ direct: 5 + 1, repackaged: 0, converted: 5 + 3 });
+  });
+  it('gives each hour to the day most of it is in at a half-hour offset, and keeps the first partial hour', () => {
+    const w = world();
+    const put = (y: number, m: number, d: number, h: number, c: number) =>
+      w.sqlite
+        .prepare("insert into stream_hourly (instance_id, hour, transcode_min) values ('i1', ?, ?)")
+        .run(Math.floor(Date.UTC(y, m, d, h) / 3_600_000), c);
+    // UTC+5:30: 17:00 UTC is 22:30 local on the 13th; 18:00 UTC is 23:30, most of it on the 14th.
+    put(2026, 5, 13, 17, 7);
+    put(2026, 5, 13, 18, 9);
+    // The range of 7 days starts 2026-06-09 00:00 local = 06-08 18:30 UTC: the 18:00 UTC hour is half in.
+    put(2026, 5, 8, 18, 11);
+    put(2026, 5, 8, 17, 99); // wholly before it
+    const r = report(w, 7, 330);
+    const at = (day: string) => r.trend.find((d) => d.day === day)!.converted;
+    expect(at('2026-06-13')).toBe(7);
+    expect(at('2026-06-14')).toBe(9);
+    expect(at('2026-06-09')).toBe(11);
+    expect(r.minutes.converted).toBe(27);
   });
   it('shifts the day with the time zone', () => {
     const w = world();

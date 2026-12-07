@@ -5,7 +5,7 @@
 // (Transcoding is the other page: Tdarr converting files on disk.)
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { RankedBars, SegmentBar, StackedArea, tint } from '../components/charts';
@@ -30,13 +30,24 @@ import { formatBitrate, formatDuration } from '../lib/format';
 type Reason = 'video' | 'audio' | 'subtitles' | 'hdr' | 'limit' | 'container' | 'unclear';
 
 interface Fix {
-  kind: 'copy' | 'checkClient' | 'textSubtitles' | 'sdrCopy' | 'raiseLimit' | 'none';
+  kind: 'copy' | 'checkClient' | 'textSubtitles' | 'sdrCopy' | 'channels' | 'sameCodec' | 'none';
   strength: 'supported' | 'unconfirmed' | 'none';
   facts: Record<string, string | number | null>;
 }
 
-interface Lead {
+interface Evidence {
+  sourceDirect: number;
+  sourceConverted: number;
+  targetDirect: number;
+  hdrDirect: number;
+  sdrDirect: number;
+  subtitlesDirect: number;
+}
+
+interface Cluster {
   id: string;
+  reason: Reason;
+  also: Reason[];
   client: string | null;
   platform: string | null;
   videoCodec: string | null;
@@ -46,17 +57,14 @@ interface Lead {
   hdr: string | null;
   minutes: number;
   plays: number;
-}
-
-interface Cluster extends Lead {
-  reason: Reason;
-  also: Reason[];
   titleCount: number;
   titles: Array<{ title: string; plays: number; minutes: number }>;
   devices: string[];
   deviceCount: number;
   firstAt: string;
   lastAt: string;
+  estimatedMinutes: number;
+  evidence: Evidence;
   fix: Fix;
 }
 
@@ -73,24 +81,26 @@ interface Report {
     titleCount: number;
     clusterCount: number;
     share: number;
-    lead: Lead;
+    estimatedMinutes: number;
   }>;
   clusters: Cluster[];
   estimatedMinutes: number;
+  exactFrom: string | null;
   repackaged: { plays: number; containers: Array<{ container: string | null; plays: number }> };
   truncated: boolean;
 }
 
 const RANGES = [7, 30, 90, 365] as const;
-/** Clusters shown before "Show more". */
-const FIRST = 5;
+/** Cards shown before "Show more". */
+const FIRST = 3;
 /** What the server reads at most; the note on a cut range quotes it. */
 const MAX_PLAYS = 20_000;
+const FIXES_ID = 'converted-fixes';
 
 const tz = () => -new Date().getTimezoneOffset();
 
 /** Minutes as people read them: 0 is "0 min", not a rounded-up "1 s". */
-const inMinutes = (n: number) => (n < 60 ? `${Math.round(n)} min` : formatDuration(n * 60));
+const inMinutes = (n: number) => (n < 60 ? `${Math.round(n)} min` : formatDuration(n * 60));
 
 const CODECS: Record<string, string> = {
   hevc: 'HEVC',
@@ -141,7 +151,7 @@ export function ConvertedStreamsPage() {
   const q = useQuery({
     queryKey: ['streamsConverted', days, tz()],
     queryFn: () => api<Report>(`/api/streams/converted?days=${days}&tz=${tz()}`),
-    // A new range keeps the old numbers on screen, dimmed, until the new ones are in.
+    // A new range keeps the old numbers on screen until the new ones are in.
     placeholderData: (prev) => prev,
     // Reading a year is the heaviest request of the page: once a minute is plenty.
     staleTime: 60_000,
@@ -158,13 +168,19 @@ export function ConvertedStreamsPage() {
         title={t('ui.tabs.convertedStreams')}
         intro={t('converted.intro')}
         actions={
-          <Choice
-            hideLabel
-            label={t('converted.range.label')}
-            value={String(days)}
-            onChange={(v) => setSearch({ range: Number(v) })}
-            options={RANGES.map((d) => [String(d), t('converted.range.days', { count: d })])}
-          />
+          <div className="flex items-center gap-3">
+            {/* Text, not dimming: the numbers stay as readable as they were. */}
+            <span role="status" className="text-sm text-muted">
+              {loadingRange ? t('converted.range.updating') : ''}
+            </span>
+            <Choice
+              hideLabel
+              label={t('converted.range.label')}
+              value={String(days)}
+              onChange={(v) => setSearch({ range: Number(v) })}
+              options={RANGES.map((d) => [String(d), t('converted.range.days', { count: d })])}
+            />
+          </div>
         }
       />
       {rangeFailed ? (
@@ -185,10 +201,7 @@ export function ConvertedStreamsPage() {
           <ConvertedSkeleton />
         )
       ) : (
-        <div
-          className={`flex flex-col gap-6 transition-opacity ${loadingRange || rangeFailed ? 'opacity-60' : ''}`}
-          aria-busy={loadingRange || undefined}
-        >
+        <div className="flex flex-col gap-6" aria-busy={loadingRange || undefined}>
           <Body
             report={data}
             cause={
@@ -249,7 +262,7 @@ function Body({
       <Hero report={report} />
       <Trend report={report} />
       <Causes report={report} cause={cause} onCause={onCause} />
-      {report.causes.length > 0 ? <Fixes report={report} cause={cause} onCause={onCause} /> : null}
+      {report.causes.length > 0 ? <Fixes report={report} cause={cause} /> : null}
       <Repackaged report={report} />
     </>
   );
@@ -265,6 +278,7 @@ function Hero({ report }: { report: Report }) {
   const { direct, repackaged, converted } = report.minutes;
   const total = direct + repackaged + converted;
   const percent = total > 0 ? Math.round((converted / total) * 100) : 0;
+  const top = report.causes[0];
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
@@ -277,6 +291,15 @@ function Hero({ report }: { report: Report }) {
                 ? t('converted.hero.none')
                 : t('converted.hero.share', { percent, total: inMinutes(total) })}
             </p>
+            {converted > 0 && top ? (
+              <p className="text-base font-medium text-balance">
+                {t('converted.hero.top', {
+                  cause: t(`converted.causes.reason.${top.reason}`),
+                  percent: Math.round(top.share * 100),
+                })}
+              </p>
+            ) : null}
+            <p className="max-w-3xl text-xs text-pretty text-muted">{t('converted.hero.define')}</p>
           </>
         ) : (
           <p className="text-base font-medium text-balance">{t('converted.hero.noMinutes')}</p>
@@ -301,6 +324,7 @@ function Hero({ report }: { report: Report }) {
               value: repackaged,
               tone: 'accent',
               shade: SHADES.repackaged / 100,
+              hatched: true,
             },
             {
               key: 'converted',
@@ -355,6 +379,7 @@ function Trend({ report }: { report: Report }) {
             key: 'repackaged',
             label: t('converted.hero.repackaged'),
             color: tint('accent', SHADES.repackaged),
+            hatched: true,
           },
           { key: 'converted', label: t('converted.hero.converted'), color: tint('accent', SHADES.converted) },
         ]}
@@ -364,6 +389,8 @@ function Trend({ report }: { report: Report }) {
         axisFormat={(n) => (n === 0 ? '0' : n >= 60 ? `${hours.format(n / 60)} h` : `${n} min`)}
         noRecord={t('converted.trend.noRecord')}
         caption={t('converted.trend.hint')}
+        startNote={(day) => t('converted.trend.start', { day })}
+        dayHeading={t('converted.trend.day')}
       />
     </Card>
   );
@@ -371,35 +398,14 @@ function Trend({ report }: { report: Report }) {
 
 // ------------------------------------------------------------------ causes
 
-/** The finding for one cause in a sentence, from its biggest cluster. */
-function finding(t: TFunction, reason: Reason, plays: number, titles: number, lead: Lead): string {
-  const from = codec(lead.videoCodec);
-  const hdr = hdrName(lead.hdr);
-  const format =
-    reason === 'video'
-      ? lead.videoCodecOut
-        ? t(hdr ? 'converted.causes.format.convertHdr' : 'converted.causes.format.convert', {
-            from,
-            hdr,
-            to: codec(lead.videoCodecOut),
-          })
-        : t('converted.causes.format.convertFrom', { from })
-      : reason === 'audio'
-        ? lead.audioCodecOut
-          ? t('converted.causes.format.audio', {
-              from: codec(lead.audioCodec),
-              to: codec(lead.audioCodecOut),
-            })
-          : t('converted.causes.format.audioFrom', { from: codec(lead.audioCodec) })
-        : reason === 'hdr'
-          ? hdr || 'HDR'
-          : '';
-  return t(`converted.causes.finding.${reason}`, {
-    plays: t('converted.plays', { count: plays }),
-    titles: t('converted.titlesIn', { count: titles }),
-    format,
-    client: playerName(t, lead),
-  });
+/** Scroll to the suggestions and put the focus on their heading. */
+function goToFixes() {
+  const h = document.getElementById(FIXES_ID)?.querySelector('h2');
+  if (!h) return;
+  h.tabIndex = -1;
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  h.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+  h.focus({ preventScroll: true });
 }
 
 function Causes({
@@ -411,9 +417,15 @@ function Causes({
   cause: Reason | null;
   onCause: (cause: string | null) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const total = report.causes.reduce((s, c) => s + c.minutes, 0);
   const estimated = total > 0 ? Math.round((report.estimatedMinutes / total) * 100) : 0;
+  const suggestions = report.clusters.filter((c) => c.reason === cause).length;
+  const exactFrom = report.exactFrom
+    ? new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short' }).format(
+        new Date(report.exactFrom),
+      )
+    : '';
   return (
     <Card className="flex min-w-0 flex-col gap-3">
       <SectionTitle>{t('converted.causes.title')}</SectionTitle>
@@ -434,18 +446,57 @@ function Causes({
                 time: inMinutes(c.minutes),
                 percent: Math.round(c.share * 100),
               }),
-              caption: finding(t, c.reason, c.plays, c.titleCount, c.lead),
+              caption: t('converted.causes.counts', {
+                plays: t('converted.plays', { count: c.plays }),
+                titles: t('converted.titles', { count: c.titleCount }),
+              }),
             }))}
           />
+          {/* Always there, so a screen reader hears the filter when it is chosen. */}
+          <p
+            role="status"
+            className={cause ? 'flex flex-wrap items-center gap-x-3 text-sm font-medium' : 'sr-only'}
+          >
+            {cause
+              ? t('converted.causes.filtered', {
+                  cause: t(`converted.causes.reason.${cause}`),
+                  suggestions: t('converted.suggestions', { count: suggestions }),
+                })
+              : ''}
+          </p>
+          {cause ? (
+            <div className="-mt-1 flex flex-wrap gap-x-4">
+              <TextButton onClick={goToFixes}>{t('converted.causes.seeThem')}</TextButton>
+              <TextButton onClick={() => onCause(null)}>{t('converted.causes.showAll')}</TextButton>
+            </div>
+          ) : null}
           {estimated > 0 ? (
-            <p className="text-xs text-muted">{t('converted.causes.estimated', { percent: estimated })}</p>
+            <p className="text-xs text-muted">
+              {t('converted.causes.estimated', { percent: estimated, date: exactFrom })}
+            </p>
           ) : null}
           {report.truncated ? (
-            <p className="text-xs text-muted">{t('converted.causes.truncated', { count: MAX_PLAYS })}</p>
+            <p className="text-xs text-muted">
+              {t('converted.causes.truncated', {
+                max: new Intl.NumberFormat(i18n.language).format(MAX_PLAYS),
+              })}
+            </p>
           ) : null}
         </>
       )}
     </Card>
+  );
+}
+
+function TextButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="-mx-1 inline-flex min-h-8 items-center rounded px-1 text-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
+    >
+      {children}
+    </button>
   );
 }
 
@@ -477,97 +528,150 @@ function heading(t: TFunction, c: Cluster): string {
   }
 }
 
-/** The suggestion as a sentence, quoting the numbers it rests on. */
-function fixText(t: TFunction, c: Cluster): string {
+/** The suggestion as sentences, quoting the numbers it rests on. */
+function fixText(t: TFunction, c: Cluster): string[] {
   const { kind, strength, facts } = c.fix;
   const n = Number(facts.n ?? 0);
+  const state = strength === 'supported' ? 'supported' : 'unconfirmed';
+  const source = facts.source ? formatBitrate(Number(facts.source)) : '';
+  const sent = facts.sent ? formatBitrate(Number(facts.sent)) : '';
   switch (kind) {
     case 'copy':
-      return t(
-        `converted.fixes.${c.reason === 'audio' ? 'copyAudio' : 'copy'}.${strength === 'supported' ? 'supported' : 'unconfirmed'}`,
-        {
+      return [
+        t(`converted.fixes.${c.reason === 'audio' ? 'copyAudio' : 'copy'}.${state}`, {
           to: codec(String(facts.to ?? '')),
           n,
-        },
-      );
+        }),
+      ];
     case 'checkClient':
-      return t(
-        `converted.fixes.checkClient.${c.reason === 'audio' ? 'audio' : c.reason === 'hdr' ? 'hdr' : 'video'}`,
-        {
-          codec: codec(String(facts.codec ?? '')),
-          n,
-        },
-      );
+      return [
+        t(
+          `converted.fixes.checkClient.${c.reason === 'audio' ? 'audio' : c.reason === 'hdr' ? 'hdr' : 'video'}`,
+          { codec: codec(String(facts.codec ?? '')), n },
+        ),
+      ];
+    case 'channels':
+      return [t('converted.fixes.channels', { codec: codec(String(facts.codec ?? '')) })];
     case 'textSubtitles':
+      return [t('converted.fixes.textSubtitles.unconfirmed')];
     case 'sdrCopy':
-      return t(`converted.fixes.${kind}.${strength === 'supported' ? 'supported' : 'unconfirmed'}`, {
-        codec: codec(c.videoCodec),
-        n,
-      });
-    case 'raiseLimit':
-      return t(`converted.fixes.raiseLimit.${strength === 'supported' ? 'supported' : 'unconfirmed'}`, {
-        source: facts.source ? formatBitrate(Number(facts.source)) : '',
-        sent: facts.sent ? formatBitrate(Number(facts.sent)) : '',
-      });
+      return [t(`converted.fixes.sdrCopy.${state}`, { codec: codec(c.videoCodec), n })];
+    case 'sameCodec':
+      return [
+        t(`converted.fixes.sameCodec.${source && sent ? 'rates' : 'plain'}`, {
+          codec: codec(c.videoCodec),
+          source,
+          sent,
+        }),
+        t('converted.fixes.sameCodec.where'),
+      ];
     default:
-      return t(`converted.fixes.none.${c.reason === 'limit' ? 'limit' : 'unclear'}`, {
-        source: facts.source ? formatBitrate(Number(facts.source)) : '',
-        sent: facts.sent ? formatBitrate(Number(facts.sent)) : '',
-      });
+      return [
+        t(
+          `converted.fixes.none.${c.reason === 'limit' ? 'limit' : c.reason === 'video' || c.reason === 'audio' ? 'unknown' : 'unclear'}`,
+          { source, sent },
+        ),
+      ];
   }
 }
 
-function Fixes({
-  report,
-  cause,
-  onCause,
-}: {
-  report: Report;
-  cause: Reason | null;
-  onCause: (cause: string | null) => void;
-}) {
+/** What the suggestion was judged on, as counts of this player's plays. */
+function basis(t: TFunction, c: Cluster): string {
+  const e = c.evidence;
+  const hdr = hdrName(c.hdr);
+  switch (c.reason) {
+    case 'video':
+      return t('converted.fixes.basis.video', {
+        from: hdr ? `${codec(c.videoCodec)} ${hdr}` : codec(c.videoCodec),
+        to: codec(c.videoCodecOut),
+        direct: e.sourceDirect,
+        converted: e.sourceConverted,
+        target: e.targetDirect,
+      });
+    case 'audio':
+      return t('converted.fixes.basis.audio', {
+        from: codec(c.audioCodec),
+        to: codec(c.audioCodecOut),
+        direct: e.sourceDirect,
+        converted: e.sourceConverted,
+        target: e.targetDirect,
+      });
+    case 'hdr':
+      return t('converted.fixes.basis.hdr', {
+        codec: codec(c.videoCodec),
+        hdr: e.hdrDirect,
+        sdr: e.sdrDirect,
+      });
+    case 'subtitles':
+      return t('converted.fixes.basis.subtitles', { n: e.subtitlesDirect });
+    case 'limit':
+      return c.fix.facts.source && c.fix.facts.sent
+        ? t('converted.fixes.basis.limit', {
+            source: formatBitrate(Number(c.fix.facts.source)),
+            sent: formatBitrate(Number(c.fix.facts.sent)),
+          })
+        : t('converted.fixes.basis.limitUnknown');
+    default:
+      return t('converted.fixes.basis.unclear');
+  }
+}
+
+function Fixes({ report, cause }: { report: Report; cause: Reason | null }) {
   const { t } = useTranslation();
   const tabs = useTabs();
   const [all, setAll] = useState(false);
+  const list = useRef<HTMLUListElement>(null);
+  const opened = useRef(false);
   const shown = report.clusters.filter((c) => !cause || c.reason === cause);
-  const list = all ? shown : shown.slice(0, FIRST);
+  const cards = all ? shown : shown.slice(0, FIRST);
+  // After "Show more" the focus moves to the first card that appeared, so the keyboard continues there.
+  useEffect(() => {
+    if (!opened.current) return;
+    opened.current = false;
+    list.current?.children[FIRST]?.querySelector<HTMLElement>('h3')?.focus();
+  }, [all]);
   return (
-    <Card className="flex min-w-0 flex-col gap-3">
-      <SectionTitle>{t('converted.fixes.title')}</SectionTitle>
-      {cause ? (
-        <p className="-mt-2 flex flex-wrap items-center gap-x-3 text-sm text-muted">
-          {t('converted.fixes.only', { cause: t(`converted.causes.reason.${cause}`) })}
-          <button
-            type="button"
-            onClick={() => onCause(null)}
-            className="-mx-1 inline-flex min-h-8 items-center rounded px-1 font-medium text-accent underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
+    <div id={FIXES_ID} className="min-w-0">
+      <Card className="flex min-w-0 flex-col gap-3">
+        <SectionTitle>{t('converted.fixes.title')}</SectionTitle>
+        {shown.length === 0 ? (
+          <p className="text-sm text-muted">{t('converted.fixes.empty')}</p>
+        ) : (
+          <ul
+            ref={list}
+            className="flex flex-col divide-y divide-border"
+            aria-label={t('converted.fixes.label')}
           >
-            {t('converted.fixes.showAll')}
-          </button>
-        </p>
-      ) : null}
-      <ul className="flex flex-col divide-y divide-border" aria-label={t('converted.fixes.label')}>
-        {list.map((c) => (
-          <FixItem key={c.id} cluster={c} />
-        ))}
-      </ul>
-      {shown.length > FIRST ? (
-        <div>
-          <Button variant="ghost" onClick={() => setAll(!all)} aria-expanded={all}>
-            {all ? t('converted.fixes.fewer') : t('converted.fixes.more', { count: shown.length - FIRST })}
-          </Button>
-        </div>
-      ) : null}
-      {tabs.data?.tabs.includes('tdarr') ? (
-        <p className="text-xs text-muted">
-          {t('converted.fixes.transcodingLead')}{' '}
-          <Link to="/tdarr" className="text-accent underline-offset-4 hover:underline">
-            {t('ui.tabs.tdarr')}
-          </Link>
-          .
-        </p>
-      ) : null}
-    </Card>
+            {cards.map((c) => (
+              <FixItem key={c.id} cluster={c} />
+            ))}
+          </ul>
+        )}
+        {shown.length > FIRST ? (
+          <div>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                opened.current = !all;
+                setAll(!all);
+              }}
+              aria-expanded={all}
+            >
+              {all ? t('converted.fixes.fewer') : t('converted.fixes.more', { count: shown.length - FIRST })}
+            </Button>
+          </div>
+        ) : null}
+        {tabs.data?.tabs.includes('tdarr') ? (
+          <p className="text-xs text-muted">
+            {t('converted.fixes.transcodingLead')}{' '}
+            <Link to="/tdarr" className="text-accent underline-offset-4 hover:underline">
+              {t('ui.tabs.tdarr')}
+            </Link>
+            .
+          </p>
+        ) : null}
+      </Card>
+    </div>
   );
 }
 
@@ -577,23 +681,28 @@ function FixItem({ cluster: c }: { cluster: Cluster }) {
   const date = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short', year: 'numeric' });
   const rest = c.titleCount - c.titles.length;
   const more = c.deviceCount - c.devices.length;
+  const strength = c.fix.kind === 'none' ? 'none' : c.fix.strength;
   return (
     <li className="flex flex-col gap-2 py-4 first:pt-1 last:pb-1">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h3 className="min-w-0 text-base font-semibold text-pretty">{heading(t, c)}</h3>
+        <h3 tabIndex={-1} className="min-w-0 text-base font-semibold text-pretty outline-none">
+          {heading(t, c)}
+        </h3>
         <span className="text-xs text-muted tabular-nums">
-          {t('converted.fixes.meta', {
+          {t(c.estimatedMinutes > 0 ? 'converted.fixes.metaEstimated' : 'converted.fixes.meta', {
             plays: t('converted.plays', { count: c.plays }),
             titles: t('converted.titles', { count: c.titleCount }),
             time: inMinutes(c.minutes),
           })}
         </span>
       </div>
-      <p className="max-w-3xl text-sm text-pretty">{fixText(t, c)}</p>
+      {fixText(t, c).map((p) => (
+        <p key={p} className="max-w-3xl text-sm text-pretty">
+          {p}
+        </p>
+      ))}
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={c.fix.strength === 'supported' ? 'ok' : 'neutral'}>
-          {t(`converted.fixes.strength.${c.fix.strength}`)}
-        </Badge>
+        <Badge tone="neutral">{t(`converted.fixes.strength.${strength}`)}</Badge>
         {c.also.length > 0 ? (
           <span className="text-xs text-muted">
             {t('converted.fixes.also', {
@@ -604,6 +713,15 @@ function FixItem({ cluster: c }: { cluster: Cluster }) {
       </div>
       <Disclosure title={t('converted.fixes.evidence')}>
         <div className="flex flex-col gap-2 text-sm">
+          <p className="text-xs text-muted">
+            {t('converted.fixes.basis.player', { player: playerName(t, c) })}
+          </p>
+          <p>{basis(t, c)}</p>
+          {c.estimatedMinutes > 0 ? (
+            <p className="text-xs text-muted">
+              {t('converted.fixes.estimated', { time: inMinutes(c.estimatedMinutes) })}
+            </p>
+          ) : null}
           <ul className="flex flex-col gap-1" aria-label={t('converted.fixes.titles')}>
             {c.titles.map((x) => (
               <li key={x.title} className="flex items-baseline justify-between gap-3">

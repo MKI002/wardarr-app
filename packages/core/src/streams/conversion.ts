@@ -155,24 +155,33 @@ export type FixKind =
   | 'checkClient'
   | 'textSubtitles'
   | 'sdrCopy'
-  | 'raiseLimit'
+  /** The same sound codec on both sides: something else about the sound changed (channels, rate). */
+  | 'channels'
+  /** The same picture codec on both sides: a cap or another property of the picture. */
+  | 'sameCodec'
   | 'none';
 
 export interface Fix {
   kind: FixKind;
-  /** supported: the same player's own plays show it can. unconfirmed: the usual remedy, not shown by the data. */
+  /**
+   * supported: the same player played exactly the format the fix names, directly, in this range.
+   * unconfirmed: the usual remedy, not shown by the data. none: nothing to suggest.
+   */
   strength: 'supported' | 'unconfirmed' | 'none';
   /** Numbers and names the sentence quotes, so the page can show where it comes from. */
   facts: Record<string, string | number | null>;
 }
 
-/** A play of 90 % of the file's own rate is "as much as the file has": a limit did not cause it. */
+/** A play of 90 % of the file's own rate is "as much as the file has": a cap did not cause it. */
 const NEAR_FILE_RATE = 0.9;
+
+const unknownFormat: Fix = { kind: 'none', strength: 'unconfirmed', facts: {} };
 
 /**
  * What would stop this kind of conversion, and how sure the data makes us.
- * "supported" needs the same player's own plays as proof; without it the
- * answer is the usual remedy, labelled as unconfirmed.
+ * "supported" needs the same player's own plays as proof of the exact format
+ * the fix names; without it the answer is the usual remedy, labelled as
+ * unconfirmed. A codec the server did not report is never compared.
  */
 export function suggestFix(i: FixInput): Fix {
   const e = i.evidence;
@@ -181,6 +190,10 @@ export function suggestFix(i: FixInput): Fix {
     case 'audio': {
       const codec = i.reason === 'video' ? i.sourceVideo : i.sourceAudio;
       const to = i.reason === 'video' ? i.targetVideo : i.targetAudio;
+      if (codec === null || to === null) return unknownFormat;
+      // Same codec out: the server changed something else (for sound, usually the channels).
+      if (codec === to && i.reason === 'audio')
+        return { kind: 'channels', strength: 'unconfirmed', facts: { codec } };
       // It plays this very codec directly at other times: the codec is not what blocks it.
       if (e.sourceDirect > 0)
         return { kind: 'checkClient', strength: 'unconfirmed', facts: { codec, to, n: e.sourceDirect } };
@@ -191,11 +204,8 @@ export function suggestFix(i: FixInput): Fix {
       };
     }
     case 'subtitles':
-      return {
-        kind: 'textSubtitles',
-        strength: e.subtitlesDirect > 0 ? 'supported' : 'unconfirmed',
-        facts: { n: e.subtitlesDirect },
-      };
+      // Whether the subtitles are image or styled text is not visible: never more than the usual remedy.
+      return { kind: 'textSubtitles', strength: 'unconfirmed', facts: { n: e.subtitlesDirect } };
     case 'hdr':
       if (e.hdrDirect > 0)
         return {
@@ -205,19 +215,17 @@ export function suggestFix(i: FixInput): Fix {
         };
       return {
         kind: 'sdrCopy',
-        strength: e.sdrDirect > 0 ? 'supported' : 'unconfirmed',
+        strength: i.sourceVideo !== null && e.sdrDirect > 0 ? 'supported' : 'unconfirmed',
         facts: { codec: i.sourceVideo, n: e.sdrDirect },
       };
     case 'limit': {
       const { sourceKbps: s, peakKbps: p } = i;
+      // A cap is one of several things that change a picture without changing its codec, and the data
+      // cannot tell them apart: never "supported".
       if (s !== null && p !== null && p >= s * NEAR_FILE_RATE)
-        // It was sent as much as the file has: a limit does not explain it.
+        // It was sent as much as the file has: a cap does not explain it.
         return { kind: 'none', strength: 'none', facts: { source: s, sent: p } };
-      return {
-        kind: 'raiseLimit',
-        strength: s !== null && p !== null ? 'supported' : 'unconfirmed',
-        facts: { source: s, sent: p },
-      };
+      return { kind: 'sameCodec', strength: 'unconfirmed', facts: { source: s, sent: p } };
     }
     default:
       return { kind: 'none', strength: 'none', facts: {} };

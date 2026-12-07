@@ -336,12 +336,21 @@ function seedStreamHistory(instanceId) {
             tonemapped: pick100 < 70,
             source: 20000,
           };
-        if (pick100 < 92)
+        if (pick100 < 90)
           return {
             method: 'audioTranscode',
             video: 'h264',
             audio: 'truehd',
             audioOut: 'ac3',
+            container: 'mkv',
+          };
+        // The same sound codec on both sides: the server only changed the channels.
+        if (pick100 < 92)
+          return {
+            method: 'audioTranscode',
+            video: 'h264',
+            audio: 'aac',
+            audioOut: 'aac',
             container: 'mkv',
           };
         // The server converted and did not say to what.
