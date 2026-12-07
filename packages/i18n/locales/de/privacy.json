@@ -11,41 +11,48 @@
     "title": "Was Wardarr behält",
     "preview": "Noch nicht gespeichert:",
     "answer": "{{address}} Der Ort bleibt {{city}} lang, das Land mit jeder Wiedergabe {{history}}.",
-    "address": "Adresse des Geräts",
+    "address": "Adresse des Abspielgeräts",
     "city": "Ort und Koordinaten",
-    "country": "Land und Netz",
+    "country": "Land und Anbieter",
     "cityDetail": "danach bleibt nur das Land",
     "countryDetail": "so lange wie der Wiedergabeverlauf",
     "axisStart": "Tag der Wiedergabe",
     "axisEnd_one": "{{count}} Tag später",
     "axisEnd_other": "{{count}} Tage später",
     "answerAddress": "Adressen von Abspielgeräten bleiben {{form}} {{days}} lang.",
-    "answerNoAddress": "Adressen von Abspielgeräten werden nicht gespeichert.",
+    "answerNoAddress": "Neue Adressen von Abspielgeräten werden nicht gespeichert; schon gespeicherte gehen nach {{days}}.",
     "historyFor": "{{days}} lang",
     "historyForever": "dauerhaft",
     "foreverShort": "dauerhaft",
-    "notKept": "nicht gespeichert"
+    "noneDetail": "ab jetzt keine; ältere gehen danach",
+    "axisYear": "Ein Jahr später (maßstäblich)",
+    "historyHint": "Die Wiedergaben selbst bleiben {{days}} lang, und keine Angabe überlebt ihre Wiedergabe. Diese Zeit lässt sich bisher nur über die API ändern: GET und PUT /api/streams/settings.",
+    "historyHintForever": "Die Wiedergaben selbst bleiben dauerhaft. Das lässt sich bisher nur über die API ändern: GET und PUT /api/streams/settings.",
+    "form": {
+      "hashed": "als Fingerabdruck",
+      "truncated": "nur als Netzadresse",
+      "full": "vollständig",
+      "none": "gar nicht"
+    }
   },
   "form": {
     "title": "Wie Adressen gespeichert werden",
     "mode": "Adresse speichern",
-    "hashed": "als Fingerabdruck",
-    "truncated": "nur als Netz",
-    "full": "vollständig",
     "addressDays": "Adresse behalten für",
     "cityDays": "Ort behalten für",
-    "applies": "Wardarr ermittelt den Ort, solange die Adresse im Speicher ist. Der Ort stimmt also, egal in welcher Form die Adresse gespeichert wird. Kürzere Zeiten gelten bei der nächsten täglichen Bereinigung auch für ältere Wiedergaben; eine neue Form gilt ab jetzt.",
-    "none": "gar nicht"
+    "applies": "Wardarr ermittelt den Ort, solange die Adresse im Speicher ist. Der Ort stimmt also, egal in welcher Form die Adresse gespeichert wird. Eine neue Form gilt ab jetzt. Eine kürzere Zeit entfernt bei der nächsten täglichen Bereinigung auch bei älteren Wiedergaben die Adresse oder Ort und Koordinaten; die Wiedergaben selbst bleiben.",
+    "addressDaysNone": "Schon gespeicherte Adressen behalten für"
   },
   "mode": {
     "hashed": "Fingerabdruck",
-    "hashedBody": "Ein Code aus dem geheimen Schlüssel dieses Servers. Dieselbe Adresse ergibt denselben Code, Wiedergaben lassen sich also weiter zuordnen, aber niemand kann die Adresse daraus lesen.",
+    "hashedBody": "Ein Code aus dem geheimen Schlüssel dieses Servers (etwa h:Ab3x…). Dieselbe Adresse ergibt denselben Code, Wiedergaben lassen sich also weiter zuordnen, aber niemand kann die Adresse daraus lesen. Der Standard, für 90 Tage: genug, um ein Muster zu sehen, ohne die Adresse zu behalten.",
     "truncated": "Nur das Netz",
-    "truncatedBody": "Der letzte Teil fällt weg: aus 203.0.113.7 wird 203.0.113.0/24. Das reicht für einen Haushalt oder einen Anbieter, nicht für ein einzelnes Gerät.",
+    "truncatedBody": "Der letzte Teil fällt weg: Aus 203.0.113.7 wird 203.0.113.0/24, eine IPv6-Adresse behält ihre ersten 48 Bit (/48). Das reicht für einen Haushalt oder einen Anbieter, nicht für ein einzelnes Gerät.",
     "full": "Ganze Adresse",
     "fullBody": "So gespeichert, wie der Medienserver sie meldet. Am nützlichsten bei der Fehlersuche und am persönlichsten.",
     "none": "Gar nicht",
-    "noneBody": "Von der Adresse wird nichts gespeichert. Der Ort wird trotzdem ermittelt, solange die Adresse im Speicher ist, aber Wiedergaben lassen sich nicht mehr über die Adresse zuordnen."
+    "noneBody": "Von neuen Adressen wird nichts gespeichert. Der Ort wird trotzdem ermittelt, solange die Adresse im Speicher ist, aber Wiedergaben lassen sich nicht mehr über die Adresse zuordnen. Schon gespeicherte Adressen bleiben, bis ihre Zeit um ist.",
+    "hashedDefault": "Fingerabdruck (Standard)"
   },
   "db": {
     "title": "Standort-Datenbank",
@@ -55,14 +62,14 @@
     "uploaded": "Datenbank hochgeladen.",
     "removed": "{{name}} entfernt.",
     "remove": "Entfernen",
-    "removeTitle": "Datenbank entfernen?",
-    "where": "Kostenlose Dateien im MMDB-Format: GeoLite2 City und GeoLite2 ASN von MaxMind (mit kostenlosem Konto) oder die DB-IP-Lite-Dateien für Orte und ASN (ohne Konto). Welche Art eine Datei ist, erkennt Wardarr selbst. Sie werden nicht automatisch geladen, weil ihre Lizenzen ein eigenes Konto verlangen. Am besten etwa einmal im Monat erneuern.",
+    "removeTitle": "Datenbank „{{name}}“ entfernen?",
+    "where": "Wardarr liest Dateien im MMDB-Format (.mmdb), bis 256 MB je Datei. Kostenlos gibt es GeoLite2 City und GeoLite2 ASN von MaxMind (mit kostenlosem Konto) oder die DB-IP-Lite-Dateien für Orte und ASN (ohne Konto). Welche Art eine Datei ist, erkennt Wardarr selbst. Die Dateien werden nicht automatisch geladen, weil ihre Lizenzen ein eigenes Konto verlangen. Am besten etwa einmal im Monat erneuern.",
     "built": "erstellt am {{date}}",
     "fromEnv": "gesetzt über {{env}}",
     "ageLabel": "Alter: {{name}}",
     "age_one": "{{count}} Tag alt",
     "age_other": "{{count}} Tage alt",
-    "fresh": "Gilt nach {{days}} Tagen als veraltet (der Strich).",
+    "fresh": "Gilt nach {{days}} Tagen als veraltet (die Markierung).",
     "stale": "Veraltet: älter als {{days}} Tage. Adressen wechseln den Besitzer, Orte werden ungenauer. Lade eine neuere Datei hoch.",
     "city": {
       "title": "Orte und Länder",
@@ -79,7 +86,11 @@
     "error": {
       "unreadable": "Die Datei aus {{env}} lässt sich nicht als Datenbank lesen. Prüfe Pfad und Datei.",
       "wrongKind": "Die Datei aus {{env}} ist eine andere Art von Datenbank."
-    }
+    },
+    "removeNamed": "{{name}} entfernen",
+    "whereTitle": "Woher eine Datenbank kommt",
+    "mark": "{{days}} T",
+    "staleEnv": "Veraltet: älter als {{days}} Tage. Adressen wechseln den Besitzer, Orte werden ungenauer. Ersetze die Datei hinter {{env}} und starte Wardarr neu."
   },
   "lookup": {
     "title": "Adresse ausprobieren",
@@ -100,15 +111,14 @@
       "invalid": "Das ist keine Adresse."
     },
     "placeWithin": "{{place}}, auf etwa {{km}} km genau",
-    "place": {
-      "city": "{{place}}",
-      "region": "{{place}} (beim Ort ist sich die Datenbank nicht sicher)",
-      "country": "{{place}} (die Datenbank kennt nur das Land)"
-    },
     "noPlace": "Nicht in der Standort-Datenbank.",
     "hostingList": "Hosting-Anbieter: {{org}}. Bekannt dafür, Server zu vermieten.",
     "hostingName": "Hosting-Anbieter: {{org}}. Laut Name vermietet er Server.",
-    "network": "Netz AS{{asn}} {{org}}"
+    "network": "Netz AS{{asn}} {{org}}",
+    "noDatabase": "Keine Standort-Datenbank eingerichtet, also kein Ort.",
+    "placeCountry": "{{place}} (die Datenbank kennt nur das Land)",
+    "placeNoAccuracy": "{{place}}. Diese Datenbank nennt keine Genauigkeit, deshalb nur das Land.",
+    "placeCoarse": "{{place}}. Die Datenbank ist nur auf etwa {{km}} km sicher, deshalb nur das Land."
   },
   "errors": {
     "tooLarge": "Die Datei ist größer als 256 MB.",
@@ -122,5 +132,16 @@
     "upload": "Die hochgeladene Datei ließ sich nicht verwenden.",
     "remove": "Die Datenbank konnte nicht entfernt werden.",
     "lookup": "Die Adresse konnte nicht nachgeschlagen werden."
+  },
+  "confirm": {
+    "title": "Angaben endgültig entfernen?",
+    "address_zero": "Die Adresse wird aus Wiedergaben entfernt, die älter als {{days}} sind (gerade ist keine gespeicherte so alt).",
+    "address_one": "Die Adresse wird aus Wiedergaben entfernt, die älter als {{days}} sind: gerade {{count}} Wiedergabe.",
+    "address_other": "Die Adresse wird aus Wiedergaben entfernt, die älter als {{days}} sind: gerade {{count}} Wiedergaben.",
+    "city_zero": "Ort und Koordinaten werden aus Wiedergaben entfernt, die älter als {{days}} sind (gerade ist keine gespeicherte so alt).",
+    "city_one": "Ort und Koordinaten werden aus Wiedergaben entfernt, die älter als {{days}} sind: gerade {{count}} Wiedergabe.",
+    "city_other": "Ort und Koordinaten werden aus Wiedergaben entfernt, die älter als {{days}} sind: gerade {{count}} Wiedergaben.",
+    "final": "Das geschieht bei der nächsten täglichen Bereinigung und lässt sich nicht rückgängig machen. Die Wiedergaben selbst bleiben.",
+    "go": "Speichern und entfernen"
   }
 }

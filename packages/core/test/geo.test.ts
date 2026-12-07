@@ -126,6 +126,13 @@ describe('privacy settings', () => {
     expect(truncateAddress('2001:db8:aa:bb:cc::1')).toBe('2001:db8:aa::/48');
     expect(truncateAddress('2001:db8::1')).toBe('2001:db8::/48');
     expect(truncateAddress('nonsense')).toBeUndefined();
+    // Networks whose first 48 bits are (partly) zero, such as a server on the same host.
+    expect(truncateAddress('::1')).toBe('::/48');
+    expect(truncateAddress('[::1]:80')).toBe('::/48');
+    expect(truncateAddress('::1:8096')).toBe('::/48');
+    expect(truncateAddress('0:0:1::5')).toBe('0:0:1::/48');
+    expect(truncateAddress('2001::7')).toBe('2001::/48');
+    expect(truncateAddress('::ffff:0:1.2.3.4')).toBe('::/48'); // privacy-allow
   });
 
   it('fills gaps and clamps days', () => {

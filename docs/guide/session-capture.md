@@ -40,8 +40,8 @@ keeps sits in Wardarr's database, so it is in its backups too.
 Samples are folded into the hourly roll-up before they are deleted, so bandwidth and delivery
 charts keep their history.
 
-The settings page comes with the Privacy settings. Until then administrators can read and change
-them through the API. Both values are required, and a play retention below 30 days is raised to 30
+There is no settings page for these two values yet: administrators read and change them through
+the API. Settings → Privacy shows how long plays are kept, but does not change it. Both values are required, and a play retention below 30 days is raised to 30
 rather than refused:
 
 ```

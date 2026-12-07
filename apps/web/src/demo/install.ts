@@ -612,35 +612,6 @@ function userMutation(method: string, path: string, input: Record<string, Json>)
   return ok(next);
 }
 
-/** Invented places for the documentation ranges, the only addresses the demo knows. */
-const DEMO_PLACES: Array<[string, Record<string, Json>]> = [
-  [
-    '203.0.113.',
-    {
-      precision: 'city',
-      countryCode: 'DE',
-      region: 'Example Region',
-      city: 'Example City',
-      accuracyKm: 20,
-      asn: 64501,
-      org: 'Example Telecom',
-    },
-  ],
-  [
-    '198.51.100.',
-    {
-      precision: 'country',
-      countryCode: 'NL',
-      accuracyKm: 1000,
-      asn: 64500,
-      org: 'Example Cloud Hosting',
-      hosting: true,
-      hostingBy: 'name',
-    },
-  ],
-  ['192.0.2.', { precision: 'country', countryCode: 'FR', accuracyKm: 1000 }],
-];
-
 /** Privacy settings change in memory; files need a server. */
 function privacyMutation(path: string, input: Record<string, Json>): Answer {
   if (path === '/api/privacy/settings') {
@@ -649,9 +620,11 @@ function privacyMutation(path: string, input: Record<string, Json>): Answer {
     answers.set('/api/privacy', ok(next));
     return ok(next);
   }
+  // The demo stores no player addresses, so a shorter time removes nothing.
+  if (path === '/api/privacy/impact') return ok({ addresses: 0, places: 0 });
+  // Honest about the kind of address; the demo has no database, so no place.
   if (path === '/api/geo/lookup') {
     const c = classifyAddress(String(input.address ?? ''));
-    const place = c.address ? DEMO_PLACES.find(([prefix]) => c.address!.startsWith(prefix))?.[1] : undefined;
     return ok({
       kind: c.kind,
       reason: c.reason,
@@ -667,7 +640,6 @@ function privacyMutation(path: string, input: Record<string, Json>): Answer {
       org: null,
       hosting: false,
       hostingBy: null,
-      ...place,
     });
   }
   return { status: 409, body: { error: 'demo' } };

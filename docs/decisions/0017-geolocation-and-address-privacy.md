@@ -15,8 +15,11 @@ download on a schedule would be a call home in disguise. The admin sets a path
 Wardarr tells which slot an upload fills from the `database_type` in the file's own metadata,
 so there is one upload button, not two. A path set in the environment wins over an upload and
 cannot be replaced or removed from the interface. An upload streams to a temporary file with a
-256 MB cap (the DB-IP city file is about 130 MB), is opened and probed with one lookup, and
-only then replaces the old file.
+256 MB cap (the DB-IP city file is about 130 MB), flushed to disk before anything else. Its slot
+is read from the metadata at the end of the file first, so the old database of that slot can be
+let go before the new one is read: only one copy is ever in memory. The new file is opened and
+probed with one lookup, and only then renamed into place; when it is no good, the old one is read
+back from its file. Leftovers of an upload cut short are removed at start.
 
 ## mmdb-lib, not a reader of our own
 
@@ -30,8 +33,10 @@ maintained, widely used reader is the safer place for that.
 Memory: the file sits in one Buffer outside the JavaScript heap, about 60 MB for GeoLite2
 City, 130 MB for DB-IP City Lite and 8 MB for an ASN file. Node has no memory-mapped files;
 reading records with positioned reads would save that memory at the cost of disk reads per
-lookup, and is the way to go if a small NAS ever needs it. Answers are kept in a bounded LRU
-(2,000 addresses), emptied when a database changes.
+lookup, and is the way to go if a small NAS ever needs it. Both files are read at start,
+asynchronously, before the first poll: a lookup never touches the disk, so the recorder can ask
+inside its database transaction without blocking. Answers are kept in a bounded LRU (2,000
+addresses), emptied when a database changes.
 
 ## Honest answers
 
@@ -41,10 +46,15 @@ lookup, and is the way to go if a small NAS ever needs it. Answers are kept in a
   multicast, benchmarking, everything outside 2000::/3), public, or not an address. Only public
   addresses get a place. The interface names the kind instead of drawing a pin in the wrong
   country.
-- Every place carries the database's accuracy radius. A town is named only when the database
-  has one and is sure of it within 250 km; otherwise the region or the country is shown, with
-  a note that the database knows no more. Countries are stored as ISO codes and named in the
-  reader's language by the browser.
+- A town, region or coordinates are only given when the database states an accuracy radius and
+  it is 250 km or less. Without a radius (the DB-IP Lite files give none) or with a wider one,
+  only the country is given, and the interface says why. Countries are stored as ISO codes and
+  named in the reader's language by the browser.
+- The country is the one the database says the block is used in (`country`), never the one it
+  is registered in (`registered_country`): anycast, mobile, satellite and proxy blocks are often
+  registered far from their users. A record with only a registered country gets no place.
+- Every field read from a file is checked for its type (text, number, a two-letter country
+  code) before it is used: a file uploaded by hand is not trusted.
 - A network that rents out servers is called a hosting network, with the reason: either its
   number is on a short, curated list (`HOSTING_ASNS`: large clouds, hosting companies and two
   networks known for VPN exits), or its registered name contains words such as hosting,

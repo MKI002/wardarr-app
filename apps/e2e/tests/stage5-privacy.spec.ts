@@ -1,5 +1,6 @@
 // Privacy: an admin sees what Wardarr keeps of player addresses, previews a
-// shorter, coarser setting before saving it, and tries an address without a
+// shorter, coarser setting before saving it, confirms what a shorter time
+// removes, and tries an address without a
 // location database. The settings go back to the defaults at the end.
 import { expect, test, type Page } from '@playwright/test';
 
@@ -25,12 +26,18 @@ test('an admin decides what is kept of player addresses', async ({ page }) => {
   await page.getByText('Network only', { exact: true }).click();
   await page.getByLabel('Keep the address for').fill('14');
   await expect(
-    page.getByText('Not saved yet: Player addresses are kept as its network only for 14 days'),
+    page.getByText('Not saved yet: Player addresses are kept as the network part only for 14 days'),
   ).toBeVisible();
+  // A shorter time removes details for good, so Wardarr asks first and says how much.
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('button', { name: 'Save' })).toBeHidden();
+  const confirm = page.getByRole('alertdialog').or(page.getByRole('dialog'));
+  await expect(confirm.getByText(/The address is removed from plays older than 14 days/)).toBeVisible();
+  await confirm.getByRole('button', { name: 'Save and remove' }).click();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeHidden();
   await page.reload();
-  await expect(page.getByText('Player addresses are kept as its network only for 14 days')).toBeVisible();
+  await expect(
+    page.getByText('Player addresses are kept as the network part only for 14 days'),
+  ).toBeVisible();
 
   // Carrier-grade NAT is named as such, not placed on a map.
   await page.getByText('Try an address').click();
@@ -39,7 +46,7 @@ test('an admin decides what is kept of player addresses', async ({ page }) => {
   await expect(page.getByText(/carrier-grade NAT/)).toBeVisible();
 
   // Back to the defaults for later specs.
-  await page.getByText('Fingerprint', { exact: true }).click();
+  await page.getByText('Fingerprint (default)', { exact: true }).click();
   await page.getByLabel('Keep the address for').fill('90');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('button', { name: 'Save' })).toBeHidden();

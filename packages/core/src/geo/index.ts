@@ -164,7 +164,9 @@ export function truncateAddress(raw: string | undefined | null): string | undefi
   const b = addressBytes(ip)!;
   if (b.length === 4) return `${b[0]}.${b[1]}.${b[2]}.0/24`;
   const groups = [0, 1, 2].map((i) => ((b[i * 2]! << 8) | b[i * 2 + 1]!).toString(16));
-  return `${normalizeAddress(`${groups.join(':')}::`)}/48`;
+  // The last five groups are zero, the longest run, so "::" goes at the end (RFC 5952).
+  while (groups.at(-1) === '0') groups.pop();
+  return `${groups.join(':')}::/48`;
 }
 
 /**

@@ -62,9 +62,16 @@ interface GeoResult {
   hostingBy: 'list' | 'name' | null;
 }
 
+interface Impact {
+  addresses: number;
+  places: number;
+}
+
 const QUERY = ['privacy'];
 const { min: MIN_DAYS, max: MAX_DAYS } = PRIVACY_LIMITS.days;
 const ENV = { city: 'WARDARR_GEOIP_CITY', asn: 'WARDARR_GEOIP_ASN' } as const;
+/** As the server: beyond this radius only the country is named. */
+const CITY_TRUST_KM = 250;
 
 const validDays = (n: number) => Number.isInteger(n) && n >= MIN_DAYS && n <= MAX_DAYS;
 const same = (a: PrivacySettings, b: PrivacySettings) =>
@@ -110,7 +117,18 @@ function Retention({ data }: { data: PrivacyView }) {
   const history = data.historyDays
     ? t('privacy.keep.historyFor', { days: t('privacy.days', { count: data.historyDays }) })
     : t('privacy.keep.historyForever');
+  // Nothing outlives its play.
+  const cap = (days: number) => (data.historyDays ? Math.min(days, data.historyDays) : days);
   const set = (patch: Partial<PrivacySettings>) => setDraft({ ...s, ...patch });
+  const saved = data.settings;
+  const lowered = s.addressDays < saved.addressDays || s.cityDays < saved.cityDays;
+  // A shorter time removes details for good: counted first, then confirmed.
+  const [impact, setImpact] = useState<Impact | null>(null);
+  const check = useMutation({
+    mutationFn: (body: PrivacySettings) => api<Impact>('/api/privacy/impact', { method: 'POST', body }),
+    onMutate: () => toast(null),
+    onSuccess: setImpact,
+  });
 
   const save = useMutation({
     mutationFn: (body: PrivacySettings) => api<PrivacyView>('/api/privacy/settings', { method: 'PUT', body }),
@@ -118,32 +136,57 @@ function Retention({ data }: { data: PrivacyView }) {
     onSuccess: (next) => {
       client.setQueryData(QUERY, next);
       setDraft(null);
+      setImpact(null);
       settle();
       toast({ text: t('privacy.saved') });
     },
   });
+  const removes = impact
+    ? [
+        s.addressDays < saved.addressDays
+          ? t('privacy.confirm.address', {
+              days: t('privacy.days', { count: s.addressDays }),
+              count: impact.addresses,
+            })
+          : null,
+        s.cityDays < saved.cityDays
+          ? t('privacy.confirm.city', {
+              days: t('privacy.days', { count: s.cityDays }),
+              count: impact.places,
+            })
+          : null,
+        t('privacy.confirm.final'),
+      ]
+        .filter(Boolean)
+        .join(' ')
+    : '';
 
   return (
     <div ref={scope} className="flex flex-col gap-4">
       <Card className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <h2 className="text-base font-semibold">{t('privacy.keep.title')}</h2>
-          <p className="max-w-prose text-sm text-pretty text-muted">
+          <p className="max-w-prose text-lg font-medium text-pretty text-text sm:text-xl">
             {dirty ? `${t('privacy.keep.preview')} ` : ''}
             {t('privacy.keep.answer', {
-              address:
-                s.addressMode === 'none'
-                  ? t('privacy.keep.answerNoAddress')
-                  : t('privacy.keep.answerAddress', {
-                      form: t(`privacy.form.${s.addressMode}`),
-                      days: t('privacy.days', { count: s.addressDays }),
-                    }),
-              city: t('privacy.days', { count: s.cityDays }),
+              address: t(
+                s.addressMode === 'none' ? 'privacy.keep.answerNoAddress' : 'privacy.keep.answerAddress',
+                {
+                  form: t(`privacy.keep.form.${s.addressMode}`),
+                  days: t('privacy.days', { count: cap(s.addressDays) }),
+                },
+              ),
+              city: t('privacy.days', { count: cap(s.cityDays) }),
               history,
             })}
           </p>
         </div>
         <KeepBars settings={s} historyDays={data.historyDays} />
+        <p className="max-w-prose text-xs text-pretty text-muted">
+          {data.historyDays
+            ? t('privacy.keep.historyHint', { days: t('privacy.days', { count: data.historyDays }) })
+            : t('privacy.keep.historyHintForever')}
+        </p>
       </Card>
 
       <Card className="flex flex-col gap-5">
@@ -154,22 +197,21 @@ function Retention({ data }: { data: PrivacyView }) {
           onChange={(addressMode) => set({ addressMode })}
           options={(['hashed', 'truncated', 'full', 'none'] as const).map((id) => ({
             id,
-            title: t(`privacy.mode.${id}`),
+            title: id === 'hashed' ? t('privacy.mode.hashedDefault') : t(`privacy.mode.${id}`),
             body: t(`privacy.mode.${id}Body`),
           }))}
         />
         <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
-          {s.addressMode === 'none' ? null : (
-            <NumberField
-              label={t('privacy.form.addressDays')}
-              value={s.addressDays}
-              min={MIN_DAYS}
-              max={MAX_DAYS}
-              unit={t('privacy.daysUnit', { count: s.addressDays })}
-              invalid={!validDays(s.addressDays)}
-              onChange={(addressDays) => set({ addressDays })}
-            />
-          )}
+          {/* Addresses stored before "not at all" still go after these days. */}
+          <NumberField
+            label={t(s.addressMode === 'none' ? 'privacy.form.addressDaysNone' : 'privacy.form.addressDays')}
+            value={s.addressDays}
+            min={MIN_DAYS}
+            max={MAX_DAYS}
+            unit={t('privacy.daysUnit', { count: s.addressDays })}
+            invalid={!validDays(s.addressDays)}
+            onChange={(addressDays) => set({ addressDays })}
+          />
           <NumberField
             label={t('privacy.form.cityDays')}
             value={s.cityDays}
@@ -186,16 +228,39 @@ function Retention({ data }: { data: PrivacyView }) {
       <SaveBar
         open={dirty}
         label={t('privacy.unsaved')}
-        busy={save.isPending}
-        onSave={() => save.mutate(s)}
+        busy={save.isPending || check.isPending}
+        onSave={() => (lowered ? check.mutate(s) : save.mutate(s))}
         blocked={invalid ? t('privacy.invalid', { min: MIN_DAYS, max: MAX_DAYS }) : undefined}
         scope={scope}
         onDiscard={() => {
           setDraft(null);
           save.reset();
+          check.reset();
           settle();
         }}
-        error={save.isError ? loadError(t, 'privacy.err.save', save.error) : undefined}
+        error={
+          save.isError && impact === null
+            ? loadError(t, 'privacy.err.save', save.error)
+            : check.isError
+              ? loadError(t, 'privacy.err.save', check.error)
+              : undefined
+        }
+      />
+      <ConfirmDialog
+        open={impact !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setImpact(null);
+            save.reset();
+          }
+        }}
+        title={t('privacy.confirm.title')}
+        body={removes}
+        confirmLabel={t('privacy.confirm.go')}
+        onConfirm={() => save.mutate(s)}
+        busy={save.isPending}
+        error={save.isError ? loadError(t, 'privacy.err.save', save.error) : null}
+        danger
       />
       <LeaveGuard
         when={dirty}
@@ -216,13 +281,16 @@ function KeepBars({ settings: s, historyDays }: { settings: PrivacySettings; his
   const calm = useCalm();
   // Plays kept for good are drawn on a year, with the country's bar running to its end.
   const scale = historyDays || 365;
+  const cap = (days: number) => (historyDays ? Math.min(days, historyDays) : days);
   const rows: Array<{ id: string; days: number | null; detail: string }> = [
     {
       id: 'address',
-      days: s.addressMode === 'none' ? 0 : s.addressDays,
-      detail: t(`privacy.form.${s.addressMode}`),
+      // With "not at all", the bar is how long addresses stored before still stay.
+      days: cap(s.addressDays),
+      detail:
+        s.addressMode === 'none' ? t('privacy.keep.noneDetail') : t(`privacy.keep.form.${s.addressMode}`),
     },
-    { id: 'city', days: s.cityDays, detail: t('privacy.keep.cityDetail') },
+    { id: 'city', days: cap(s.cityDays), detail: t('privacy.keep.cityDetail') },
     { id: 'country', days: historyDays || null, detail: t('privacy.keep.countryDetail') },
   ];
   return (
@@ -234,11 +302,9 @@ function KeepBars({ settings: s, historyDays }: { settings: PrivacySettings; his
           const label =
             r.days === null
               ? t('privacy.keep.foreverShort')
-              : r.id === 'address' && s.addressMode === 'none'
-                ? t('privacy.keep.notKept')
-                : Number.isFinite(r.days)
-                  ? t('privacy.days', { count: r.days })
-                  : '–';
+              : Number.isFinite(r.days)
+                ? t('privacy.days', { count: r.days })
+                : '–';
           return (
             <li key={r.id} className="grid gap-x-4 gap-y-1 sm:grid-cols-[minmax(10rem,14rem)_1fr]">
               <div className="flex min-w-0 flex-col">
@@ -265,7 +331,9 @@ function KeepBars({ settings: s, historyDays }: { settings: PrivacySettings; his
         <span className="hidden sm:block" />
         <div className="mr-23 flex justify-between">
           <span>{t('privacy.keep.axisStart')}</span>
-          <span>{t('privacy.keep.axisEnd', { count: scale })}</span>
+          <span>
+            {historyDays ? t('privacy.keep.axisEnd', { count: historyDays }) : t('privacy.keep.axisYear')}
+          </span>
         </div>
       </div>
     </div>
@@ -342,10 +410,12 @@ function Databases({ data }: { data: PrivacyView }) {
         ))}
       </ul>
 
-      <p className="max-w-prose text-xs text-pretty text-muted">{t('privacy.db.where')}</p>
+      <Disclosure title={t('privacy.db.whereTitle')}>
+        <p className="max-w-prose text-sm text-pretty text-muted">{t('privacy.db.where')}</p>
+      </Disclosure>
 
       <Disclosure title={t('privacy.lookup.title')}>
-        <Lookup />
+        <Lookup databases={data.geo.databases} />
       </Disclosure>
 
       <ConfirmDialog
@@ -356,7 +426,7 @@ function Databases({ data }: { data: PrivacyView }) {
             remove.reset();
           }
         }}
-        title={t('privacy.db.removeTitle')}
+        title={removing ? t('privacy.db.removeTitle', { name: t(`privacy.db.${removing.kind}.title`) }) : ''}
         body={removing ? t(`privacy.db.${removing.kind}.removeBody`) : ''}
         confirmLabel={t('privacy.db.remove')}
         onConfirm={() => removing && remove.mutate(removing.kind)}
@@ -389,7 +459,7 @@ function DatabaseRow({
   const age = db.ageDays ?? 0;
 
   return (
-    <li className="flex flex-col gap-2 pt-4">
+    <li className="flex flex-col gap-2 pt-4 pb-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <div className="flex min-w-0 flex-col">
           <span className="text-sm font-medium">{title}</span>
@@ -399,7 +469,11 @@ function DatabaseRow({
           ) : null}
         </div>
         {db.source === 'upload' ? (
-          <Button variant="ghost" onClick={onRemove}>
+          <Button
+            variant="ghost"
+            onClick={onRemove}
+            aria-label={t('privacy.db.removeNamed', { name: title })}
+          >
             {t('privacy.db.remove')}
           </Button>
         ) : null}
@@ -411,50 +485,65 @@ function DatabaseRow({
         <p className="text-sm text-muted">{t(`privacy.db.${db.kind}.missing`)}</p>
       ) : (
         <>
-          <p className="text-sm">
-            {[
-              db.type,
-              built ? t('privacy.db.built', { date: built }) : null,
-              db.sizeBytes ? formatBytes(db.sizeBytes) : null,
-              db.source === 'env' ? t('privacy.db.fromEnv', { env: ENV[db.kind] }) : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-          <div className="flex items-center gap-3">
-            <div
-              className="relative h-2 min-w-0 flex-1 rounded-full bg-surface-2"
-              role="meter"
-              aria-label={t('privacy.db.ageLabel', { name: title })}
-              aria-valuemin={0}
-              aria-valuemax={scale}
-              aria-valuenow={Math.min(age, scale)}
-              aria-valuetext={t('privacy.db.age', { count: age })}
-            >
-              <motion.div
-                className={`absolute inset-y-0 left-0 rounded-full ${db.stale ? 'bg-[var(--warning-mark)]' : 'bg-accent'}`}
-                initial={calm ? false : { width: 0 }}
-                animate={{ width: `${(Math.min(age, scale) / scale) * 100}%` }}
-                transition={calm ? { duration: 0 } : spring}
-              />
-              {/* The age at which a database counts as out of date. */}
-              <span
-                className="absolute -top-1 -bottom-1 w-px bg-muted"
-                style={{ left: `${(staleDays / scale) * 100}%` }}
-                aria-hidden
-              />
-            </div>
-            <span
-              className={`w-28 shrink-0 text-right text-sm tabular-nums ${db.stale ? 'text-warning' : ''}`}
-            >
-              {t('privacy.db.age', { count: age })}
-            </span>
+          <div className="flex flex-col">
+            <p className="text-sm">
+              {[
+                db.type,
+                built ? t('privacy.db.built', { date: built }) : null,
+                db.sizeBytes ? formatBytes(db.sizeBytes) : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+            {db.source === 'env' ? (
+              <p className="text-xs text-muted">{t('privacy.db.fromEnv', { env: ENV[db.kind] })}</p>
+            ) : null}
           </div>
-          <p className={`text-xs ${db.stale ? 'text-warning' : 'text-muted'}`}>
-            {db.stale
-              ? t('privacy.db.stale', { days: staleDays })
-              : t('privacy.db.fresh', { days: staleDays })}
-          </p>
+          {db.ageDays === null ? null : (
+            <>
+              <div className="flex items-center gap-3 pb-4">
+                <div
+                  className="relative h-2 min-w-0 flex-1 rounded-full bg-surface-2"
+                  role="meter"
+                  aria-label={t('privacy.db.ageLabel', { name: title })}
+                  aria-valuemin={0}
+                  aria-valuemax={scale}
+                  aria-valuenow={Math.min(age, scale)}
+                  aria-valuetext={t('privacy.db.age', { count: age })}
+                >
+                  <motion.div
+                    className={`absolute inset-y-0 left-0 rounded-full ${db.stale ? 'bg-[var(--warning-mark)]' : 'bg-accent'}`}
+                    initial={calm ? false : { width: 0 }}
+                    animate={{ width: `${(Math.min(age, scale) / scale) * 100}%` }}
+                    transition={calm ? { duration: 0 } : spring}
+                  />
+                  {/* The age at which a database counts as out of date. */}
+                  <span
+                    className="absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 bg-muted"
+                    style={{ left: `${(staleDays / scale) * 100}%` }}
+                    aria-hidden
+                  >
+                    <span className="absolute top-full mt-0.5 left-1/2 -translate-x-1/2 text-xs whitespace-nowrap text-muted">
+                      {t('privacy.db.mark', { days: staleDays })}
+                    </span>
+                  </span>
+                </div>
+                <span
+                  className={`w-28 shrink-0 text-right text-sm tabular-nums ${db.stale ? 'text-warning' : ''}`}
+                >
+                  {t('privacy.db.age', { count: age })}
+                </span>
+              </div>
+              <p className={`text-xs ${db.stale ? 'text-warning' : 'text-muted'}`}>
+                {db.stale
+                  ? t(db.source === 'env' ? 'privacy.db.staleEnv' : 'privacy.db.stale', {
+                      days: staleDays,
+                      env: ENV[db.kind],
+                    })
+                  : t('privacy.db.fresh', { days: staleDays })}
+              </p>
+            </>
+          )}
         </>
       )}
     </li>
@@ -464,8 +553,9 @@ function DatabaseRow({
 // ------------------------------------------------------------------ lookup
 
 /** Try an address: what Wardarr would say about a player there. */
-function Lookup() {
+function Lookup({ databases }: { databases: DatabaseStatus[] }) {
   const { t } = useTranslation();
+  const has = (kind: DatabaseStatus['kind']) => databases.some((d) => d.kind === kind && d.type !== null);
   const [address, setAddress] = useState('');
   const look = useMutation({
     mutationFn: (value: string) =>
@@ -483,7 +573,6 @@ function Lookup() {
           className="min-w-0 flex-1 sm:max-w-xs"
           value={address}
           maxLength={100}
-          placeholder="203.0.113.7"
           spellCheck={false}
           autoComplete="off"
           onChange={(e) => setAddress(e.target.value)}
@@ -494,16 +583,18 @@ function Lookup() {
       </form>
       <p className="-mt-1 text-xs text-muted">{t('privacy.lookup.help')}</p>
       {look.isError ? <InlineError {...loadError(t, 'privacy.err.lookup', look.error)} /> : null}
-      {look.data ? <LookupResult r={look.data} /> : null}
+      {/* Always there, so a screen reader hears each new answer. */}
+      <div role="status">{look.data ? <LookupResult r={look.data} hasCity={has('city')} /> : null}</div>
     </div>
   );
 }
 
-function LookupResult({ r }: { r: GeoResult }) {
+function LookupResult({ r, hasCity }: { r: GeoResult; hasCity: boolean }) {
   const { t, i18n } = useTranslation();
   const country = r.countryCode
     ? (new Intl.DisplayNames([i18n.language], { type: 'region' }).of(r.countryCode) ?? r.countryCode)
     : null;
+  const kind = t(`privacy.lookup.kind.${r.hosting && r.kind === 'public' ? 'hosting' : r.reason}`);
   // The place names only what the database is sure of.
   const place =
     r.precision === 'city'
@@ -511,27 +602,35 @@ function LookupResult({ r }: { r: GeoResult }) {
       : r.precision === 'region'
         ? [r.region, country].filter(Boolean).join(', ')
         : country;
-  const lines = [
-    place
-      ? r.accuracyKm !== null && r.precision !== 'country'
-        ? t('privacy.lookup.placeWithin', { place, km: r.accuracyKm })
-        : t(`privacy.lookup.place.${r.precision}`, { place })
-      : r.kind === 'public'
-        ? t('privacy.lookup.noPlace')
-        : null,
-    r.hosting
-      ? t(r.hostingBy === 'list' ? 'privacy.lookup.hostingList' : 'privacy.lookup.hostingName', {
-          org: r.org ?? `AS${r.asn}`,
-        })
-      : r.asn !== null
-        ? t('privacy.lookup.network', { asn: r.asn, org: r.org ?? '' })
-        : null,
-  ].filter((l): l is string => !!l);
+  // Only a public address has a place or a network; any other kind says so and nothing more.
+  const lines =
+    r.kind !== 'public'
+      ? []
+      : [
+          !hasCity
+            ? t('privacy.lookup.noDatabase')
+            : !place
+              ? t('privacy.lookup.noPlace')
+              : r.precision !== 'country'
+                ? t('privacy.lookup.placeWithin', { place, km: r.accuracyKm })
+                : r.accuracyKm === null
+                  ? t('privacy.lookup.placeNoAccuracy', { place })
+                  : r.accuracyKm > CITY_TRUST_KM
+                    ? t('privacy.lookup.placeCoarse', { place, km: r.accuracyKm })
+                    : t('privacy.lookup.placeCountry', { place }),
+          r.hosting
+            ? t(r.hostingBy === 'list' ? 'privacy.lookup.hostingList' : 'privacy.lookup.hostingName', {
+                org: r.org ?? `AS${r.asn}`,
+              })
+            : r.asn !== null
+              ? t('privacy.lookup.network', { asn: r.asn, org: r.org ?? '' })
+              : null,
+        ].filter((l): l is string => !!l);
   return (
-    <div className="flex flex-col gap-1 rounded-lg bg-surface-2 px-3 py-2 text-sm" aria-live="polite">
+    <div className="flex flex-col gap-1 rounded-lg bg-surface-2 px-3 py-2 text-sm">
       <p>
         {r.address ? <span className="font-medium tabular-nums">{r.address}: </span> : null}
-        {t(`privacy.lookup.kind.${r.hosting ? 'hosting' : r.reason}`)}
+        {r.address ? kind : kind.charAt(0).toUpperCase() + kind.slice(1)}
       </p>
       {lines.map((l) => (
         <p key={l} className="text-muted">

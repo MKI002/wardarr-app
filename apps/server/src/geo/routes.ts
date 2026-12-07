@@ -34,6 +34,9 @@ export function registerGeoRoutes(
     return view();
   });
 
+  /** What the given settings would remove for good at the next clean-up; changes nothing. */
+  app.post('/api/privacy/impact', async (req) => privacy.impact(parse(settingsBody, req.body)));
+
   /** A POST, so the address never shows up in a URL or an access log. */
   app.post('/api/geo/lookup', async (req) => {
     const { address } = parse(z.object({ address: z.string().max(100) }).strict(), req.body);

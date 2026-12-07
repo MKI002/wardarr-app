@@ -240,6 +240,8 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   });
   const calendar = new CalendarService(opts.db, runtime);
   const geo = new GeoService(opts.geo);
+  // Both databases are read before the first poll, off the event loop.
+  await geo.load();
   const privacy = new PrivacyService(opts.db, opts.addressKey);
   // The recorder looks a player up while the address is in memory and stores what the privacy setting allows.
   history.protectAddress = (address) => privacy.protect(address);

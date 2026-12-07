@@ -1,9 +1,10 @@
 // Locations from local databases, and what Wardarr keeps of addresses.
 // Every database here is written by the test, with invented data in the
 // documentation ranges only.
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deriveAddressKey, geoFields, protectAddress } from '../src/geo/privacy.js';
@@ -42,6 +43,29 @@ const cityDb = (daysAgo = 20, type = 'GeoLite2-City') =>
           country: { iso_code: 'FR' },
           location: { latitude: 45.5, longitude: 2.5, accuracy_radius: 500 },
         },
+      ],
+      // Only where the block is registered: no country for the player.
+      [
+        '2001:db8:3::/48',
+        {
+          registered_country: { iso_code: 'SE' },
+          location: { latitude: 59.5, longitude: 18.5, accuracy_radius: 100 },
+        },
+      ],
+      // A town without an accuracy radius, as in the DB-IP Lite files.
+      [
+        '2001:db8:4::/48',
+        {
+          city: { names: { en: 'Example Village' } },
+          subdivisions: [{ names: { en: 'Example Valley' } }],
+          country: { iso_code: 'AT' },
+          location: { latitude: 47.25, longitude: 11.5 },
+        },
+      ],
+      // Fields of the wrong type.
+      [
+        '2001:db8:5::/48',
+        { city: { names: { en: 42 } }, country: { iso_code: 'de' }, location: { accuracy_radius: 10 } },
       ],
       [
         '2001:db8:1::/48',
@@ -84,8 +108,8 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-const service = (over: { cityPath?: string; asnPath?: string } = {}) =>
-  new GeoService(
+const service = async (over: { cityPath?: string; asnPath?: string; dir?: string } = {}) => {
+  const geo = new GeoService(
     {
       dir: path.join(dir, 'uploads'),
       cityPath: path.join(dir, 'city.mmdb'),
@@ -94,10 +118,13 @@ const service = (over: { cityPath?: string; asnPath?: string } = {}) =>
     },
     () => NOW,
   );
+  await geo.load();
+  return geo;
+};
 
 describe('GeoService lookup', () => {
-  it('finds a town with its accuracy and its network', () => {
-    const r = service().lookup('203.0.113.7');
+  it('finds a town with its accuracy and its network', async () => {
+    const r = (await service()).lookup('203.0.113.7');
     expect(r).toMatchObject({
       // Honest about the address itself, even with a place found.
       kind: 'reserved',
@@ -113,15 +140,15 @@ describe('GeoService lookup', () => {
     });
   });
 
-  it('reads IPv6 and IPv4-mapped forms', () => {
-    const geo = service();
+  it('reads IPv6 and IPv4-mapped forms', async () => {
+    const geo = await service();
     expect(geo.lookup('[2001:db8:1::5]:8920')).toMatchObject({ city: 'Example Harbor', countryCode: 'DK' });
     expect(geo.lookup('::ffff:203.0.113.7')).toMatchObject({ address: '203.0.113.7', city: 'Example City' });
     expect(geo.lookup('2001:db8:2::1')).toMatchObject({ precision: 'none', countryCode: null });
   });
 
-  it('never names a town the database does not know or is not sure of', () => {
-    const geo = service();
+  it('never names a town the database does not know or is not sure of', async () => {
+    const geo = await service();
     expect(geo.lookup('203.0.113.70')).toMatchObject({
       precision: 'country',
       countryCode: 'NL',
@@ -129,16 +156,39 @@ describe('GeoService lookup', () => {
       city: null,
       accuracyKm: 1000,
     });
+    // Too coarse: neither town nor region nor point.
     expect(geo.lookup('203.0.113.130')).toMatchObject({
-      precision: 'region',
-      region: 'Example Province',
+      precision: 'country',
+      countryCode: 'FR',
+      region: null,
       city: null,
+      lat: null,
       accuracyKm: 500,
+    });
+    // No radius at all counts as not sure.
+    expect(geo.lookup('2001:db8:4::1')).toMatchObject({
+      precision: 'country',
+      countryCode: 'AT',
+      region: null,
+      city: null,
+      lat: null,
+      lon: null,
+      accuracyKm: null,
     });
   });
 
-  it('names hosting networks, by list and by name', () => {
-    const geo = service();
+  it('never takes the country a block is registered in for where the player is', async () => {
+    const geo = await service();
+    expect(geo.lookup('2001:db8:3::1')).toMatchObject({ precision: 'none', countryCode: null, lat: null });
+  });
+
+  it('keeps nothing of the wrong type', async () => {
+    const geo = await service();
+    expect(geo.lookup('2001:db8:5::1')).toMatchObject({ precision: 'none', countryCode: null, city: null });
+  });
+
+  it('names hosting networks, by list and by name', async () => {
+    const geo = await service();
     expect(geo.lookup('198.51.100.10')).toMatchObject({
       hosting: true,
       hostingBy: 'list',
@@ -151,8 +201,8 @@ describe('GeoService lookup', () => {
     });
   });
 
-  it('does not look up private, carrier-grade NAT or broken addresses', () => {
-    const geo = service();
+  it('does not look up private, carrier-grade NAT or broken addresses', async () => {
+    const geo = await service();
     expect(geo.lookup('192.168.1.5')).toMatchObject({ kind: 'private', precision: 'none', asn: null }); // privacy-allow
     expect(geo.lookup('100.64.1.1')).toMatchObject({ kind: 'cgnat', reason: 'cgnat', precision: 'none' }); // privacy-allow
     expect(geo.lookup('fe80::1%eth0')).toMatchObject({ kind: 'private', reason: 'linkLocal' });
@@ -160,16 +210,16 @@ describe('GeoService lookup', () => {
     expect(geo.lookup(undefined)).toMatchObject({ kind: 'unknown' });
   });
 
-  it('keeps a bounded cache', () => {
-    const geo = service();
+  it('keeps a bounded cache', async () => {
+    const geo = await service();
     for (let i = 0; i < 2100; i++) geo.lookup(`2001:db8:1::${i.toString(16)}`);
     expect((geo as unknown as { cache: Map<string, unknown> }).cache.size).toBeLessThanOrEqual(2000);
   });
 });
 
 describe('GeoService databases', () => {
-  it('reports type, build date and age', () => {
-    const { databases, staleDays } = service().status();
+  it('reports type, build date and age', async () => {
+    const { databases, staleDays } = (await service()).status();
     expect(staleDays).toBe(60);
     expect(databases).toEqual([
       expect.objectContaining({
@@ -183,22 +233,44 @@ describe('GeoService databases', () => {
     ]);
   });
 
-  it('calls an old database out of date', () => {
-    const city = service({ cityPath: path.join(dir, 'old-city.mmdb') }).status().databases[0]!;
+  it('calls an old database out of date', async () => {
+    const city = (await service({ cityPath: path.join(dir, 'old-city.mmdb') })).status().databases[0]!;
     expect(city).toMatchObject({ ageDays: 90, stale: true });
   });
 
-  it('degrades when a database is missing, broken or the wrong kind', () => {
-    const none = service({ cityPath: undefined, asnPath: undefined });
+  it('clears what an upload cut short left behind when it starts', async () => {
+    const d = path.join(dir, 'sweep');
+    mkdirSync(d, { recursive: true });
+    writeFileSync(path.join(d, '.upload-left'), 'half a file');
+    await service({ dir: d });
+    expect(existsSync(path.join(d, '.upload-left'))).toBe(false);
+  });
+
+  it('keeps the old database when an upload turns out to be broken', async () => {
+    const geo = await service({ dir: path.join(dir, 'keep'), cityPath: undefined, asnPath: undefined });
+    await geo.upload(Readable.from([cityDb()]));
+    // Its metadata says city, so the old one is let go first; the rest is missing.
+    const whole = cityDb(30);
+    const cut = whole.subarray(whole.lastIndexOf(Buffer.from('\xAB\xCD\xEFMaxMind.com', 'latin1')));
+    await expect(geo.upload(Readable.from([cut]))).rejects.toMatchObject({ status: 400 });
+    expect(geo.lookup('203.0.113.7')).toMatchObject({ city: 'Example City' });
+    expect(geo.status().databases[0]).toMatchObject({ ageDays: 20, error: null });
+  });
+
+  it('degrades when a database is missing, broken or the wrong kind', async () => {
+    const none = await service({ cityPath: undefined, asnPath: undefined });
     expect(none.status().databases.map((d) => d.source)).toEqual([null, null]);
     expect(none.lookup('203.0.113.7')).toMatchObject({ precision: 'none', asn: null, kind: 'reserved' });
 
-    const broken = service({ cityPath: path.join(dir, 'junk.mmdb'), asnPath: path.join(dir, 'city.mmdb') });
+    const broken = await service({
+      cityPath: path.join(dir, 'junk.mmdb'),
+      asnPath: path.join(dir, 'city.mmdb'),
+    });
     const [city, asn] = broken.status().databases;
     expect(city).toMatchObject({ source: 'env', error: 'unreadable', type: null });
     expect(asn).toMatchObject({ source: 'env', error: 'wrongKind', type: null });
     expect(broken.lookup('203.0.113.7').precision).toBe('none');
-    expect(service({ cityPath: path.join(dir, 'missing.mmdb') }).status().databases[0]!.error).toBe(
+    expect((await service({ cityPath: path.join(dir, 'missing.mmdb') })).status().databases[0]!.error).toBe(
       'unreadable',
     );
   });
@@ -225,6 +297,16 @@ describe('protectAddress', () => {
     expect(protectAddress('2001:DB8::1', hashed, key)).toBe(protectAddress('2001:db8:0::1', hashed, key));
   });
 
+  it('never stores a broken network, whatever the address', () => {
+    const odd = ['::1', '[::1]:80', '::1:8096', '::ffff:0:1.2.3.4', '0:0:1::5', '::2', 'fe80::1%eth0']; // privacy-allow
+    for (const ip of odd)
+      for (const mode of ['full', 'truncated', 'hashed', 'none'] as const)
+        expect(String(protectAddress(ip, { addressMode: mode }, key)), `${mode} ${ip}`).not.toContain(
+          'undefined',
+        );
+    expect(protectAddress('::1', { addressMode: 'truncated' }, key)).toBe('::/48');
+  });
+
   it('stores nothing for text that is no address, or when the setting says none', () => {
     expect(protectAddress('203.0.113.7', { addressMode: 'none' }, key)).toBeNull();
     for (const mode of ['full', 'truncated', 'hashed', 'none'] as const) {
@@ -233,8 +315,8 @@ describe('protectAddress', () => {
     }
   });
 
-  it('keeps compact place fields, rounded to what the database can know', () => {
-    expect(geoFields(service().lookup('203.0.113.7'))).toEqual({
+  it('keeps compact place fields, rounded to what the database can know', async () => {
+    expect(geoFields((await service()).lookup('203.0.113.7'))).toEqual({
       geoKind: 'reserved',
       country: 'DE',
       region: 'Example Region',
@@ -280,6 +362,11 @@ describe('privacy routes', () => {
       {
         method: 'PUT',
         url: '/api/privacy/settings',
+        payload: { addressMode: 'full', addressDays: 1, cityDays: 1 },
+      },
+      {
+        method: 'POST',
+        url: '/api/privacy/impact',
         payload: { addressMode: 'full', addressDays: 1, cityDays: 1 },
       },
       { method: 'POST', url: '/api/geo/lookup', payload: { address: '203.0.113.7' } },
@@ -511,6 +598,15 @@ describe('what the recorder keeps of a player', () => {
       expect(JSON.stringify(rows(t))).not.toContain('203.0.113.7');
 
       age(t, 45);
+      // What shorter times would remove, counted before anything goes.
+      expect(t.privacy.impact({ addressMode: 'hashed', addressDays: 30, cityDays: 60 })).toEqual({
+        addresses: 1,
+        places: 0,
+      });
+      expect(t.privacy.impact({ addressMode: 'hashed', addressDays: 30, cityDays: 40 })).toEqual({
+        addresses: 1,
+        places: 1,
+      });
       t.history.prune();
       expect(rows(t)[0]).toMatchObject({ address: null, city: 'Example City', country: 'DE' });
 

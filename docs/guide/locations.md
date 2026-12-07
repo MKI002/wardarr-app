@@ -52,15 +52,19 @@ Before any database is asked, Wardarr sorts the address:
 | Reserved          | documentation, multicast and unused ranges   | no          |
 | Public            | everything else                              | yes         |
 
-Carrier-grade NAT is shared by many customers of one provider and used by VPN meshes, so it
-says nothing about where someone is. IPv4 addresses written as IPv6 (`::ffff:…`) count as the
+A home-network address for a player who is away usually means that something stands between
+the player and the media server, such as a reverse proxy or a VPN in front of it; the media
+server then reports that address instead of the player's. Carrier-grade NAT is shared by many
+customers of one provider and used by VPN meshes, so it says nothing about where someone is. IPv4 addresses written as IPv6 (`::ffff:…`) count as the
 IPv4 address.
 
 For a public address, Wardarr shows only what the database is sure of:
 
-- Every place comes with the database's accuracy radius ("within about 20 km").
-- A town is named only when the database knows one and is sure of it within 250 km. Otherwise
-  Wardarr names the region or only the country, and says that the database knows no more.
+- A town, region or point is named only when the database gives an accuracy radius of 250 km
+  or less ("within about 20 km"). With a wider radius, or none at all (the DB-IP Lite files give
+  none), Wardarr names only the country and says why.
+- The country is where the database says the address is used. Where a block is merely
+  registered is not taken as a place: that is often far from the people using it.
 - A **hosting provider** is named as such, with the reason: its network number is on Wardarr's
   short list of large clouds and hosting companies, or its registered name says hosting,
   cloud, data center, server or VPN. A player there is most likely not at home.
@@ -84,6 +88,13 @@ The bars at the top of the section show it for the settings you pick, before you
 Wardarr looks up the place while the address is still in memory, so the place is right
 whichever form you choose. A new form applies to plays from then on.
 
+The fingerprint is keyed with the server's secret key (`secret.key` in the data folder, or
+`WARDARR_SECRET_KEY`). Whoever holds that key and the database could try every IPv4 address and
+so find the address behind a fingerprint; without the key that is not possible. A normal backup
+download leaves the key out, so after restoring it on a new server (with a new key) new
+fingerprints no longer match those of older plays. A backup downloaded with a passphrase carries
+the key, and fingerprints keep matching.
+
 **How long**
 
 - **Keep the address for** (1–365 days, default 90): then the address is cleared from the play.
@@ -92,4 +103,6 @@ whichever form you choose. A new form applies to plays from then on.
 - The country and the network stay as long as the play itself (365 days by default, see
   [What Wardarr remembers about a play](session-capture.md)).
 
-Shorter times also clear older plays at the next daily clean-up.
+A shorter time also removes the address, or town and coordinates, from older plays at the next
+daily clean-up, for good; the plays themselves stay. Before saving a shorter time, Wardarr says
+how many stored plays it affects and asks you to confirm.

@@ -10,10 +10,10 @@ import {
   type AddressKind,
   type PrivacySettings,
 } from '@wardarr/core';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNotNull, lt, or, sql } from 'drizzle-orm';
 import { createHmac } from 'node:crypto';
 import type { Db } from '../db/index.js';
-import { privacySettings } from '../db/schema.js';
+import { privacySettings, streamHistory } from '../db/schema.js';
 import type { GeoResult } from './service.js';
 
 /**
@@ -38,7 +38,7 @@ export function protectAddress(
   const address = normalizeAddress(ip);
   if (!address || settings.addressMode === 'none') return null;
   if (settings.addressMode === 'full') return address;
-  if (settings.addressMode === 'truncated') return truncateAddress(address)!;
+  if (settings.addressMode === 'truncated') return truncateAddress(address) ?? null;
   return `h:${createHmac('sha256', key).update(address).digest('base64url').slice(0, 22)}`;
 }
 
@@ -112,5 +112,31 @@ export class PrivacyService {
   /** Plays that started before these times lose their address, or keep only their country. */
   cutoffs(now = new Date()) {
     return privacyCutoffs(this.settings(), now);
+  }
+
+  /**
+   * How many stored plays would lose their address, or their town and
+   * coordinates, at the next clean-up under other settings: what a shorter
+   * time removes for good.
+   */
+  impact(next: PrivacySettings, now = new Date()): { addresses: number; places: number } {
+    const c = privacyCutoffs(normalizePrivacy(next), now);
+    const count = (where: ReturnType<typeof and>) =>
+      Number(
+        this.db
+          .select({ n: sql<number>`count(*)` })
+          .from(streamHistory)
+          .where(where)
+          .get()?.n ?? 0,
+      );
+    return {
+      addresses: count(and(lt(streamHistory.startedAt, c.addressBefore), isNotNull(streamHistory.address))),
+      places: count(
+        and(
+          lt(streamHistory.startedAt, c.cityBefore),
+          or(isNotNull(streamHistory.region), isNotNull(streamHistory.city), isNotNull(streamHistory.lat)),
+        ),
+      ),
+    };
   }
 }

@@ -13,39 +13,46 @@
     "answer": "{{address}} The town is kept for {{city}}, the country with each play {{history}}.",
     "address": "Player address",
     "city": "Town and coordinates",
-    "country": "Country and network",
+    "country": "Country and provider",
     "cityDetail": "then only the country is left",
     "countryDetail": "kept as long as the play history",
     "axisStart": "Day of the play",
     "axisEnd_one": "{{count}} day later",
     "axisEnd_other": "{{count}} days later",
     "answerAddress": "Player addresses are kept {{form}} for {{days}}.",
-    "answerNoAddress": "Player addresses are not stored.",
+    "answerNoAddress": "New player addresses are not stored; those stored before go after {{days}}.",
     "historyFor": "for {{days}}",
     "historyForever": "for good",
     "foreverShort": "for good",
-    "notKept": "not kept"
+    "noneDetail": "none stored from now on; older ones go after this",
+    "axisYear": "A year later (to scale)",
+    "historyHint": "Plays themselves are kept for {{days}}, and no detail outlives its play. That time is set through the API for now: GET and PUT /api/streams/settings.",
+    "historyHintForever": "Plays themselves are kept for good. That is set through the API for now: GET and PUT /api/streams/settings.",
+    "form": {
+      "hashed": "as a fingerprint",
+      "truncated": "as the network part only",
+      "full": "in full",
+      "none": "not at all"
+    }
   },
   "form": {
     "title": "How addresses are kept",
     "mode": "Store the address",
-    "hashed": "as a fingerprint",
-    "truncated": "as its network only",
-    "full": "in full",
     "addressDays": "Keep the address for",
     "cityDays": "Keep the town for",
-    "applies": "Wardarr looks up the place while the address is in memory, so the place is right whatever form is stored. Shorter times also clear older plays at the next daily clean-up; a new form applies to plays from now on.",
-    "none": "not at all"
+    "applies": "Wardarr looks up the place while the address is in memory, so the place is right whatever form is stored. A new form applies to plays from now on. A shorter time also removes the address, or town and coordinates, from older plays at the next daily clean-up; the plays themselves stay.",
+    "addressDaysNone": "Keep addresses already stored for"
   },
   "mode": {
     "hashed": "Fingerprint",
-    "hashedBody": "A code made with this server's secret key. The same address gives the same code, so plays still match, but nobody can read the address from it.",
+    "hashedBody": "A code made with this server's secret key (such as h:Ab3x…). The same address gives the same code, so plays still match, but nobody can read the address from it. The default, for 90 days: enough to spot a pattern without keeping the address.",
     "truncated": "Network only",
-    "truncatedBody": "The last part is dropped: 203.0.113.7 becomes 203.0.113.0/24. Enough to see a household or a provider, not one device.",
+    "truncatedBody": "The last part is dropped: 203.0.113.7 becomes 203.0.113.0/24, and an IPv6 address keeps its first 48 bits (/48). Enough to see a household or a provider, not one device.",
     "full": "Full address",
     "fullBody": "Stored as the media server reports it. Most useful when you hunt a problem, and the most personal.",
     "none": "Not at all",
-    "noneBody": "Nothing of the address is stored. The place is still looked up while the address is in memory, but plays can no longer be matched by address."
+    "noneBody": "Nothing of new addresses is stored. The place is still looked up while the address is in memory, but plays can no longer be matched by address. Addresses stored before stay until their days run out.",
+    "hashedDefault": "Fingerprint (default)"
   },
   "db": {
     "title": "Location database",
@@ -55,14 +62,14 @@
     "uploaded": "Database uploaded.",
     "removed": "{{name}} removed.",
     "remove": "Remove",
-    "removeTitle": "Remove the database?",
-    "where": "Free files in MMDB format: GeoLite2 City and GeoLite2 ASN from MaxMind (needs a free account), or the DB-IP Lite city and ASN files (no account). Wardarr tells by itself which kind a file is. They are not downloaded automatically, because their licences need your own account. Update them about once a month.",
+    "removeTitle": "Remove the database “{{name}}”?",
+    "where": "Wardarr reads files in MMDB format (.mmdb), up to 256 MB each. Free ones: GeoLite2 City and GeoLite2 ASN from MaxMind (needs a free account), or the DB-IP Lite city and ASN files (no account). Wardarr tells by itself which kind a file is. They are not downloaded automatically, because their licences need your own account. Update them about once a month.",
     "built": "built {{date}}",
     "fromEnv": "set by {{env}}",
     "ageLabel": "Age of {{name}}",
     "age_one": "{{count}} day old",
     "age_other": "{{count}} days old",
-    "fresh": "Counts as out of date after {{days}} days (the line).",
+    "fresh": "Counts as out of date after {{days}} days (the mark).",
     "stale": "Out of date: older than {{days}} days. Addresses change hands, so places get less reliable. Upload a newer file.",
     "city": {
       "title": "Towns and countries",
@@ -79,7 +86,11 @@
     "error": {
       "unreadable": "The file set in {{env}} cannot be read as a database. Check the path and the file.",
       "wrongKind": "The file set in {{env}} is a different kind of database."
-    }
+    },
+    "removeNamed": "Remove {{name}}",
+    "whereTitle": "Where to get a database",
+    "mark": "{{days}} d",
+    "staleEnv": "Out of date: older than {{days}} days. Addresses change hands, so places get less reliable. Replace the file behind {{env}} and restart Wardarr."
   },
   "lookup": {
     "title": "Try an address",
@@ -100,15 +111,14 @@
       "invalid": "This is not an address."
     },
     "placeWithin": "{{place}}, within about {{km}} km",
-    "place": {
-      "city": "{{place}}",
-      "region": "{{place}} (the database is not sure of the town)",
-      "country": "{{place}} (the database only knows the country)"
-    },
     "noPlace": "Not in the location database.",
     "hostingList": "Hosting provider: {{org}}. Known to rent out servers.",
     "hostingName": "Hosting provider: {{org}}. Its name says it rents out servers.",
-    "network": "Network AS{{asn}} {{org}}"
+    "network": "Network AS{{asn}} {{org}}",
+    "noDatabase": "No location database set up, so there is no place.",
+    "placeCountry": "{{place}} (the database only knows the country)",
+    "placeNoAccuracy": "{{place}}. This database gives no accuracy, so only the country is named.",
+    "placeCoarse": "{{place}}. The database is only sure within about {{km}} km, so only the country is named."
   },
   "errors": {
     "tooLarge": "The file is larger than 256 MB.",
@@ -122,5 +132,16 @@
     "upload": "Could not use the uploaded file.",
     "remove": "Could not remove the database.",
     "lookup": "Could not look up the address."
+  },
+  "confirm": {
+    "title": "Remove details for good?",
+    "address_zero": "The address is removed from plays older than {{days}} (no stored play is that old now).",
+    "address_one": "The address is removed from plays older than {{days}}: {{count}} play now.",
+    "address_other": "The address is removed from plays older than {{days}}: {{count}} plays now.",
+    "city_zero": "Town and coordinates are removed from plays older than {{days}} (no stored play is that old now).",
+    "city_one": "Town and coordinates are removed from plays older than {{days}}: {{count}} play now.",
+    "city_other": "Town and coordinates are removed from plays older than {{days}}: {{count}} plays now.",
+    "final": "This happens at the next daily clean-up and cannot be undone. The plays themselves stay.",
+    "go": "Save and remove"
   }
 }
