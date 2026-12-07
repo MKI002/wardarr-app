@@ -61,6 +61,8 @@ interface StreamStats {
   perDay: Array<{ day: string; plays: number }>;
   /** Plays per weekday (Monday first) and local hour. */
   perHour?: number[][];
+  /** Music and live TV of the range: left out of everything here, they have their own pages. */
+  apart?: { music: { plays: number; playedMs: number }; live: { plays: number; playedMs: number } };
 }
 
 interface SharedStats {
@@ -157,7 +159,7 @@ export function LibraryPage() {
         aria-busy={loadingRange || undefined}
       >
         {streams ? (
-          <Hero stats={streams} />
+          <Hero stats={streams} admin={isAdmin} />
         ) : failed.error ? null : (
           <Skeleton className="h-64 rounded-[var(--radius-card)]" />
         )}
@@ -206,7 +208,7 @@ export function LibraryPage() {
 const DAILY_UP_TO = 31;
 
 /** Hours watched in the range as the answer, how many plays and how they played, plays per day beside it. */
-function Hero({ stats }: { stats: StreamStats }) {
+function Hero({ stats, admin }: { stats: StreamStats; admin: boolean }) {
   const { t, i18n } = useTranslation();
   const [today] = useState(() => Date.now());
   const dateFmt = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short' });
@@ -241,6 +243,7 @@ function Hero({ stats }: { stats: StreamStats }) {
               : t('ui.library.allDirect')
             : null}
         </p>
+        <Apart stats={stats} admin={admin} />
       </div>
       <div className="flex min-w-0 flex-col gap-2">
         <span className="text-sm font-medium text-muted">{chartTitle}</span>
@@ -258,6 +261,50 @@ function Hero({ stats }: { stats: StreamStats }) {
         />
       </div>
     </Card>
+  );
+}
+
+/**
+ * Music and live TV are not films or shows: the numbers above leave them out, and this says how much that is and
+ * where it is counted (admins get the pages; everyone else just the sentence, which is a plain total).
+ */
+function Apart({ stats, admin }: { stats: StreamStats; admin: boolean }) {
+  const { t, i18n } = useTranslation();
+  const music = stats.apart?.music;
+  const live = stats.apart?.live;
+  const parts = [
+    music && music.plays > 0
+      ? t('ui.library.apartMusic', { time: formatDuration(Math.round(music.playedMs / 1000)) })
+      : null,
+    live && live.plays > 0
+      ? t('ui.library.apartLive', { time: formatDuration(Math.round(live.playedMs / 1000)) })
+      : null,
+  ].filter((x): x is string => !!x);
+  if (parts.length === 0) return null;
+  const link =
+    'rounded underline underline-offset-4 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
+  return (
+    <p className="text-sm text-muted">
+      {t('ui.library.apart', {
+        list: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(parts),
+      })}
+      {admin ? (
+        <>
+          {' '}
+          {music && music.plays > 0 ? (
+            <Link to="/music" className={link}>
+              {t('ui.tabs.music')}
+            </Link>
+          ) : null}
+          {music && music.plays > 0 && live && live.plays > 0 ? ' · ' : null}
+          {live && live.plays > 0 ? (
+            <Link to="/live-tv" className={link}>
+              {t('ui.tabs.liveTv')}
+            </Link>
+          ) : null}
+        </>
+      ) : null}
+    </p>
   );
 }
 

@@ -345,7 +345,13 @@ export interface StreamSession {
   user: string;
   title: string;
   subtitle?: string;
-  mediaType: 'movie' | 'episode' | 'track' | 'other';
+  /** `track` is music; `live` is a live TV channel (the programme is the subtitle); `other` is any other video. */
+  mediaType: 'movie' | 'episode' | 'track' | 'live' | 'other';
+  /**
+   * The live TV channel being watched, where the server names it. For a live stream `title` is this name too, so
+   * one stay on a channel is one play however many programmes pass; absent when the server does not say.
+   */
+  channel?: string;
   state: 'playing' | 'paused' | 'buffering';
   progress: number;
   durationMs: number | null;
@@ -450,6 +456,17 @@ export interface SessionItem {
   tvdb?: string;
   /** MusicBrainz id of the track (or recording). */
   mbid?: string;
+}
+
+/**
+ * What a media server says about its live TV tuners (read on demand, never polled). `tuners` is how many channels
+ * it can tune at once; null when it does not say, and then nothing may be concluded from it (a server that
+ * streams IPTV without a limit says 0 or nothing, which is "not said", not "none").
+ */
+export interface LiveTvInfo {
+  tuners: number | null;
+  /** Some tuner source did not say how many it has, so `tuners` is a floor. */
+  atLeast: boolean;
 }
 
 /**
@@ -828,6 +845,8 @@ export interface AdapterInstance {
   queue?(): Promise<QueueItem[]>;
   downloads?(): Promise<DownloadJob[]>;
   sessions?(): Promise<StreamSession[]>;
+  /** The live TV tuners of a media server; throws when the server cannot say. */
+  liveTv?(): Promise<LiveTvInfo>;
   /** What can be done to a running stream (capability `sessionControl`). */
   control?: SessionControl;
   /** Reads the cover a session's `artwork` names, small enough for a list. */

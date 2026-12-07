@@ -16,6 +16,8 @@ import enInsights from '../locales/en/insights.json' with { type: 'json' };
 import enIssues from '../locales/en/issues.json' with { type: 'json' };
 import enPeople from '../locales/en/people.json' with { type: 'json' };
 import enLive from '../locales/en/live.json' with { type: 'json' };
+import enLiveTv from '../locales/en/liveTv.json' with { type: 'json' };
+import enMusic from '../locales/en/music.json' with { type: 'json' };
 import enOrigins from '../locales/en/origins.json' with { type: 'json' };
 import enNotifications from '../locales/en/notifications.json' with { type: 'json' };
 import enPrivacy from '../locales/en/privacy.json' with { type: 'json' };
@@ -38,6 +40,8 @@ import deInsights from '../locales/de/insights.json' with { type: 'json' };
 import deIssues from '../locales/de/issues.json' with { type: 'json' };
 import dePeople from '../locales/de/people.json' with { type: 'json' };
 import deLive from '../locales/de/live.json' with { type: 'json' };
+import deLiveTv from '../locales/de/liveTv.json' with { type: 'json' };
+import deMusic from '../locales/de/music.json' with { type: 'json' };
 import deOrigins from '../locales/de/origins.json' with { type: 'json' };
 import deNotifications from '../locales/de/notifications.json' with { type: 'json' };
 import dePrivacy from '../locales/de/privacy.json' with { type: 'json' };
@@ -72,6 +76,8 @@ export const resources = {
       delivery: enDelivery,
       devices: enDevices,
       live: enLive,
+      liveTv: enLiveTv,
+      music: enMusic,
       origins: enOrigins,
       privacy: enPrivacy,
     },
@@ -98,6 +104,8 @@ export const resources = {
       delivery: deDelivery,
       devices: deDevices,
       live: deLive,
+      liveTv: deLiveTv,
+      music: deMusic,
       origins: deOrigins,
       privacy: dePrivacy,
     },

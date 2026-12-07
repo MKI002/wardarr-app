@@ -489,7 +489,7 @@ test('on a phone the bottom bar opens a menu with the other places and their pag
 test('the now page lists the running stream and previews a message before anything is sent', async () => {
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: 'Main navigation' }).first();
-  // Watching holds Now, Origins and Delivery, so the place is named Watching and Now is its first page.
+  // Watching holds Now, Origins, Delivery, Live TV and Music, so the place is named Watching and Now is its first page.
   await nav.getByRole('link', { name: 'Watching', exact: true }).click();
   await expect(page).toHaveURL(/\/now/);
   await expect(page.getByRole('heading', { level: 1, name: 'Watching' })).toBeVisible();
@@ -540,6 +540,36 @@ test('Origins is a tab of Watching and degrades honestly without a location data
   await page.goBack();
   // No place in any play: no map, no empty frame.
   await expect(page.getByRole('group', { name: /Places plays came from/ })).toHaveCount(0);
+  await page.getByRole('radio', { name: '7 days' }).check({ force: true });
+  await expect(page).toHaveURL(/range=7/);
+  await settled(page);
+});
+
+// Live TV and Music are the last two pages of Watching. Without any recorded plays each says so in one sentence
+// instead of drawing empty charts, and each keeps its range in the address. Statistics tells where they went.
+test('Live TV and Music are tabs of Watching and are honest when nothing was recorded', async () => {
+  await page.goto('/now');
+  const pages = page.getByRole('navigation', { name: 'Pages in Watching' });
+  await pages.getByRole('link', { name: 'Live TV', exact: true }).click();
+  await expect(page).toHaveURL(/\/live-tv$/);
+  await expect(pages.getByRole('link', { name: 'Live TV', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  const main = page.locator('main#main');
+  await expect(main.getByText('No live TV in this time')).toBeVisible();
+  // No empty chart is drawn for what never happened.
+  await expect(main.getByRole('group', { name: /Different live channels/ })).toHaveCount(0);
+  await page.getByRole('radio', { name: '90 days' }).check({ force: true });
+  await expect(page).toHaveURL(/range=90/);
+
+  await pages.getByRole('link', { name: 'Music', exact: true }).click();
+  await expect(page).toHaveURL(/\/music$/);
+  await expect(pages.getByRole('link', { name: 'Music', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(main.getByText('No music in this time')).toBeVisible();
   await page.getByRole('radio', { name: '7 days' }).check({ force: true });
   await expect(page).toHaveURL(/range=7/);
   await settled(page);

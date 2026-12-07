@@ -36,6 +36,8 @@ const ROUTES = routeArgs.length
       '/map',
       '/discover',
       '/requests',
+      '/live-tv',
+      '/music',
       '/library',
       '/quality',
       '/calendar',

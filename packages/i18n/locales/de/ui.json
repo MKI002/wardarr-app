@@ -98,7 +98,9 @@
     "now": "Läuft gerade",
     "origins": "Herkunft",
     "people": "Personen",
-    "devices": "Geräte"
+    "devices": "Geräte",
+    "liveTv": "Live-TV",
+    "music": "Musik"
   },
   "hubs": {
     "home": "Start",
@@ -1164,7 +1166,10 @@
       "directStream": "Der Player bekommt dasselbe Bild und denselben Ton, nur in einen anderen Container verpackt. Für den Server günstig.",
       "videoTranscode": "Der Server kodiert das Bild für diesen Player neu. Das kostet Prozessor oder Grafikkarte.",
       "audioTranscode": "Der Server kodiert nur den Ton neu. Das Bild bleibt unberührt."
-    }
+    },
+    "apart": "Hier nicht mitgezählt: {{list}}.",
+    "apartMusic": "{{time}} Musik",
+    "apartLive": "{{time}} Live-TV"
   },
   "indexers": {
     "title": "Indexer",

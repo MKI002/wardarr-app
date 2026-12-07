@@ -231,6 +231,8 @@ export const streamHistory = sqliteTable(
     hdr: text('hdr'),
     tonemapped: integer('tonemapped', { mode: 'boolean' }),
     library: text('library'),
+    /** The live TV channel, for plays of media type `live` when the server names it; null otherwise (unknown, not "no channel"). */
+    channel: text('channel'),
     /**
      * Where the player was, looked up while the address was in memory (`geoFields`):
      * the kind of address, country code, region, town, coordinates rounded to
@@ -253,6 +255,8 @@ export const streamHistory = sqliteTable(
     index('stream_history_user').on(t.user, t.startedAt),
     index('stream_history_device').on(t.deviceRef, t.startedAt),
     index('stream_history_item').on(t.itemRef),
+    // Music and live TV are read apart from films and shows: by kind, then by time.
+    index('stream_history_kind').on(t.mediaType, t.startedAt),
   ],
 );
 
@@ -349,6 +353,30 @@ export const streamHourly = sqliteTable(
     homeKbpsN: integer('home_kbps_n'),
   },
   (t) => [primaryKey({ columns: [t.instanceId, t.hour] }), index('stream_hourly_hour').on(t.hour)],
+);
+
+/**
+ * What live TV needed in each hour, folded from the per-minute samples of live plays like `stream_hourly`. An hour
+ * with no live stream has no row (the samples say nothing happened, so a missing row is quiet, not unknown, wherever
+ * Wardarr was recording at all).
+ */
+export const streamLiveHourly = sqliteTable(
+  'stream_live_hourly',
+  {
+    instanceId: text('instance_id').notNull(),
+    /** Whole hours since 1970 (UTC). */
+    hour: integer('hour').notNull(),
+    /** The most live streams at once in any minute of the hour. */
+    peakStreams: integer('peak_streams').notNull(),
+    /**
+     * The most different channels at once in any minute: viewers of one channel share a tuner, so this, not the
+     * number of streams, is what asks for tuners. A stream whose channel the server did not name counts as a
+     * channel of its own, so the number is a ceiling then, and `unnamed` says so.
+     */
+    peakChannels: integer('peak_channels').notNull(),
+    unnamed: integer('unnamed', { mode: 'boolean' }).notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.instanceId, t.hour] }), index('stream_live_hourly_hour').on(t.hour)],
 );
 
 /** What the upload speed is, for the headroom view. A single row with id 1; kept for good. */

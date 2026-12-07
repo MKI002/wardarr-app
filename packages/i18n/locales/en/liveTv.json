@@ -1,0 +1,91 @@
+{
+  "intro": "Which channels are watched, when, and whether your tuners keep up. Viewers of one channel share one tuner, so what counts is how many different channels run at once.",
+  "range": {
+    "label": "Time range",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "updating": "Updating…"
+  },
+  "errors": {
+    "load": "Live TV could not be loaded.",
+    "range": "The last {{count}} days could not be loaded. The numbers shown are the earlier ones."
+  },
+  "empty": {
+    "title": "No live TV in this time",
+    "body": "Channels show up here once a media server reports someone watching one. Try a longer time range."
+  },
+  "hero": {
+    "of_one": "of live TV watched in the last day",
+    "of_other": "of live TV watched in the last {{count}} days",
+    "line": "{{tuneins}} on {{channels}}, by {{accounts}}.",
+    "tuneins_one": "{{formatted}} tune-in",
+    "tuneins_other": "{{formatted}} tune-ins",
+    "channels_one": "{{formatted}} channel",
+    "channels_other": "{{formatted}} channels",
+    "noChannels": "channels the server did not name",
+    "accounts_one": "{{formatted}} account",
+    "accounts_other": "{{formatted}} accounts"
+  },
+  "channels": {
+    "title": "Channels",
+    "none": "The server named no channel for the live TV in this time.",
+    "lead": "{{name}} fills {{percent}} % of all live TV.",
+    "label": "Channels ranked by time watched",
+    "caption": "{{tuneins}}, {{accounts}}",
+    "more_one": "{{count}} more channel with {{time}} is not listed.",
+    "more_other": "{{count}} more channels with {{time}} are not listed.",
+    "unnamed_one": "{{formatted}} tune-in has no channel name and is left out of the ranking.",
+    "unnamed_other": "{{formatted}} tune-ins have no channel name and are left out of the ranking."
+  },
+  "rhythm": {
+    "title": "When the TV is on",
+    "heading": "Day",
+    "label": "Minutes of live TV by weekday and hour of the day, one ridge per weekday",
+    "peak": "Live TV peaks on {{day}} from {{from}} to {{to}}, with {{time}} watched.",
+    "hint": "Move over the ridges, or use the arrow keys, to read an hour.",
+    "cell": "{{day}}, {{from}} to {{to}}: {{time}} of live TV"
+  },
+  "tuners": {
+    "title": "Tuners",
+    "server": "Media server",
+    "streamsCount_one": "{{count}} stream",
+    "streamsCount_other": "{{count}} streams",
+    "noPeak": "No live TV ran on {{server}} in this time.",
+    "peak": "At its busiest, {{server}} had {{count}} channels on at once, shared by {{streams}}.",
+    "peakAtMost": "At its busiest, {{server}} had at most {{count}} channels on at once, shared by {{streams}}. A stream without a channel name may share one with another.",
+    "has_one": "It reports {{count}} tuner.",
+    "has_other": "It reports {{count}} tuners.",
+    "atLimit_one": "On {{count}} day every tuner was in use.",
+    "atLimit_other": "On {{count}} days every tuner was in use.",
+    "neverAtLimit": "Not once were all tuners in use at the same time.",
+    "atLeast_one": "It reports at least {{count}} tuner, but not every tuner host says how many it has, so Wardarr does not judge whether they are enough.",
+    "atLeast_other": "It reports at least {{count}} tuners, but not every tuner host says how many it has, so Wardarr does not judge whether they are enough.",
+    "unknown": "{{server}} does not say how many tuners it has, so Wardarr does not judge whether they are enough.",
+    "unreachable": "{{server}} could not be asked about its tuners just now, so Wardarr does not judge whether they are enough.",
+    "series": "Channels on at once",
+    "viewers": "Streams at once",
+    "chart": "Different live channels on at once on {{server}}, busiest moment of each day",
+    "value_one": "{{count}} channel",
+    "value_other": "{{count}} channels",
+    "noRecord": "No streams were recorded this day.",
+    "hint": "Move over the chart, or use the arrow keys, to read a day.",
+    "gap": "A day without a recorded stream is a gap, not a zero.",
+    "start": "Starting at {{day}}.",
+    "day": "Day",
+    "full": "Every tuner in use",
+    "limit_one": "{{count}} tuner",
+    "limit_other": "{{count}} tuners",
+    "offScale": "far above every day and left off the chart",
+    "nothing": "Nothing was recorded for this server in this time, so there is no demand to show."
+  },
+  "notes": {
+    "title": "How this is counted",
+    "shared": "Viewers of the same channel share one tuner, so the demand is counted in different channels at once, not in streams.",
+    "recordings": "Recordings and playback of earlier broadcasts are not live TV and are counted with films and shows.",
+    "said": "The number of tuners is asked of the media server when you open this page. When it does not say, or cannot be reached, the page shows the demand and gives no verdict.",
+    "unnamed": "A stream without a channel name may be on a channel that is already counted, so a day with such streams shows at most that many channels.",
+    "pooled": "Channel names that differ only in capitals or spacing are one channel.",
+    "since": "Wardarr has recorded live TV since {{date}}.",
+    "truncated": "This range has more tune-ins than are read at once. The last {{max}} are counted, back to {{date}}."
+  }
+}

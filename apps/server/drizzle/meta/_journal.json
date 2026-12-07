@@ -148,6 +148,13 @@
       "when": 1796609260000,
       "tag": "0021_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796634666848,
+      "tag": "0022_live_tv_music",
+      "breakpoints": true
     }
   ]
 }

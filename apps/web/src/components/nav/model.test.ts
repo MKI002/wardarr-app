@@ -32,6 +32,11 @@ describe('places', () => {
   it('gives Delivery to Watching, and no longer lists Pause while streaming as a page of its own', () => {
     const hubs = hubsFor(['overview', 'now', 'origins', 'delivery', 'library']);
     expect(hubs.find((h) => h.id === 'watching')?.tabs).toEqual(['now', 'origins', 'delivery']);
+    // Live TV and Music are pages of Watching too, after the ones above.
+    expect(
+      hubsFor(['overview', 'now', 'origins', 'delivery', 'liveTv', 'music']).find((h) => h.id === 'watching')
+        ?.tabs,
+    ).toEqual(['now', 'origins', 'delivery', 'liveTv', 'music']);
     expect(hubs.find((h) => h.id === 'library')?.tabs).toEqual(['library']);
     // Watching shows when the admin sees one of its pages; a person who sees neither has no such place.
     expect(hubsFor(['overview', 'library']).some((h) => h.id === 'watching')).toBe(false);

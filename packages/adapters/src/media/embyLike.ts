@@ -33,8 +33,10 @@ import {
   externalId,
   hdrOf,
   lower,
+  nameOf,
   normalizeCodec,
   sessionPath,
+  tunersOf,
 } from './library.js';
 
 const TICKS_PER_MS = 10_000;
@@ -83,6 +85,9 @@ interface SessionInfo {
     Container?: string;
     ProviderIds?: Record<string, string>;
     MediaStreams?: MediaStream[];
+    /** Live TV: a channel plays as itself; a programme names the channel it is on. */
+    ChannelName?: string;
+    CurrentProgram?: { Name?: string };
   };
   PlayState?: {
     PositionTicks?: number;
@@ -138,9 +143,25 @@ function remoteOf(address: string | undefined): { remote?: boolean } {
   return local === undefined ? {} : { remote: !local };
 }
 
+/** A channel plays as itself, a programme (a recording in progress is not live) as part of its channel. */
+const LIVE_CHANNEL = new Set(['TvChannel', 'LiveTvChannel']);
+const LIVE_PROGRAMME = new Set(['Program', 'LiveTvProgram']);
+
+/** The channel and programme of a live TV stream, where the server names them. Null for anything else. */
+function liveOf(
+  item: NonNullable<SessionInfo['NowPlayingItem']>,
+): { channel: string | undefined; programme: string | undefined } | null {
+  const type = item.Type ?? '';
+  if (LIVE_CHANNEL.has(type))
+    return { channel: nameOf(item.Name), programme: nameOf(item.CurrentProgram?.Name) };
+  if (LIVE_PROGRAMME.has(type)) return { channel: nameOf(item.ChannelName), programme: nameOf(item.Name) };
+  return null;
+}
+
 export function mapSession(s: SessionInfo, library?: string): StreamSession | null {
   const item = s.NowPlayingItem;
   if (!item) return null;
+  const live = liveOf(item);
   const durationMs = item.RunTimeTicks ? item.RunTimeTicks / TICKS_PER_MS : null;
   const positionMs =
     s.PlayState?.PositionTicks !== undefined ? s.PlayState.PositionTicks / TICKS_PER_MS : null;
@@ -149,12 +170,29 @@ export function mapSession(s: SessionInfo, library?: string): StreamSession | nu
   return {
     id: s.Id,
     user: s.UserName ?? '',
-    title: isEpisode && item.SeriesName ? item.SeriesName : (item.Name ?? ''),
-    subtitle: isEpisode
-      ? `S${pad(item.ParentIndexNumber)}E${pad(item.IndexNumber)} · ${item.Name ?? ''}`
-      : undefined,
-    mediaType:
-      item.Type === 'Movie' ? 'movie' : isEpisode ? 'episode' : item.Type === 'Audio' ? 'track' : 'other',
+    // A live stream is named by its channel, so one stay on a channel is one play however many programmes pass.
+    title: live
+      ? (live.channel ?? live.programme ?? item.Name ?? '')
+      : isEpisode && item.SeriesName
+        ? item.SeriesName
+        : (item.Name ?? ''),
+    subtitle: live
+      ? live.channel
+        ? live.programme
+        : undefined
+      : isEpisode
+        ? `S${pad(item.ParentIndexNumber)}E${pad(item.IndexNumber)} · ${item.Name ?? ''}`
+        : undefined,
+    mediaType: live
+      ? 'live'
+      : item.Type === 'Movie'
+        ? 'movie'
+        : isEpisode
+          ? 'episode'
+          : item.Type === 'Audio'
+            ? 'track'
+            : 'other',
+    ...(live?.channel ? { channel: live.channel } : {}),
     state: s.PlayState?.IsPaused ? 'paused' : 'playing',
     progress: durationMs && positionMs !== null ? Math.min(1, positionMs / durationMs) : 0,
     durationMs,
@@ -451,6 +489,14 @@ export function createEmbyLike(
           ),
         )
         .filter((s): s is StreamSession => !!s);
+    },
+    // The tuner sources of Live TV: each says how many streams it can serve at once, or nothing (see `tunersOf`).
+    async liveTv() {
+      const conf = await get<{ TunerHosts?: Array<{ TunerCount?: unknown } | null> }>(
+        '/System/Configuration/livetv',
+      );
+      if (!Array.isArray(conf.TunerHosts)) throw new AdapterError('badResponse', 'no live TV settings');
+      return tunersOf(conf.TunerHosts.map((h) => h?.TunerCount));
     },
     async artwork(ref) {
       const [id, tag, ...rest] = ref.split('/');

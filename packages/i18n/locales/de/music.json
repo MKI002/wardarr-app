@@ -1,0 +1,112 @@
+{
+  "intro": "Was auf deinen Medienservern gehört wird, gezählt in Hörzeit und Hörsitzungen: Musik kommt in vielen kurzen Wiedergaben, deshalb sagt eine Anzahl wenig.",
+  "range": {
+    "label": "Zeitraum",
+    "days_one": "{{count}} Tag",
+    "days_other": "{{count}} Tage",
+    "updating": "Wird aktualisiert …"
+  },
+  "errors": {
+    "load": "Die Musik konnte nicht geladen werden.",
+    "range": "Die letzten {{count}} Tage konnten nicht geladen werden. Die gezeigten Zahlen sind die vorherigen."
+  },
+  "empty": {
+    "title": "Keine Musik in diesem Zeitraum",
+    "body": "Wiedergaben von Titeln erscheinen hier, sobald ein Medienserver sie meldet. Wähle einen längeren Zeitraum."
+  },
+  "hero": {
+    "of_one": "Musik gehört am letzten Tag",
+    "of_other": "Musik gehört in den letzten {{count}} Tagen",
+    "line": "In {{sessions}}, von {{accounts}}.",
+    "sessions_one": "{{formatted}} Hörsitzung",
+    "sessions_other": "{{formatted}} Hörsitzungen",
+    "accounts_one": "{{formatted}} Konto",
+    "accounts_other": "{{formatted}} Konten",
+    "typical": "Eine typische Hörsitzung dauert {{length}} und umfasst {{tracks}}. Insgesamt {{plays}}.",
+    "tracks_one": "{{count}} Titel",
+    "tracks_other": "{{count}} Titel",
+    "plays_one": "{{formatted}} Wiedergabe",
+    "plays_other": "{{formatted}} Wiedergaben"
+  },
+  "rhythm": {
+    "title": "Wann die Woche musikalisch ist",
+    "heading": "Tag",
+    "label": "Minuten Musik nach Wochentag und Tageszeit, ein Bergrücken pro Wochentag",
+    "peak": "Am meisten gehört wird {{day}} von {{from}} bis {{to}}: {{time}} Musik.",
+    "hint": "Fahre über die Kurven oder nutze die Pfeiltasten, um eine Stunde zu lesen.",
+    "cell": "{{day}}, {{from}} bis {{to}}: {{time}} Musik"
+  },
+  "sittings": {
+    "title": "Wie lange eine Hörsitzung dauert",
+    "none": "Keine Hörsitzungen in diesem Zeitraum.",
+    "common_one": "Die meisten Hörsitzungen dauern {{label}}: {{count}} von {{total}}.",
+    "common_other": "Die meisten Hörsitzungen dauern {{label}}: {{count}} von {{total}}.",
+    "chart": "Anzahl der Hörsitzungen nach Dauer",
+    "hint": "Fahre über einen Stapel oder nutze die Pfeiltasten, um ihn zu lesen.",
+    "detail_one": "{{label}}: {{formatted}} Hörsitzung",
+    "detail_other": "{{label}}: {{formatted}} Hörsitzungen",
+    "unit_one": "Ein Punkt steht für {{count}} Hörsitzung.",
+    "unit_other": "Ein Punkt steht für {{count}} Hörsitzungen.",
+    "bin": {
+      "0": "unter 10 Min.",
+      "1": "10 bis 30 Min.",
+      "2": "30 bis 60 Min.",
+      "3": "1 bis 2 Std.",
+      "4": "über 2 Std."
+    }
+  },
+  "discovery": {
+    "title": "Neu und vertraut",
+    "finding": "{{percent}} % der Wiedergaben, die Wardarr beurteilen kann, waren ein Titel, den dieses Konto zuvor noch nicht gespielt hatte.",
+    "notYet": "Zu früh, um zu sagen, was neu ist. Wiedergaben werden ab {{date}} beurteilt, zwei Wochen nachdem Wardarr zum ersten Mal Musik gesehen hat.",
+    "label": "Neue, vertraute und nicht beurteilbare Musikwiedergaben",
+    "fresh": "Neu für dieses Konto",
+    "again": "Schon gespielt",
+    "unjudged": "Nicht beurteilbar",
+    "rest": "Der Rest liegt vor dem {{date}} oder hat keinen Titel erfasst, deshalb wird dazu nichts gesagt."
+  },
+  "top": {
+    "title": "Was die Hörzeit trägt",
+    "by": "Sortieren nach",
+    "artists": "Künstler",
+    "albums": "Alben",
+    "tracks": "Titel",
+    "none": "Für die Musik in diesem Zeitraum wurden keine Namen erfasst.",
+    "label": {
+      "artists": "Künstler nach Hörzeit",
+      "albums": "Alben nach Hörzeit",
+      "tracks": "Titel nach Hörzeit"
+    },
+    "lead": {
+      "artists": "{{name}} macht {{percent}} % der gesamten Hörzeit aus.",
+      "albums": "{{name}} macht {{percent}} % der gesamten Hörzeit aus.",
+      "tracks": "{{name}} allein macht {{percent}} % der gesamten Hörzeit aus."
+    },
+    "albumsCount_one": "{{count}} Album",
+    "albumsCount_other": "{{count}} Alben",
+    "noAlbum": "kein Album",
+    "captionArtist": "{{tracks}} auf {{albums}}, {{plays}}",
+    "captionAlbum": "von {{artist}} · {{tracks}} · {{plays}}",
+    "captionTrack": "von {{artist}} auf {{album}} · {{plays}}",
+    "of": {
+      "artists_one": "{{formatted}} Künstler in diesem Zeitraum gehört.",
+      "artists_other": "{{formatted}} Künstler in diesem Zeitraum gehört.",
+      "albums_one": "{{formatted}} Album in diesem Zeitraum gehört.",
+      "albums_other": "{{formatted}} Alben in diesem Zeitraum gehört.",
+      "tracks_one": "{{formatted}} Titel in diesem Zeitraum gehört.",
+      "tracks_other": "{{formatted}} Titel in diesem Zeitraum gehört."
+    },
+    "unnamed_one": "{{formatted}} Wiedergabe hat keinen erfassten Namen und fehlt in der Rangliste.",
+    "unnamed_other": "{{formatted}} Wiedergaben haben keinen erfassten Namen und fehlen in der Rangliste."
+  },
+  "notes": {
+    "title": "So wird gezählt",
+    "session": "Eine Hörsitzung ist eine Folge von Musik eines Kontos auf einem Server, die eine Pause von mehr als 30 Minuten beendet.",
+    "plays": "Eine Wiedergabe zählt mit der Zeit, die tatsächlich gehört wurde, nicht mit der Länge des Titels. Ein Titel, der nach wenigen Sekunden übersprungen wird, bringt wenige Sekunden.",
+    "fresh": "Eine Wiedergabe ist neu, wenn dieses Konto denselben Titel zuvor nicht gespielt hatte. Beurteilt wird erst zwei Wochen nach der ersten Musik, die Wardarr gesehen hat, und nur bei Wiedergaben mit erfasstem Titel.",
+    "pooled": "Namen, die sich nur in Groß- und Kleinschreibung oder Leerzeichen unterscheiden, zählen als ein Künstler, ein Album oder ein Titel.",
+    "hours": "Die Stunden folgen der Uhr des Browsers, mit dem du schaust.",
+    "since": "Wardarr zeichnet Wiedergaben seit dem {{date}} auf.",
+    "truncated": "In diesem Zeitraum gibt es mehr Wiedergaben, als auf einmal gelesen werden. Gezählt werden die letzten {{max}}, zurück bis zum {{date}}."
+  }
+}

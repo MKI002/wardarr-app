@@ -12,7 +12,20 @@ import {
   type StreamSession,
   type StreamSettings,
 } from '@wardarr/core';
-import { and, desc, eq, gte, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  notInArray,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { streamDevices, streamHistory, streamItems, streamSamples, streamSettings } from '../db/schema.js';
 import type { GeoFields } from '../geo/privacy.js';
@@ -63,7 +76,19 @@ export interface StreamStats {
   perDay: Array<{ day: string; plays: number }>;
   /** Plays by local weekday (0 = Monday) and hour of day: 7 rows of 24 counts. */
   perHour: number[][];
+  /** Music and live TV of the range, which these numbers leave out: they have their own pages. */
+  apart: { music: { plays: number; playedMs: number }; live: { plays: number; playedMs: number } };
 }
+
+/** The channel of a live play, trimmed; null for anything else and for a server that does not name it. */
+const channelOf = (s: StreamSession): string | null =>
+  s.mediaType === 'live' && s.channel?.trim() ? s.channel.trim().slice(0, 120) : null;
+
+/**
+ * Plays of films, shows and other video. Music and live TV have their own pages: they are short and many, or long and
+ * unending, and would flatten "plays per day" and "most watched" into something that is neither.
+ */
+const APART = ['track', 'live'];
 
 /** The newest sample written for an open play: enough to write one per minute and keep the worst state. */
 interface LastSample {
@@ -178,6 +203,7 @@ export class StreamHistoryService {
               audioChannels: row.audioChannels ?? s.audioChannels ?? null,
               hdr: row.hdr ?? s.hdr ?? null,
               library: row.library ?? s.library ?? null,
+              channel: row.channel ?? channelOf(s),
               itemRef: row.itemRef ?? this.itemRef(tx, instanceId, s),
               deviceRef: row.deviceRef ?? this.deviceRef(tx, instanceId, s, at),
               peakKbps: Math.max(row.peakKbps ?? 0, written?.peak ?? 0, rate) || null,
@@ -229,6 +255,7 @@ export class StreamHistoryService {
               hdr: s.hdr ?? null,
               tonemapped: s.tonemapped ?? null,
               library: s.library ?? null,
+              channel: channelOf(s),
             })
             .returning({ id: streamHistory.id })
             .get();
@@ -387,43 +414,63 @@ export class StreamHistoryService {
 
   /** Recent plays, newest first. */
   recent(limit = 50, before?: number): PlayRow[] {
-    return this.db
-      .select({
-        id: streamHistory.id,
-        instanceId: streamHistory.instanceId,
-        user: streamHistory.user,
-        title: streamHistory.title,
-        subtitle: streamHistory.subtitle,
-        mediaType: streamHistory.mediaType,
-        startedAt: streamHistory.startedAt,
-        endedAt: streamHistory.endedAt,
-        playedMs: streamHistory.playedMs,
-        progress: streamHistory.progress,
-        transcoding: streamHistory.transcoding,
-        resolution: streamHistory.resolution,
-        client: streamHistory.client,
-        playMethod: streamHistory.playMethod,
-        sourceKbps: streamHistory.sourceKbps,
-        peakKbps: streamHistory.peakKbps,
-        container: streamHistory.container,
-        videoCodec: streamHistory.videoCodec,
-        audioCodec: streamHistory.audioCodec,
-        subtitles: streamHistory.subtitles,
-        hdr: streamHistory.hdr,
-        library: streamHistory.library,
-        source: streamHistory.source,
-      })
-      .from(streamHistory)
-      .where(before ? lt(streamHistory.id, before) : undefined)
-      .orderBy(desc(streamHistory.id))
-      .limit(Math.min(Math.max(limit, 1), 200))
-      .all() as PlayRow[];
+    return (
+      this.db
+        .select({
+          id: streamHistory.id,
+          instanceId: streamHistory.instanceId,
+          user: streamHistory.user,
+          title: streamHistory.title,
+          subtitle: streamHistory.subtitle,
+          mediaType: streamHistory.mediaType,
+          startedAt: streamHistory.startedAt,
+          endedAt: streamHistory.endedAt,
+          playedMs: streamHistory.playedMs,
+          progress: streamHistory.progress,
+          transcoding: streamHistory.transcoding,
+          resolution: streamHistory.resolution,
+          client: streamHistory.client,
+          playMethod: streamHistory.playMethod,
+          sourceKbps: streamHistory.sourceKbps,
+          peakKbps: streamHistory.peakKbps,
+          container: streamHistory.container,
+          videoCodec: streamHistory.videoCodec,
+          audioCodec: streamHistory.audioCodec,
+          subtitles: streamHistory.subtitles,
+          hdr: streamHistory.hdr,
+          library: streamHistory.library,
+          source: streamHistory.source,
+        })
+        .from(streamHistory)
+        // The list of the film and show page: music and live TV have their own pages.
+        .where(
+          and(notInArray(streamHistory.mediaType, APART), before ? lt(streamHistory.id, before) : undefined),
+        )
+        .orderBy(desc(streamHistory.id))
+        .limit(Math.min(Math.max(limit, 1), 200))
+        .all() as PlayRow[]
+    );
   }
 
   /** Aggregated plays of the last `days` days. `withUsers` adds plays per user. */
   stats(days: number, withUsers: boolean, tzMinutes = 0): StreamStats {
     const since = new Date(this.now().getTime() - days * 86_400_000).toISOString();
-    const where = gte(streamHistory.startedAt, since);
+    const where = and(gte(streamHistory.startedAt, since), notInArray(streamHistory.mediaType, APART));
+    // What this page leaves out, so it can say where it went (the index on kind and time keeps this a short read).
+    const left = this.db
+      .select({
+        kind: streamHistory.mediaType,
+        plays: sql<number>`count(*)`,
+        playedMs: sql<number>`coalesce(sum(${streamHistory.playedMs}), 0)`,
+      })
+      .from(streamHistory)
+      .where(and(gte(streamHistory.startedAt, since), inArray(streamHistory.mediaType, APART)))
+      .groupBy(streamHistory.mediaType)
+      .all();
+    const apart = (kind: string) => {
+      const r = left.find((x) => x.kind === kind);
+      return { plays: Number(r?.plays ?? 0), playedMs: Number(r?.playedMs ?? 0) };
+    };
     const totals = this.db
       .select({
         plays: sql<number>`count(*)`,
@@ -487,6 +534,7 @@ export class StreamHistoryService {
     return {
       days,
       perHour,
+      apart: { music: apart('track'), live: apart('live') },
       plays: Number(totals.plays),
       playedMs: Number(totals.playedMs),
       transcodes: Number(totals.transcodes),
@@ -540,6 +588,10 @@ export class StreamHistoryService {
         home_kbps_n)
       ${hourlyFold(sql`s.minute < ${currentHour * 60}`)}
     `);
+    this.db.run(sql`
+      insert into stream_live_hourly (instance_id, hour, peak_streams, peak_channels, unnamed)
+      ${liveFold(sql`s.minute < ${currentHour * 60}`)}
+    `);
   }
 
   /** Rolls up, then drops measurements and plays that are past the retention settings. */
@@ -580,6 +632,9 @@ export class StreamHistoryService {
     if (historyKeepDays > 0) {
       const cutoff = new Date(now - historyKeepDays * 86_400_000).toISOString();
       this.db.delete(streamHistory).where(lt(streamHistory.startedAt, cutoff)).run();
+      this.db.run(
+        sql`delete from stream_live_hourly where hour < ${Math.floor((now - historyKeepDays * 86_400_000) / HOUR_MS)}`,
+      );
       // Samples of deleted plays go too, unless the roll-up failed: they are not folded yet.
       if (failure === undefined)
         this.db.run(sql`delete from stream_samples where play_id not in (select id from stream_history)`);
@@ -592,6 +647,32 @@ export class StreamHistoryService {
     }
     if (failure !== undefined) throw failure;
   }
+}
+
+/**
+ * The select that folds the per-minute samples of live TV plays into one row per server and hour, for the hours not
+ * folded yet. Per minute it counts the streams and the different channels (see `streamLiveHourly`); per hour it
+ * keeps the highest of each. `where` limits the samples (alias `s`); the live TV report reads it for the hours that
+ * are not rolled up yet. Starts from the live plays (indexed by kind), so it never scans the samples of films.
+ */
+export function liveFold(where: SQL) {
+  return sql`
+    select instance_id, minute / 60 as hour, max(streams) as peak_streams, max(channels) as peak_channels,
+      max(unnamed) as unnamed
+    from (
+      select h.instance_id as instance_id, s.minute as minute, count(*) as streams,
+        count(distinct lower(h.channel)) + coalesce(sum(h.channel is null), 0) as channels,
+        coalesce(max(h.channel is null), 0) as unnamed
+      from stream_history h
+      join stream_samples s on s.play_id = h.id
+      where h.media_type = 'live' and ${where}
+      group by h.instance_id, s.minute
+    ) per_minute
+    where not exists (
+      select 1 from stream_live_hourly r where r.instance_id = per_minute.instance_id and r.hour = per_minute.minute / 60
+    )
+    group by instance_id, minute / 60
+  `;
 }
 
 /** A play on a private or loopback address stays at home; its bit rate never reaches the upload. */

@@ -15,7 +15,7 @@ point. The move of Calendar and Tdarr is [decision 0013](../decisions/0013-calen
 | 7   | Bandwidth and delivery                       | merged    | #95          | 7.5 / 8 / 8         |
 | 8   | Devices and client health                    | merged    | #94          | 7.5 / 7 / 7         |
 | 9   | Media server transcodes (Converted streams)  | merged    | #90          | 7 / 7.5 / 7         |
-| 10  | Live TV and music                            | open      | –            | –                   |
+| 10  | Live TV and music                            | in review | (this PR)    | –                   |
 | 11  | Catalog and content reports                  | in review | #92          | 6 / 7 / 7 (blocked) |
 | 12  | Sharing and misuse signals                   | open      | –            | –                   |
 | 13  | Standing per person                          | open      | –            | –                   |
@@ -32,11 +32,12 @@ change merges once all three are 7 or above.
 - Session capture (0015): per-minute samples are folded into hourly rows before they are deleted;
   the play row is written on change or once a minute. Instant updates (0016): a webhook is a
   doorbell, never a messenger.
-- Numbers: decision records up to 0019 are taken (0017 geolocation, 0018 live sessions, 0019 converted streams), 0020 is Identities, 0021 the origin map, 0022 Devices (no migration) and 0023 Delivery (migration 0019); migrations: 0016 stream control, 0017 tone mapping not guessed, 0018 Identities.
+- Numbers: decision records up to 0019 are taken (0017 geolocation, 0018 live sessions, 0019 converted streams), 0020 is Identities, 0021 the origin map, 0022 Devices (no migration) and 0023 Delivery (migration 0019), 0024 Live TV and music (migration 0022), 0025 Catalog (migration 0021); migrations: 0016 stream control, 0017 tone mapping not guessed, 0018 Identities.
 
 - Places: decisions 0013 (the move) and 0014 (where Watching and People go).
 - Live sessions and stream control: [decision 0018](../decisions/0018-live-sessions.md).
 - The Tdarr page keeps its name, Transcoding; media-server conversions are "Converted streams".
+- Live TV and music ([0024](../decisions/0024-live-tv-and-music.md), guide [Live TV and Music](../guide/live-tv-music.md)): two tabs of Watching, admin only. Music is listening time, sittings and a rhythm, not plays per day; live TV is channels and different channels at once against the tuners the server reports (unknown tuners get no verdict). Statistics counts films and shows only and says how much it leaves out. Migration 0022 adds `stream_history.channel` and `stream_live_hourly`.
 - Bandwidth and delivery ([0023](../decisions/0023-delivery.md), guide [Delivery](../guide/delivery.md)): the rollup learns the busiest minute of what leaves home, so a LAN stream does not count against the upload; unknown is never zero; data moved is measured or labelled as an estimate; Pause while streaming is a section of Watching → Delivery. Migration 0019.
 - Devices ([0022](../decisions/0022-devices.md), guide [Devices](../guide/devices.md)): a tab of People, admin only. The conversion load is a stated-guess weight of the converted minutes per week; a device with fewer than 5 plays of known delivery has no load, not zero; a device is judged on its own plays; new and shared are flags, not verdicts. No migration.
 - Identities ([0020](../decisions/0020-identities.md), guide [People](../guide/people.md)): People is a place of its own, admin only. One person has one account per server; strong needs two independent kinds of evidence; address evidence needs addresses kept in full; forgetting a person is for good.

@@ -55,7 +55,7 @@ the places are heading, and why, is in
 | --------- | ------------------------------------------------- | ---------------------------------------------------------------------- |
 | Home      | Is everything fine, and what do I need to do?     | Overview, Issues, Service map                                          |
 | Discover  | What can I ask for, and when does it arrive?      | Browse, Requests, Calendar                                             |
-| Watching  | Who is watching what, and how does it reach them? | Now, Origins, Delivery (holds Pause while streaming)                   |
+| Watching  | Who is watching what, and how does it reach them? | Now, Origins, Delivery (holds Pause while streaming), Live TV, Music   |
 | People    | Who watches, and which accounts are one person?   | People (admins, with a media server connected)                         |
 | Library   | What do I have, and is there room?                | Statistics, Catalog, Storage                                           |
 | Quality   | How good are my files, and what does Wardarr do?  | File scores, Auto search, Profile sync, Transcoding, Converted streams |
@@ -238,6 +238,8 @@ and accessibility.
 | `StackedArea`               | `charts.tsx`      | parts of a whole over time; optional line, limit and held-back bands        |
 | `Funnel`                    | `charts.tsx`      | stages that narrow (searched → grabbed → imported)                          |
 | `Heatmap`                   | `charts.tsx`      | when something happens (weekday × hour)                                     |
+| `Ridgeline`                 | `charts.tsx`      | the rhythm of a week as one ridge per weekday, on one scale                 |
+| `DotHistogram`              | `charts.tsx`      | how long things last: classes side by side, a dot per thing                 |
 | `LiveDot`                   | `charts.tsx`      | something running right now                                                 |
 | `Guardian`                  | `ui.tsx`          | the logo and empty states                                                   |
 
@@ -256,7 +258,8 @@ repeats the answer above it. Do not add new ones.
 | compare items on many measures  | a table with in-cell bars, each column scaled to its own range |
 | see change over time            | `Sparkline` (trend) or `Columns` (counts)                      |
 | see a load against a limit      | `StackedArea` with `line` and `limit` (the dashed upload line) |
-| see when something happens      | `Heatmap`                                                      |
+| see when something happens      | `Heatmap`, or `Ridgeline` for time of listening or viewing     |
+| see how long things last        | `DotHistogram`                                                 |
 | see how many get through stages | `Funnel`                                                       |
 
 Never a pie chart, a donut for a count, two y-axes or a generated rainbow.
@@ -289,6 +292,9 @@ More than six parts fold into "Other".
 - A `Heatmap` cell is a low, wide block (16 px high), the map says its answer
   in a sentence above, and the cells have the same keyboard and hover
   readout as `Columns`.
+- A `Ridgeline` draws every weekday on one scale, so a ridge's height is an amount; a day with nothing is a
+  flat line, not a missing row. A `DotHistogram` says what one dot stands for when it is more than one thing,
+  and an empty class keeps its column and its zero.
 - Every chart has an accessible name and a hover/focus tooltip where values
   are not printed. One series needs no legend; two or more always get one.
 
@@ -318,6 +324,11 @@ More than six parts fold into "Other".
 | conversion load (weighted minutes a week)          | Umwandlungslast (gewichtete Minuten pro Woche)     | CPU load, Serverlast, score                            |
 | how a stream was delivered                         | Übertragungsart                                    | Auslieferung                                           |
 | Delivery (the page: bandwidth, data moved)         | Übertragung                                        | Auslieferung, Bandbreite (as the page name)            |
+| sitting (a run of music, ended by a 30 minute gap) | Hörsitzung                                         | Session (that is a stream), Playlist                   |
+| tune-in (one stay on a live channel)               | Einschaltung                                       | Wiedergabe (a play is a film or track), Zapping        |
+| channel (live TV)                                  | Sender                                             | Kanal                                                  |
+| tuner (what serves one channel at a time)          | Tuner                                              | Empfänger, Karte                                       |
+| time listened / time watched                       | Hörzeit / Schauzeit                                | Spieldauer, Laufzeit                                   |
 | upload speed (what leaves your network)            | Uploadgeschwindigkeit                              | Upstream, Uplink                                       |
 | at home / outside your network / place not known   | zu Hause / außerhalb deines Netzes / Ort unbekannt | lokal, extern, WAN                                     |
 | nearly full (85 % of the upload or more)           | fast voll                                          | ausgelastet, saturiert                                 |

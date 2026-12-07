@@ -1177,6 +1177,392 @@ function seedLiveSamples(instanceId) {
 }
 
 /**
+ * Music and live TV, invented: three listeners with habits of their own (an evening listener, a commuter, a
+ * long weekday afternoon at a desk) over ten weeks, and a few channels on the first server (which says it has
+ * two tuners) and on the second (which does not say). Artists, albums, tracks and channels are made up; so
+ * are the programmes. The plays carry what the recorder writes: a channel for live TV, the item with artist
+ * and album for music, per-minute samples for the last two weeks and the hourly peaks for every finished hour.
+ * Deterministic, like the rest.
+ */
+function seedListening(jellyfinId, embyId) {
+  const require = createRequire(path.join(root, 'apps/server/package.json'));
+  const Database = require('better-sqlite3');
+  const db = new Database(path.join(dataDir, 'wardarr.db'));
+  let seed = 31;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const between = (a, b) => a + Math.floor(rand() * (b - a + 1));
+  const now = Date.now();
+  const DAY = 86_400_000;
+  const MIN = 60_000;
+  // Local midnight is not needed: the page reads in the viewer's own clock, these are UTC evenings.
+  const at = (daysAgo, hour, minute) => {
+    const d = new Date(now - daysAgo * DAY);
+    d.setUTCHours(hour, minute, 0, 0);
+    return d.getTime();
+  };
+
+  // ---- music
+  const ALBUMS = [
+    [
+      'Hollow Meridian',
+      'Paper Lanterns',
+      [
+        ['Slow Ember', 231],
+        ['Glass Orchard', 204],
+        ['Tin Birds', 187],
+        ['Low Tide Letter', 259],
+      ],
+    ],
+    [
+      'Hollow Meridian',
+      'Night Ferry',
+      [
+        ['Harbour Lights', 214],
+        ['Salt Wind', 196],
+        ['Last Crossing', 301],
+      ],
+    ],
+    [
+      'Velvet Almanac',
+      'Thirteen Weather',
+      [
+        ['Rain Check', 178],
+        ['Cold Front', 223],
+        ['Clear by Noon', 207],
+        ['Lightning Count', 189],
+      ],
+    ],
+    [
+      'Juno Fairweather',
+      'Small Hours',
+      [
+        ['Kettle Song', 162],
+        ['Radiator', 245],
+        ['Hallway Light', 218],
+      ],
+    ],
+    [
+      'The Copper Orchard',
+      'Late Harvest',
+      [
+        ['Windfall', 199],
+        ['Cider Weather', 236],
+        ['Barn Dance', 174],
+      ],
+    ],
+    [
+      'Mothlight Quartet',
+      'Evenings in Oak',
+      [
+        ['Moderato for Rain', 412],
+        ['Afterglow', 365],
+        ['Vesper', 388],
+      ],
+    ],
+    [
+      'Osk & Pell',
+      'Static Garden',
+      [
+        ['Seed Bank', 183],
+        ['Cut Flowers', 211],
+      ],
+    ],
+  ];
+  const TRACKS = [];
+  ALBUMS.forEach(([artist, album, list], ai) =>
+    list.forEach(([title, seconds]) => TRACKS.push({ artist, album, title, seconds, ai })),
+  );
+  const addItem = db.prepare(
+    `INSERT INTO stream_items (instance_id, item_key, media_type, title, grandparent_title, parent_title)
+     VALUES (?, ?, 'track', ?, ?, ?)`,
+  );
+  const itemOf = new Map();
+  const item = (instanceId, t) => {
+    const key = `${instanceId}:${t.artist}:${t.album}:${t.title}`;
+    if (!itemOf.has(key))
+      itemOf.set(
+        key,
+        Number(
+          addItem.run(instanceId, `demo-track-${itemOf.size}`, t.title, t.artist, t.album).lastInsertRowid,
+        ),
+      );
+    return itemOf.get(key);
+  };
+  // A long tail of records heard once: the explore queue of a listener who likes to try things. Made of
+  // invented words, so no artist, album or track is a real one.
+  const ADJ = [
+    'Amber',
+    'Hollow',
+    'Quiet',
+    'Paper',
+    'Salt',
+    'Velvet',
+    'Copper',
+    'Distant',
+    'Glass',
+    'Slow',
+    'Winter',
+    'Tin',
+    'Low',
+    'Northern',
+    'Soft',
+    'Wild',
+    'Pale',
+    'Iron',
+    'Marble',
+    'Linen',
+  ];
+  const NOUN = [
+    'Harbour',
+    'Lantern',
+    'Orchard',
+    'Static',
+    'Meridian',
+    'Almanac',
+    'Ferry',
+    'Weather',
+    'Cinder',
+    'Sparrow',
+    'Ledger',
+    'Kite',
+    'Moth',
+    'Tide',
+    'Garden',
+    'Signal',
+    'Compass',
+    'Hallway',
+    'Kettle',
+    'Fable',
+  ];
+  const LONG_TAIL = [];
+  for (let k = 0; k < 36; k++) {
+    const artist = `${ADJ[(k * 7 + 3) % 20]} ${NOUN[(k * 11 + 5) % 20]} ${k % 3 === 0 ? 'Society' : k % 3 === 1 ? 'Trio' : 'Club'}`;
+    const album = `${NOUN[(k * 3 + 1) % 20]} Songs, ${['I', 'II', 'III', 'IV'][k % 4]}`;
+    const seen = new Set();
+    for (let n = 0; n < 10; n++) {
+      const title = `${ADJ[(k * 5 + n * 3) % 20]} ${NOUN[(k * 7 + n * 9 + 2) % 20]}`;
+      if (seen.has(title)) continue;
+      seen.add(title);
+      LONG_TAIL.push({ artist, album, title, seconds: 150 + ((k * 31 + n * 17) % 130), ai: -1 });
+    }
+  }
+  // Who listens to what, and when. Albums by index: a taste, and one record that arrives late.
+  const LISTENERS = [
+    {
+      user: 'Mira',
+      instance: jellyfinId,
+      client: 'Jellyfin Web',
+      albums: [0, 0, 0, 2, 2, 5, 3],
+      newest: [1],
+      explore: 0.22,
+      queue: 0,
+      // Weekday evenings, weekend afternoons.
+      plan: (weekend) => (weekend ? [[14, 0.5, 70, 110]] : [[19, 0.6, 45, 95]]),
+    },
+    {
+      user: 'Jonas',
+      instance: jellyfinId,
+      client: 'Jellyfin Android',
+      albums: [4, 4, 6, 3],
+      newest: [],
+      explore: 0.05,
+      queue: 120,
+      // The way to work and back.
+      plan: (weekend) =>
+        weekend
+          ? []
+          : [
+              [7, 0.85, 18, 28],
+              [12, 0.5, 4, 9],
+              [17, 0.6, 15, 25],
+            ],
+    },
+    {
+      user: 'Demo',
+      instance: jellyfinId,
+      client: 'Jellyfin Media Player',
+      albums: [5, 5, 5, 2, 0],
+      newest: [],
+      // A long weekday at the desk.
+      plan: (weekend) => (weekend ? [] : [[10, 0.7, 110, 160]]),
+    },
+    {
+      user: 'Sam',
+      instance: embyId,
+      client: 'Emby Web',
+      albums: [1, 4, 6],
+      newest: [],
+      plan: (weekend) => (weekend ? [[11, 0.5, 25, 50]] : [[21, 0.3, 20, 40]]),
+    },
+  ];
+  const insert = db.prepare(
+    `INSERT INTO stream_history (id, instance_id, session_id, user, title, subtitle, media_type, started_at,
+       last_seen_at, ended_at, played_ms, duration_ms, progress, transcoding, resolution, client, item_ref,
+       channel, geo_kind)
+     VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?, ?, 'private')`,
+  );
+  let id = 300000;
+  const HISTORY_DAYS = 78;
+  db.transaction(() => {
+    for (let back = HISTORY_DAYS; back >= 1; back--) {
+      const day = new Date(now - back * DAY);
+      const weekend = day.getUTCDay() === 0 || day.getUTCDay() === 6;
+      for (const who of LISTENERS) {
+        for (const [hour, chance, lo, hi] of who.plan(weekend)) {
+          if (rand() > chance) continue;
+          // A sitting: tracks one after another, a few seconds apart, until the time is up.
+          let t = at(back, hour, between(0, 40));
+          let left = between(lo, hi) * MIN;
+          // The new record turns up in the last fortnight.
+          const pool = who.albums.concat(back <= 16 ? who.newest.concat(who.newest) : []);
+          // A favourite is played again and again; the rest of the record gets a turn too.
+          while (left > 0) {
+            // Now and then something not heard before: the next track of the explore queue.
+            let track;
+            if (who.explore && rand() < who.explore) {
+              track = LONG_TAIL[who.queue++ % LONG_TAIL.length];
+            } else {
+              const ai = pool[between(0, pool.length - 1)];
+              const list = TRACKS.filter((x) => x.ai === ai);
+              track = list[between(0, list.length - 1)];
+            }
+            const skipped = rand() < 0.12;
+            const played = (skipped ? between(15, 50) : track.seconds - between(0, 6)) * 1000;
+            const start = new Date(t).toISOString();
+            const end = new Date(t + played).toISOString();
+            id += 1;
+            insert.run(
+              id,
+              who.instance,
+              `demo-m-${id}`,
+              who.user,
+              track.title,
+              'track',
+              start,
+              end,
+              end,
+              played,
+              track.seconds * 1000,
+              Math.round((played / (track.seconds * 1000)) * 100),
+              who.client,
+              item(who.instance, track),
+              null,
+            );
+            t += played + between(2, 9) * 1000;
+            left -= played;
+          }
+        }
+      }
+    }
+  })();
+
+  // ---- live TV
+  const PROGRAMMES = {
+    'Harbour News 24': ['The Evening Desk', 'Tide Tables', 'Regional Round-up'],
+    'Kestrel Sport': ['Matchday Live', 'Night League', 'The Long Table'],
+    'Lantern Kids': ['Moth School', 'The Small Lighthouse'],
+    'Evening Cinema': ['Feature Presentation', 'Late Feature'],
+    'Weather and Tide': ['Forecast', 'Sea State'],
+    'Station Nine': ['Open Mic Hour', 'Quiz Night'],
+  };
+  /** [channel, start (ms), minutes, user, instance, named] */
+  const live = [];
+  const add = (channel, start, minutes, user, instance, named = true) =>
+    live.push({ channel, start, minutes, user, instance, named });
+  const fixedDays = new Set([3, 6, 9, 12, 20, 33, 47]);
+  for (let back = HISTORY_DAYS; back >= 1; back--) {
+    const day = new Date(now - back * DAY);
+    const weekend = day.getUTCDay() === 0 || day.getUTCDay() === 6;
+    // The evening news: most evenings, one viewer.
+    if (rand() < 0.75)
+      add('Harbour News 24', at(back, 18, between(0, 20)), between(20, 45), 'Mira', jellyfinId);
+    // Sport at the weekend and some weeknights; on busy days, two different channels run at once.
+    if (weekend ? rand() < 0.8 : rand() < 0.3)
+      add('Kestrel Sport', at(back, weekend ? 15 : 19, between(0, 30)), between(70, 130), 'Demo', jellyfinId);
+    if (fixedDays.has(back)) {
+      // The news and the sport overlap, and so does a film: every tuner is in use.
+      add('Harbour News 24', at(back, 19, 10), 40, 'Mira', jellyfinId);
+      add('Kestrel Sport', at(back, 19, 0), 100, 'Demo', jellyfinId);
+    }
+    // Children's morning at the weekend.
+    if (weekend && rand() < 0.7)
+      add('Lantern Kids', at(back, 8, between(0, 30)), between(30, 60), 'Jonas', jellyfinId);
+    // A film channel some evenings; once with a second viewer on the same channel (one tuner, two streams).
+    if (rand() < 0.3)
+      add('Evening Cinema', at(back, 21, between(0, 15)), between(60, 110), 'Mira', jellyfinId);
+    if (back === 5) add('Evening Cinema', at(back, 21, 5), 80, 'Jonas', jellyfinId);
+    if (rand() < 0.2)
+      add('Weather and Tide', at(back, 7, between(0, 40)), between(5, 12), 'Jonas', jellyfinId);
+    // The second server: now and then, and sometimes a stream with no channel named.
+    if (rand() < 0.22)
+      add('Station Nine', at(back, 20, between(0, 40)), between(25, 70), 'Sam', embyId, rand() < 0.7);
+  }
+  live.sort((a, b) => a.start - b.start);
+  const minutes = new Map(); // `${instance}:${minute}` -> [{channel|null}]
+  const sample = db.prepare(
+    'INSERT OR REPLACE INTO stream_samples (play_id, minute, kbps, state, method, position_s) VALUES (?, ?, ?, 0, 0, ?)',
+  );
+  const twoWeeks = Math.floor((now - 14 * DAY) / MIN);
+  db.transaction(() => {
+    live.forEach((p, i) => {
+      id += 1;
+      const programme = PROGRAMMES[p.channel][i % PROGRAMMES[p.channel].length];
+      const played = p.minutes * MIN;
+      const start = new Date(p.start).toISOString();
+      const end = new Date(p.start + played).toISOString();
+      // A live stay is named by its channel; the programme is the line under it. An unnamed one has only the programme.
+      insert.run(
+        ++id,
+        p.instance,
+        `demo-l-${id}`,
+        p.user,
+        p.named ? p.channel : programme,
+        'live',
+        start,
+        end,
+        end,
+        played,
+        null,
+        0,
+        p.instance === jellyfinId ? 'Jellyfin Web' : 'Emby Web',
+        null,
+        p.named ? p.channel : null,
+      );
+      if (p.named) db.prepare('UPDATE stream_history SET subtitle = ? WHERE id = ?').run(programme, id);
+      const startMinute = Math.floor(p.start / MIN);
+      for (let m = 0; m < p.minutes; m++) {
+        const key = `${p.instance}:${startMinute + m}`;
+        const list = minutes.get(key) ?? [];
+        list.push(p.named ? p.channel.toLowerCase() : null);
+        minutes.set(key, list);
+        if (startMinute + m >= twoWeeks) sample.run(id, startMinute + m, 5200, m * 60);
+      }
+    });
+    // The hourly peaks, as the recorder folds them for every finished hour: the most different channels at once.
+    const currentHour = Math.floor(now / 3_600_000);
+    const hours = new Map();
+    for (const [key, list] of minutes) {
+      const [instance, minute] = key.split(':');
+      const hour = Math.floor(Number(minute) / 60);
+      if (hour >= currentHour) continue;
+      const named = new Set(list.filter((c) => c !== null)).size;
+      const channels = named + list.filter((c) => c === null).length;
+      const h = `${instance}:${hour}`;
+      const cur = hours.get(h) ?? { instance, hour, streams: 0, channels: 0, unnamed: 0 };
+      cur.streams = Math.max(cur.streams, list.length);
+      cur.channels = Math.max(cur.channels, channels);
+      cur.unnamed = cur.unnamed || list.includes(null) ? 1 : 0;
+      hours.set(h, cur);
+    }
+    const put = db.prepare(
+      'INSERT OR REPLACE INTO stream_live_hourly (instance_id, hour, peak_streams, peak_channels, unnamed) VALUES (?, ?, ?, ?, ?)',
+    );
+    for (const h of hours.values()) put.run(h.instance, h.hour, h.streams, h.channels, h.unnamed);
+  })();
+  db.close();
+}
+
+/**
  * A backup history like a few months of the default retention level: copies
  * of one real backup with earlier dates in their header and file name.
  */
@@ -1431,6 +1817,7 @@ try {
   seedPeople(ids.jellyfin, ids.emby);
   seedDevices(ids.jellyfin);
   seedPlaces(ids.jellyfin, ids.emby);
+  seedListening(ids.jellyfin, ids.emby);
   await must('POST', '/api/backups', {});
   seedBackupHistory(path.join(dataDir, 'backups'));
   await must('POST', '/api/storage/refresh');
@@ -1634,6 +2021,12 @@ try {
     await get(`/api/streams/converted?days=${days}`);
     await get(`/api/delivery?days=${days}`);
     await get(`/api/delivery/moved?days=${days}`);
+  }
+  // Music and live TV: every range, and the tuners of each server (the second one does not say how many it has).
+  for (const days of [7, 30, 90, 365]) {
+    await get(`/api/streams/music?days=${days}`);
+    await get(`/api/streams/live-tv?days=${days}`);
+    for (const id of [ids.jellyfin, ids.emby]) await get(`/api/streams/live-tv?days=${days}&server=${id}`);
   }
   await get('/api/delivery/settings');
   for (const id of [ids.jellyfin, ids.emby]) await get(`/api/delivery?days=30&server=${id}`);
