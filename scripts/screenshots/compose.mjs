@@ -124,7 +124,7 @@ const SCENES = {
     html: (pic) =>
       page(pic('quality'), { x: 0, y: 140, w: 800, r: -2, z: 1 }) +
       page(pic('storage'), { x: 810, y: 120, w: 800, r: 2, z: 1 }) +
-      win(pic('catalog'), { x: 300, y: 50, w: 1000, z: 2 }),
+      crop(pic('catalog-posters'), { x: 250, y: 100, w: 1100, cx: 0, cy: 0, cw: 1440, ch: 770, z: 2 }),
   },
   // Downloads: the stuck-download queue, what the file filter blocked, the
   // calm auto search, and the queue on a phone.
