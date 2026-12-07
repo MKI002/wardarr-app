@@ -94,3 +94,42 @@ describe('the genres column', () => {
     },
   );
 });
+
+describe('the standing tables', () => {
+  it('are there in a new database, after the signals migration', () => {
+    const tags = journal.entries.map((e) => e.tag);
+    expect(tags.indexOf('0026_standing')).toBeGreaterThan(tags.indexOf('0025_signals'));
+    const { sqlite, close } = openDatabase(':memory:');
+    expect(columns(sqlite, 'standing_events')).toContain('ends_at');
+    expect(columns(sqlite, 'standing_settings')).toContain('config');
+    close();
+  });
+
+  it.each(['0024_catalog_genres', '0025_signals'])(
+    'are added to a database that stopped at %s, keeping what it had',
+    (tag) => {
+      const work = mkdtempSync(path.join(tmpdir(), 'wardarr-db-'));
+      dirs.push(work);
+      const file = path.join(work, 'wardarr.db');
+      process.env.WARDARR_MIGRATIONS_DIR = releaseUpTo(tag);
+      const old = openDatabase(file);
+      old.sqlite
+        .prepare(
+          "insert into instances (id, adapter, name, base_url) values ('i1', 'jellyfin', 'J', 'http://x.test')",
+        )
+        .run();
+      old.sqlite
+        .prepare("insert into viewers (name, created_at) values ('Ada', '2026-01-01T00:00:00Z')")
+        .run();
+      expect(columns(old.sqlite, 'standing_events')).toEqual([]);
+      old.close();
+
+      process.env.WARDARR_MIGRATIONS_DIR = full;
+      const now = openDatabase(file);
+      expect(columns(now.sqlite, 'standing_events')).toContain('withdrawn_at');
+      expect(now.sqlite.prepare('select count(*) as n from instances').get()).toEqual({ n: 1 });
+      expect(now.sqlite.prepare('select name from viewers').all()).toEqual([{ name: 'Ada' }]);
+      now.close();
+    },
+  );
+});

@@ -26,3 +26,4 @@ export * from './streams/delivery.js';
 export * from './geo/index.js';
 export * from './geo/origins.js';
 export * from './signals/index.js';
+export * from './standing/index.js';

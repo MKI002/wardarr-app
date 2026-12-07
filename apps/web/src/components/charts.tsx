@@ -2021,6 +2021,10 @@ export interface DotGridRow {
   sub?: string;
   /** A short line at the end of the row on wide screens ("40 plays, today"). */
   meta?: string;
+  /** A short mark before the numbers ("Fair · 72"): only for a row that has something to say, never for a healthy one. */
+  badge?: string;
+  /** What the badge means, for a pointer that rests on it. */
+  badgeTitle?: string;
   /** One count per column; 0 is drawn as an empty ring, not as nothing. */
   values: number[];
   /** What a screen reader hears for the whole row. */
@@ -2139,8 +2143,10 @@ export function DotGrid({
                     <span className="truncate text-sm font-medium">{row.name}</span>
                     {row.sub ? <span className="truncate text-xs text-muted">{row.sub}</span> : null}
                     {/* The numbers sit at the end of the row on a wide screen and under the name on a phone. */}
-                    {row.meta ? (
-                      <span className="text-xs text-muted tabular-nums sm:hidden">{row.meta}</span>
+                    {row.meta || row.badge ? (
+                      <span className="text-xs text-muted tabular-nums sm:hidden">
+                        {[row.badge, row.meta].filter(Boolean).join(' · ')}
+                      </span>
                     ) : null}
                   </span>
                 </span>
@@ -2185,9 +2191,17 @@ export function DotGrid({
                   ))}
                 </span>
                 <span
-                  className="hidden pl-2 text-xs whitespace-nowrap text-muted tabular-nums sm:block"
+                  className="hidden items-center gap-2 pl-2 text-xs whitespace-nowrap text-muted tabular-nums sm:flex"
                   aria-hidden
                 >
+                  {row.badge ? (
+                    <span
+                      className="rounded-full border border-border px-2 py-0.5 text-text"
+                      title={row.badgeTitle}
+                    >
+                      {row.badge}
+                    </span>
+                  ) : null}
                   {row.meta}
                 </span>
               </button>
@@ -3692,6 +3706,337 @@ export function Lanes({
           <span className="text-muted">{caption}</span>
         ) : null}
       </p>
+    </div>
+  );
+}
+
+// ----------------------------------------------------------------- standing
+
+export interface StandingMark {
+  key: string;
+  /** Milliseconds since 1970. */
+  t: number;
+  /** Standing right after it. */
+  v: number;
+  /** A confirmed signal, an adjustment by hand, or a movement taken back: three shapes, so colour is not needed. */
+  shape: 'signal' | 'manual' | 'back';
+  /** The sentence the readout says. */
+  label: string;
+  /** Its cause in a few words, for the table. */
+  what: string;
+}
+
+function MarkShape({
+  shape,
+  x,
+  y,
+  ring,
+}: {
+  shape: StandingMark['shape'];
+  x: number;
+  y: number;
+  ring?: 'focus' | 'hover';
+}) {
+  return (
+    <g>
+      {ring ? (
+        <circle
+          cx={x}
+          cy={y}
+          r={11}
+          fill="none"
+          stroke={ring === 'focus' ? 'var(--accent)' : 'var(--text)'}
+          strokeWidth={2}
+        />
+      ) : null}
+      {shape === 'manual' ? (
+        <path
+          d={`M ${x} ${y - 7} L ${x + 7} ${y} L ${x} ${y + 7} L ${x - 7} ${y} Z`}
+          fill="var(--text)"
+          stroke="var(--surface)"
+          strokeWidth={2}
+        />
+      ) : (
+        <circle
+          cx={x}
+          cy={y}
+          r={5.5}
+          fill={shape === 'back' ? 'var(--surface)' : 'var(--text)'}
+          stroke={shape === 'back' ? 'var(--text)' : 'var(--surface)'}
+          strokeWidth={2}
+        />
+      )}
+    </g>
+  );
+}
+
+/** A mark's own shape, small, for a legend or a list row. */
+export function MarkSwatch({ shape }: { shape: StandingMark['shape'] | 'ahead' }) {
+  return (
+    <svg width={18} height={16} viewBox="0 0 18 16" aria-hidden className="shrink-0">
+      {shape === 'ahead' ? (
+        <line
+          x1={1}
+          x2={17}
+          y1={8}
+          y2={8}
+          stroke="var(--accent)"
+          strokeWidth={2}
+          strokeDasharray="5 4"
+          strokeLinecap="round"
+        />
+      ) : (
+        <MarkShape shape={shape} x={9} y={8} />
+      )}
+    </svg>
+  );
+}
+
+/**
+ * How a person's standing moved: a line over time, one step down where an admin accepted something and a
+ * slope back up as it wears off, with a mark at every decision (a different shape for a signal, a hand
+ * adjustment and a movement taken back) and a dashed stretch to the day it is clean again if nothing else
+ * is confirmed. The scale starts where the data does, so a small dip is visible, and 100 is always the top.
+ *
+ * Keyboard: the chart is one tab stop; Left and Right move between the marks, Home and End jump to the
+ * first and last, and the line under the chart says what the mark is (read aloud only while the keyboard
+ * drives it). The pointer reads the nearest mark within a fingertip. Every mark is also in a table for a
+ * screen reader. Nothing animates under reduced motion.
+ */
+export function StandingChart({
+  points,
+  ahead,
+  marks,
+  now,
+  label,
+  help,
+  hint,
+  locale,
+  texts,
+}: {
+  /** The past, oldest first, ending at `now`. */
+  points: Array<{ t: number; v: number }>;
+  /** From `now` to the day it is clean again; empty when there is nothing ahead. */
+  ahead: Array<{ t: number; v: number }>;
+  marks: StandingMark[];
+  now: number;
+  label: string;
+  help: string;
+  /** What the line under the chart says while no mark is chosen. */
+  hint: string;
+  locale: string;
+  texts: {
+    today: string;
+    legend: { signal: string; manual: string; back: string; ahead: string };
+    table: { when: string; what: string; after: string };
+    tableNow: string;
+  };
+}) {
+  const calm = useCalm();
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const helpId = useId();
+  const [cursor, setCursor] = useState<number | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
+  const [keys, setKeys] = useState(false);
+  const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
+  const height = 190;
+  const pad = { l: 36, r: 12, t: 12, b: 28 };
+  const t0 = points[0]?.t ?? now;
+  const t1 = Math.max(ahead.at(-1)?.t ?? now, t0 + 86_400_000);
+  const low = Math.min(...points.map((p) => p.v), ...ahead.map((p) => p.v), ...marks.map((m) => m.v), 100);
+  const lo = Math.min(80, Math.max(0, Math.floor((low - 1) / 10) * 10));
+  const inner = { w: Math.max(40, width - pad.l - pad.r), h: height - pad.t - pad.b };
+  const x = (t: number) => pad.l + ((t - t0) / (t1 - t0)) * inner.w;
+  const y = (v: number) => pad.t + (1 - (v - lo) / (100 - lo)) * inner.h;
+  const line = (ps: Array<{ t: number; v: number }>) =>
+    ps.map((p, i) => `${i ? 'L' : 'M'} ${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join(' ');
+  const past = line(points);
+  const area =
+    points.length > 1
+      ? `${past} L ${x(points.at(-1)!.t).toFixed(1)} ${y(lo)} L ${x(points[0]!.t).toFixed(1)} ${y(lo)} Z`
+      : '';
+  const ticks = [...new Set([100, 80, 50, lo])].filter((v) => v >= lo && v <= 100);
+  const active = hover ?? (keys ? cursor : null);
+  const shown = active !== null ? marks[active] : undefined;
+  const move = (to: number) => {
+    setCursor(Math.max(0, Math.min(marks.length - 1, to)));
+    setHover(null);
+  };
+  const onKey = (e: ReactKeyboardEvent) => {
+    if (marks.length === 0) return;
+    if (e.key === 'ArrowRight') move(cursor === null ? 0 : cursor + 1);
+    else if (e.key === 'ArrowLeft') move(cursor === null ? marks.length - 1 : cursor - 1);
+    else if (e.key === 'Home') move(0);
+    else if (e.key === 'End') move(marks.length - 1);
+    else return;
+    e.preventDefault();
+  };
+  // The nearest mark within a fingertip of the pointer: a tap near a mark reads it.
+  const near = (clientX: number, clientY: number, rect: DOMRect): number | null => {
+    let best: number | null = null;
+    let bestD = 22;
+    marks.forEach((m, i) => {
+      const d = Math.hypot(x(m.t) - (clientX - rect.left), y(m.v) - (clientY - rect.top));
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    });
+    return best;
+  };
+  const used = new Set(marks.map((m) => m.shape));
+  return (
+    <div className="flex flex-col gap-2">
+      <p id={helpId} className="sr-only">
+        {help}
+      </p>
+      <div
+        role="group"
+        aria-label={label}
+        aria-describedby={helpId}
+        tabIndex={marks.length > 0 ? 0 : undefined}
+        onKeyDown={onKey}
+        onFocus={() => setKeys(true)}
+        onBlur={() => setKeys(false)}
+        onPointerDown={() => setKeys(false)}
+        className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        <div ref={ref} className="relative w-full" style={{ height }} onPointerLeave={() => setHover(null)}>
+          {width > 0 ? (
+            <svg
+              width={width}
+              height={height}
+              aria-hidden
+              className="absolute top-0 left-0 touch-pan-y overflow-visible"
+              onPointerMove={(e) =>
+                setHover(near(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect()))
+              }
+              onClick={(e) => {
+                const i = near(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+                if (i !== null) setCursor(i);
+              }}
+            >
+              {ticks.map((v) => (
+                <g key={v}>
+                  <line
+                    x1={pad.l}
+                    x2={pad.l + inner.w}
+                    y1={y(v)}
+                    y2={y(v)}
+                    stroke="var(--border)"
+                    strokeWidth={1}
+                  />
+                  <text x={pad.l - 8} y={y(v) + 4} textAnchor="end" fontSize={12} fill="var(--muted)">
+                    {v}
+                  </text>
+                </g>
+              ))}
+              {area ? <path d={area} fill={tint('accent', 12)} /> : null}
+              {points.length > 1 ? (
+                <motion.path
+                  d={past}
+                  fill="none"
+                  stroke="var(--accent)"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  initial={calm ? false : { pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 0.6, ease: [0.2, 0.8, 0.2, 1] }}
+                />
+              ) : null}
+              {ahead.length > 0 ? (
+                <>
+                  <line
+                    x1={x(now)}
+                    x2={x(now)}
+                    y1={pad.t}
+                    y2={pad.t + inner.h}
+                    stroke="var(--border)"
+                    strokeWidth={1}
+                  />
+                  <path
+                    d={line([{ t: now, v: points.at(-1)?.v ?? 100 }, ...ahead.filter((p) => p.t > now)])}
+                    fill="none"
+                    stroke="var(--accent)"
+                    strokeWidth={2}
+                    strokeDasharray="5 4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </>
+              ) : null}
+              <text x={pad.l} y={height - 6} textAnchor="start" fontSize={12} fill="var(--muted)">
+                {day.format(t0)}
+              </text>
+              {ahead.length > 0 && x(now) - pad.l > 90 && pad.l + inner.w - x(now) > 90 ? (
+                <text x={x(now)} y={height - 6} textAnchor="middle" fontSize={12} fill="var(--muted)">
+                  {texts.today}
+                </text>
+              ) : null}
+              <text x={pad.l + inner.w} y={height - 6} textAnchor="end" fontSize={12} fill="var(--muted)">
+                {day.format(t1)}
+              </text>
+              {marks.map((m, i) => (
+                <MarkShape
+                  key={m.key}
+                  shape={m.shape}
+                  x={x(m.t)}
+                  y={y(m.v)}
+                  ring={active === i ? (hover === i ? 'hover' : 'focus') : undefined}
+                />
+              ))}
+            </svg>
+          ) : null}
+        </div>
+      </div>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-hidden>
+        {(['signal', 'manual', 'back'] as const)
+          .filter((s) => used.has(s))
+          .map((s) => (
+            <li key={s} className="flex items-center gap-1.5">
+              <MarkSwatch shape={s} />
+              {texts.legend[s]}
+            </li>
+          ))}
+        {ahead.length > 0 ? (
+          <li className="flex items-center gap-1.5">
+            <MarkSwatch shape="ahead" />
+            {texts.legend.ahead}
+          </li>
+        ) : null}
+      </ul>
+      <p
+        className="min-h-5 text-xs text-muted tabular-nums"
+        aria-live={keys ? 'polite' : 'off'}
+        aria-atomic="true"
+      >
+        {shown ? <span className="text-text">{shown.label}</span> : hint}
+      </p>
+      <table className="sr-only">
+        <caption>{label}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{texts.table.when}</th>
+            <th scope="col">{texts.table.what}</th>
+            <th scope="col">{texts.table.after}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {marks.map((m) => (
+            <tr key={m.key}>
+              <td>{day.format(m.t)}</td>
+              <td>{m.what}</td>
+              <td>{m.v}</td>
+            </tr>
+          ))}
+          <tr>
+            <td>{day.format(now)}</td>
+            <td>{texts.tableNow}</td>
+            <td>{points.at(-1)?.v ?? 100}</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 }

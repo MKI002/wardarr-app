@@ -23,6 +23,7 @@ import enOrigins from '../locales/en/origins.json' with { type: 'json' };
 import enNotifications from '../locales/en/notifications.json' with { type: 'json' };
 import enPrivacy from '../locales/en/privacy.json' with { type: 'json' };
 import enSignals from '../locales/en/signals.json' with { type: 'json' };
+import enStanding from '../locales/en/standing.json' with { type: 'json' };
 import enQuality from '../locales/en/quality.json' with { type: 'json' };
 import enTrash from '../locales/en/trash.json' with { type: 'json' };
 import enUi from '../locales/en/ui.json' with { type: 'json' };
@@ -49,6 +50,7 @@ import deOrigins from '../locales/de/origins.json' with { type: 'json' };
 import deNotifications from '../locales/de/notifications.json' with { type: 'json' };
 import dePrivacy from '../locales/de/privacy.json' with { type: 'json' };
 import deSignals from '../locales/de/signals.json' with { type: 'json' };
+import deStanding from '../locales/de/standing.json' with { type: 'json' };
 import deQuality from '../locales/de/quality.json' with { type: 'json' };
 import deTrash from '../locales/de/trash.json' with { type: 'json' };
 import deUi from '../locales/de/ui.json' with { type: 'json' };
@@ -86,6 +88,7 @@ export const resources = {
       privacy: enPrivacy,
       apiKeys: enApiKeys,
       signals: enSignals,
+      standing: enStanding,
     },
   },
   de: {
@@ -116,6 +119,7 @@ export const resources = {
       privacy: dePrivacy,
       apiKeys: deApiKeys,
       signals: deSignals,
+      standing: deStanding,
     },
   },
 } as const;

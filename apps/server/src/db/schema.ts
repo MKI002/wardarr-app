@@ -1115,3 +1115,64 @@ export const signalExceptions = sqliteTable(
   },
   (t) => [index('signal_exceptions_viewer').on(t.viewerId)],
 );
+
+// ---------------------------------------------------------------------- standing
+
+/**
+ * The ledger of standing: one row per movement. A person's standing is a function of their rows and
+ * the clock (`@wardarr/core`, `standing/`), never a stored number, so there is nothing to drift and
+ * nothing to rescan: a read is the few rows that still count.
+ *
+ * A row holds the terms it was made under (`points`, `holdDays`, `fadeDays`), so changing the settings
+ * later never rewrites what happened. Rows are only ever added, and taken back (`withdrawnAt`), never
+ * edited or deleted before retention. `signalId` links the signal an admin confirmed; the row is
+ * readable without it (`rule`), because the signal may be gone. `originId` is the person whose history
+ * the row began in: a merge moves `viewerId` and leaves `originId`, so the lowest of the merged
+ * histories can be taken and a merge can be undone.
+ */
+export const standingEvents = sqliteTable(
+  'standing_events',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    viewerId: integer('viewer_id').notNull(),
+    originId: integer('origin_id').notNull(),
+    /** The person's name when the row was made, for saying which history a merged person's row came from. */
+    originName: text('origin_name').notNull(),
+    kind: text('kind', { enum: ['signal', 'manual'] }).notNull(),
+    signalId: integer('signal_id'),
+    /** The rule of the confirmed signal (`RULE_IDS` in core); null for a hand adjustment. */
+    rule: text('rule'),
+    /** Negative takes standing off. */
+    points: integer('points').notNull(),
+    holdDays: integer('hold_days').notNull(),
+    fadeDays: integer('fade_days').notNull(),
+    /** When the incident happened (the signal's last sighting), or the moment of a hand adjustment. */
+    occurredAt: text('occurred_at').notNull(),
+    /** When it entered the ledger: standing moved here. */
+    at: text('at').notNull(),
+    /** When it stops counting for anything: the one index a read of "what counts now" needs. */
+    endsAt: text('ends_at').notNull(),
+    actorId: text('actor_id'),
+    actorName: text('actor_name').notNull(),
+    note: text('note'),
+    withdrawnAt: text('withdrawn_at'),
+    withdrawnBy: text('withdrawn_by'),
+    /** Why: the status its signal moved to (`new`, `acknowledged`, `expected`), `gone` (the signal is gone), `again` (confirmed again: a newer line replaced it) or `manual`. */
+    withdrawnWhy: text('withdrawn_why', {
+      enum: ['new', 'acknowledged', 'expected', 'gone', 'again', 'manual'],
+    }),
+    withdrawnNote: text('withdrawn_note'),
+  },
+  (t) => [
+    index('standing_events_viewer').on(t.viewerId, t.at),
+    index('standing_events_ends').on(t.endsAt),
+    index('standing_events_signal').on(t.signalId),
+  ],
+);
+
+/** The settings of standing (`general`): weights per kind of signal, hold and fade days, how long history is kept. */
+export const standingSettings = sqliteTable('standing_settings', {
+  id: text('id').primaryKey(),
+  config: text('config', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+  updatedAt: text('updated_at').notNull().default(now),
+});

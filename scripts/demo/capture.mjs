@@ -1260,6 +1260,35 @@ function seedSignals(jellyfinId) {
 }
 
 /**
+ * Standing is moved by decisions made now, and the demo wants a history that reaches back months. A line is made
+ * through the API like any other (so the ledger code is what writes it), then dated back: when it entered the
+ * ledger, when the incident happened, and when it ends. A signal's decision date moves with it, and a line that was
+ * taken back gets the day it was taken back.
+ */
+function backdateStanding(lineId, atDaysAgo, happenedDaysAgo, withdrawnDaysAgo = null) {
+  const require = createRequire(path.join(root, 'apps/server/package.json'));
+  const Database = require('better-sqlite3');
+  const db = new Database(path.join(dataDir, 'wardarr.db'));
+  const DAY = 86_400_000;
+  const iso = (daysAgo) => new Date(Date.now() - daysAgo * DAY).toISOString();
+  const row = db
+    .prepare('select hold_days, fade_days, signal_id from standing_events where id = ?')
+    .get(lineId);
+  const occurred = Date.now() - happenedDaysAgo * DAY;
+  db.prepare('update standing_events set at = ?, occurred_at = ?, ends_at = ? where id = ?').run(
+    iso(atDaysAgo),
+    new Date(occurred).toISOString(),
+    new Date(occurred + (row.hold_days + row.fade_days) * DAY).toISOString(),
+    lineId,
+  );
+  if (withdrawnDaysAgo !== null)
+    db.prepare('update standing_events set withdrawn_at = ? where id = ?').run(iso(withdrawnDaysAgo), lineId);
+  if (row.signal_id)
+    db.prepare('update signals set status_at = ? where id = ?').run(iso(atDaysAgo), row.signal_id);
+  db.close();
+}
+
+/**
  * The minutes of the streams running now, written straight into the database
  * like the plays before them: Wardarr only measures while it runs, and the
  * Now page should show strips with something in them. Each stream has a short
@@ -2237,6 +2266,14 @@ try {
     const list = (await call('GET', '/api/people?days=30')).data.people;
     const onJellyfin = list.find((p) => p.accounts.some((a) => a.account === 'Jonas'));
     const onEmby = list.find((p) => p.accounts.some((a) => a.account === 'jonas'));
+    // Each account has its own history of standing before they are merged; the merged person takes the lower one.
+    for (const [person, points, note, ago] of [
+      [onJellyfin.id, -10, 'Streamed from a friend’s flat for a week; they agreed to stop.', 14],
+      [onEmby.id, -20, 'The account was used by two people at the same time.', 6],
+    ]) {
+      const made = await must('POST', `/api/standing/${person}/adjust`, { points, note });
+      backdateStanding(made.line.id, ago, ago);
+    }
     await must('POST', '/api/people/merge', { into: onJellyfin.id, from: onEmby.id });
     for (const days of [7, 30, 90, 365]) {
       const view = await get(`/api/people?days=${days}`);
@@ -2417,6 +2454,39 @@ try {
         note: 'Visits family there.',
         teach: [saltmarsh],
       });
+    // Standing: a few decisions, dated back so the page has a history to show. Tobi's hosting network was confirmed
+    // three weeks ago, and Mira has two adjustments by hand, one since taken back. Odile's signals stay open, so the
+    // drawer shows what confirming one would do.
+    {
+      const found = (await must('GET', '/api/signals?view=all&limit=200')).signals;
+      const people = (await must('GET', '/api/people?days=30')).people;
+      const idOf = (name) => people.find((p) => p.name === name)?.id;
+      const confirm = async (name, rule, ago, happened, note) => {
+        const s = found.find((x) => x.person.name === name && x.rule === rule && x.status === 'new');
+        if (!s) return;
+        await must('POST', `/api/signals/${s.id}/status`, { status: 'confirmed', note });
+        const line = (await must('GET', `/api/standing/${s.person.id}`)).lines.find((l) => l.signal === s.id);
+        backdateStanding(line.id, ago, happened);
+      };
+      await confirm('Tobi', 'geography', 21, 23, 'A hosting network on three evenings.');
+      const mira = idOf('Mira');
+      if (mira) {
+        const first = await must('POST', `/api/standing/${mira}/adjust`, {
+          points: -8,
+          note: 'Shared the login with a flatmate.',
+        });
+        backdateStanding(first.line.id, 75, 75);
+        await must('POST', `/api/standing/lines/${first.line.id}/withdraw`, {
+          note: 'The flatmate has an account of their own now.',
+        });
+        backdateStanding(first.line.id, 75, 75, 12);
+        const second = await must('POST', `/api/standing/${mira}/adjust`, {
+          points: -25,
+          note: 'The password was posted in a public thread. It has been changed since.',
+        });
+        backdateStanding(second.line.id, 9, 9);
+      }
+    }
     const all = await get('/api/signals?view=all&limit=200');
     const rules = await get('/api/signals/rules');
     // What was taught is recorded whole too; the demo cuts one person's out of it.
@@ -2427,6 +2497,10 @@ try {
     for (const r of [...all.rules, ...rules.rules]) r.missing = [];
     for (const r of rules.rules)
       await record('POST', `/api/signals/rules/${r.id}/preview`, { settings: r.settings, days: 90 });
+    // Standing, as it stands now: the list, the settings, and every person's own history (a page is opened for anyone).
+    await get('/api/standing');
+    await get('/api/standing/settings');
+    for (const p of (await must('GET', '/api/people?days=30')).people) await get(`/api/standing/${p.id}`);
   }
 
   // ----------------------------------------------------------- clean up

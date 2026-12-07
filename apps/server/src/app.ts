@@ -45,6 +45,8 @@ import { registerDevicesRoutes } from './streams/devicesRoutes.js';
 import { originsAnswerer, registerOriginRoutes } from './streams/originsRoutes.js';
 import { registerSignalRoutes } from './signals/routes.js';
 import { SignalsService } from './signals/service.js';
+import { registerStandingRoutes } from './standing/routes.js';
+import { StandingService } from './standing/service.js';
 import { StreamHistoryService } from './streams/history.js';
 import { LiveService, registerLiveRoutes } from './streams/live.js';
 import { registerAuthRoutes, type CookieOptions } from './auth/routes.js';
@@ -144,6 +146,7 @@ export interface App {
   geo: GeoService;
   privacy: PrivacyService;
   signals: SignalsService;
+  standing: StandingService;
 }
 
 function isFile(p: string): boolean {
@@ -297,6 +300,8 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     },
     cityDays: () => privacy.settings().cityDays,
   });
+  // Standing: moves only on what an admin confirmed or adjusted, listens to the signals' status.
+  const standing = new StandingService(opts.db, people, signals);
   requests.onCreated(
     (req, user) => void notifications.requestPending(req, user.displayName ?? user.username),
   );
@@ -375,6 +380,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   registerOriginRoutes(app, { db: opts.db, people, geo, privacy });
   registerListeningRoutes(app, { db: opts.db, runtime });
   registerSignalRoutes(app, { signals });
+  registerStandingRoutes(app, { standing });
   registerLiveRoutes(app, { live });
   registerIndexerRoutes(app, { indexers });
   registerTopologyRoutes(app, { topology });
@@ -465,5 +471,6 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     geo,
     privacy,
     signals,
+    standing,
   };
 }
