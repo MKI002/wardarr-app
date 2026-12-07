@@ -19,6 +19,7 @@ import {
 } from '../components/charts';
 import { BIG_NUMBER, Odometer, PageHeader } from '../components/dash';
 import { Dialog, DialogFooter } from '../components/Dialog';
+import { bandName, StandingSection, useStandingList } from '../components/standing/Standing';
 import { useToast } from '../components/Toast';
 import {
   Badge,
@@ -219,7 +220,11 @@ function useChanges() {
   const { t } = useTranslation();
   const client = useQueryClient();
   const toast = useToast();
-  const refresh = () => client.invalidateQueries({ queryKey: ['people'] });
+  const refresh = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: ['people'] }),
+      client.invalidateQueries({ queryKey: ['standing'] }),
+    ]);
   const undo = useMutation({
     mutationFn: (id: number) => api(`/api/people/changes/${id}/undo`, { method: 'POST', body: {} }),
     onSuccess: () => {
@@ -270,6 +275,7 @@ function Everyone({ days }: { days: number }) {
     queryFn: () => api<{ suggestions: SuggestionView[] }>('/api/people/suggestions'),
     staleTime: 30_000,
   });
+  const standing = useStandingList();
   const failed = useLoadError(people);
   const data = people.data;
   const busy = people.isPlaceholderData;
@@ -309,7 +315,12 @@ function Everyone({ days }: { days: number }) {
           busy={failed.retrying}
         />
       ) : null}
-      <Hero data={data} pending={shown.filter((s) => s.tier !== 'possible').length} onOpen={open} />
+      <Hero
+        data={data}
+        pending={shown.filter((s) => s.tier !== 'possible').length}
+        onOpen={open}
+        standing={standing}
+      />
       {data.servers.length < 2 && shown.length === 0 && !suggestions.isError ? (
         <p className="max-w-3xl text-sm text-muted">{t('people.needsTwo')}</p>
       ) : null}
@@ -332,12 +343,17 @@ function Hero({
   data,
   pending,
   onOpen,
+  standing,
 }: {
   data: PeopleData;
   pending: number;
   onOpen: (id: number) => void;
+  standing: ReturnType<typeof useStandingList>;
 }) {
   const { t, i18n } = useTranslation();
+  // Only people with something counting against them are listed: a healthy row carries no mark.
+  const marked = new Map((standing.data?.people ?? []).map((s) => [s.id, s]));
+  const markedCount = data.people.filter((p) => marked.has(p.id)).length;
   const [limit, setLimit] = useState(FIRST_ROWS);
   const [query, setQuery] = useState('');
   const watched = data.people.filter((p) => p.plays > 0);
@@ -370,6 +386,12 @@ function Hero({
     const parts = data.servers
       .filter((s) => (p.perServer[s.id]?.plays ?? 0) > 0)
       .map((s) => t('people.row.part', { count: p.perServer[s.id]!.plays, server: s.name ?? '' }));
+    const mark = marked.get(p.id);
+    // A merged person shows their lowest history: said where the number is, so it is not read as an average.
+    const merged = mark && mark.groups > 1 ? t('standing.people.merged', { count: mark.groups }) : '';
+    const standingText = mark
+      ? `${t('standing.people.row', { band: bandName(t, mark.band), standing: mark.standing })} ${merged}`.trim()
+      : '';
     const named = p.accounts.map((a) =>
       a.kind === 'seerr'
         ? t('people.accountSeerr', { name: a.label ?? a.account })
@@ -390,15 +412,20 @@ function Hero({
           : named.length > 1 || (count.get(p.name.toLocaleLowerCase()) ?? 0) > 1 || named[0] !== p.name
             ? named.join(' · ')
             : undefined,
+      badge: mark
+        ? t('standing.people.badge', { band: bandName(t, mark.band), standing: mark.standing })
+        : undefined,
+      badgeTitle: mark ? merged || t('standing.title') : undefined,
       values: data.servers.map((s) => p.perServer[s.id]?.plays ?? 0),
-      label:
+      label: `${
         p.plays > 0
           ? t('people.row.label', {
               name: p.name,
               count: p.plays,
               parts: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(parts),
             })
-          : t('people.row.none', { name: p.name, count: data.days }),
+          : t('people.row.none', { name: p.name, count: data.days })
+      } ${standingText}`.trim(),
     };
   });
   return (
@@ -439,7 +466,18 @@ function Hero({
           ) : linked.length > 0 ? (
             <span className="text-muted">{t('people.finding.linked', { count: linked.length })}</span>
           ) : null}
+          {markedCount > 0 ? (
+            <span className="text-muted"> {t('standing.people.some', { count: markedCount })}</span>
+          ) : null}
         </p>
+        {standing.isError ? (
+          <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
+            {t('standing.people.error')}
+            <Button variant="ghost" onClick={() => void standing.refetch()}>
+              {t('standing.people.retry')}
+            </Button>
+          </p>
+        ) : null}
       </div>
       {data.people.length > FIRST_ROWS ? (
         <div className="max-w-xs">
@@ -892,6 +930,7 @@ function PersonPage({ id, days }: { id: number; days: number }) {
     <div className="flex flex-col gap-6" aria-busy={q.isPlaceholderData || undefined}>
       {back}
       <Header d={d} />
+      <StandingSection id={d.person.id} name={d.person.name} />
       <Where d={d} language={i18n.language} />
       {suggestions.data ? <Suggestions list={suggestions.data.suggestions} only={d.person.id} /> : null}
       <Devices d={d} />
@@ -919,6 +958,7 @@ function Header({ d }: { d: PersonData }) {
     onSuccess: () => {
       setForgetting(false);
       void client.invalidateQueries({ queryKey: ['people'] });
+      void client.invalidateQueries({ queryKey: ['standing'] });
       // The person this page was about is gone: the list's first row takes the focus.
       cameFrom = 'first';
       toast({ text: t('people.toast.forgotten', { name: d.person.name }) });
@@ -949,7 +989,7 @@ function Header({ d }: { d: PersonData }) {
             })}
           </p>
         </div>
-        <div className="flex w-full gap-2 sm:w-auto">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           <Button
             variant="secondary"
             onClick={() => {
@@ -1238,7 +1278,7 @@ function Devices({ d }: { d: PersonData }) {
         {d.devices.map((v, i) => (
           <Detail key={i}>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <span className="min-w-0 truncate text-sm font-medium">
+              <span className="min-w-0 text-sm font-medium break-words">
                 {twice.has(v.name)
                   ? t('people.devices.on', {
                       name: v.name,
@@ -1281,7 +1321,7 @@ function Recent({ d }: { d: PersonData }) {
         {d.recent.map((p) => (
           <Detail key={p.id}>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <span className="min-w-0 truncate text-sm font-medium">
+              <span className="min-w-0 text-sm font-medium break-words">
                 {p.title}
                 {p.subtitle ? <span className="font-normal text-muted"> · {p.subtitle}</span> : null}
               </span>

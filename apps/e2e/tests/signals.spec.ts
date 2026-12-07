@@ -140,7 +140,9 @@ test('What Wardarr has learned about a person is listed, can be removed, and hol
 test('Detections can be tried on the last days before they are saved', async ({ page }) => {
   await page.goto('/signals?view=detections');
   // Each detection is a row: its name, whether it is on, how many it has found. It opens to its fields.
-  const card = page.locator('section', { has: page.getByText('Many streams at once', { exact: true }) });
+  const card = page
+    .locator('section', { has: page.getByText('Many streams at once', { exact: true }) })
+    .first();
   await expect(card.getByText(/^On\. \d+ to look at/)).toBeVisible();
   await expect(card.getByLabel('Streams at once')).toBeHidden();
   await card.getByText('Many streams at once', { exact: true }).click();
@@ -168,7 +170,9 @@ test('Detections can be tried on the last days before they are saved', async ({ 
   await save.click();
   await expect(page.getByText(/^Saved\./)).toBeVisible();
   // A list that cannot be read is said, not dropped.
-  const geo = page.locator('section', { has: page.getByText('Countries and networks', { exact: true }) });
+  const geo = page
+    .locator('section', { has: page.getByText('Countries and networks', { exact: true }) })
+    .first();
   await geo.getByText('Countries and networks', { exact: true }).click();
   await geo.getByLabel('Only allowed').fill('DE, nonsense!');
   await expect(geo.getByText(/Wardarr could not read “nonsense!”/)).toBeVisible();

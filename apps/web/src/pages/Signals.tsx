@@ -19,6 +19,7 @@ import {
 } from '../components/charts';
 import { PageHeader } from '../components/dash';
 import { Drawer } from '../components/Drawer';
+import { SignalStandingNote, StandingSettingsCard } from '../components/standing/Standing';
 import { useToast } from '../components/Toast';
 import {
   Badge,
@@ -1025,6 +1026,8 @@ function Evidence({
       void client.invalidateQueries({ queryKey: ['signals'] });
       setDone(v.status);
       setMarking(false);
+      // Confirming (or taking a confirmation back) moves the person's standing.
+      void client.invalidateQueries({ queryKey: ['standing'] });
     },
     onError: (e) => toast({ text: errorText(t, e).message, tone: 'critical' }),
   });
@@ -1116,6 +1119,8 @@ function Evidence({
             </>
           ) : null}
         </div>
+        {/* What confirming would do to this person's standing, said before it is done. */}
+        {marking ? null : <SignalStandingNote id={s.id} status={s.status} />}
         {marking ? (
           <MarkForm
             s={s}
@@ -1368,6 +1373,7 @@ function Detections() {
             <RuleCard key={rule.id} rule={rule} />
           ))}
       </div>
+      <StandingSettingsCard />
       <GeneralCard general={q.data.general} />
     </div>
   );

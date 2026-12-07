@@ -32,6 +32,7 @@ const BACKUP_ERRORS = new Set([
 const API_KEY_ERRORS = new Set(['tooManyKeys']);
 
 const PEOPLE_ERRORS = new Set(['alone', 'changedSince', 'alreadyUndone', 'taken', 'sameServer']);
+const STANDING_ERRORS = new Set(['viaSignal', 'alreadyWithdrawn', 'tooManyLines']);
 
 const KNOWN = new Set([
   'invalidCredentials',
@@ -85,6 +86,7 @@ export function errorText(t: T, err: unknown): { message: string; next?: string 
     if (TRASH_ERRORS.has(err.code)) return { message: t(`trash.errors.${err.code}`) };
     if (API_KEY_ERRORS.has(err.code)) return { message: t(`apiKeys.errors.${err.code}`) };
     if (PEOPLE_ERRORS.has(err.code)) return { message: t(`people.errors.${err.code}`) };
+    if (STANDING_ERRORS.has(err.code)) return { message: t(`standing.errors.${err.code}`) };
     if (BACKUP_ERRORS.has(err.code)) return { message: t(`backups.errors.${err.code}`) };
     if (err.status === 413) return { message: t('backups.errors.tooLarge') };
     if (err.status === 403) return { message: t('ui.errors.forbidden') };

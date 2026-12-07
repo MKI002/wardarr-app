@@ -91,8 +91,11 @@ export function safe(raw: string, fallback: string): string {
 export type PeopleChange =
   | { kind: 'merge'; into: number; from: number }
   | { kind: 'forget'; id: number }
-  /** An account left its person, or a merge was undone: the people to look at again are new or different. */
-  | { kind: 'regroup' };
+  /**
+   * An account left its person, or a merge was undone: the people to look at again are new or different.
+   * `unmerged` names the merge that was undone, so a record kept per person can give back what came from `from`.
+   */
+  | { kind: 'regroup'; unmerged?: { into: number; from: number } };
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 export class PeopleService {
@@ -845,7 +848,8 @@ export class PeopleService {
         if (viewer(d.viewer)?.name !== d.to) throw conflict();
         tx.update(viewers).set({ name: d.from }).where(eq(viewers.id, d.viewer)).run();
       }
-      if (c.kind === 'merge' || c.kind === 'unlink') this.emit(tx, { kind: 'regroup' });
+      if (c.kind === 'merge') this.emit(tx, { kind: 'regroup', unmerged: { into: d.into, from: d.from } });
+      else if (c.kind === 'unlink') this.emit(tx, { kind: 'regroup' });
       // Pairs this change said are apart (a plain "not the same person", or a take-out that asked for it).
       tx.delete(viewerApart).where(eq(viewerApart.changeId, c.id)).run();
       tx.update(viewerChanges)

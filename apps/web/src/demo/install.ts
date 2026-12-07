@@ -11,10 +11,15 @@ import {
   cleanMessage,
   fullSpells,
   moreStreams,
+  normalizeStanding,
   planRetention,
+  previewConfirm,
   retentionPolicy,
+  summarizeStanding,
   uplinkFor,
   type BackupKind,
+  type RuleId,
+  type StandingLine,
 } from '@wardarr/core';
 import i18n from '../lib/i18n';
 import { setDemoPosters } from '../lib/media';
@@ -123,6 +128,7 @@ function get(path: string, url: URL): Answer {
     const person = Number(url.searchParams.get('person')) || null;
     return ok({ exceptions: exceptionStore().filter((e) => !person || obj(e.person).id === person) });
   }
+  if (path.startsWith('/api/standing')) return standingGet(path, url);
   const one = /^\/api\/signals\/(\d+)$/.exec(path);
   if (one) {
     const found = signalStore().find((s) => Number(s.id) === Number(one[1]));
@@ -1088,6 +1094,7 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
 
   if (path.startsWith('/api/people')) return peopleMutation(method, path, input);
   if (path.startsWith('/api/signals')) return signalsMutation(method, path, input);
+  if (path.startsWith('/api/standing')) return standingMutation(method, path, input);
   if (path.startsWith('/api/backups')) return backupMutation(method, path, input);
   if (path.startsWith('/api/api-keys')) return apiKeyMutation(method, path, input);
   if (path.startsWith('/api/privacy') || path.startsWith('/api/geo/')) return privacyMutation(path, input);
@@ -1649,6 +1656,7 @@ function peopleMutation(method: string, path: string, input: Record<string, Json
       String(people.find((p) => num(p.id) === into)?.name ?? ''),
       String(people.find((p) => num(p.id) === from)?.name ?? ''),
     ];
+    standingMerge(into, from);
     return record('merge', names, () => {
       const pages = new Map(
         peopleKeys()
@@ -1720,6 +1728,7 @@ function peopleMutation(method: string, path: string, input: Record<string, Json
     // Forgetting is for good: the person leaves every answer, and there is nothing to undo.
     const id = Number(/^\/api\/people\/(\d+)$/.exec(path)?.[1]);
     if (!id) return { status: 404, body: { error: 'notFound' } };
+    standingStore().delete(id);
     edit((key, b) => {
       if (key === '/api/people/suggestions')
         return {
@@ -1975,6 +1984,8 @@ function signalsMutation(method: string, path: string, input: Record<string, Jso
     });
     for (const o of covered)
       Object.assign(o, { status: 'expected', statusAt: at, statusBy: 'Demo', via: s.id });
+    // A confirmation moves the person's standing; any other decision takes that movement back.
+    standingOnSignal(s);
     return ok({ signal: s, covered: covered.map((c) => c.id as Json) });
   }
   const gone = /^\/api\/signals\/exceptions\/(\d+)$/.exec(path);
@@ -2042,6 +2053,216 @@ function signalsMutation(method: string, path: string, input: Record<string, Jso
     return ok({ state: { ...run, lastRunAt: new Date().toISOString(), partial: false, raised: 0 } });
   }
   // The test of a detection is a recording at the settings it had; changing them does not change it.
+  return { status: 409, body: { error: 'demo' } };
+}
+
+// ---------------------------------------------------------------- standing
+const numOf = (v: Json | undefined) => Number(v);
+
+/**
+ * The recording holds each person's history (`/api/standing/<id>`). Everything derived from it (the list,
+ * the number, when it is clean again) is worked out here with the same functions the server uses, so a
+ * decision or an adjustment in the demo moves standing the way it does on a real install. One thing is
+ * not taken from the recording: when a line ends. The recording was made before today, and a date far
+ * in the future is not moved with the rest, so it is worked out again from the incident and the terms.
+ */
+const STANDING_SETTINGS = '/api/standing/settings';
+let standingLines: Map<number, Item[]> | null = null;
+const standingNames = new Map<number, string>();
+let standingNext = 1_000_000;
+
+const standingEnd = (l: Item): string =>
+  new Date(Date.parse(String(l.occurredAt)) + (numOf(l.holdDays) + numOf(l.fadeDays)) * DAY).toISOString();
+
+function standingStore(): Map<number, Item[]> {
+  if (standingLines) return standingLines;
+  standingLines = new Map();
+  for (const [key, answer] of answers) {
+    const m = /^\/api\/standing\/(\d+)$/.exec(key);
+    if (!m) continue;
+    const b = obj(answer.body);
+    standingNames.set(Number(m[1]), String(obj(b.person).name ?? ''));
+    standingLines.set(
+      Number(m[1]),
+      list(b.lines)
+        .map(obj)
+        .map((l) => ({ ...l, endsAt: standingEnd(l) })),
+    );
+  }
+  return standingLines;
+}
+
+const standingSettings = () => normalizeStanding(obj(body(STANDING_SETTINGS)).settings);
+
+const coreLine = (l: Item): StandingLine => ({
+  id: numOf(l.id),
+  origin: numOf(obj(l.origin).id),
+  points: numOf(l.points),
+  at: Date.parse(String(l.at)),
+  occurredAt: Date.parse(String(l.occurredAt)),
+  holdDays: numOf(l.holdDays),
+  fadeDays: numOf(l.fadeDays),
+  withdrawnAt: l.withdrawn ? Date.parse(String(obj(l.withdrawn).at)) : null,
+});
+
+const standingSummary = (lines: Item[]) => summarizeStanding(lines.map(coreLine), Date.now());
+
+function standingGet(path: string, url: URL): Answer {
+  const store = standingStore();
+  if (path === '/api/standing') {
+    const people = [...store]
+      .map(([id, lines]) => ({ id, s: standingSummary(lines.filter((l) => !l.withdrawn)) }))
+      .filter((p) => p.s.standing < 100)
+      .map(({ id, s }) => ({
+        id,
+        standing: s.standing,
+        band: s.band,
+        counting: s.counting,
+        cleanOn: s.cleanOn === null ? null : new Date(s.cleanOn).toISOString(),
+        groups: s.groups.length,
+      }))
+      .sort((a, b) => a.standing - b.standing || a.id - b.id);
+    return ok({ people, settings: standingSettings() } as unknown as Json);
+  }
+  if (path === STANDING_SETTINGS) return ok({ settings: standingSettings() } as unknown as Json);
+  if (path === '/api/standing/preview') {
+    const sig = signalStore().find((s) => numOf(s.id) === Number(url.searchParams.get('signal')));
+    if (!sig) return notFound();
+    const person = numOf(obj(sig.person).id);
+    const settings = standingSettings();
+    const mine = store.get(person) ?? [];
+    const active = mine.filter((l) => !l.withdrawn).map(coreLine);
+    const p = previewConfirm(
+      active,
+      settings,
+      String(sig.rule) as RuleId,
+      person,
+      Date.parse(String(sig.lastAt)),
+      Date.now(),
+    );
+    return ok({
+      rule: sig.rule,
+      person: sig.person,
+      weight: settings.weights[String(sig.rule) as RuleId],
+      holdDays: settings.holdDays,
+      fadeDays: settings.fadeDays,
+      from: p.from,
+      to: p.to,
+      endsAt: new Date(p.endsAt).toISOString(),
+      counted: mine.find((l) => l.signal === sig.id && !l.withdrawn) ?? null,
+    } as unknown as Json);
+  }
+  const one = /^\/api\/standing\/(\d+)$/.exec(path);
+  const lines = one ? store.get(Number(one[1])) : undefined;
+  if (!one || !lines) return notFound();
+  const id = Number(one[1]);
+  const s = standingSummary(lines.filter((l) => !l.withdrawn));
+  return ok({
+    ...obj(body(path)),
+    person: { id, name: standingNames.get(id) ?? '' },
+    settings: standingSettings(),
+    standing: { standing: s.standing, band: s.band, counting: s.counting, cleanOn: null, groups: [] },
+    lines: [...lines].sort((a, b) => String(b.at).localeCompare(String(a.at)) || numOf(b.id) - numOf(a.id)),
+    more: false,
+    now: new Date().toISOString(),
+  } as unknown as Json);
+}
+
+function standingAdd(person: number, name: string, line: Item): Item {
+  const store = standingStore();
+  const settings = standingSettings();
+  const now = new Date().toISOString();
+  const made: Item = {
+    id: standingNext++,
+    kind: 'manual',
+    rule: null,
+    signal: null,
+    holdDays: settings.holdDays,
+    fadeDays: settings.fadeDays,
+    occurredAt: now,
+    at: now,
+    actor: 'Demo',
+    note: null,
+    origin: { id: person, name },
+    withdrawn: null,
+    ...line,
+  };
+  made.endsAt = standingEnd(made);
+  standingNames.set(person, name);
+  store.set(person, [...(store.get(person) ?? []), made]);
+  return made;
+}
+
+/** A decision about a signal: confirming adds its line, anything else takes the line back. */
+function standingOnSignal(s: Item): void {
+  const person = numOf(obj(s.person).id);
+  const mine = standingStore().get(person) ?? [];
+  const live = mine.find((l) => l.signal === s.id && !l.withdrawn);
+  if (s.status === 'confirmed') {
+    if (live) return;
+    const weight = standingSettings().weights[String(s.rule) as RuleId] ?? 0;
+    standingAdd(person, String(obj(s.person).name), {
+      kind: 'signal',
+      rule: s.rule ?? null,
+      signal: s.id ?? null,
+      points: -weight,
+      occurredAt: String(s.lastAt),
+    });
+  } else if (live) {
+    live.withdrawn = { at: new Date().toISOString(), by: 'Demo', why: String(s.status), note: null };
+  }
+}
+
+function standingMerge(into: number, from: number): void {
+  const store = standingStore();
+  const moved = store.get(from);
+  if (!moved) return;
+  store.set(into, [...(store.get(into) ?? []), ...moved]);
+  store.delete(from);
+}
+
+function standingMutation(method: string, path: string, input: Record<string, Json>): Answer {
+  const store = standingStore();
+  if (method === 'PUT' && path === STANDING_SETTINGS) {
+    // Like the server: what the body leaves out stays as it was.
+    const cur = standingSettings();
+    const settings = normalizeStanding({
+      ...cur,
+      ...input,
+      weights: { ...cur.weights, ...obj(input.weights) },
+    });
+    answers.set(STANDING_SETTINGS, ok({ settings } as unknown as Json));
+    return ok({ settings } as unknown as Json);
+  }
+  const adjust = /^\/api\/standing\/(\d+)\/adjust$/.exec(path);
+  if (adjust) {
+    const id = Number(adjust[1]);
+    const points = numOf(input.points);
+    const note = typeof input.note === 'string' ? input.note.replace(/\s+/g, ' ').trim() : '';
+    if (
+      !store.has(id) ||
+      !Number.isInteger(points) ||
+      points === 0 ||
+      Math.abs(points) > 50 ||
+      note.length < 3
+    )
+      return { status: 400, body: { error: 'invalidInput' } };
+    const made = standingAdd(id, standingNames.get(id) ?? '', { points, note });
+    return ok({ line: made } as unknown as Json);
+  }
+  const take = /^\/api\/standing\/lines\/(\d+)\/withdraw$/.exec(path);
+  if (take) {
+    for (const lines of store.values()) {
+      const l = lines.find((x) => numOf(x.id) === Number(take[1]));
+      if (!l) continue;
+      if (l.kind !== 'manual') return { status: 409, body: { error: 'viaSignal' } };
+      if (l.withdrawn) return { status: 409, body: { error: 'alreadyWithdrawn' } };
+      const note = typeof input.note === 'string' && input.note.trim() ? input.note.trim() : null;
+      l.withdrawn = { at: new Date().toISOString(), by: 'Demo', why: 'manual', note };
+      return ok({ ok: true });
+    }
+    return notFound();
+  }
   return { status: 409, body: { error: 'demo' } };
 }
 
