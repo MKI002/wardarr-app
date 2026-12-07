@@ -43,6 +43,8 @@ import { registerConvertedRoutes } from './streams/convertedRoutes.js';
 import { registerListeningRoutes } from './streams/listeningRoutes.js';
 import { registerDevicesRoutes } from './streams/devicesRoutes.js';
 import { originsAnswerer, registerOriginRoutes } from './streams/originsRoutes.js';
+import { registerAutomationRoutes } from './automations/routes.js';
+import { AutomationsService } from './automations/service.js';
 import { registerSignalRoutes } from './signals/routes.js';
 import { SignalsService } from './signals/service.js';
 import { registerStandingRoutes } from './standing/routes.js';
@@ -147,6 +149,7 @@ export interface App {
   privacy: PrivacyService;
   signals: SignalsService;
   standing: StandingService;
+  automations: AutomationsService;
 }
 
 function isFile(p: string): boolean {
@@ -302,6 +305,14 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   });
   // Standing: moves only on what an admin confirmed or adjusted, listens to the signals' status.
   const standing = new StandingService(opts.db, people, signals);
+  // Rules start from signals and from streams that start, and may tell, message or end a stream through the services that already do.
+  const automations = new AutomationsService(opts.db, {
+    people,
+    live,
+    notifications,
+    serverNames: () => new Map(runtime.snapshots().map((s) => [s.row.id, s.row.name])),
+  });
+  automations.listen(signals, history);
   requests.onCreated(
     (req, user) => void notifications.requestPending(req, user.displayName ?? user.username),
   );
@@ -381,6 +392,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   registerListeningRoutes(app, { db: opts.db, runtime });
   registerSignalRoutes(app, { signals });
   registerStandingRoutes(app, { standing });
+  registerAutomationRoutes(app, { automations });
   registerLiveRoutes(app, { live });
   registerIndexerRoutes(app, { indexers });
   registerTopologyRoutes(app, { topology });
@@ -472,5 +484,6 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     privacy,
     signals,
     standing,
+    automations,
   };
 }

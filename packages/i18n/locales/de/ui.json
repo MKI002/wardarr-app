@@ -101,7 +101,8 @@
     "devices": "Geräte",
     "liveTv": "Live-TV",
     "music": "Musik",
-    "signals": "Auffälligkeiten"
+    "signals": "Auffälligkeiten",
+    "automations": "Automatisierungen"
   },
   "hubs": {
     "home": "Start",

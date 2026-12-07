@@ -475,6 +475,15 @@ test('People is reachable from the sidebar and the palette, and shows who watche
   await expect(page).toHaveURL(/\/signals$/);
   await expect(page.getByRole('heading', { level: 1, name: 'People' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Signals', exact: true }).first()).toBeVisible();
+
+  // Automations is the fourth. With no rule yet it offers the templates, and nothing is on.
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox', { name: 'Where to?' }).fill('end a stream automatically');
+  await expect(page.getByRole('option').first()).toContainText('Automations');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/automations$/);
+  await expect(page.getByText('No rules yet.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Far apart/ })).toBeVisible();
   await settled(page);
 });
 

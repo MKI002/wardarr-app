@@ -34,6 +34,8 @@ const API_KEY_ERRORS = new Set(['tooManyKeys']);
 const PEOPLE_ERRORS = new Set(['alone', 'changedSince', 'alreadyUndone', 'taken', 'sameServer']);
 const STANDING_ERRORS = new Set(['viaSignal', 'alreadyWithdrawn', 'tooManyLines']);
 
+const AUTOMATION_ERRORS = new Set(['tooManyRules', 'invalidRule', 'testFirst', 'confirm', 'ruleChanged']);
+
 const KNOWN = new Set([
   'invalidCredentials',
   'tooManyAttempts',
@@ -87,6 +89,12 @@ export function errorText(t: T, err: unknown): { message: string; next?: string 
     if (API_KEY_ERRORS.has(err.code)) return { message: t(`apiKeys.errors.${err.code}`) };
     if (PEOPLE_ERRORS.has(err.code)) return { message: t(`people.errors.${err.code}`) };
     if (STANDING_ERRORS.has(err.code)) return { message: t(`standing.errors.${err.code}`) };
+    if (AUTOMATION_ERRORS.has(err.code))
+      return {
+        message: t(`automations.errors.${err.code}`, {
+          count: (err.details as { count?: number } | undefined)?.count ?? 50,
+        }),
+      };
     if (BACKUP_ERRORS.has(err.code)) return { message: t(`backups.errors.${err.code}`) };
     if (err.status === 413) return { message: t('backups.errors.tooLarge') };
     if (err.status === 403) return { message: t('ui.errors.forbidden') };

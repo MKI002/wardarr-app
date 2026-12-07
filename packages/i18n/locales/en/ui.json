@@ -101,7 +101,8 @@
     "devices": "Devices",
     "liveTv": "Live TV",
     "music": "Music",
-    "signals": "Signals"
+    "signals": "Signals",
+    "automations": "Automations"
   },
   "hubs": {
     "home": "Home",
