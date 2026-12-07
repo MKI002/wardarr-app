@@ -570,6 +570,39 @@ function catalogTitles(url: URL): Answer {
   return ok({ total: rows.length, titles: rows.slice(offset, offset + limit) });
 }
 
+/** API keys in the demo: made, revoked and removed in memory. A made key's secret is an invented one. */
+function apiKeyMutation(method: string, path: string, input: Record<string, Json>): Answer {
+  const view = obj(body('/api/api-keys'));
+  const keys = list(view.keys).map(obj);
+  const save = (next: Json[]) => answers.set('/api/api-keys', ok({ ...view, keys: next }));
+  if (path === '/api/api-keys' && method === 'POST') {
+    const id = `${Math.random().toString(16).slice(2, 14).padEnd(12, '0')}`;
+    const days = Number(input.expiresInDays ?? 0);
+    const key = {
+      id,
+      prefix: `wdr_${id}`,
+      name: String(input.name ?? ''),
+      scopes: list(input.scopes),
+      ratePerMinute: Number(input.ratePerMinute ?? 60),
+      createdAt: new Date().toISOString(),
+      lastUsedAt: null,
+      expiresAt: days ? new Date(Date.now() + days * DAY).toISOString() : null,
+      revokedAt: null,
+      owner: 'admin',
+    };
+    save([key, ...keys]);
+    return ok({ secret: `wdr_${id}_${'demo'.repeat(10)}abc`, key }, 201);
+  }
+  const item = path.match(/^\/api\/api-keys\/([^/]+)(\/revoke)?$/);
+  if (item) {
+    const id = decodeURIComponent(item[1]!);
+    if (method === 'DELETE') save(keys.filter((k) => k.id !== id));
+    else save(keys.map((k) => (k.id === id ? { ...k, revokedAt: new Date().toISOString() } : k)));
+    return ok();
+  }
+  return notFound();
+}
+
 /** Recorded quality files, worst first, of one instance or all. */
 function recordedQualityFiles(instance: string | null): Array<Record<string, Json>> {
   return list(obj(data.fixtures['/api/quality/files']?.body).files)
@@ -984,6 +1017,7 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
 
   if (path.startsWith('/api/people')) return peopleMutation(method, path, input);
   if (path.startsWith('/api/backups')) return backupMutation(method, path, input);
+  if (path.startsWith('/api/api-keys')) return apiKeyMutation(method, path, input);
   if (path.startsWith('/api/privacy') || path.startsWith('/api/geo/')) return privacyMutation(path, input);
   if (path.startsWith('/api/notifications')) return notificationMutation(method, path, input);
   if (path.startsWith('/api/requests/links/')) return requestLinkMutation(path, input);

@@ -989,3 +989,28 @@ export const privacySettings = sqliteTable('privacy_settings', {
   config: text('config', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
   updatedAt: text('updated_at').notNull().default(now),
 });
+
+/**
+ * Keys for the read API. The secret is shown once, when the key is made; only its hash is stored.
+ * `id` is the public part of the key (the text after `wdr_`), safe to show and to log.
+ */
+export const apiKeys = sqliteTable(
+  'api_keys',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    secretHash: text('secret_hash').notNull(),
+    /** The admin who made it: a key never sees more than this user may, and stops when the user does. */
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    scopes: text('scopes', { mode: 'json' }).$type<string[]>().notNull().default([]),
+    ratePerMinute: integer('rate_per_minute').notNull().default(60),
+    createdAt: text('created_at').notNull().default(now),
+    /** Written at most once a minute. Null: never used. */
+    lastUsedAt: text('last_used_at'),
+    expiresAt: text('expires_at'),
+    revokedAt: text('revoked_at'),
+  },
+  (t) => [index('api_keys_user').on(t.userId)],
+);

@@ -1,3 +1,5 @@
+import { ApiReferenceSection } from '../components/ApiReferenceSection';
+import { ApiKeysSection } from '../components/ApiKeysSection';
 import { BackupsSection } from '../components/BackupsSection';
 import { PrivacySection } from '../components/PrivacySection';
 import { NotificationsSection } from '../components/NotificationsSection';
@@ -63,7 +65,8 @@ import { useOverview } from './Overview';
 import { ServiceLogo } from '../components/ServiceLogo';
 import type { RequestOptions } from '../lib/media';
 
-type Section = 'instances' | 'users' | 'notifications' | 'backups' | 'privacy' | 'appearance';
+type Section =
+  'instances' | 'users' | 'notifications' | 'backups' | 'privacy' | 'apiKeys' | 'apiReference' | 'appearance';
 type Health = Overview['instances'][number];
 
 // ---------------------------------------------------------------- instances
@@ -1350,7 +1353,7 @@ export function SettingsPage() {
   const params = useParams({ strict: false }) as { id?: string };
   const isAdmin = me.role === 'admin';
   const sections: Section[] = isAdmin
-    ? ['instances', 'users', 'notifications', 'backups', 'privacy', 'appearance']
+    ? ['instances', 'users', 'notifications', 'backups', 'privacy', 'apiKeys', 'apiReference', 'appearance']
     : ['appearance'];
   const active: Section =
     params.id && isAdmin
@@ -1364,6 +1367,8 @@ export function SettingsPage() {
     notifications: t('ui.settings.notifications'),
     backups: t('backups.title'),
     privacy: t('ui.settings.privacy'),
+    apiKeys: t('ui.settings.apiKeys'),
+    apiReference: t('ui.settings.apiReference'),
     appearance: t('ui.settings.appearance'),
   };
   const content: Record<Section, ReactNode> = {
@@ -1372,6 +1377,8 @@ export function SettingsPage() {
     notifications: <NotificationsSection />,
     backups: <BackupsSection />,
     privacy: <PrivacySection />,
+    apiKeys: <ApiKeysSection />,
+    apiReference: <ApiReferenceSection />,
     appearance: <AppearanceSection />,
   };
 

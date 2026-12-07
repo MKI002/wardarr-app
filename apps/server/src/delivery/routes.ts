@@ -10,10 +10,10 @@ import type { PlaybackPauseService } from '../playback/service.js';
 import {
   DELIVERY_RANGES,
   deliveryReport,
+  mediaServers,
   movedReport,
   readDeliverySettings,
   saveDeliverySettings,
-  type MediaServer,
 } from './service.js';
 
 const rate = z.number().int().min(UPLINK_MIN_KBPS).max(UPLINK_MAX_KBPS);
@@ -24,12 +24,7 @@ export function registerDeliveryRoutes(
 ): void {
   const admin = { config: { access: 'admin' as const } };
   const now = () => deps.now?.() ?? new Date();
-  /** The connections that report sessions: the media servers. */
-  const servers = (): MediaServer[] =>
-    deps.runtime
-      .snapshots()
-      .filter(({ row, def }) => row.enabled && def.capabilities.includes('sessions'))
-      .map(({ row, def }) => ({ id: row.id, name: row.name, adapter: def.id }));
+  const servers = () => mediaServers(deps.runtime);
 
   const query = z.object({
     // Only the ranges the page offers: each one is a bounded read.

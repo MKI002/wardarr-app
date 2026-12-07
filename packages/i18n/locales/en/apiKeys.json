@@ -1,0 +1,147 @@
+{
+  "title": "API keys",
+  "intro": "A key lets another program read what Wardarr knows about streams, people and devices. It can only read, and only what you tick.",
+  "make": "Make a key",
+  "empty": {
+    "title": "No keys yet",
+    "body": "Make one when a script or a dashboard should read from Wardarr."
+  },
+  "row": {
+    "never": "Never used",
+    "lastUsed": "Last used {{when}}",
+    "expires": "Expires {{when}}",
+    "noExpiry": "Does not expire",
+    "revoked": "Revoked",
+    "expired": "Expired",
+    "limit_one": "{{count}} request per minute",
+    "limit_other": "{{count}} requests per minute",
+    "owner": "Made by {{name}}",
+    "actions": "Actions for the key {{name}}",
+    "personal": "Personal data"
+  },
+  "scope": {
+    "sessions": {
+      "label": "Streams and plays, with names",
+      "body": "Who is watching what now, and the play history: account names and titles. Personal data."
+    },
+    "usage": {
+      "label": "Usage totals",
+      "body": "Where plays came from, what the upload carried, which streams were converted. Counts only: no names, no addresses."
+    },
+    "people": {
+      "label": "People and devices",
+      "body": "People across servers, their players, and the data each one moved."
+    },
+    "addresses": {
+      "label": "Player addresses",
+      "body": "Adds the player address to live streams, and the number of addresses to devices, as your privacy setting keeps them: whole, its network, or a fingerprint."
+    },
+    "needs": "Needs “{{name}}”."
+  },
+  "form": {
+    "title": "Make a key",
+    "name": "Name",
+    "nameHelp": "What will use it, for example Home dashboard.",
+    "scopes": "What it may read",
+    "plain": "Counts only, no names",
+    "personal": "Personal data",
+    "personalHelp": "Tick these on purpose: they name people or show where they play from.",
+    "rate": "Requests per minute",
+    "rateHelp": "From {{min}} to {{max}}. A key that goes over is told to wait.",
+    "expiry": "Expires",
+    "expiry30": "In 30 days",
+    "expiry90": "In 90 days",
+    "expiry365": "In a year",
+    "expiryNever": "Never",
+    "advanced": "Limit and expiry",
+    "submit": "Make key",
+    "nameMissing": "Give the key a name.",
+    "scopesMissing": "Tick at least one thing it may read.",
+    "summary": "{{count}} per minute · {{expiry}}",
+    "expiryHelp": "A key that expires does less harm if it gets lost. Make a new one before it runs out."
+  },
+  "made": {
+    "title": "Your new key",
+    "body": "Copy it now. Wardarr shows it once and cannot show it again.",
+    "label": "Key for {{name}}",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copiedLive": "The key was copied.",
+    "copyByHand": "Copying did not work. Select the key and copy it by hand.",
+    "closeTitle": "Close without copying the key?",
+    "keepOpen": "Keep it open",
+    "close": "Close",
+    "done": "Done",
+    "leaveBody": "The key is shown once. If you leave now, you cannot read it again.",
+    "next": "Check that it works",
+    "nextBody": "Put the key in WARDARR_KEY first. The command asks for it without showing it or keeping it in your shell history: paste the key and press Enter.",
+    "curlLabel": "Command to check the key",
+    "thenBody": "Then run this. It answers with the key’s name and what it may read."
+  },
+  "revoke": {
+    "menu": "Revoke",
+    "title": "Revoke {{name}}?",
+    "body": "Programs that use this key stop working at once. This cannot be undone; you can make a new key.",
+    "confirm": "Revoke key"
+  },
+  "remove": {
+    "menu": "Remove from list",
+    "title": "Remove {{name}} from the list?",
+    "body": "The key is already revoked. Removing it also removes the record of when it was made and last used.",
+    "confirm": "Remove"
+  },
+  "toast": {
+    "made": "Key {{name}} made.",
+    "revoked": "Key {{name}} revoked.",
+    "removed": "Key {{name}} removed."
+  },
+  "err": {
+    "load": "The keys could not be loaded.",
+    "make": "The key could not be made.",
+    "revoke": "The key could not be revoked.",
+    "remove": "The key could not be removed."
+  },
+  "errors": {
+    "tooManyKeys": "Wardarr holds at most 50 keys. Remove one you no longer use."
+  },
+  "code": {
+    "copy": "Copy",
+    "copied": "Copied",
+    "copiedLive": "Copied: {{what}}."
+  },
+  "use": {
+    "body": "Send the key as “Authorization: Bearer” or in the X-API-Key header. Every endpoint, field and limit is in the reference.",
+    "reference": "Reference",
+    "document": "OpenAPI document",
+    "guide": "Guide"
+  },
+  "ref": {
+    "intro": "Every endpoint of version 1, read from the document the server serves. This page only shows: it sends nothing and holds no key.",
+    "guide": "Guide",
+    "document": "OpenAPI document",
+    "base": "Base address",
+    "baseLabel": "Base address of the API",
+    "keyHelp": "The commands below read the key from WARDARR_KEY. Set it once per shell, so it stays out of your history:",
+    "keyLabel": "Command to set WARDARR_KEY",
+    "anyKey": "Any key",
+    "needs": "Needs “{{name}}” ({{id}})",
+    "needsNone": "Any valid key",
+    "cost_one": "costs {{count}} request of the key’s limit",
+    "cost_other": "costs {{count}} requests of the key’s limit",
+    "deprecated": "going away: see the Sunset header",
+    "example": "Example",
+    "exampleLabel": "Command for {{path}}",
+    "params": "Parameters",
+    "inPath": "in the path",
+    "required": "required",
+    "default": "default {{value}}",
+    "oneOf": "one of {{values}}",
+    "range": "{{min}} to {{max}}",
+    "fields": "Fields of the answer, under data",
+    "fieldsPaged": "Fields of each item, under data",
+    "errors": "Errors",
+    "err": "The reference could not be loaded.",
+    "errorsShape": "Every error is JSON with the same shape: an error code and, where there is more, details. The guide lists them.",
+    "english": "Descriptions and field notes are the server’s own English text, the same as in the OpenAPI document."
+  }
+}

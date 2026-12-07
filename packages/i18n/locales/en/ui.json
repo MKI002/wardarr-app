@@ -554,6 +554,8 @@
     "instances": "Connections",
     "users": "Users",
     "privacy": "Privacy",
+    "apiKeys": "API keys",
+    "apiReference": "API reference",
     "appearance": "Appearance",
     "theme": "Theme",
     "themeSystem": "Like my system",

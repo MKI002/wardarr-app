@@ -90,6 +90,35 @@ async function waitFor(url) {
 
 let cookie = '';
 let csrf = '';
+/**
+ * Three keys for the read API: one in use, one that reads people and expires in a month, one revoked.
+ * The secrets are never recorded: only the list is, with ids made stable below.
+ */
+async function seedApiKeys() {
+  const dashboard = await must('POST', '/api/api-keys', {
+    name: 'Home dashboard',
+    scopes: ['sessions:read', 'usage:read'],
+    expiresInDays: null,
+  });
+  await must('POST', '/api/api-keys', {
+    name: 'Weekly report',
+    scopes: ['usage:read', 'people:read'],
+    ratePerMinute: 30,
+    expiresInDays: 30,
+  });
+  const old = await must('POST', '/api/api-keys', {
+    name: 'Old script',
+    scopes: ['usage:read'],
+    expiresInDays: null,
+  });
+  // The dashboard has been used: its last-used time is set by a real request.
+  const used = await fetch(`${BASE}/api/v1/key`, {
+    headers: { authorization: `Bearer ${dashboard.secret}` },
+  });
+  if (used.status !== 200) throw new Error(`the read API did not take the new key: ${used.status}`);
+  await must('POST', `/api/api-keys/${old.key.id}/revoke`);
+}
+
 async function call(method, p, body) {
   const headers = { accept: 'application/json', cookie };
   if (body !== undefined) headers['content-type'] = 'application/json';
@@ -1818,6 +1847,7 @@ try {
   seedDevices(ids.jellyfin);
   seedPlaces(ids.jellyfin, ids.emby);
   seedListening(ids.jellyfin, ids.emby);
+  await seedApiKeys();
   await must('POST', '/api/backups', {});
   seedBackupHistory(path.join(dataDir, 'backups'));
   await must('POST', '/api/storage/refresh');
@@ -1958,6 +1988,8 @@ try {
     '/api/tdarr',
     '/api/stream-pause',
     '/api/privacy',
+    '/api/api-keys',
+    '/api/v1/openapi.json',
     '/api/streams/history?limit=25',
     '/api/streams/live',
     '/api/discover/instances',
@@ -2192,6 +2224,28 @@ try {
       error: null,
     },
   ];
+
+  // The keys were all made a moment ago; the demo shows keys with some history, and ids that do not change.
+  const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const story = {
+    'Weekly report': { made: 9, used: null, revoked: null },
+    'Home dashboard': { made: 41, used: 0.08, revoked: null },
+    'Old script': { made: 130, used: 70, revoked: 12 },
+  };
+  const keyBody = fixtures['/api/api-keys'].body;
+  keyBody.keys = keyBody.keys
+    .map((k) => {
+      const h = story[k.name];
+      return {
+        ...k,
+        createdAt: ago(h.made),
+        lastUsedAt: h.used === null ? null : ago(h.used),
+        revokedAt: h.revoked === null ? null : ago(h.revoked),
+        expiresAt: k.expiresAt ? new Date(Date.parse(ago(h.made)) + 30 * 86_400_000).toISOString() : null,
+      };
+    })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((k, i) => ({ ...k, id: `${'abcdef'[i]}1b2c3d4e5f6`, prefix: `wdr_${'abcdef'[i]}1b2c3d4e5f6` }));
 
   // Answers to a few actions, so buttons in the demo show real results.
   const mutations = {};

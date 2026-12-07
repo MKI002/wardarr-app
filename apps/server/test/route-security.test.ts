@@ -8,6 +8,8 @@ const EXPECTED_PUBLIC = [
   'GET /api/calendar/ical/:file',
   'GET /api/setup/status',
   'GET /healthz',
+  // The description of the read API: the same for everyone, no data (its other routes need a key).
+  'GET /api/v1/openapi.json',
   'POST /api/auth/login',
   // Media servers call it with a secret token in the path (instant updates).
   'POST /api/hooks/media/:id/:token',
@@ -38,11 +40,14 @@ describe('route security', () => {
   it('answers 401 for every non-public route without a session', async () => {
     const protectedRoutes = t.routes.filter((r) => r.access !== 'public');
     expect(protectedRoutes.length).toBeGreaterThan(15);
+    let n = 0;
     for (const route of protectedRoutes) {
       const res = await t.app.inject({
         method: route.method as 'GET',
         url: concrete(route.url),
         headers: { 'x-wardarr-request': '1' },
+        // Wrong keys are counted per address: each request comes from its own.
+        remoteAddress: `10.2.${n >> 8}.${n++ & 255}`,
         payload: route.method === 'GET' ? undefined : {},
       });
       expect(res.statusCode, `${route.method} ${route.url}`).toBe(401);

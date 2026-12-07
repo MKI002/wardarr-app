@@ -6,6 +6,7 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { ApiKeyStore, keyAuth, registerApi } from './api/index.js';
 import { authGuard, type RegisteredRoute } from './auth/guard.js';
 import { registerBackupRoutes } from './backups/routes.js';
 import type { BackupService } from './backups/service.js';
@@ -41,7 +42,7 @@ import { RequestService } from './requests/service.js';
 import { registerConvertedRoutes } from './streams/convertedRoutes.js';
 import { registerListeningRoutes } from './streams/listeningRoutes.js';
 import { registerDevicesRoutes } from './streams/devicesRoutes.js';
-import { registerOriginRoutes } from './streams/originsRoutes.js';
+import { originsAnswerer, registerOriginRoutes } from './streams/originsRoutes.js';
 import { StreamHistoryService } from './streams/history.js';
 import { LiveService, registerLiveRoutes } from './streams/live.js';
 import { registerAuthRoutes, type CookieOptions } from './auth/routes.js';
@@ -307,7 +308,8 @@ export async function buildApp(opts: AppOptions): Promise<App> {
     hsts: { maxAge: 31536000, includeSubDomains: false },
   });
   await app.register(fastifyRateLimit, { global: false });
-  await app.register(authGuard, { sessions, routes });
+  const apiKeys = new ApiKeyStore(opts.db);
+  await app.register(authGuard, { sessions, routes, keyAuth: keyAuth(apiKeys) });
 
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof HttpError) {
@@ -371,6 +373,16 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   registerTranscodingRoutes(app, { transcoding });
   registerImageRoutes(app, { fetch: opts.imageFetch });
   registerStreamArtworkRoutes(app, { runtime });
+  registerApi(app, {
+    keys: apiKeys,
+    db: opts.db,
+    runtime,
+    live,
+    history,
+    people,
+    origins: originsAnswerer({ db: opts.db, people, geo, privacy }),
+    now: () => new Date(),
+  });
 
   // The web UI bundle contains no data, so it is served without login.
   // Unknown API paths answer 401 to anonymous callers, 404 otherwise.

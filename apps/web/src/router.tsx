@@ -379,14 +379,26 @@ const settingsRoute = createRoute({
   path: '/settings',
   validateSearch: (
     s: Record<string, unknown>,
-  ): { section?: 'instances' | 'users' | 'notifications' | 'backups' | 'privacy' | 'appearance' } => ({
+  ): {
+    section?:
+      | 'instances'
+      | 'users'
+      | 'notifications'
+      | 'backups'
+      | 'privacy'
+      | 'apiKeys'
+      | 'apiReference'
+      | 'appearance';
+  } => ({
     section:
       s.section === 'users' ||
       s.section === 'appearance' ||
       s.section === 'instances' ||
       s.section === 'notifications' ||
       s.section === 'backups' ||
-      s.section === 'privacy'
+      s.section === 'privacy' ||
+      s.section === 'apiKeys' ||
+      s.section === 'apiReference'
         ? s.section
         : undefined,
   }),
