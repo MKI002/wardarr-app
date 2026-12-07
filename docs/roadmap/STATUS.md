@@ -3,26 +3,26 @@
 Where the work on sessions, people and their analytics stands, so it can be picked up at any
 point. The move of Calendar and Tdarr is [decision 0013](../decisions/0013-calendar-and-tdarr-move.md); where Watching and People go is [0014](../decisions/0014-watching-and-people.md).
 
-| #   | Work                                         | State     | Pull request | Scores (D / U / V) |
-| --- | -------------------------------------------- | --------- | ------------ | ------------------ |
-| 0   | Places: Calendar → Discover, Tdarr → Quality | merged    | #83          | 8.5 / 8 / 7        |
-| 1   | Deep session capture                         | merged    | #84          | 8 / 8 / 8          |
-| 2   | Faster, cheaper detection                    | merged    | #85          | 7 / 7 / 7          |
-| 3   | Offline geolocation                          | merged    | #87          | 7.5 / 7 / 7        |
-| 4   | Identities across servers                    | in review | –            | –                  |
-| 5   | Live sessions and stream control             | in review | –            | –                  |
-| 6   | Stream origin map                            | in review | (this PR)    | 7 / 8 / 8          |
-| 7   | Bandwidth and delivery                       | in review | (this PR)    | 7.5 / 8 / 8        |
-| 8   | Devices and client health                    | in review | (this PR)    | 7.5 / 7 / 7        |
-| 9   | Media server transcodes (Converted streams)  | in review | –            | –                  |
-| 10  | Live TV and music                            | open      | –            | –                  |
-| 11  | Catalog and content reports                  | open      | –            | –                  |
-| 12  | Sharing and misuse signals                   | open      | –            | –                  |
-| 13  | Standing per person                          | open      | –            | –                  |
-| 14  | Signals and evidence log                     | open      | –            | –                  |
-| 15  | Rules and automations                        | open      | –            | –                  |
-| 16  | History import                               | open      | –            | –                  |
-| 17  | Read API                                     | open      | –            | –                  |
+| #   | Work                                         | State  | Pull request | Scores (D / U / V)  |
+| --- | -------------------------------------------- | ------ | ------------ | ------------------- |
+| 0   | Places: Calendar → Discover, Tdarr → Quality | merged | #83          | 8.5 / 8 / 7         |
+| 1   | Deep session capture                         | merged | #84          | 8 / 8 / 8           |
+| 2   | Faster, cheaper detection                    | merged | #85          | 7 / 7 / 7           |
+| 3   | Offline geolocation                          | merged | #87          | 7.5 / 7 / 7         |
+| 4   | Identities across servers                    | merged | #91          | 7 / 7.5 / 7         |
+| 5   | Live sessions and stream control             | merged | #89          | 7 / 7 / 8           |
+| 6   | Stream origin map                            | merged | #93          | 7 / 8 / 8           |
+| 7   | Bandwidth and delivery                       | merged | #95          | 7.5 / 8 / 8         |
+| 8   | Devices and client health                    | merged | #94          | 7.5 / 7 / 7         |
+| 9   | Media server transcodes (Converted streams)  | merged | #90          | 7 / 7.5 / 7         |
+| 10  | Live TV and music                            | open   | –            | –                   |
+| 11  | Catalog and content reports                  | draft  | #92          | 6 / 7 / 7 (blocked) |
+| 12  | Sharing and misuse signals                   | open   | –            | –                   |
+| 13  | Standing per person                          | open   | –            | –                   |
+| 14  | Signals and evidence log                     | open   | –            | –                   |
+| 15  | Rules and automations                        | open   | –            | –                   |
+| 16  | History import                               | open   | –            | –                   |
+| 17  | Read API                                     | open   | –            | –                   |
 
 Scores: D design, U ease of use, V value, each from a reviewer who did not write the change. A
 change merges once all three are 7 or above.
