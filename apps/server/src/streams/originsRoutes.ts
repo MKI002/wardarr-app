@@ -1,5 +1,6 @@
 // Watching > Origins. Admins only: places and who was there are personal data.
 // Neither answer holds an address; the places are the ones stored with the plays.
+import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db/index.js';
@@ -21,6 +22,9 @@ export function registerOriginRoutes(
     .refine((n) => (ORIGIN_RANGES as readonly number[]).includes(n))
     .default(30);
   const now = () => deps.now?.() ?? new Date();
+  // The year view is a second of work on a big history, done in the server's only thread. An answer is kept for a minute
+  // and dropped at once when a play was added or removed or a setting changed, so it is never older than that.
+  const memo = new Map<string, { at: number; key: string; answer: unknown }>();
 
   app.get('/api/streams/origins', admin, async (req) => {
     const q = parse(z.object({ days }), req.query);
@@ -28,15 +32,20 @@ export function registerOriginRoutes(
     deps.people.sync();
     const settings = deps.privacy.settings();
     const dbs = deps.geo.status().databases;
-    return originsReport(deps.db, {
-      days: q.days,
-      now: now(),
-      cityDays: settings.cityDays,
-      geo: {
-        city: dbs.some((d) => d.kind === 'city' && d.type !== null),
-        asn: dbs.some((d) => d.kind === 'asn' && d.type !== null),
-      },
-    });
+    const geo = {
+      city: dbs.some((d) => d.kind === 'city' && d.type !== null),
+      asn: dbs.some((d) => d.kind === 'asn' && d.type !== null),
+    };
+    const seen = deps.db.get(sql`select count(*) as n, max(id) as last from stream_history`) as {
+      n: number;
+      last: number | null;
+    };
+    const key = `${seen.n}|${seen.last}|${settings.cityDays}|${geo.city}|${geo.asn}`;
+    const kept = memo.get(String(q.days));
+    if (kept && kept.key === key && Date.now() - kept.at < 60_000) return kept.answer;
+    const answer = originsReport(deps.db, { days: q.days, now: now(), cityDays: settings.cityDays, geo });
+    memo.set(String(q.days), { at: Date.now(), key, answer });
+    return answer;
   });
 
   app.get('/api/streams/origins/plays', admin, async (req) => {

@@ -3,6 +3,7 @@ import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
   apartKm,
+  countryMainKm,
   countrySpot,
   distanceKm,
   findPairs,
@@ -143,7 +144,57 @@ describe('geometry', () => {
     expect(apartKm(lisbon, { ...lisbon, lat: 38.8 })).toBe(0);
     // A whole country is doubt about its width: Germany and Poland may share a border town.
     expect(apartKm(countrySpot('DE')!, countrySpot('PL')!)).toBeLessThan(500);
-    expect(apartKm(countrySpot('PT')!, countrySpot('JP')!)).toBeGreaterThan(8000);
+    expect(apartKm(countrySpot('PT')!, countrySpot('JP')!)).toBeGreaterThan(6000);
+  });
+});
+
+describe('a country covers all of its land', () => {
+  // Far-flung pieces and awkward shapes: the reach must hold every one of these, or a distance to a country
+  // would be larger than the truth and a pair that is no pair would be called one.
+  const CITIES: Array<[string, string, number, number]> = [
+    ['MY', 'Kuala Lumpur', 3.14, 101.69],
+    ['MY', 'Kuching', 1.55, 110.35],
+    ['SG', 'Singapore', 1.35, 103.82],
+    ['ID', 'Medan', 3.59, 98.67],
+    ['ID', 'Jayapura', -2.53, 140.72],
+    ['ID', 'Banda Aceh', 5.55, 95.32],
+    ['NZ', 'Auckland', -36.85, 174.76],
+    ['NZ', 'Invercargill', -46.41, 168.35],
+    ['PT', 'Funchal', 32.65, -16.91],
+    ['PT', 'Ponta Delgada', 37.74, -25.67],
+    ['ES', 'Las Palmas', 28.12, -15.43],
+    ['ES', 'Madrid', 40.42, -3.7],
+    ['US', 'Anchorage', 61.22, -149.9],
+    ['US', 'Honolulu', 21.31, -157.86],
+    ['US', 'Miami', 25.76, -80.19],
+    ['DK', 'Ronne (Bornholm)', 55.1, 14.7],
+    ['DK', 'Copenhagen', 55.68, 12.57],
+    ['JP', 'Naha', 26.21, 127.68],
+    ['JP', 'Sapporo', 43.06, 141.35],
+    ['FR', 'Saint-Denis (Reunion)', -20.88, 55.45],
+    ['CL', 'Easter Island', -27.15, -109.43],
+  ];
+  it.each(CITIES)('%s: %s lies within its reach', (country, _name, lat, lon) => {
+    const c = COUNTRY_CENTRES[country]!;
+    expect(c).toBeDefined();
+    expect(distanceKm(c[0], c[1], lat, lon)).toBeLessThanOrEqual(c[2]);
+  });
+
+  it('keeps the zoom to the mainland: overseas parts widen the reach, not the size of the country on the map', () => {
+    expect(countryMainKm('FR')).toBeLessThan(900);
+    expect(COUNTRY_CENTRES.FR![2]).toBeGreaterThan(5000);
+    expect(countryMainKm('ZZ')).toBe(0);
+    for (const [code, c] of Object.entries(COUNTRY_CENTRES)) expect(c[2], code).toBeGreaterThanOrEqual(c[3]);
+  });
+
+  it('keeps Malaysia without a town away from Singapore: a Johor town is a few kilometres from it', () => {
+    const my = { key: placeKey('MY', null, null), spot: countrySpot('MY')! };
+    const sg = {
+      key: placeKey('SG', 'Singapore', 'Singapore'),
+      spot: { lat: 1.35, lon: 103.82, radiusKm: 20 },
+    };
+    expect(apartKm(my.spot, sg.spot)).toBe(0);
+    expect(findPairs([at(1, my, 0, 60), at(1, sg, 0, 60)]).total).toBe(0);
   });
 });
 
@@ -240,6 +291,22 @@ describe('findPairs', () => {
     const { pairs, total } = findPairs(plays);
     expect(total).toBe(40);
     expect(pairs).toHaveLength(30);
+  });
+
+  it('stops fast and says so when tens of thousands of streams are open at once', () => {
+    const plays: PairPlay[] = [];
+    for (let i = 0; i < 50_000; i++) plays.push(at(1, i % 2 ? LIS : BER, 0, 600 + i));
+    const started = Date.now();
+    const out = findPairs(plays);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(out.partial).toBe(true);
+    // What was looked at is still reported: the first plays overlap, so the pair is found.
+    expect(out.total).toBe(1);
+  });
+
+  it('says nothing is cut when nothing was', () => {
+    expect(findPairs([at(1, LIS, 0, 60), at(1, BER, 30, 90)]).partial).toBe(false);
+    expect(findPairs([]).partial).toBe(false);
   });
 
   it('copes with many streams at once without comparing them forever', () => {

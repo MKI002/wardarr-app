@@ -162,6 +162,11 @@ export function spotOf(
   return c ? { lat: c[0], lon: c[1], radiusKm: c[2] } : null;
 }
 
+/** How far the biggest piece of a country reaches from its centre, for zooming the map to it; 0 for an unknown country. */
+export function countryMainKm(country: string): number {
+  return COUNTRY_CENTRES[country]?.[3] ?? 0;
+}
+
 /** The centre and reach of a country, null for one the map does not know. */
 export function countrySpot(country: string): Spot | null {
   const c = COUNTRY_CENTRES[country];
@@ -211,8 +216,12 @@ export const PAIR_LIMITS = {
   minOverlapMs: 5 * 60_000,
   /** Rows of the answer. */
   maxPairs: 30,
-  /** Comparisons per person: a person with thousands of streams open at once is a fault, not a pair. */
-  comparisonsPerPerson: 200_000,
+  /** Work per person, in comparisons and in plays dropped from the open list: thousands of streams open at once is a fault, not a pair. */
+  comparisonsPerPerson: 100_000,
+  /** The same for everyone together, so that a few such people cannot take the server's time. */
+  comparisonsInAll: 2_000_000,
+  /** Streams of one person that are looked at as open at once; the oldest fall out of the list. */
+  openAtOnce: 200,
 } as const;
 
 /**
@@ -223,7 +232,7 @@ export const PAIR_LIMITS = {
 export function findPairs(
   plays: readonly PairPlay[],
   opts: Partial<Pick<typeof PAIR_LIMITS, 'minApartKm' | 'minOverlapMs' | 'maxPairs'>> = {},
-): { pairs: TravelPair[]; total: number } {
+): { pairs: TravelPair[]; total: number; partial: boolean } {
   const minApart = opts.minApartKm ?? PAIR_LIMITS.minApartKm;
   const minOverlap = opts.minOverlapMs ?? PAIR_LIMITS.minOverlapMs;
   const byPerson = new Map<number, PairPlay[]>();
@@ -232,14 +241,23 @@ export function findPairs(
     (byPerson.get(p.person) ?? byPerson.set(p.person, []).get(p.person)!).push(p);
   }
   const found = new Map<string, TravelPair>();
+  // Set when any limit stopped the search: "none found" then means none found in what was looked at.
+  let partial = false;
+  let all = PAIR_LIMITS.comparisonsInAll;
   for (const [person, list] of byPerson) {
     list.sort((x, y) => x.start - y.start || x.end - y.end);
     let active: PairPlay[] = [];
     let budget = PAIR_LIMITS.comparisonsPerPerson;
     for (const cur of list) {
+      // Dropping the finished streams costs as much as comparing, so it is paid for from the same budget.
+      budget -= active.length + 1;
+      all -= active.length + 1;
+      if (budget < 0 || all < 0) {
+        partial = true;
+        break;
+      }
       active = active.filter((o) => o.end > cur.start);
       for (const o of active) {
-        if (budget-- <= 0) break;
         if (o.key === cur.key) continue;
         const overlap = Math.min(o.end, cur.end) - cur.start;
         if (overlap < minOverlap) continue;
@@ -267,11 +285,16 @@ export function findPairs(
         }
       }
       active.push(cur);
+      if (active.length > PAIR_LIMITS.openAtOnce) {
+        active.shift();
+        partial = true;
+      }
     }
+    if (all < 0) break;
   }
-  const all = [...found.values()].sort(
+  const sorted = [...found.values()].sort(
     (x, y) =>
       y.apartKm - x.apartKm || y.overlapMs - x.overlapMs || x.person - y.person || (x.a < y.a ? -1 : 1),
   );
-  return { pairs: all.slice(0, opts.maxPairs ?? PAIR_LIMITS.maxPairs), total: all.length };
+  return { pairs: sorted.slice(0, opts.maxPairs ?? PAIR_LIMITS.maxPairs), total: sorted.length, partial };
 }

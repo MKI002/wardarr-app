@@ -76,9 +76,9 @@ export interface OriginsReport {
   truncated: boolean;
   pairs: OriginPair[];
   pairsTotal: number;
-  /** People with plays in two or more places: those the pair finder could look at. */
+  /** People with plays in two or more places whose plays the pair finder read. */
   pairsChecked: number;
-  /** More plays than the pair finder reads: the newest were not looked at. */
+  /** Something was cut on the way (groups, places, people, plays or work): a pair may be missing. */
   pairsPartial: boolean;
   /** Names of the networks plays from hosting came from, biggest first. */
   hostingNetworks: Array<{ name: string | null; plays: number }>;
@@ -209,20 +209,27 @@ export function originsReport(db: Db, input: OriginInputs): OriginsReport {
   const hostingNetworks = (
     db.all(sql`
       select network as name, count(*) as plays from stream_history
-      where started_at >= ${since} and hosting = 1 and coalesce(geo_kind, '') not in ('private', 'loopback', 'cgnat')
+      where started_at >= ${since} and coalesce(hosting, 0) <> 0 and coalesce(geo_kind, '') not in ('private', 'loopback', 'cgnat')
       group by network order by plays desc limit 5
     `) as Array<{ name: string | null; plays: number }>
   ).map((r) => ({ name: r.name, plays: Number(r.plays) }));
 
   // Pairs: only people seen in at least two places that have a spot.
-  const placed = new Map<number, Set<string>>();
+  const placed = new Map<number, { keys: Set<string>; plays: number }>();
   for (const c of outCells) {
     const p = places.get(c.place)!;
     if (c.person === null || p.level === 'home' || ORIGIN_NON_PLACES.has(p.level)) continue;
-    (placed.get(c.person) ?? placed.set(c.person, new Set()).get(c.person)!).add(c.place);
+    const s = placed.get(c.person) ?? placed.set(c.person, { keys: new Set(), plays: 0 }).get(c.person)!;
+    s.keys.add(c.place);
+    s.plays += c.plays;
   }
-  const candidates = [...placed].filter(([, s]) => s.size >= 2).map(([id]) => id);
-  const pair = pairsFor(db, since, candidates.slice(0, MAX_PAIR_PEOPLE));
+  // The busiest people first, so that the cut at MAX_PAIR_PEOPLE leaves out the quietest.
+  const candidates = [...placed]
+    .filter(([, s]) => s.keys.size >= 2)
+    .sort((a, b) => b[1].plays - a[1].plays || a[0] - b[0])
+    .map(([id]) => id);
+  const looked = candidates.slice(0, MAX_PAIR_PEOPLE);
+  const pair = pairsFor(db, since, looked);
 
   return {
     days: input.days,
@@ -235,8 +242,10 @@ export function originsReport(db: Db, input: OriginInputs): OriginsReport {
     truncated,
     pairs: pair.pairs,
     pairsTotal: pair.total,
-    pairsChecked: candidates.length,
-    pairsPartial: pair.partial || candidates.length > MAX_PAIR_PEOPLE,
+    pairsChecked: looked.length,
+    // Anything cut anywhere makes "none found" mean "none found in what was read": groups, places, people, plays, work.
+    pairsPartial:
+      pair.partial || candidates.length > looked.length || truncated || ranked.length > kept.length,
     hostingNetworks,
     cityDays: input.cityDays,
     geo: input.geo,
@@ -249,6 +258,7 @@ interface PairRow {
   person: number;
   startedAt: string;
   endAt: string;
+  playedMs: number;
   country: string | null;
   region: string | null;
   city: string | null;
@@ -261,10 +271,11 @@ function pairsFor(db: Db, since: string, people: number[]) {
   if (people.length === 0) return { pairs: [] as OriginPair[], total: 0, partial: false };
   const rows = db.all(sql`
     select a.viewer_id as person, h.started_at as startedAt, coalesce(h.ended_at, h.last_seen_at) as endAt,
+      h.played_ms as playedMs,
       h.country as country, h.region as region, h.city as city, h.lat as lat, h.lon as lon, h.accuracy_km as acc
     from stream_history h
     join viewer_accounts a on a.kind = 'media' and a.instance_id = h.instance_id and a.account = h.user
-    where h.started_at >= ${since} and h.country is not null and coalesce(h.hosting, 0) = 0
+    where h.started_at >= ${since} and h.country is not null and coalesce(h.hosting, 0) = 0 and h.played_ms > 0
       and coalesce(h.geo_kind, '') not in ('private', 'loopback', 'cgnat')
       and a.viewer_id in (${sql.join(
         people.map((i) => sql`${i}`),
@@ -290,15 +301,18 @@ function pairsFor(db: Db, since: string, people: number[]) {
     if (o.kind !== 'place') continue;
     const spot = spotOf({ country: o.country, lat: r.lat, lon: r.lon, accuracyKm: r.acc }, o.level);
     if (!spot) continue;
+    const start = Date.parse(r.startedAt);
     plays.push({
       person: r.person,
-      start: Date.parse(r.startedAt),
-      end: Date.parse(r.endAt),
+      start,
+      // A stream left paused is open for hours but was playing for minutes: it counts for as long as it played.
+      end: Math.min(Date.parse(r.endAt), start + Number(r.playedMs)),
       key: o.key,
       spot,
     });
   }
-  const { pairs, total } = findPairs(plays);
+  const found = findPairs(plays);
+  const { pairs, total } = found;
   return {
     pairs: pairs.map((p) => ({
       person: p.person,
@@ -310,7 +324,7 @@ function pairsFor(db: Db, since: string, people: number[]) {
       overlaps: p.overlaps,
     })),
     total,
-    partial,
+    partial: partial || found.partial,
   };
 }
 

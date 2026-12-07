@@ -136,7 +136,7 @@ export function OriginsPage() {
               hideLabel
               label={t('origins.range.label')}
               value={String(days)}
-              onChange={(v) => setSearch({ range: Number(v), place: null, person: null })}
+              onChange={(v) => setSearch({ range: Number(v) })}
               options={RANGES.map((d) => [String(d), t('origins.range.days', { count: d })])}
             />
           </div>
@@ -227,14 +227,24 @@ function Body({
         : chosenPlace
           ? t('origins.filtered.showing', { what: names.place(chosenPlace) })
           : null;
-  const seePairs = () => {
-    const el = document.getElementById('origins-pairs');
+  const goTo = (id: string) => {
+    const el = document.getElementById(id);
     el?.scrollIntoView({ block: 'start' });
     el?.focus();
   };
+  const seePairs = () => goTo('origins-pairs');
+  const seeMap = () => requestAnimationFrame(() => goTo('origins-map'));
 
   return (
-    <div ref={root} className="flex flex-col gap-6">
+    <div
+      ref={root}
+      className="flex flex-col gap-6"
+      // Escape lets go of the choice from anywhere on the page, unless something else (a menu) used it.
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !e.defaultPrevented && (filter.place !== null || filter.person !== null))
+          setSearch({ place: null, person: null });
+      }}
+    >
       <Hero
         report={report}
         filter={filter}
@@ -243,22 +253,36 @@ function Body({
         chosenPlace={chosenPlace}
         onSeePairs={seePairs}
       />
-      <MapCard
+      <section
+        id="origins-map"
+        tabIndex={-1}
+        aria-label={t('origins.map.title')}
+        className="rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        <MapCard
+          report={report}
+          filter={filter}
+          by={by}
+          fit={fit}
+          setFit={setFit}
+          names={names}
+          showing={showing}
+          onClear={clear}
+          setSearch={setSearch}
+        />
+      </section>
+      <Pairs
         report={report}
         filter={filter}
-        by={by}
-        fit={fit}
-        setFit={setFit}
         names={names}
-        showing={showing}
-        onClear={clear}
+        personName={personName}
         setSearch={setSearch}
+        onSeeMap={seeMap}
       />
-      <Pairs report={report} filter={filter} names={names} personName={personName} setSearch={setSearch} />
       {chosenPlace ? (
         <Here report={report} filter={filter} place={chosenPlace} names={names} personName={personName} />
       ) : null}
-      <Caveats report={report} />
+      <Caveats />
     </div>
   );
 }
@@ -325,21 +349,13 @@ function Hero({
     } else {
       big = percent.format(share.outside / share.known);
       caption = t('origins.hero.outside', { count: share.known });
-      const top = placeRows(report, null).find((r) => !isClass(r.place.level));
-      sentence =
-        tot.placed === 0
-          ? t('origins.hero.noPlace')
-          : top && top.plays / share.outside > 0.5
-            ? t('origins.hero.mostFrom', { place: names.place(top.place) })
-            : t('origins.hero.spread', {
-                places: t('origins.placesDat', { count: tot.places }),
-                countries: t('origins.countries', { count: tot.countries }),
-              });
+      // Where they came from is said under the map; without a place there is no map to say it.
+      sentence = tot.placed === 0 ? t('origins.hero.noPlace') : null;
     }
   }
 
   const notes: ReactNode[] = [];
-  if (!report.geo.city)
+  if (!filtered && !report.geo.city)
     notes.push(
       <span key="db">
         {t('origins.notes.noDatabase')}{' '}
@@ -352,9 +368,7 @@ function Hero({
         </Link>
       </span>,
     );
-  else if (all.classes.outside > 0)
-    notes.push(<span key="unplaced">{t('origins.notes.unplaced', { count: all.classes.outside })}</span>);
-  if (report.days > report.cityDays)
+  if (!filtered && report.days > report.cityDays)
     notes.push(
       <span key="old">
         {t('origins.notes.oldPlaces', { count: report.cityDays })}{' '}
@@ -368,6 +382,9 @@ function Hero({
       </span>,
     );
   if (report.truncated || report.morePlaces > 0) notes.push(<span key="cut">{t('origins.notes.cut')}</span>);
+  // With pairs found the note says more may exist; with none, the line above already says "none found in the plays read".
+  if (!filtered && pairCount > 0 && report.pairsPartial)
+    notes.push(<span key="partial">{t('origins.pairs.partial')}</span>);
 
   return (
     <Card className="flex flex-col gap-3">
@@ -390,7 +407,11 @@ function Hero({
           </p>
         ) : !filtered && all.placed > 0 ? (
           <p className="text-sm text-muted text-pretty">
-            {report.pairsChecked === 0 ? t('origins.hero.pairsNothing') : t('origins.hero.pairsNone')}
+            {report.pairsPartial
+              ? t('origins.hero.pairsNonePartial')
+              : report.pairsChecked === 0
+                ? t('origins.hero.pairsNothing')
+                : t('origins.hero.pairsNone')}
           </p>
         ) : null}
       </div>
@@ -446,12 +467,12 @@ function MapCard({
       if (!spot || !p.country) continue;
       out.push({
         key: p.key,
-        level: p.level,
+        // A town the database named without coordinates is only known as far as its country.
+        level: p.lat === null || p.lon === null ? 'country' : p.level,
         country: p.country,
         spot,
         plays: r.plays,
         label: readout(t, names, r, p),
-        inView: true,
       });
     }
     return out;
@@ -471,6 +492,7 @@ function MapCard({
   );
   const hasDoubt = marks.some((m) => m.level !== 'country');
   const hasCountry = marks.some((m) => m.level === 'country');
+  const [rings, setRings] = useState(false);
 
   const placed = rows.filter((r) => !isClass(r.place.level));
   const classes = rows.filter((r) => isClass(r.place.level));
@@ -478,6 +500,20 @@ function MapCard({
   const toggle = (key: string | null) => setSearch({ place: key });
   const chosenPlace = report.places.find((p) => p.key === filter.place);
   const mapSelected = chosenPlace && !isClass(chosenPlace.level) ? chosenPlace.key : null;
+  // Where the outside plays came from, said once, under the map; a choice has its own words in the header.
+  const filtered = filter.place !== null || filter.person !== null;
+  const sums = totals(report, filter);
+  const share = outsideShare(sums);
+  const top = placed[0];
+  const summary =
+    filtered || !share || share.outside === 0 || !top
+      ? null
+      : top.plays / share.outside > 0.5
+        ? t('origins.map.mostFrom', { place: names.place(top.place) })
+        : t('origins.map.spread', {
+            places: t('origins.placesDat', { count: sums.places }),
+            countries: t('origins.countries', { count: sums.countries }),
+          });
 
   const placeBars = (list: typeof rows): RankedBar[] =>
     list.map((r) => ({
@@ -541,7 +577,7 @@ function MapCard({
         className={`grid items-start gap-5 ${marks.length > 0 ? 'lg:grid-cols-[minmax(0,1fr)_24rem]' : ''}`}
       >
         {marks.length > 0 ? (
-          <div className="flex min-w-0 flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-6">
             <OriginMap
               marks={marks}
               arcs={arcs}
@@ -549,15 +585,15 @@ function MapCard({
               onSelect={toggle}
               mode={fit}
               label={t('origins.map.label')}
-              hint={t('origins.map.hint')}
+              summary={summary}
               loadingText={t('origins.map.loading')}
               failedText={t('origins.map.failed')}
+              onRings={setRings}
             />
             <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
               {hasDoubt ? <Legend kind="dot" text={t('origins.map.legend.dot')} /> : null}
-              {hasDoubt ? <Legend kind="ring" text={t('origins.map.legend.ring')} /> : null}
+              {rings ? <Legend kind="ring" text={t('origins.map.legend.ring')} /> : null}
               {hasCountry ? <Legend kind="hatch" text={t('origins.map.legend.hatch')} /> : null}
-              {arcs.length > 0 ? <Legend kind="arc" text={t('origins.map.legend.arc')} /> : null}
             </ul>
             {noPosition > 0 ? (
               <p className="text-sm text-muted">{t('origins.map.noPosition', { count: noPosition })}</p>
@@ -619,9 +655,7 @@ function MapCard({
               onClick={() => setAll((v) => !v)}
               className="min-h-9 self-start rounded-md px-2 text-sm font-medium text-muted underline underline-offset-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
             >
-              {all
-                ? t('origins.list.showFewer')
-                : t('origins.list.showAll', { count: by === 'places' ? placed.length : peopleBars.length })}
+              {all ? t('origins.list.showFewer') : t('origins.list.showMore')}
             </button>
           ) : null}
         </div>
@@ -646,6 +680,7 @@ function placeCaption(t: TFunction, report: Report, r: { place: ReportPlace; peo
   const parts: string[] = [];
   if (r.people > 0) parts.push(t('origins.people', { count: r.people }));
   if (p.level === 'country') parts.push(t('origins.level.country'));
+  else if (p.lat === null || p.lon === null) parts.push(t('origins.level.noPoint'));
   else {
     if (p.level === 'region') parts.push(t('origins.level.region'));
     if (p.accuracyKm !== null)
@@ -659,6 +694,7 @@ function readout(t: TFunction, names: Names, r: { plays: number; people: number 
   const parts = [names.place(p), t('origins.plays', { count: r.plays })];
   if (r.people > 0) parts.push(t('origins.people', { count: r.people }));
   if (p.level === 'country') parts.push(t('origins.level.country'));
+  else if (p.lat === null || p.lon === null) parts.push(t('origins.level.noPoint'));
   else {
     if (p.level === 'region') parts.push(t('origins.level.region'));
     if (p.accuracyKm !== null)
@@ -667,7 +703,7 @@ function readout(t: TFunction, names: Names, r: { plays: number; people: number 
   return parts.join(' · ');
 }
 
-function Legend({ kind, text }: { kind: 'dot' | 'ring' | 'hatch' | 'arc'; text: string }) {
+function Legend({ kind, text }: { kind: 'dot' | 'ring' | 'hatch'; text: string }) {
   return (
     <li className="flex items-center gap-1.5">
       <svg viewBox="0 0 20 14" className="h-3.5 w-5 shrink-0" aria-hidden>
@@ -685,18 +721,9 @@ function Legend({ kind, text }: { kind: 'dot' | 'ring' | 'hatch' | 'arc'; text: 
         ) : null}
         {kind === 'hatch' ? (
           <>
-            <rect x="2" y="1" width="16" height="12" rx="2" fill="var(--surface-2)" stroke="var(--border)" />
+            <rect x="2" y="1" width="16" height="12" rx="2" fill="var(--border)" />
             <path d="M5 13 13 1M9 13 17 1M2 10 8 1" stroke="var(--accent)" strokeWidth="1.5" />
           </>
-        ) : null}
-        {kind === 'arc' ? (
-          <path
-            d="M2 11Q10 -3 18 11"
-            fill="none"
-            stroke="var(--text)"
-            strokeWidth="1.5"
-            strokeDasharray="4 3"
-          />
         ) : null}
       </svg>
       <span>{text}</span>
@@ -712,12 +739,14 @@ function Pairs({
   names,
   personName,
   setSearch,
+  onSeeMap,
 }: {
   report: Report;
   filter: Filter;
   names: Names;
   personName: (id: number | null) => string;
   setSearch: (next: { place?: string | null; person?: number | null }) => void;
+  onSeeMap: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const [all, setAll] = useState(false);
@@ -734,15 +763,15 @@ function Pairs({
   const shown = all ? pairs : pairs.slice(0, FIRST_PAIRS);
   const cut = report.pairsTotal - report.pairs.length;
   return (
-    <section id="origins-pairs" tabIndex={-1} aria-label={t('origins.pairs.list')} className="outline-none">
+    <section
+      id="origins-pairs"
+      tabIndex={-1}
+      aria-label={t('origins.pairs.list')}
+      className="rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-accent"
+    >
       <Card className="flex flex-col gap-3">
         <SectionTitle>{t('origins.pairs.title')}</SectionTitle>
-        <p className="-mt-2 max-w-3xl text-sm text-pretty text-muted">
-          {t('origins.pairs.intro', {
-            km: PAIR_LIMITS.minApartKm,
-            minutes: PAIR_LIMITS.minOverlapMs / 60_000,
-          })}
-        </p>
+        <p className="-mt-2 max-w-3xl text-sm text-pretty text-muted">{t('origins.pairs.intro')}</p>
         <ul className="flex flex-col divide-y divide-border">
           {shown.map((p) => {
             const a = byKey.get(p.a);
@@ -773,7 +802,11 @@ function Pairs({
                 <Button
                   aria-pressed={on}
                   className="shrink-0 self-start"
-                  onClick={() => setSearch({ person: on ? null : p.person, place: null })}
+                  onClick={() => {
+                    setSearch({ person: on ? null : p.person, place: null });
+                    // The map is above: it follows the choice, so the page goes there and says what it shows.
+                    if (!on) onSeeMap();
+                  }}
                 >
                   {on ? t('origins.pairs.showing') : t('origins.pairs.show')}
                 </Button>
@@ -788,13 +821,12 @@ function Pairs({
             onClick={() => setAll((v) => !v)}
             className="min-h-9 self-start rounded-md text-sm font-medium text-muted underline underline-offset-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
           >
-            {all ? t('origins.pairs.showFewer') : t('origins.pairs.showAll', { count: pairs.length })}
+            {all ? t('origins.pairs.showFewer') : t('origins.pairs.showMore')}
           </button>
         ) : null}
         {cut > 0 && filter.person === null && filter.place === null ? (
           <p className="text-sm text-muted">{t('origins.pairs.cut', { count: cut })}</p>
         ) : null}
-        {report.pairsPartial ? <p className="text-sm text-muted">{t('origins.pairs.partial')}</p> : null}
       </Card>
     </section>
   );
@@ -880,7 +912,7 @@ function Here({
           onClick={() => setMore((v) => !v)}
           className="min-h-9 self-start rounded-md text-sm font-medium text-muted underline underline-offset-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
         >
-          {more ? t('origins.pairs.showFewer') : t('origins.pairs.showAll', { count: plays.length })}
+          {more ? t('origins.pairs.showFewer') : t('origins.pairs.showMore')}
         </button>
       ) : null}
     </Card>
@@ -889,16 +921,19 @@ function Here({
 
 // ----------------------------------------------------------------- caveats
 
-function Caveats({ report }: { report: Report }) {
+function Caveats() {
   const { t } = useTranslation();
   return (
     <Disclosure title={t('origins.caveats.title')}>
       <ul className="flex max-w-3xl list-disc flex-col gap-2 pl-5 text-sm text-pretty">
         <li>{t('origins.caveats.where')}</li>
         <li>{t('origins.caveats.sure')}</li>
-        <li>{t('origins.caveats.classes')}</li>
-        <li>{t('origins.caveats.pairs', { km: PAIR_LIMITS.minApartKm })}</li>
-        <li>{t('origins.caveats.kept', { count: report.cityDays })}</li>
+        <li>
+          {t('origins.caveats.pairs', {
+            km: PAIR_LIMITS.minApartKm,
+            minutes: PAIR_LIMITS.minOverlapMs / 60_000,
+          })}
+        </li>
         <li>{t('origins.caveats.map')}</li>
       </ul>
     </Disclosure>

@@ -11,8 +11,8 @@ shows what needs no place: how much came from outside your home network.
 ## What the page shows
 
 - **The share from outside.** Of the plays with a known address, how many did not come from your home
-  network, then how many places and countries they came from.
-- **The map.** One dot per town or region, bigger for more plays, with a dashed ring as wide as the
+  network, and the pairs to look at.
+- **The map.** One dot per town or region, bigger for more plays, with a dashed ring when the database is less sure than the dot is wide, as wide as the
   database says it may be off. A country where only the country is known is hatched, not pinned. A dashed
   line joins the two places of a pair to look at. **Fit to places** zooms to where the plays are;
   **Whole world** shows everything.
@@ -21,7 +21,7 @@ shows what needs no place: how much came from outside your home network.
   home network, hosting networks, shared addresses (carrier-grade NAT), outside without a place, and no
   address recorded.
 - **To look at.** A person with a stream open in two places at least 500 km apart (less how unsure each
-  place is) for at least 5 minutes at once. It is a reason to look, not a finding: families share accounts,
+  place is) for at least 5 minutes at once; a stream counts as open for as long as it played, not as long as it was left paused. It is a reason to look, not a finding: families share accounts,
   phones use carrier gateways, VPNs move people, and clocks differ. Wardarr does not score, flag or act on it.
 - **Latest plays** of the place you chose, with person, title, time, app and network. No address is shown.
 
@@ -35,7 +35,7 @@ and the choice, so a link opens the same view.
 ## With the keyboard
 
 The map is one tab stop. Inside it, the arrow keys move between places (in the order of the list), Home and
-End jump to the first and last, Enter chooses, and Escape clears the choice. The place under focus is read
+End jump to the first and last, Enter chooses, and Escape clears the choice from anywhere on the page. The place under focus is read
 out. On a phone, marks are at least 44 px to touch. Nothing on the page moves, so reduced motion changes
 nothing.
 
@@ -53,6 +53,6 @@ nothing.
 ## Limits
 
 The page reads up to 5,000 groups of plays, shows up to 150 places, and compares at most 50,000 plays for
-pairs; when a limit applied, the page says so. On 100,000 invented plays the year view takes
+pairs; when a limit applied, the page says "no pair found in the plays that were read" instead of "no pair". On 100,000 invented plays the year view takes
 about half a second on a laptop and the shorter ranges well under a fifth of a second. How it works and why:
 [decision 0021](../decisions/0021-origin-map.md).

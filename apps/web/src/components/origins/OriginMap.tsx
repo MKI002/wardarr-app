@@ -4,10 +4,11 @@
 // unsure it was when that ring is wider than the dot; a place known only as a
 // country is the country, hatched, never a point. Dashed lines join the two
 // places of a pair to look at. The map is one Tab stop: arrow keys go from
-// place to place in the order of the list, Enter picks, Escape lets go.
-import { naturalEarth, type Spot } from '@wardarr/core';
+// place to place in the order of the list, Enter picks (Escape, for the whole
+// page, lets go).
+import { countryMainKm, naturalEarth, type Spot } from '@wardarr/core';
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { tint, useWidth } from '../charts';
+import { useWidth } from '../charts';
 
 interface World {
   k: number;
@@ -47,8 +48,6 @@ export interface MapMark {
   plays: number;
   /** What a screen reader and the line under the map say about it. */
   label: string;
-  /** False when the current choice of person leaves nothing here: drawn paler. */
-  inView: boolean;
 }
 
 export interface MapArc {
@@ -85,7 +84,7 @@ function fit(world: World, marks: MapMark[], aspect: number, mode: 'places' | 'w
       const x = (p.x - world.x0) * world.k;
       const y = (world.y0 - p.y) * world.k;
       // A country says "somewhere in it": the box holds most of it, not only its middle.
-      const r = m.spot.radiusKm * perKm * (m.level === 'country' ? 0.7 : 1);
+      const r = m.level === 'country' ? countryMainKm(m.country) * perKm * 0.7 : m.spot.radiusKm * perKm;
       x0 = Math.min(x0, x - r);
       x1 = Math.max(x1, x + r);
       y0 = Math.min(y0, y - r);
@@ -111,12 +110,14 @@ const Land = memo(function Land({
   hatched,
   chosen,
   onPick,
+  onHover,
 }: {
   world: World;
   hatch: string;
   hatched: ReadonlySet<string>;
   chosen: string | null;
   onPick: (country: string) => void;
+  onHover: (country: string | null) => void;
 }) {
   return (
     <g>
@@ -126,12 +127,14 @@ const Land = memo(function Land({
           <path
             key={code}
             d={d}
-            fill={on ? `url(#${hatch})` : 'var(--surface-2)'}
-            stroke={chosen === code ? 'var(--text)' : 'var(--border)'}
+            fill={on ? `url(#${hatch})` : 'var(--border)'}
+            stroke={chosen === code ? 'var(--text)' : 'var(--surface)'}
             strokeWidth={chosen === code ? 2 : 0.7}
             vectorEffect="non-scaling-stroke"
             strokeLinejoin="round"
             onClick={on ? () => onPick(code) : undefined}
+            onPointerEnter={on ? () => onHover(code) : undefined}
+            onPointerLeave={on ? () => onHover(null) : undefined}
             style={on ? { cursor: 'pointer' } : undefined}
           />
         );
@@ -147,9 +150,10 @@ export function OriginMap({
   onSelect,
   mode,
   label,
-  hint,
+  summary,
   loadingText,
   failedText,
+  onRings,
 }: {
   marks: MapMark[];
   arcs: MapArc[];
@@ -157,9 +161,12 @@ export function OriginMap({
   onSelect: (key: string | null) => void;
   mode: 'places' | 'world';
   label: string;
-  hint: string;
+  /** What the line under the map says while no place is under the pointer or the focus. */
+  summary: string | null;
   loadingText: string;
   failedText: string;
+  /** Whether any dashed ring of doubt is drawn at this zoom, so the legend can promise it only then. */
+  onRings?: (drawn: boolean) => void;
 }) {
   const world = useWorld();
   const [box, width] = useWidth<HTMLDivElement>();
@@ -190,7 +197,6 @@ export function OriginMap({
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') go(i - 1);
     else if (e.key === 'Home') go(0);
     else if (e.key === 'End') go(order.length - 1);
-    else if (e.key === 'Escape' && selected) onSelect(null);
     else return;
     e.preventDefault();
   };
@@ -215,6 +221,11 @@ export function OriginMap({
     [byCountry, selected, onSelect],
   );
 
+  const hoverCountry = useCallback(
+    (c: string | null) => setActive(c ? (byCountry.get(c) ?? null) : null),
+    [byCountry],
+  );
+
   // Everything but the land is drawn in screen pixels, so a dot is the same size at every zoom.
   const project = (spot: Spot): { x: number; y: number; perKm: number } | null => {
     if (!view || !world || world === 'failed') return null;
@@ -229,12 +240,19 @@ export function OriginMap({
   const maxPlays = Math.max(1, ...marks.map((m) => m.plays));
   const radius = (plays: number) => R_MIN + (R_MAX - R_MIN) * Math.sqrt(plays / maxPlays);
   const spots = new Map(marks.map((m) => [m.key, { m, at: project(m.spot) }]));
+  // The hatching is laid on the land, which is scaled; its stripes are sized to come out the same on the screen.
+  const scale = view && width > 0 ? width / view.w : 1;
+  const rings = marks.some((m) => {
+    const p = spots.get(m.key)?.at;
+    return !!p && m.level !== 'country' && m.spot.radiusKm * p.perKm > radius(m.plays) + 1.5;
+  });
+  useEffect(() => onRings?.(rings), [rings, onRings]);
 
   return (
     <div className="flex flex-col gap-2">
       <div
         ref={box}
-        className="relative w-full overflow-hidden rounded-xl bg-surface"
+        className="relative w-full overflow-hidden rounded-xl border border-border bg-surface"
         style={{ height }}
         onPointerMove={() => setKeyboard(false)}
       >
@@ -257,12 +275,22 @@ export function OriginMap({
               <defs>
                 <pattern
                   id={hatch}
+                  width={7 / scale}
+                  height={7 / scale}
+                  patternUnits="userSpaceOnUse"
+                  patternTransform="rotate(45)"
+                >
+                  <rect width={7 / scale} height={7 / scale} fill="var(--border)" />
+                  <line x1="0" y1="0" x2="0" y2={7 / scale} stroke="var(--accent)" strokeWidth={2 / scale} />
+                </pattern>
+                <pattern
+                  id={`${hatch}px`}
                   width="7"
                   height="7"
                   patternUnits="userSpaceOnUse"
                   patternTransform="rotate(45)"
                 >
-                  <rect width="7" height="7" fill="var(--surface-2)" />
+                  <rect width="7" height="7" fill="var(--border)" />
                   <line x1="0" y1="0" x2="0" y2="7" stroke="var(--accent)" strokeWidth="2" />
                 </pattern>
               </defs>
@@ -273,6 +301,7 @@ export function OriginMap({
                   hatched={hatched}
                   chosen={chosenCountry}
                   onPick={pickCountry}
+                  onHover={hoverCountry}
                 />
               </g>
               {arcs.map((a) => {
@@ -325,7 +354,7 @@ export function OriginMap({
                       cx={p.x}
                       cy={p.y}
                       r={r}
-                      fill={on ? 'var(--text)' : m.inView ? 'var(--accent)' : tint('accent', 35)}
+                      fill={on ? 'var(--text)' : 'var(--accent)'}
                       stroke={on || hot ? 'var(--text)' : 'var(--surface)'}
                       strokeWidth={on || hot ? 2.5 : 1.5}
                     />
@@ -344,14 +373,15 @@ export function OriginMap({
                     cx={p.x}
                     cy={p.y}
                     r={7}
-                    fill={`url(#${hatch})`}
+                    fill={`url(#${hatch}px)`}
                     stroke={m.key === selected ? 'var(--text)' : 'var(--accent)'}
                     strokeWidth={m.key === selected ? 2.5 : 1.5}
                   />
                 );
               })}
             </svg>
-            <div role="group" aria-label={label} className="absolute inset-0">
+            {/* The land under the marks takes the pointer; only the buttons catch it themselves. */}
+            <div role="group" aria-label={label} className="pointer-events-none absolute inset-0">
               {order.map((m, i) => {
                 const p = spots.get(m.key)?.at;
                 if (!p) return null;
@@ -375,7 +405,7 @@ export function OriginMap({
                     onBlur={() => setActive((a) => (a === m.key ? null : a))}
                     onPointerEnter={() => setActive(m.key)}
                     onPointerLeave={() => setActive((a) => (a === m.key ? null : a))}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none pointer-coarse:!size-11`}
+                    className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none pointer-coarse:!size-11`}
                     style={{ left: p.x, top: p.y, width: size, height: size }}
                   />
                 );
@@ -386,7 +416,7 @@ export function OriginMap({
       </div>
       {/* Live only for the keyboard: a pointer passing over a dot does not talk over the screen reader. */}
       <p className="min-h-5 text-sm text-pretty" role="status" aria-live={keyboard ? 'polite' : 'off'}>
-        {shown ? shown.label : <span className="text-muted">{hint}</span>}
+        {shown ? shown.label : summary}
       </p>
     </div>
   );

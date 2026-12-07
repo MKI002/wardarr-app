@@ -1,5 +1,5 @@
 {
-  "intro": "Woher Wiedergaben kamen, nach den Orten, die Wardarr auf deinem eigenen Server nachgeschlagen hat. Ein Kartendienst wird nicht gefragt.",
+  "intro": "Woher Wiedergaben kamen, nach den Orten, die Wardarr auf deinem eigenen Server nachgeschlagen hat.",
   "range": {
     "label": "Zeitraum",
     "days_one": "{{count}} Tag",
@@ -30,14 +30,13 @@
     "homeOnly_other": "Alle {{count}} Wiedergaben kamen aus deinem Heimnetz.",
     "nothingKnown_one": "Für diese Wiedergabe hat Wardarr keine Adresse und kann nicht sagen, woher sie kam.",
     "nothingKnown_other": "Für diese {{count}} Wiedergaben hat Wardarr keine Adresse und kann nicht sagen, woher sie kamen.",
-    "mostFrom": "Die meisten kamen aus: {{place}}.",
-    "spread": "Sie kamen aus {{places}} in {{countries}}.",
     "noPlace": "Wardarr konnte sie keinem Ort zuordnen.",
-    "pairs_one": "{{count}} Paar zum Hinschauen: eine Person mit zwei Streams gleichzeitig an weit entfernten Orten.",
-    "pairs_other": "{{count}} Paare zum Hinschauen: eine Person mit zwei Streams gleichzeitig an weit entfernten Orten.",
-    "pairsNone": "Niemand hatte gleichzeitig Streams an zwei weit entfernten Orten offen.",
+    "pairs_one": "{{count}} Paar zum Hinschauen.",
+    "pairs_other": "{{count}} Paare zum Hinschauen.",
+    "pairsNone": "Kein Paar zum Hinschauen.",
     "pairsNothing": "Niemand wurde an mehr als einem Ort gesehen, also gibt es nichts zu vergleichen.",
-    "seePairs": "Ansehen"
+    "seePairs": "Paare ansehen",
+    "pairsNonePartial": "Kein Paar in den gelesenen Wiedergaben gefunden."
   },
   "filtered": {
     "place": "{{place}}: Wiedergaben von {{people}}",
@@ -52,18 +51,15 @@
   },
   "notes": {
     "label": "Hinweise zu den Daten",
-    "noDatabase": "Es ist keine Standortdatenbank eingerichtet, daher haben Wiedergaben von außerhalb keinen Ort. Heimnetz und außerhalb lassen sich trotzdem unterscheiden.",
+    "noDatabase": "Es ist keine Standortdatenbank eingerichtet, daher bekommen neue Wiedergaben von außerhalb keinen Ort. Heimnetz und außerhalb lassen sich trotzdem unterscheiden.",
     "setUp": "In Einstellungen → Datenschutz einrichten",
-    "unplaced_one": "{{count}} Wiedergabe von außerhalb hat keinen Ort: Sie wurde aufgezeichnet, bevor eine Standortdatenbank eingerichtet war, oder die Datenbank kannte die Adresse nicht.",
-    "unplaced_other": "{{count}} Wiedergaben von außerhalb haben keinen Ort: Sie wurden aufgezeichnet, bevor eine Standortdatenbank eingerichtet war, oder die Datenbank kannte die Adressen nicht.",
     "cut": "Es gibt mehr Orte, als Wardarr auf einmal liest. Die kleinsten fehlen auf der Karte und in den Listen.",
     "oldPlaces": "Städte werden {{count}} Tage aufbewahrt, ältere Wiedergaben in diesem Zeitraum zeigen daher nur ihr Land.",
     "oldPlacesLink": "Das änderst du in Einstellungen → Datenschutz"
   },
   "map": {
     "title": "Woher Wiedergaben kamen",
-    "label": "Orte, von denen Wiedergaben kamen. Mit den Pfeiltasten wechselst du zwischen Orten, mit Enter wählst du einen.",
-    "hint": "Fahre über einen Ort oder fokussiere ihn, um ihn zu lesen. Enter wählt ihn.",
+    "label": "Orte, von denen Wiedergaben kamen, nach Wiedergaben geordnet. Mit den Pfeiltasten wechselst du zwischen Orten, Enter wählt einen, Escape hebt die Wahl auf.",
     "loading": "Karte wird geladen …",
     "failed": "Die Karte konnte nicht geladen werden. Die Liste zeigt dieselben Orte.",
     "fit": {
@@ -74,11 +70,12 @@
     "legend": {
       "dot": "Punkt: eine Stadt oder Region, größer bei mehr Wiedergaben",
       "ring": "Gestrichelter Ring: wie weit daneben die Datenbank den Punkt für möglich hält",
-      "hatch": "Schraffiertes Land: nur das Land ist bekannt",
-      "arc": "Gestrichelte Linie: ein Paar zum Hinschauen"
+      "hatch": "Schraffiertes Land: nur das Land ist bekannt"
     },
     "noPosition_one": "{{count}} Ort steht nur in der Liste: Die Karte kennt die Lage seines Landes nicht.",
-    "noPosition_other": "{{count}} Orte stehen nur in der Liste: Die Karte kennt die Lage ihrer Länder nicht."
+    "noPosition_other": "{{count}} Orte stehen nur in der Liste: Die Karte kennt die Lage ihrer Länder nicht.",
+    "mostFrom": "Die meisten Wiedergaben von außerhalb kamen aus: {{place}}.",
+    "spread": "Wiedergaben von außerhalb kamen aus {{places}} in {{countries}}."
   },
   "list": {
     "by": "Liste nach",
@@ -88,35 +85,36 @@
     "peopleLabel": "Personen, die meisten Wiedergaben zuerst",
     "classesLabel": "Wiedergaben ohne Ort",
     "noPlace": "Ohne Ort",
-    "showAll": "Alle {{count}} zeigen",
     "showFewer": "Weniger zeigen",
     "peopleCaption": "{{places}} in {{countries}}",
     "peopleNoPlace": "Kein Ort bekannt",
     "peopleUnplaced": "{{count}} weitere aus Netzen ohne Ort",
     "more_one": "{{count}} kleinerer Ort fehlt.",
     "more_other": "{{count}} kleinere Orte fehlen.",
-    "otherPerson": "Keiner Person zugeordnet"
+    "otherPerson": "Keiner Person zugeordnet",
+    "showMore": "Mehr zeigen"
   },
   "accuracy": "auf etwa {{km}} km genau",
   "level": {
     "region": "nur die Region",
-    "country": "nur das Land ist bekannt"
+    "country": "nur das Land ist bekannt",
+    "noPoint": "keine Koordinaten, als Land gezeigt"
   },
   "classes": {
     "home": {
       "label": "Heimnetz",
-      "caption": "In deinem eigenen Netz: kein Ort",
+      "caption": "In deinem eigenen Netz oder ein Reverse-Proxy vor deinem Medienserver",
       "filtered": "Heimnetz: Wiedergaben von {{people}}"
     },
     "cgnat": {
       "label": "Geteilte Adresse (Carrier-grade NAT)",
-      "caption": "Von vielen Kunden oder einem VPN-Netz geteilt: kein Ort",
+      "caption": "Von vielen Kunden oder einem VPN-Netz geteilt; zählt als außerhalb",
       "filtered": "Geteilte Adressen: Wiedergaben von {{people}}"
     },
     "hosting": {
       "label": "Außerhalb, aus einem Hosting-Netz",
-      "caption": "Ein VPN, Proxy oder gemieteter Server: kein Ort",
-      "captionNamed": "Ein VPN, Proxy oder gemieteter Server ({{names}}): kein Ort",
+      "caption": "Ein VPN, Proxy oder gemieteter Server",
+      "captionNamed": "Ein VPN, Proxy oder gemieteter Server ({{names}})",
       "filtered": "Hosting-Netze: Wiedergaben von {{people}}"
     },
     "outside": {
@@ -126,23 +124,23 @@
     },
     "unrecorded": {
       "label": "Keine Adresse aufgezeichnet",
-      "caption": "Aus der Zeit vor der Ortsbestimmung, oder der Server hat keine gesendet",
+      "caption": "Keine gesendet, aus der Zeit vor der Ortsbestimmung oder keine echte Adresse",
       "filtered": "Ohne aufgezeichnete Adresse: Wiedergaben von {{people}}"
     }
   },
   "pairs": {
     "title": "Zum Hinschauen",
-    "intro": "Eine Person mit Streams an zwei Orten, mindestens {{km}} km voneinander entfernt, beide mindestens {{minutes}} Minuten gleichzeitig offen. Oft gibt es einen harmlosen Grund. Hier steht nur, was die Daten sagen.",
-    "row": "{{name}}: {{a}} und {{b}}",
+    "intro": "Eine Person mit Streams an zwei weit entfernten Orten gleichzeitig. Ein VPN, ein Handy im Mobilfunknetz, ein Carrier-Gateway oder ein zweiter Haushalt am selben Konto erklärt das oft.",
+    "row": "{{name}}: zwischen {{a}} und {{b}}",
     "detail": "Mindestens {{km}} km Abstand. Beide waren {{duration}} gleichzeitig offen, ab {{when}}.",
     "repeat": "{{count}} Wiedergabepaare überschnitten sich so.",
     "show": "Auf der Karte zeigen",
     "showing": "Auf der Karte gezeigt",
-    "showAll": "Alle {{count}} zeigen",
     "showFewer": "Weniger zeigen",
     "cut": "{{count}} weitere sind nicht aufgelistet.",
-    "partial": "Es gibt mehr Wiedergaben, als Wardarr auf einmal vergleicht. Die ältesten wurden nicht angesehen.",
-    "list": "Paare zum Hinschauen"
+    "partial": "Einige Wiedergaben oder Orte blieben bei der Suche außen vor, daher kann es weitere Paare geben.",
+    "list": "Paare zum Hinschauen",
+    "showMore": "Mehr zeigen"
   },
   "here": {
     "title": "Letzte Wiedergaben: {{place}}",
@@ -158,11 +156,8 @@
   "caveats": {
     "title": "Was diese Karte sagen kann und was nicht",
     "where": "Ein Ort ist die Stelle, an die die Standortdatenbank eine Adresse legt, nicht der Aufenthaltsort der Person. Mobilfunknetze, VPNs und geteilte Anschlüsse können weit vom Zuschauer entfernt sein.",
-    "sure": "Ein gestrichelter Ring zeigt, wie weit daneben die Datenbank einen Punkt für möglich hält. Ein schraffiertes Land heißt: Nur das Land ist bekannt. Wardarr zeichnet nie einen Punkt genauer, als die Datenbank es angibt.",
-    "classes": "Adressen im Heimnetz, geteilte Adressen (Carrier-grade NAT) und Hosting-Netze sind keine Orte. Sie stehen getrennt in der Liste.",
-    "pairs": "Ein Paar zum Hinschauen heißt: Zwei Streams einer Person waren gleichzeitig offen, an Orten mit mindestens {{km}} km Abstand, abzüglich der Unsicherheit jedes Ortes. Familien teilen Konten und viele nutzen VPNs, also ist das ein Anlass zum Hinschauen, kein Befund.",
-    "kept": "Städte und Koordinaten werden {{count}} Tage aufbewahrt. Ältere Wiedergaben zeigen nur ihr Land.",
-    "map": "Die Karte wird aus einer Datei gezeichnet, die mit Wardarr kommt (Natural Earth, gemeinfrei). Von einem Kartendienst wird nichts geladen."
+    "pairs": "Ein Paar zum Hinschauen heißt: Zwei Streams einer Person waren mindestens {{minutes}} Minuten gleichzeitig offen, an Orten mit mindestens {{km}} km Abstand, abzüglich der Unsicherheit jedes Ortes. Diese Genauigkeit ist der Vertrauensradius der Datenbank, keine harte Grenze. Familien teilen Konten und viele nutzen VPNs, also ist das ein Anlass zum Hinschauen, kein Befund.",
+    "map": "Die Kartendatei kommt mit Wardarr (Natural Earth, gemeinfrei). Von einem Kartendienst wird nichts geladen."
   },
   "placesDat_one": "{{count}} Ort",
   "placesDat_other": "{{count}} Orten"

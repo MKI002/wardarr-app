@@ -152,6 +152,7 @@ interface Report {
   }>;
   pairsTotal: number;
   pairsChecked: number;
+  pairsPartial: boolean;
   hostingNetworks: Array<{ name: string | null; plays: number }>;
   cityDays: number;
   geo: { city: boolean; asn: boolean };
@@ -283,6 +284,36 @@ describe('Origins', () => {
     const r = await report();
     // Ada (home is no place: Lisbon and Berlin), bo (Lisbon, Porto), di (Germany, Japan); cy has one place besides the VPN.
     expect(r.pairsChecked).toBe(3);
+    // Nothing was cut, so "none" would mean none.
+    expect(r.pairsPartial).toBe(false);
+  });
+
+  it('does not count a stream that was left paused as open for as long as it stayed open', async () => {
+    // Open for ten hours in Berlin, played for ten minutes; at the same time a play in Lisbon.
+    play('zed', PLACES.berlin!, 7, 600, 0, { playedMs: 10 * 60_000, endedAt: at(7, -10) });
+    play('zed', PLACES.lisbon!, 7, 60, -1);
+    let r = await report();
+    const zed = r.people.find((x) => x.name === 'zed')!;
+    expect(r.pairs.some((x) => x.person === zed.id)).toBe(false);
+    // Played for two hours, it was open in Berlin while the Lisbon stream ran.
+    t.db.run(sql`delete from stream_history where user = 'zed'`);
+    play('zed', PLACES.berlin!, 7, 600, 0, { playedMs: 2 * 3_600_000, endedAt: at(7, -10) });
+    play('zed', PLACES.lisbon!, 7, 60, -1);
+    r = await report();
+    expect(r.pairs.some((x) => x.person === zed.id)).toBe(true);
+    t.db.run(sql`delete from stream_history where user = 'zed'`);
+    r = await report();
+    expect(r.pairs.some((x) => x.person === zed.id)).toBe(false);
+  });
+
+  it('keeps its answer for a minute, and drops it when a play is added', async () => {
+    const before = await report();
+    const again = await report();
+    expect(again).toEqual(before);
+    play('memo', PLACES.berlin!, 1);
+    const after = await report();
+    expect(after.total).toBe(before.total + 1);
+    t.db.run(sql`delete from stream_history where user = 'memo'`);
   });
 
   it('tells what the settings keep and which databases it has', async () => {
@@ -444,6 +475,8 @@ describe('what comes of old plays and other settings', () => {
     });
     const r = await report();
     expect(r.truncated).toBe(true);
+    // Groups were cut, so a pair may be among those left out: the answer must not say "none" without saying so.
+    expect(r.pairsPartial).toBe(true);
     expect(r.places.length).toBeLessThanOrEqual(150);
     expect(r.morePlaces).toBeGreaterThan(0);
     expect(r.cells.length).toBeLessThanOrEqual(MAX_GROUPS);

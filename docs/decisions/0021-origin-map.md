@@ -81,9 +81,14 @@ what the admin asked the database for). So the page does not look at the mode.
 - **Size:** `apps/web/src/assets/world.json` is 93 KB raw and about 33 KB gzipped, loaded by a dynamic
   import the first time the page has a place to draw, so no other page pays for it.
 - **Centres and reach** per country (`packages/core/src/geo/countries.generated.ts`) come from the same
-  run: where a country-only place sits for distance, and how far its borders are from that point in
-  km. A pair that involves a country is only as far apart as the countries' reaches allow (centre
-  distance minus both radii), so a big country never makes two of its own towns look far apart.
+  run: the middle of the country's biggest piece of land, and the distance from it to the farthest point
+  of ALL the country's land (islands and overseas parts included: Madeira, Alaska, Bornholm, Naha,
+  Auckland are inside their country's reach, and a test holds twenty such cities to it). A
+  country-only place is a circle of that radius, and a pair that involves one is only as far apart as the
+  centre distance less both radii, so it is a lower bound that never says "far" for places inside one
+  country. The price is that a country with far-flung parts (France, the United States, Indonesia) is
+  never far from anything near it; that is the safe side, and the same table carries the reach of the
+  biggest piece alone, which is only used to zoom the map to a country.
 - It is not a survey of borders: disputed lines follow the source and are not Wardarr's opinion, and the
   outline is rough at city scale (that is why places are rings, not pins).
 
@@ -95,19 +100,30 @@ what the admin asked the database for). So the page does not look at the mode.
   `stream_history_started`), joined to the person's account by `(instance, account)`. At most 5,000
   groups are read (`truncated` says if more existed), at most 150 places and their cells are returned.
 - One count and one top-5 of hosting networks over the same range.
-- Pairs read only people seen in two or more placed places (at most 500 of them), at most 50,000 plays,
-  newest first (`pairsPartial` says if that cut anything), with a per-person comparison budget of
-  200,000 so a fault that has thousands of streams open at once cannot run away.
+- Pairs read only people seen in two or more placed places (at most 500 of them, the busiest first),
+  at most 50,000 plays, newest first, only plays that were played for some time. A stream counts as open
+  for as long as it was played (`played_ms`), not for as long as it stayed open, so a paused stream is
+  not "open" for hours. The search itself is bounded: at most 200 streams of one person are held as open
+  at once (the oldest fall out), and the work (comparisons and dropping finished streams) is capped at
+  100,000 per person and 2,000,000 in all, after which the person's search stops. `pairsPartial` is set
+  when any of this cut something, and also when groups, places or people were cut before the pair search
+  began; the page then says "no pair found in the plays that were read", never "no pair".
+  `pairsChecked` is the number of people whose plays were read.
+- The answer for a range is kept for 60 seconds in memory and dropped at once when a play is added or
+  removed or the retention or database settings change (the key is the number and the last id of the
+  plays, plus those settings). On a NAS the year view is therefore computed once a minute at most.
 - `GET /api/streams/origins/plays?days=&place=&person=&limit=` returns the latest plays at one place,
   at most 25, with the person, title, time, app and network name, never an address. A malformed place
   key is a 400.
 
 Measured on a laptop with 100,000 invented plays in the history (60 people, 40 places, plays crowded
 into a few days per person so about 12 streams are open at once, which is far denser than real
-use): 7 days 6 ms, 30 days 19 ms, 90 days 135 ms, 365 days about 550 ms, and a 17 KB answer. The year
-is synchronous work in the server's thread, mostly the pairs step; that is why it is capped and why the
-page says so when a cap applied. The page asks once per range and keeps the answer for a
-minute; choosing a place or a person does not ask again.
+use): 7 days 100 ms (the first call, which also warms the people index), 30 days 25 ms, 90 days 150 ms, 365
+days about 500 ms, and a 17 KB answer; the same year view again within a minute: 5 ms. A year of 50,000
+plays all open at once for one person, which took 11 s before the work was bounded, now stops in well
+under a second (a test holds it to one) and reports `pairsPartial`. The year is synchronous work in the
+server's thread, mostly reading the plays; that is why it is capped. The page asks once per range and keeps
+the answer for a minute; choosing a place or a person does not ask again.
 
 ## Retention and roll-up
 
@@ -117,6 +133,13 @@ history. Under Settings → Privacy, the town, region, coordinates and accuracy 
 `cityDays` (90 days by default) while the country and network stay with the play. Origins says so: in
 the 365 day view, plays older than that are placed by country (hatched), and the caveats say why. The
 hourly roll-up of 0015 holds no places and is not read. No migration was needed: every column was there.
+
+## Known limits
+
+- Towns of the same name in one region and country share a place key (`at:<country>|<region>|<city>`)
+  and are one place on the page; the database does not give a finer identity.
+- A play is placed where its address was looked up when it was recorded; later database updates are not
+  applied to old plays.
 
 ## Not done, on purpose
 
