@@ -5,14 +5,17 @@ convert streams, why, and what would stop it. It is for administrators only (a d
 named after a person) and appears with People once a media server is connected.
 
 It answers one question first: which device is the one? The page opens with a sentence such as
-"Guest room TV causes 57 % of the conversion load, mostly HEVC HDR10 converted to H.264", a chart
-of the heaviest devices, and then the list of every device.
+"Guest room TV causes about 57 % of the conversion load, mostly HEVC HDR10 converted to H.264", a
+chart of the heaviest devices, and then the list of every device. "Mostly" is said only when that
+cause is more than half of the device's load; otherwise it says "most often".
 
 ## The words
 
 - **Device**: one piece of hardware someone plays on (a television, a phone). It is not a **player**
   (an app on a platform), which is the unit of [Converted streams](converted-streams.md). Two
-  devices running the same app are two devices here, and each is judged on its own plays.
+  devices running the same app are two devices here, and each is judged on its own plays. Wardarr
+  tells devices apart by name and app, so two devices with the same name and app run together as one
+  row. When names repeat, the page adds the person or app to tell them apart.
 - **Conversion load**: how much work a device gives the server, in _weighted minutes a week_. It is
   not a measurement of processor use. Wardarr cannot see your server's processor or graphics card;
   the weights are a stated guess at relative effort, printed on the page.
@@ -22,8 +25,9 @@ of the heaviest devices, and then the list of every device.
 ## How the conversion load is counted
 
 For each play the server converted, Wardarr takes the minutes it converted and multiplies them by
-a weight for the play's leading reason. A device's load is that sum, per week of the time range
-(7, 30, 90 or 365 days).
+a weight for the play's leading reason. A device's load is that sum, per week of the days Wardarr has plays for in the time range (7, 30, 90
+or 365 days). If Wardarr has recorded for 10 days and you look at 30, it divides by 10 days (never
+less than a week), not by 30.
 
 | Leading reason                                | Weight      |
 | --------------------------------------------- | ----------- |
@@ -42,11 +46,18 @@ not take.
 - **Delivery not reported.** Some servers do not say how a stream was delivered. Those plays are
   unknown, never counted as direct, and a device with only such plays says nothing about
   conversions.
-- **Exact minutes and estimates.** Wardarr keeps the minute-by-minute record of a play for 14 days.
-  For older plays the whole play counts, at most, and the page says "up to" and how many minutes
-  it estimated.
+- **Exact minutes and estimates.** Wardarr keeps the minute-by-minute record of a play for 14 days by
+  default; the admin can set 1 to 90 days. For older plays the whole play counts, at most. When a
+  quarter or more of the leading device's load rests on those plays, the page says "N % of this load
+  rests on whole play times, because the minute record only covers the last D days", and the list
+  marks a device with estimated minutes.
+- **What is not counted.** Picture size and bit rate are not counted, and tone mapping can cost your
+  server far more than a plain conversion, so the load can understate a device that is tone mapped.
 - **A share** is the device's part of the load of every converted play, including plays whose
   device Wardarr does not know (the sentence under the chart says how many).
+- **Too many converted plays.** Wardarr reads the newest 20,000 converted plays of the range. If a
+  device has older ones beyond that, it is shown as not judged instead of with a confident zero, and
+  the page says so next to the numbers.
 
 ## The first screen
 
@@ -54,22 +65,27 @@ not take.
   none does, it says no single device stands out and names the biggest. When nothing was converted,
   it says so. When no device has enough plays yet, it says that instead of picking one.
 - **The chart.** One row per device, longest bar first (up to eight). The bar is split by cause,
-  each with its own colour and stripe pattern. Choose a row to open the device. Use the arrow keys
+  each with its own pattern (solid, stripes, back stripes, dots, a cross-hatch), also in the legend.
+  Under each name the biggest causes are written out ("95 % video format, 5 % audio"). Choose a row
+  to open the device. Use the arrow keys
   to move between rows, Home and End to jump, Enter to open; the line under the chart says what the
   row you are on holds.
 - **All devices.** The list shows each device with its people, its player, what it mostly plays
   (for example "HEVC · 4K · HDR10 · MKV"), how many of its plays converted, and when it last played.
   The filters show all, only the ones that converted, the new ones or the shared ones. The search
-  box (shown once the list is longer than ten) finds a device or a person in the browser; what you
-  type is never sent to the server.
+  box (shown when you have more than ten devices) finds a device or a person in the browser; what
+  you type is never sent to the server. Escape clears it. It searches only the devices listed: the
+  list is cut at 200, and the page says when it is.
 
 ## New and shared
 
 These are flags, not verdicts.
 
 - **New**: first seen in the last 7 days. It is only said once Wardarr has been recording for 14
-  days; on a fresh install every device is new, which means nothing.
-- **Shared** ("3 people"): more than one person played on the device. A family television is
+  days; on a fresh install every device is new, which means nothing. "Recording since" is the oldest device Wardarr still holds, so a device whose
+  older history was pruned can look new.
+- **Shared** ("3 people"): more than one person played on the device. An account that is not linked
+  to a person counts as one of its own. A family television is
   normal. Wardarr draws no conclusion from it and keeps no score, rule or violation for it.
 
 ## A device's page
@@ -82,9 +98,12 @@ Choose a device to see:
 - **What would stop it**: a suggestion for each cause (the biggest first, the rest on request) with
   how sure it is: _backed by this device's own plays_ (it has played that format directly in this
   time), _the usual remedy, not shown by the data_, or _nothing to suggest_. Where a fix removes
-  the cause, the page says how much of the device's converted time it would reach, "up to X %",
-  counted from the device's own plays in this time. Where it only points at a setting to check, it
-  names no share.
+  the cause and the device's own plays back it, the page says how much of the converted time it
+  would end, "up to X %". That counts only plays with no other conversion (a play that also burns
+  subtitles or is tone mapped stays converted), so it can be less than the cause's size. For a fix
+  the data does not back, such as text subtitles, or one that only points at a setting to check,
+  it names no share and only says how big the cause is. A fix "backed by this device's own plays"
+  means the device has played that codec directly, which does not prove the resolution or bit rate.
 - **Its days**: stream time per day, direct, repackaged and converted, with the day it peaked.
   Point at the chart or use the arrow keys; Home and End jump, Page Up and Page Down move a week.
   A day without a record is a gap, not zero.
@@ -104,6 +123,7 @@ Wardarr: a play whose format or delivery was not reported is shown as unknown.
 
 Device names, who used a device and counts of addresses are only sent to administrators, and only to
 this page. Player addresses and the media server's own device identifiers are never sent. The
-answer is limited to the 200 devices with the most load (the rest are counted), and it is cached
-in the browser for a minute. It reads the plays Wardarr already keeps (365 days by default) and
+list is limited to 200 devices (the rest are counted). All and Converted keep the 200 with the
+most load; New is sorted by first seen and Shared by people. It is cached in the browser for a
+minute. It reads the plays Wardarr already keeps (365 days by default) and
 adds no data of its own.

@@ -1778,12 +1778,15 @@ export function Monogram({ name, size = 'size-8' }: { name: string; size?: strin
 
 // ---------------------------------------------------------------- load bars
 
+/** How a cause is drawn: each has its own pattern, so no two look alike in either theme, or in grey. */
+export type LoadPattern = 'solid' | 'stripes' | 'back' | 'dots' | 'cross';
+
 export interface LoadKey {
   key: string;
   label: string;
-  /** Lightness of the accent, 0-1, and stripes: two parts differ by more than their lightness. */
+  /** Lightness of the accent, 0-1. */
   shade: number;
-  hatched?: boolean;
+  pattern: LoadPattern;
 }
 
 export interface LoadRow {
@@ -1795,16 +1798,39 @@ export interface LoadRow {
   parts: Array<{ key: string; value: number }>;
   /** The total as printed at the end of the bar. */
   display: string;
-  /** What a screen reader hears for the row, and what the line under the chart says for it. */
+  /** What a screen reader hears for the row. */
   label: string;
+  /** What the line under the chart says while the row is under the pointer or has the focus. */
+  readout: string;
+}
+
+/**
+ * A part's fill. Ink and ground are both the accent (conversion is not a fault, so no alarm colour), the ground
+ * lighter; the pattern is what tells causes apart. Lines are 3 px thick on a 16 px bar so they stay readable.
+ */
+export function loadFill(shade: number, pattern: LoadPattern): string {
+  const ink = tint('accent', shade * 100);
+  const ground = tint('accent', 24);
+  switch (pattern) {
+    case 'stripes':
+      return `repeating-linear-gradient(45deg, ${ink} 0 3px, ${ground} 3px 7px)`;
+    case 'back':
+      return `repeating-linear-gradient(-45deg, ${ink} 0 3px, ${ground} 3px 7px)`;
+    case 'dots':
+      return `radial-gradient(circle at 50% 50%, ${ink} 2px, transparent 2.6px) 0 0 / 7px 7px, ${ground}`;
+    case 'cross':
+      return `repeating-linear-gradient(45deg, ${ink} 0 2px, transparent 2px 7px), repeating-linear-gradient(-45deg, ${ink} 0 2px, transparent 2px 7px), ${ground}`;
+    default:
+      return ink;
+  }
 }
 
 /**
  * Who weighs most, and why: one row per item, a bar as long as its total (the longest fills the
- * width), split into parts by cause with a colour and a stripe pattern each. A row is a button
- * (opens the item). One tab stop: the arrow keys move between rows, Home and End jump, and the
- * line under the chart says what the row under the pointer or focus holds. The bars draw in unless
- * motion is reduced.
+ * width), split into parts by cause with a colour and a pattern each. A row is a button (opens the
+ * item). One tab stop: the arrow keys move between rows, Home and End jump, and the line under the
+ * chart says what the row under the pointer, or else the row with the focus, holds. The bars draw
+ * in unless motion is reduced.
  */
 export function LoadBars({
   rows,
@@ -1812,24 +1838,30 @@ export function LoadBars({
   label,
   onPick,
   hint,
+  help,
 }: {
   rows: LoadRow[];
   keys: LoadKey[];
   label: string;
   onPick: (row: number) => void;
-  /** What the line under the chart says while no row is under the pointer or focus. */
+  /** What the line under the chart says while no row is under the pointer or has the focus. */
   hint: string;
+  /** The keys, for a screen reader only: sighted users see the hint and the pointer needs none. */
+  help: string;
 }) {
   const calm = useCalm();
+  const helpId = useId();
   const max = Math.max(1, ...rows.map((r) => r.parts.reduce((s, p) => s + Math.max(0, p.value), 0)));
   const [stopAt, setStop] = useState(0);
-  const [active, setActive] = useState<number | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
+  const [focus, setFocus] = useState<number | null>(null);
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   const stop = Math.max(0, Math.min(stopAt, rows.length - 1));
+  // The pointer wins while it is over a row; when it leaves, the row with the focus is shown again.
+  const active = hover ?? focus;
   const focusRow = (r: number) => {
     const next = Math.max(0, Math.min(rows.length - 1, r));
     setStop(next);
-    setActive(next);
     buttons.current[next]?.focus();
   };
   const onKey = (e: ReactKeyboardEvent, r: number) => {
@@ -1844,7 +1876,15 @@ export function LoadBars({
   const used = new Set(rows.flatMap((r) => r.parts.filter((p) => p.value > 0).map((p) => p.key)));
   return (
     <div className="flex flex-col gap-2">
-      <ul className="flex flex-col" aria-label={label} onPointerLeave={() => setActive(null)}>
+      <p id={helpId} className="sr-only">
+        {help}
+      </p>
+      <ul
+        className="flex flex-col"
+        aria-label={label}
+        aria-describedby={helpId}
+        onPointerLeave={() => setHover(null)}
+      >
         {rows.map((row, r) => {
           const total = row.parts.reduce((s, p) => s + Math.max(0, p.value), 0);
           return (
@@ -1861,12 +1901,12 @@ export function LoadBars({
                 onKeyDown={(e) => onKey(e, r)}
                 onFocus={() => {
                   setStop(r);
-                  setActive(r);
+                  setFocus(r);
                 }}
                 onBlur={(e) => {
-                  if (!(e.relatedTarget as HTMLElement | null)?.closest('[data-load-row]')) setActive(null);
+                  if (!(e.relatedTarget as HTMLElement | null)?.closest('[data-load-row]')) setFocus(null);
                 }}
-                onPointerEnter={() => setActive(r)}
+                onPointerEnter={() => setHover(r)}
                 className={`grid min-h-11 w-full grid-cols-1 items-center gap-x-4 gap-y-1 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent sm:grid-cols-[minmax(8rem,14rem)_minmax(0,1fr)] ${
                   active === r ? 'bg-surface-2' : ''
                 }`}
@@ -1876,9 +1916,9 @@ export function LoadBars({
                   {row.sub ? <span className="truncate text-xs text-muted">{row.sub}</span> : null}
                 </span>
                 <span className="flex min-w-0 items-center gap-3" aria-hidden>
-                  <span className="flex h-3 min-w-0 flex-1 items-center">
+                  <span className="flex h-4 min-w-0 flex-1 items-center">
                     <span
-                      className="flex h-3 gap-0.5"
+                      className="flex h-4 gap-0.5"
                       style={{ width: `${Math.max(3, (total / max) * 100)}%` }}
                     >
                       {row.parts
@@ -1888,12 +1928,12 @@ export function LoadBars({
                           return (
                             <motion.span
                               key={p.key}
-                              className="block h-full min-w-1 first:rounded-l-full last:rounded-r-full"
+                              className="block h-full min-w-1.5 first:rounded-l-full last:rounded-r-full"
                               style={{
                                 flexGrow: p.value,
                                 flexBasis: 0,
                                 originX: 0,
-                                background: stripedFill(tint('accent', (k?.shade ?? 1) * 100), k?.hatched),
+                                background: loadFill(k?.shade ?? 1, k?.pattern ?? 'solid'),
                               }}
                               initial={calm ? false : { scaleX: 0 }}
                               animate={{ scaleX: 1 }}
@@ -1920,16 +1960,13 @@ export function LoadBars({
             .filter((k) => used.has(k.key))
             .map((k) => (
               <li key={k.key} className="flex items-center gap-1.5">
-                <span
-                  className="size-2.5 rounded-sm"
-                  style={{ background: stripedFill(tint('accent', k.shade * 100), k.hatched) }}
-                />
+                <span className="size-3.5 rounded-sm" style={{ background: loadFill(k.shade, k.pattern) }} />
                 {k.label}
               </li>
             ))}
         </ul>
         <p className="min-h-5 text-xs text-muted tabular-nums" aria-hidden>
-          {active !== null ? <span className="text-text">{rows[active]?.label}</span> : hint}
+          {active !== null ? <span className="text-text">{rows[active]?.readout}</span> : hint}
         </p>
       </div>
     </div>

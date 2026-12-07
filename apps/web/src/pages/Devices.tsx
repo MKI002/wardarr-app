@@ -20,7 +20,6 @@ import {
   Disclosure,
   EmptyState,
   InlineError,
-  SectionTitle,
   Skeleton,
   TextField,
   useLoadError,
@@ -51,16 +50,20 @@ interface Cluster {
   plays: number;
   share: number | null;
   estimatedMinutes: number;
+  pointShare: number | null;
+  reach: number | null;
   fix: Fix;
 }
 
 interface Score {
   judged: boolean;
+  partial: boolean;
   knownPlays: number;
   convertedPlays: number;
   minutes: number;
   estimatedMinutes: number;
   points: number;
+  estimatedPoints: number;
   perWeek: number | null;
   parts: Array<{ reason: Reason; plays: number; minutes: number; weight: number; points: number }>;
 }
@@ -68,6 +71,7 @@ interface Score {
 interface Row {
   id: number;
   name: string;
+  sameName: boolean;
   app: string | null;
   platform: string | null;
   appVersion: string | null;
@@ -105,6 +109,7 @@ interface Report {
   days: number;
   rules: Rules;
   plays: { total: number; withoutDevice: number; known: number; converted: number };
+  estimated: { share: number | null; exactFrom: string | null; exactDays: number | null };
   lead: { kind: 'none' | 'unjudged' | 'dominant' | 'spread'; share: number | null; device: Row | null };
   counts: { all: number; converted: number; new: number; shared: number; unjudged: number };
   newKnown: boolean;
@@ -118,7 +123,7 @@ interface Detail {
   days: number;
   rules: Rules;
   device: Row;
-  rank: { position: number; of: number } | null;
+  exactDays: number | null;
   profile: Record<
     'container' | 'video' | 'audio' | 'resolution' | 'hdr',
     { values: Array<{ value: string; plays: number }>; unknown: number }
@@ -135,31 +140,40 @@ type Show = 'all' | 'converted' | 'new' | 'shared';
 
 const RANGES = [7, 30, 90, 365] as const;
 /** Devices listed at first, and how many each "Show more" adds. */
-const FIRST_ROWS = 10;
+const FIRST_ROWS = 5;
 const MORE_ROWS = 25;
 const MAX_ROWS = 200;
 /** Fixes shown at first on a device's page. */
 const FIRST_FIXES = 1;
-/** The search box appears once the list is longer than the first rows. */
-const SEARCH_FROM = FIRST_ROWS;
+/** Titles listed on a device's page. */
+const SHOWN_TITLES = 3;
+/** The search box appears once there are more devices than this, whatever the filter. */
+const SEARCH_FROM = 10;
+/** A share of the load that rests on whole play times from which the page says so. */
+const SAY_ESTIMATED = 0.25;
+/** The "mostly" of a cause is only said above this share of a device's load. */
+const MOSTLY = 0.5;
 
 const tz = () => -new Date().getTimezoneOffset();
 
-/** The device row to put the focus back on when its page is left. */
-let cameFrom: number | null = null;
+/** The row to put the focus on when a device's page is left, and when it was left (a stale one is ignored). */
+const trail: { id: number | null; left: number } = { id: null, left: 0 };
 
-/** Lightness and stripes of each cause: all accent (conversion is not a fault), told apart by pattern. */
-const KEYS: Array<{ reason: Reason; shade: number; hatched?: boolean }> = [
-  { reason: 'subtitles', shade: 1 },
-  { reason: 'video', shade: 0.72 },
-  { reason: 'hdr', shade: 0.72, hatched: true },
-  { reason: 'limit', shade: 0.5 },
-  { reason: 'unclear', shade: 0.5, hatched: true },
-  { reason: 'audio', shade: 0.4 },
+/** Each cause has its own pattern: all accent (conversion is not a fault), so no two look alike in either theme. */
+const KEYS: Array<Omit<LoadKey, 'label'> & { reason: Reason }> = [
+  { key: 'subtitles', reason: 'subtitles', shade: 1, pattern: 'solid' },
+  { key: 'video', reason: 'video', shade: 0.9, pattern: 'stripes' },
+  { key: 'hdr', reason: 'hdr', shade: 0.9, pattern: 'dots' },
+  { key: 'limit', reason: 'limit', shade: 0.8, pattern: 'cross' },
+  { key: 'unclear', reason: 'unclear', shade: 0.8, pattern: 'back' },
+  { key: 'audio', reason: 'audio', shade: 0.4, pattern: 'solid' },
 ];
 
 const number = (lang: string, n: number) =>
   new Intl.NumberFormat(lang, { maximumFractionDigits: n < 10 ? 1 : 0 }).format(n);
+const percent = (x: number | null | undefined) => Math.round((x ?? 0) * 100);
+/** Of a device's weighted load, the part that rests on whole play times, 0 to 1. */
+const estimatedShare = (s: Score) => (s.points > 0 ? s.estimatedPoints / s.points : 0);
 
 /** "HEVC converted to H.264": what the cause is, in a phrase that follows "mostly". */
 function what(t: TFunction, c: Cluster): string {
@@ -185,6 +199,13 @@ function what(t: TFunction, c: Cluster): string {
     default:
       return t('devices.lead.what.unclear');
   }
+}
+
+/** ", mostly X" when the leading cause is over half of the device's load, ", most often X" when it is only the biggest. */
+function because(t: TFunction, d: Row): string {
+  if (!d.main) return '';
+  const key = (d.main.pointShare ?? 0) > MOSTLY ? 'devices.lead.because' : 'devices.lead.becauseMost';
+  return t(key, { what: what(t, d.main) });
 }
 
 /** The line of a heading for a cause of one device. */
@@ -214,12 +235,19 @@ function heading(t: TFunction, c: Cluster): string {
 }
 
 /** The device as a person would say it: its app on a platform, unless the app's name holds the platform. */
-function playerOf(t: TFunction, d: Pick<Row, 'app' | 'platform'>): string | null {
+function playerOf(d: Pick<Row, 'app' | 'platform'>): string | null {
   if (!d.app && !d.platform) return null;
   if (!d.app) return d.platform;
   return d.platform && !d.app.toLowerCase().includes(d.platform.toLowerCase())
     ? `${d.app} (${d.platform})`
     : d.app;
+}
+
+/** The name, and who plays on it when another device has the same name (three "Phone"s are three devices). */
+function nameOf(d: Row): string {
+  if (!d.sameName) return d.name;
+  const who = d.people.list[0]?.name ?? playerOf(d);
+  return who ? `${d.name} (${who})` : d.name;
 }
 
 /** What a device mostly plays, as one phrase: "HEVC · 4K · HDR10 · MKV". Empty when the server named nothing. */
@@ -230,14 +258,39 @@ function usualOf(d: Row): string {
     .join(' · ');
 }
 
+/** "95 % video format, 5 % audio": the biggest causes of a device's load, as text. */
+function causeShares(t: TFunction, d: Row, n = 3): string[] {
+  const total = d.score.points;
+  if (total <= 0) return [];
+  return d.score.parts
+    .filter((p) => p.points > 0)
+    .slice(0, n)
+    .map((p) =>
+      t('devices.chart.cause', {
+        percent: Math.round((p.points / total) * 100),
+        cause: t(`devices.cause.${p.reason}`),
+      }),
+    );
+}
+
+/** One line saying that a load rests on whole play times, once it does so for a quarter or more of it. */
+function estimatedLine(t: TFunction, s: Score, exactDays: number | null): string | null {
+  const share = estimatedShare(s);
+  if (!s.judged || share < SAY_ESTIMATED) return null;
+  return exactDays === null
+    ? t('devices.lead.estimatedNone', { percent: percent(share) })
+    : t('devices.lead.estimated', { percent: percent(share), count: exactDays });
+}
+
 function useNames(t: TFunction, lang: string) {
   const names = new Intl.ListFormat(lang, { type: 'conjunction' });
   return {
     people: (d: Row): string => {
       const shown = d.people.list.slice(0, 2).map((p) => p.name);
       const rest = d.people.count - shown.length;
-      const joined = names.format(shown);
-      return rest > 0 ? t('devices.list.andMore', { names: shown.join(', '), count: rest }) : joined;
+      return rest > 0
+        ? t('devices.list.andMore', { names: shown.join(', '), count: rest })
+        : names.format(shown);
     },
   };
 }
@@ -295,7 +348,7 @@ function DeviceList({ days, show }: { days: number; show: Show }) {
   const data = q.data;
   const loading = q.isPlaceholderData;
   const open = (id: number) => {
-    cameFrom = id;
+    trail.id = id;
     void navigate({ search: (s) => ({ ...s, device: id }) });
   };
   if (q.isError && !data)
@@ -347,54 +400,59 @@ function leadText(t: TFunction, d: Report): string {
   if (l.kind === 'unjudged') return t('devices.lead.unjudged', { min: d.rules.minPlays });
   const dev = l.device!;
   return t(l.kind === 'dominant' ? 'devices.lead.dominant' : 'devices.lead.spread', {
-    name: dev.name,
-    percent: Math.round((l.share ?? 0) * 100),
-    because: dev.main ? t('devices.lead.because', { what: what(t, dev.main) }) : '',
+    name: nameOf(dev),
+    percent: percent(l.share),
+    because: because(t, dev),
   });
 }
 
 function Lead({ data, onOpen }: { data: Report; onOpen: (id: number) => void }) {
   const { t, i18n } = useTranslation();
-  const keys: LoadKey[] = KEYS.map((k) => ({
-    key: k.reason,
-    label: t(`converted.causes.reason.${k.reason}`),
-    shade: k.shade,
-    hatched: k.hatched,
+  const keys: LoadKey[] = KEYS.map(({ reason, ...k }) => ({
+    ...k,
+    label: t(`converted.causes.reason.${reason}`),
   }));
   const top = data.top;
   const rows = top.map((d) => {
     const value = number(i18n.language, d.score.perWeek ?? 0);
+    const share = percent(d.loadShare);
+    const causes = causeShares(t, d);
     return {
       key: String(d.id),
-      name: d.name,
-      sub: [d.people.list[0]?.name, playerOf(t, d)].filter(Boolean).join(' · ') || undefined,
-      // The parts, heaviest first, in the weighted minutes they add to the load.
+      name: nameOf(d),
+      // The causes as text, heaviest first: the bar's patterns for the eye, these for everyone else.
+      sub: causes.join(' · ') || undefined,
       parts: d.score.parts.map((p) => ({ key: p.reason, value: p.points })),
-      display: nb(t('devices.chart.display', { value })),
+      display: nb(value),
       label: t('devices.chart.row', {
-        name: d.name,
+        name: nameOf(d),
         converted: d.delivery.converted,
         known: d.score.knownPlays,
+        share,
         value,
-        main: d.main ? t('devices.chart.main', { what: what(t, d.main) }) : '',
+        causes: causes.join(', '),
       }),
+      readout: t('devices.chart.readout', { name: nameOf(d), share, value }),
     };
   });
   const list = new Intl.NumberFormat(i18n.language);
+  const lead = data.lead.device;
+  const est = lead ? estimatedLine(t, lead.score, data.estimated.exactDays) : null;
   return (
     <Card className="flex min-w-0 flex-col gap-3">
-      {top.length > 0 ? <SectionTitle>{t('devices.chart.title')}</SectionTitle> : null}
       <div className="flex max-w-3xl flex-col gap-1">
-        <p className="-mt-2 text-base font-medium text-pretty">{leadText(t, data)}</p>
+        <h2 className="text-base font-semibold text-pretty">{leadText(t, data)}</h2>
+        {est ? <p className="text-sm text-muted text-pretty">{est}</p> : null}
+        {data.cut ? (
+          <p className="text-sm text-muted text-pretty">
+            {t('devices.lead.cut', { max: list.format(20_000) })}
+          </p>
+        ) : null}
         <p className="text-sm text-muted text-pretty">
           {t('devices.lead.counts', {
             devices: t('devices.devices', { count: data.counts.all }),
-            judged: list.format(data.counts.all - data.counts.unjudged),
             converted: list.format(data.counts.converted),
           })}
-          {data.counts.unjudged > 0
-            ? ` ${t('devices.lead.unjudgedNote', { count: data.counts.unjudged, min: data.rules.minPlays })}`
-            : ''}
           {data.plays.withoutDevice > 0
             ? ` ${t('devices.lead.outside', { count: data.plays.withoutDevice })}`
             : ''}
@@ -406,11 +464,9 @@ function Lead({ data, onOpen }: { data: Report; onOpen: (id: number) => void }) 
           keys={keys}
           label={t('devices.chart.label')}
           hint={t('devices.chart.hint')}
+          help={t('devices.chart.help')}
           onPick={(i) => onOpen(top[i]!.id)}
         />
-      ) : null}
-      {data.cut ? (
-        <p className="text-xs text-muted">{t('converted.causes.truncated', { max: list.format(20_000) })}</p>
       ) : null}
       <Disclosure title={t('devices.how.title')}>
         <HowCounted rules={data.rules} />
@@ -420,7 +476,7 @@ function Lead({ data, onOpen }: { data: Report; onOpen: (id: number) => void }) 
 }
 
 /** The formula, in words, with the weights from the server so the page cannot disagree with the code. */
-function HowCounted({ rules }: { rules: Rules }) {
+function HowCounted({ rules, estimatedTime }: { rules: Rules; estimatedTime?: string | null }) {
   const { t } = useTranslation();
   const order: Reason[] = ['subtitles', 'video', 'hdr', 'limit', 'unclear', 'audio'];
   return (
@@ -435,9 +491,14 @@ function HowCounted({ rules }: { rules: Rules }) {
         <li>{t('devices.how.repackaged')}</li>
       </ul>
       <p className="text-muted">{t('devices.how.guess')}</p>
+      <p className="text-muted">{t('devices.how.size')}</p>
       <p className="text-muted">{t('devices.how.min', { min: rules.minPlays })}</p>
       <p className="text-muted">{t('devices.how.minutes')}</p>
+      {estimatedTime ? (
+        <p className="text-muted">{t('devices.detail.why.estimated', { time: estimatedTime })}</p>
+      ) : null}
       <p className="text-muted">{t('devices.how.share')}</p>
+      <p className="text-muted">{t('devices.how.days')}</p>
       <p className="text-muted">{t('devices.how.shared')}</p>
       <p className="text-muted">{t('devices.how.newDevice', { days: rules.newDays })}</p>
     </div>
@@ -460,9 +521,22 @@ function AllDevices({
   const { t, i18n } = useTranslation();
   const navigate = useNavigate({ from: '/devices' });
   const [query, setQuery] = useState('');
-  const [shown, setShown] = useState(FIRST_ROWS);
+  // Coming back from a device's page, the list reaches the row that was opened.
+  const [shown, setShown] = useState(() => {
+    const at = data.rows.findIndex((d) => d.id === trail.id);
+    return Math.max(FIRST_ROWS, at + 1);
+  });
+  // A new filter starts at the first rows again.
+  const [seen, setSeen] = useState(show);
+  if (seen !== show) {
+    setSeen(show);
+    setShown(FIRST_ROWS);
+  }
   const list = useRef<HTMLUListElement>(null);
-  const grew = useRef(false);
+  const field = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  /** The row to give the focus once the list has changed (a button that goes away must not drop it). */
+  const focusRow = useRef<number | null>(null);
   const fold = (s: string) => s.toLocaleLowerCase(i18n.language);
   const needle = fold(query.trim());
   const rows = data.rows.filter(
@@ -475,21 +549,27 @@ function AllDevices({
       ).includes(needle),
   );
   const visible = rows.slice(0, shown);
-  // The first row of the ones that appeared takes the focus, so the keyboard continues where it was.
   useEffect(() => {
-    if (!grew.current) return;
-    grew.current = false;
-    list.current?.querySelectorAll<HTMLElement>('a')[Math.max(0, shown - MORE_ROWS)]?.focus();
+    if (focusRow.current === null) return;
+    const at = focusRow.current;
+    focusRow.current = null;
+    list.current?.querySelectorAll<HTMLElement>('a')[at]?.focus();
   }, [shown]);
-  // Coming back from a device's page: the row that was opened takes the focus.
+  // Coming back from a device's page: the row that was opened takes the focus, or else the list's heading.
   useEffect(() => {
-    if (cameFrom === null) return;
-    const el = document.querySelector<HTMLElement>(`[data-device="${cameFrom}"]`);
-    cameFrom = null;
-    el?.focus({ preventScroll: false });
+    const id = trail.id;
+    const fresh = Date.now() - trail.left < 1500;
+    trail.id = null;
+    if (id === null || !fresh) return;
+    (document.querySelector<HTMLElement>(`[data-device="${id}"]`) ?? title.current)?.focus();
   }, []);
   const choose = (v: Show) =>
     void navigate({ search: (s) => ({ ...s, show: v === 'all' ? undefined : v }), replace: true });
+  const clear = () => {
+    setQuery('');
+    setShown(FIRST_ROWS);
+    field.current?.querySelector('input')?.focus();
+  };
   const options: Array<[Show, string]> = [
     ['all', t('devices.list.all')],
     ['converted', t('devices.list.converted')],
@@ -506,10 +586,13 @@ function AllDevices({
         : show === 'shared'
           ? t('devices.list.emptyShared')
           : t('devices.list.none');
+  const filtered = query !== '' || show !== 'all';
   return (
     <Card className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <SectionTitle>{t('devices.list.title')}</SectionTitle>
+        <h2 ref={title} tabIndex={-1} className="text-base font-semibold outline-none">
+          {t('devices.list.title')}
+        </h2>
         <Choice
           label={t('devices.list.filter')}
           hideLabel
@@ -518,23 +601,37 @@ function AllDevices({
           options={options}
         />
       </div>
-      {data.rows.length > SEARCH_FROM ? (
-        <TextField
-          label={t('devices.list.search')}
-          type="search"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setShown(FIRST_ROWS);
-          }}
-          autoComplete="off"
-          className="max-w-sm"
-        />
+      {/* Decided by how many devices there are, not by the filter: a field with a word in it never goes away. */}
+      {data.counts.all > SEARCH_FROM || query !== '' ? (
+        <div ref={field} className="flex max-w-sm items-end gap-2">
+          <TextField
+            label={t('devices.list.search')}
+            type="search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setShown(FIRST_ROWS);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && query !== '') {
+                e.preventDefault();
+                clear();
+              }
+            }}
+            autoComplete="off"
+            className="min-w-0 flex-1"
+          />
+          {query !== '' ? (
+            <Button variant="ghost" onClick={clear}>
+              {t('devices.list.clear')}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
-      <p role="status" className={query || loading || show !== 'all' ? 'text-sm text-muted' : 'sr-only'}>
+      <p role="status" className={filtered || loading ? 'text-sm text-muted' : 'sr-only'}>
         {loading
           ? t('devices.range.updating')
-          : query || show !== 'all'
+          : filtered
             ? t('devices.list.status', { shown: rows.length, count: data.counts.all })
             : ''}
       </p>
@@ -543,7 +640,14 @@ function AllDevices({
       ) : (
         <ul ref={list} className="flex flex-col divide-y divide-border" aria-label={t('devices.list.label')}>
           {visible.map((d) => (
-            <DeviceItem key={d.id} d={d} onOpen={onOpen} days={data.days} show={show} />
+            <DeviceItem
+              key={d.id}
+              d={d}
+              onOpen={onOpen}
+              days={data.days}
+              show={show}
+              min={data.rules.minPlays}
+            />
           ))}
         </ul>
       )}
@@ -558,7 +662,7 @@ function AllDevices({
             <Button
               variant="ghost"
               onClick={() => {
-                grew.current = true;
+                focusRow.current = shown;
                 setShown(shown + MORE_ROWS);
               }}
             >
@@ -566,7 +670,14 @@ function AllDevices({
             </Button>
           ) : null}
           {shown > FIRST_ROWS ? (
-            <Button variant="ghost" onClick={() => setShown(FIRST_ROWS)}>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                // The button goes away with the rows: the first row takes the focus.
+                focusRow.current = 0;
+                setShown(FIRST_ROWS);
+              }}
+            >
               {t('devices.list.fewer')}
             </Button>
           ) : null}
@@ -581,22 +692,26 @@ function DeviceItem({
   onOpen,
   days,
   show,
+  min,
 }: {
   d: Row;
   onOpen: (id: number) => void;
   days: number;
   show: Show;
+  min: number;
 }) {
   const { t, i18n } = useTranslation();
   const { people } = useNames(t, i18n.language);
-  const line = [people(d), playerOf(t, d), usualOf(d)].filter(Boolean).join(' · ');
-  const state = !d.score.judged
-    ? d.score.knownPlays === 0
-      ? t('devices.list.noDelivery')
-      : t('devices.list.notJudged')
-    : d.delivery.converted === 0
-      ? t('devices.list.cleanOf', { known: d.score.knownPlays })
-      : t('devices.list.someOf', { converted: d.delivery.converted, known: d.score.knownPlays });
+  const line = [people(d), playerOf(d), usualOf(d)].filter(Boolean).join(' · ');
+  const state = d.score.partial
+    ? t('devices.list.partial')
+    : !d.score.judged
+      ? d.score.knownPlays === 0
+        ? t('devices.list.noDelivery')
+        : t('devices.list.notJudged', { known: d.score.knownPlays, min })
+      : d.delivery.converted === 0
+        ? t('devices.list.cleanOf', { known: d.score.knownPlays })
+        : t('devices.list.someOf', { converted: d.delivery.converted, known: d.score.knownPlays });
   return (
     <li>
       <Link
@@ -607,7 +722,7 @@ function DeviceItem({
           show: show === 'all' ? undefined : show,
         }}
         data-device={d.id}
-        aria-label={t('devices.list.open', { name: d.name })}
+        aria-label={t('devices.list.open', { name: nameOf(d) })}
         onClick={(e) => {
           // A plain click keeps the focus bookkeeping; a modified one opens the address in a new tab as usual.
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -627,10 +742,10 @@ function DeviceItem({
           {line ? <span className="text-xs text-muted text-pretty">{line}</span> : null}
         </span>
         <span className="flex shrink-0 flex-col text-xs text-muted sm:items-end sm:text-right">
-          <span className="font-medium text-text">{state}</span>
-          {d.main && d.score.judged ? (
-            <span className="text-pretty">{t('devices.list.main', { what: what(t, d.main) })}</span>
-          ) : null}
+          <span>
+            <span className="font-medium text-text">{state}</span>
+            {d.score.judged && d.score.estimatedMinutes > 0 ? ` · ${t('devices.list.estimated')}` : ''}
+          </span>
           <span>{t('devices.list.lastPlay', { when: formatRelative(d.lastPlayAt, i18n.language) })}</span>
         </span>
       </Link>
@@ -642,6 +757,13 @@ function DeviceItem({
 
 function DevicePage({ id, days, show }: { id: number; days: number; show?: 'converted' | 'new' | 'shared' }) {
   const { t } = useTranslation();
+  // Leaving the page for the list puts the focus back on the row it was opened from, but only just after.
+  useEffect(
+    () => () => {
+      trail.left = Date.now();
+    },
+    [],
+  );
   const q = useQuery({
     queryKey: ['devices', 'detail', id, days, tz()],
     queryFn: () => api<Detail>(`/api/devices/${id}?days=${days}&tz=${tz()}`),
@@ -686,7 +808,7 @@ function DevicePage({ id, days, show }: { id: number; days: number; show?: 'conv
       {d.causes.length > 0 ? <Why d={d} /> : null}
       <Fixes d={d} />
       <Days d={d} />
-      <div className="grid min-w-0 gap-6 lg:grid-cols-2">
+      <div className="grid min-w-0 items-start gap-6 lg:grid-cols-2">
         <Who d={d} />
         <Titles d={d} />
       </div>
@@ -700,7 +822,7 @@ function Summary({ d }: { d: Detail }) {
   const title = useRef<HTMLHeadingElement>(null);
   // Opening a device puts the focus on its name, where the page starts.
   useEffect(() => title.current?.focus({ preventScroll: true }), [dev.id]);
-  const player = playerOf(t, dev);
+  const player = playerOf(dev);
   const date = new Intl.DateTimeFormat(i18n.language, {
     day: 'numeric',
     month: 'short',
@@ -713,19 +835,20 @@ function Summary({ d }: { d: Detail }) {
       ? t('devices.detail.lead.idle', { name: dev.name })
       : s.knownPlays === 0
         ? t('devices.detail.lead.unknown')
-        : !s.judged
-          ? t('devices.detail.lead.unjudged', { known: s.knownPlays, min: d.rules.minPlays })
-          : dev.delivery.converted === 0
-            ? t('devices.detail.lead.clean', { name: dev.name, known: s.knownPlays })
-            : t('devices.detail.lead.converted', {
-                name: dev.name,
-                converted: dev.delivery.converted,
-                known: s.knownPlays,
-                percent: Math.round((dev.convertedShare ?? 0) * 100),
-                because: dev.main ? t('devices.lead.because', { what: what(t, dev.main) }) : '',
-                position: d.rank?.position ?? '–',
-                of: d.rank?.of ?? '–',
-              });
+        : s.partial
+          ? t('devices.detail.lead.partial')
+          : !s.judged
+            ? t('devices.detail.lead.unjudged', { known: s.knownPlays, min: d.rules.minPlays })
+            : dev.delivery.converted === 0
+              ? t('devices.detail.lead.clean', { name: dev.name, known: s.knownPlays })
+              : t('devices.detail.lead.converted', {
+                  name: dev.name,
+                  converted: dev.delivery.converted,
+                  known: s.knownPlays,
+                  percent: percent(dev.convertedShare),
+                  because: because(t, dev),
+                });
+  const est = estimatedLine(t, s, d.exactDays);
   const usual = usualOf(dev);
   const shown = (['container', 'video', 'audio', 'resolution', 'hdr'] as const).filter(
     (f) => d.profile[f].values.length > 0 || d.profile[f].unknown > 0,
@@ -744,64 +867,66 @@ function Summary({ d }: { d: Detail }) {
         <h2 ref={title} tabIndex={-1} className="min-w-0 text-xl font-semibold text-pretty outline-none">
           {dev.name}
         </h2>
-        <p className="text-sm text-muted text-pretty">
-          {player
-            ? t('devices.detail.intro', { player, server, date })
-            : t('devices.detail.introServer', { server, date })}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <p className="text-sm text-muted text-pretty">
+            {player
+              ? t('devices.detail.intro', { player, server, date })
+              : t('devices.detail.introServer', { server, date })}
+          </p>
+          {dev.isNew ? <Badge tone="neutral">{t('devices.list.newBadge')}</Badge> : null}
+        </div>
+      </div>
+      <div className="flex max-w-3xl flex-col gap-1">
+        <p className="text-base font-medium text-pretty">{lead}</p>
+        {est ? <p className="text-sm text-muted text-pretty">{est}</p> : null}
+        <p className="text-sm">
+          {s.perWeek !== null
+            ? t('devices.detail.load', { value: number(i18n.language, s.perWeek) })
+            : t('devices.detail.noLoad')}
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {dev.isNew ? <Badge tone="neutral">{t('devices.list.newBadge')}</Badge> : null}
-        {dev.shared ? (
-          <Badge tone="neutral">{t('devices.list.peopleBadge', { count: dev.people.count })}</Badge>
-        ) : null}
-      </div>
-      <p className="max-w-3xl text-base font-medium text-pretty">{lead}</p>
-      <p className="text-sm">
-        {s.perWeek !== null
-          ? t('devices.detail.load', { value: number(i18n.language, s.perWeek) })
-          : t('devices.detail.noLoad')}
-      </p>
       {dev.plays > 0 ? (
-        <div className="flex flex-col gap-1 text-sm">
-          <p className="text-muted text-pretty">
-            {usual && dev.usual.share !== null
-              ? t('devices.detail.plays.usual', { what: usual, percent: Math.round(dev.usual.share * 100) })
-              : t('devices.detail.plays.unknown')}
-          </p>
-          {shown.length > 0 ? (
-            <Disclosure title={t('devices.detail.plays.title')}>
-              <dl className="grid max-w-xl gap-x-4 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
-                {shown.map((f) => (
-                  <div key={f} className="contents">
-                    <dt className="font-medium">{t(`devices.detail.plays.${f}`)}</dt>
-                    <dd className="mb-1 text-muted sm:mb-0">
-                      {[
-                        ...d.profile[f].values.map((x) => `${fmt(f, x.value)} ${x.plays}`),
-                        ...(d.profile[f].unknown > 0
-                          ? [t('devices.detail.plays.notReported', { count: d.profile[f].unknown })]
-                          : []),
-                      ].join(' · ')}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+        usual && dev.usual.share !== null ? (
+          shown.length > 0 ? (
+            <Disclosure title={t('devices.detail.plays.title', { what: usual })}>
+              <div className="flex flex-col gap-2 text-sm">
+                <p className="text-muted">
+                  {t('devices.detail.plays.usual', { percent: percent(dev.usual.share) })}
+                </p>
+                <dl className="grid max-w-xl gap-x-4 gap-y-1 sm:grid-cols-[max-content_1fr]">
+                  {shown.map((f) => (
+                    <div key={f} className="contents">
+                      <dt className="font-medium">{t(`devices.detail.plays.${f}`)}</dt>
+                      <dd className="mb-1 text-muted sm:mb-0">
+                        {[
+                          ...d.profile[f].values.map((x) => `${fmt(f, x.value)} ${x.plays}`),
+                          ...(d.profile[f].unknown > 0
+                            ? [t('devices.detail.plays.notReported', { count: d.profile[f].unknown })]
+                            : []),
+                        ].join(' · ')}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
             </Disclosure>
-          ) : null}
-        </div>
+          ) : null
+        ) : (
+          <p className="text-sm text-muted">{t('devices.detail.plays.unknown')}</p>
+        )
       ) : null}
     </Card>
   );
 }
 
 function Why({ d }: { d: Detail }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const w = d.rules.weights;
   const parts = new Map(d.device.score.parts.map((p) => [p.reason, p]));
   const estimated = d.device.score.estimatedMinutes;
   return (
     <Card className="flex min-w-0 flex-col gap-3">
-      <SectionTitle>{t('devices.detail.why.title')}</SectionTitle>
+      <h2 className="text-base font-semibold">{t('devices.detail.why.title')}</h2>
       <RankedBars
         label={t('devices.detail.why.label')}
         bars={d.causes
@@ -813,25 +938,14 @@ function Why({ d }: { d: Detail }) {
             label: t(`converted.causes.reason.${c.reason}`),
             value: parts.get(c.reason)?.points ?? 0,
             display: nb(t('devices.detail.why.display', { time: inMinutes(c.minutes), weight: w[c.reason] })),
-            caption: [
-              t('devices.detail.why.caption', {
-                plays: t('converted.plays', { count: c.plays }),
-                percent: Math.round((c.share ?? 0) * 100),
-                points: number(i18n.language, parts.get(c.reason)?.points ?? 0),
-              }),
-              c.reason === 'audio' ? t('devices.detail.why.light') : '',
-            ]
-              .filter(Boolean)
-              .join(' · '),
+            caption: t('devices.detail.why.caption', {
+              plays: t('converted.plays', { count: c.plays }),
+              percent: percent(c.share),
+            }),
           }))}
       />
-      {estimated > 0 ? (
-        <p className="text-xs text-muted">
-          {t('devices.detail.why.estimated', { time: inMinutes(estimated) })}
-        </p>
-      ) : null}
       <Disclosure title={t('devices.how.title')}>
-        <HowCounted rules={d.rules} />
+        <HowCounted rules={d.rules} estimatedTime={estimated > 0 ? inMinutes(estimated) : null} />
       </Disclosure>
     </Card>
   );
@@ -899,8 +1013,6 @@ function fixLines(t: TFunction, c: Cluster, dev: Row): string[] {
   }
 }
 
-/** A fix that, if it works, removes the cause altogether: only then is a share "reached". */
-const REMOVES = new Set(['copy', 'textSubtitles', 'sdrCopy']);
 /** A glyph before the label, so the three levels of confidence differ by more than a word. */
 const GLYPH = { supported: '✓', unconfirmed: '?', none: '–' } as const;
 
@@ -918,7 +1030,7 @@ function Fixes({ d }: { d: Detail }) {
   const cards = all ? d.fixes : d.fixes.slice(0, FIRST_FIXES);
   return (
     <Card className="flex min-w-0 flex-col gap-3">
-      <SectionTitle>{t('devices.detail.fix.title')}</SectionTitle>
+      <h2 className="text-base font-semibold">{t('devices.detail.fix.title')}</h2>
       {d.fixes.length === 0 ? (
         <p className="text-sm text-muted">{t('devices.detail.fix.none')}</p>
       ) : (
@@ -962,7 +1074,9 @@ function FixItem({ c, d, link }: { c: Cluster; d: Detail; link: boolean }) {
   const list = new Intl.ListFormat(i18n.language, { type: 'conjunction' });
   const strength = c.fix.kind === 'none' ? 'none' : c.fix.strength;
   const label = c.fix.kind === 'sameCodec' && strength === 'none' ? 'noSingle' : strength;
-  const percent = c.share === null ? null : Math.round(c.share * 100);
+  // One sentence: what a proven fix would end, or else only how big the cause is. Never both.
+  const reach = percent(c.reach);
+  const share = c.share === null ? null : percent(c.share);
   return (
     <li className="flex flex-col gap-2 py-4 first:pt-1 last:pb-1">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -976,10 +1090,11 @@ function FixItem({ c, d, link }: { c: Cluster; d: Detail; link: boolean }) {
           })}
         </span>
       </div>
-      {percent !== null ? (
+      {reach > 0 || share !== null ? (
         <p className="max-w-3xl text-sm font-medium text-pretty">
-          {t('devices.detail.fix.share', { percent })}
-          {REMOVES.has(c.fix.kind) ? ` ${t('devices.detail.fix.reach', { percent })}` : ''}
+          {reach > 0
+            ? t('devices.detail.fix.reach', { percent: reach })
+            : t('devices.detail.fix.share', { percent: share })}
         </p>
       ) : null}
       {fixLines(t, c, d.device).map((p) => (
@@ -1019,21 +1134,28 @@ function Days({ d }: { d: Detail }) {
   const date = (day: string) => new Date(`${day}T12:00:00`);
   if (!d.trend.some((x) => x.direct !== null)) return null;
   let peak: (typeof d.trend)[number] | null = null;
-  for (const x of d.trend) if ((x.converted ?? 0) > (peak?.converted ?? 0)) peak = x;
-  const peakTotal = peak ? (peak.direct ?? 0) + (peak.repackaged ?? 0) + (peak.converted ?? 0) : 0;
-  const text = peak
-    ? t('converted.trend.peak', {
-        day: dayFmt.format(date(peak.day)),
-        converted: inMinutes(peak.converted ?? 0),
-        total: inMinutes(peakTotal),
-        percent: Math.round(((peak.converted ?? 0) / peakTotal) * 100),
-      })
-    : t('converted.trend.calm');
+  let converted = 0;
+  let total = 0;
+  for (const x of d.trend) {
+    if ((x.converted ?? 0) > (peak?.converted ?? 0)) peak = x;
+    converted += x.converted ?? 0;
+    total += (x.direct ?? 0) + (x.repackaged ?? 0) + (x.converted ?? 0);
+  }
+  // The share over the whole period and the day it peaked: what the chart shows, in one sentence.
+  const text =
+    peak && converted > 0
+      ? t('devices.detail.time.lead', {
+          percent: percent(converted / total),
+          day: dayFmt.format(date(peak.day)),
+        })
+      : t('converted.trend.calm');
   const hours = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 });
   return (
     <Card className="flex min-w-0 flex-col gap-3">
-      <SectionTitle>{t('devices.detail.time.title')}</SectionTitle>
-      <p className="-mt-2 text-sm text-pretty">{text}</p>
+      <div className="flex flex-col gap-1">
+        <h2 className="text-base font-semibold">{t('devices.detail.time.title')}</h2>
+        <p className="text-sm text-pretty">{text}</p>
+      </div>
       <StackedArea
         days={d.trend.map((x) => ({
           key: x.day,
@@ -1057,12 +1179,11 @@ function Days({ d }: { d: Detail }) {
         axisFormat={(n) => nb(n === 0 ? '0' : n >= 60 ? `${hours.format(n / 60)} h` : `${n} min`)}
         noRecord={t('converted.trend.noRecord')}
         caption={t('converted.trend.hint')}
-        mark={peak ? { key: peak.day, label: t('converted.trend.peakMark') } : undefined}
-        gapNote={t('converted.trend.gap')}
+        mark={peak && converted > 0 ? { key: peak.day, label: t('converted.trend.peakMark') } : undefined}
+        gapNote={t('devices.detail.time.gap')}
         startNote={(day) => t('converted.trend.start', { day })}
         dayHeading={t('converted.trend.day')}
       />
-      <p className="text-xs text-muted">{t('devices.detail.time.note')}</p>
     </Card>
   );
 }
@@ -1073,14 +1194,11 @@ function Who({ d }: { d: Detail }) {
   const a = dev.addresses;
   return (
     <Card className="flex min-w-0 flex-col gap-3">
-      <SectionTitle>{t('devices.detail.people.title')}</SectionTitle>
+      <h2 className="text-base font-semibold">{t('devices.detail.people.title')}</h2>
       {d.people.length === 0 ? (
         <p className="text-sm text-muted">{t('devices.detail.lead.idle', { name: dev.name })}</p>
       ) : (
         <>
-          <p className="-mt-2 text-sm text-pretty">
-            {t('devices.detail.people.lead', { count: dev.people.count })}
-          </p>
           <ul className="flex flex-col divide-y divide-border" aria-label={t('devices.detail.people.label')}>
             {d.people.map((p) => (
               <li
@@ -1092,7 +1210,7 @@ function Who({ d }: { d: Detail }) {
                     to="/people"
                     search={{ person: p.id }}
                     aria-label={t('devices.detail.peopleLink', { name: p.name })}
-                    className="min-w-0 truncate text-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                    className="inline-flex min-w-0 items-center truncate rounded text-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
                   >
                     {p.name}
                   </Link>
@@ -1137,12 +1255,12 @@ function Titles({ d }: { d: Detail }) {
   const { t } = useTranslation();
   return (
     <Card className="flex min-w-0 flex-col gap-3">
-      <SectionTitle>{t('devices.detail.titles.title')}</SectionTitle>
+      <h2 className="text-base font-semibold">{t('devices.detail.titles.title')}</h2>
       {d.titles.length === 0 ? (
         <p className="text-sm text-muted">{t('devices.detail.titles.none')}</p>
       ) : (
         <ul className="flex flex-col divide-y divide-border" aria-label={t('devices.detail.titles.label')}>
-          {d.titles.map((x) => (
+          {d.titles.slice(0, SHOWN_TITLES).map((x) => (
             <li key={x.title} className="flex items-baseline justify-between gap-3 py-2 first:pt-0">
               <span className="min-w-0 truncate text-sm">{x.title}</span>
               <span className="shrink-0 text-xs text-muted tabular-nums">

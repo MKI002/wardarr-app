@@ -2,7 +2,7 @@
 // nothing here reads a database. The score is a plain sum with the weights in
 // view, and a device without enough plays to judge has no score at all, never
 // a zero.
-import { CONVERT_REASONS, type ConvertCause } from './conversion.js';
+import { CONVERT_REASONS, type ConvertCause, type Fix } from './conversion.js';
 
 /**
  * What a minute of conversion counts for, by the server's leading reason.
@@ -58,9 +58,12 @@ export interface DeviceScore {
   /** Converted minutes, unweighted, and the part of them that is a play's whole time. */
   minutes: number;
   estimatedMinutes: number;
-  /** Weighted minutes over the range. */
+  /** Weighted minutes over the range, and the part of them that rests on whole play times. */
   points: number;
-  /** Weighted minutes per week of the range; null when the device is not judged (not 0). */
+  estimatedPoints: number;
+  /** Some of its converted plays were not read (more were converted than Wardarr reads): it cannot be judged. */
+  partial: boolean;
+  /** Weighted minutes per week of the time the plays cover; null when the device is not judged (not 0). */
   perWeek: number | null;
   parts: ScorePart[];
 }
@@ -77,12 +80,16 @@ const REASONS = new Set<string>(CONVERT_REASONS);
 export function scoreDevice(i: {
   knownPlays: number;
   converted: ConvertedPlayCost[];
+  /** The days the plays cover: the range, or less when Wardarr has plays for less of it. */
   days: number;
   minPlays?: number;
+  /** Converted plays were left unread: the sum is a part of the truth. */
+  partial?: boolean;
 }): DeviceScore {
   const byReason = new Map<ConvertCause, ScorePart>();
   let minutes = 0;
   let estimated = 0;
+  let estimatedPoints = 0;
   let convertedPlays = 0;
   for (const c of i.converted) {
     const reason: ConvertCause = REASONS.has(c.reason) ? c.reason : 'unclear';
@@ -91,7 +98,10 @@ export function scoreDevice(i: {
     const m = finite(c.minutes) && c.minutes > 0 ? c.minutes : 0;
     convertedPlays += 1;
     minutes += m;
-    if (c.estimated) estimated += m;
+    if (c.estimated) {
+      estimated += m;
+      estimatedPoints += m * CONVERT_WEIGHT[reason];
+    }
     const part = byReason.get(reason) ?? {
       reason,
       plays: 0,
@@ -106,7 +116,9 @@ export function scoreDevice(i: {
   }
   // More converted plays than known ones cannot be: the converted ones were known.
   const knownPlays = Math.max(whole(i.knownPlays), convertedPlays);
-  const judged = knownPlays >= (i.minPlays ?? MIN_PLAYS);
+  const partial = i.partial === true;
+  // A device whose converted plays were only partly read would get too little, maybe a confident zero: not judged.
+  const judged = !partial && knownPlays >= (i.minPlays ?? MIN_PLAYS);
   const points = [...byReason.values()].reduce((s, p) => s + p.points, 0);
   const weeks = finite(i.days) && i.days > 0 ? i.days / 7 : 0;
   return {
@@ -116,6 +128,8 @@ export function scoreDevice(i: {
     minutes,
     estimatedMinutes: estimated,
     points,
+    estimatedPoints,
+    partial,
     perWeek: judged && weeks > 0 ? points / weeks : null,
     parts: [...byReason.values()].sort((a, b) => b.points - a.points || a.reason.localeCompare(b.reason)),
   };
@@ -158,6 +172,26 @@ export function findLead(devices: Array<{ judged: boolean; points: number }>, to
   // Points of a device cannot exceed the total; a bigger one means the total was left out of date.
   const share = Math.min(1, devices[best]!.points / total);
   return { kind: share >= DOMINANT_SHARE ? 'dominant' : 'spread', index: best, share };
+}
+
+/** Fixes that take the cause away altogether when they work (a different file, other subtitles, an SDR copy). */
+const REMOVES = new Set<Fix['kind']>(['copy', 'textSubtitles', 'sdrCopy']);
+
+/**
+ * The share of a device's converted time a fix would end, "up to". Only for a fix that removes its cause AND is
+ * backed by the device's own plays, and only the minutes of plays whose sole reason it is: a play that also needs
+ * another conversion would still convert. Null (say nothing) when the fix is a setting to check, an unconfirmed
+ * guess, or nothing is left to end.
+ */
+export function reach(
+  fix: Pick<Fix, 'kind' | 'strength'>,
+  soleMinutes: number,
+  convertedMinutes: number,
+): number | null {
+  if (!REMOVES.has(fix.kind) || fix.strength !== 'supported') return null;
+  if (!finite(soleMinutes) || !finite(convertedMinutes) || soleMinutes <= 0 || convertedMinutes <= 0)
+    return null;
+  return Math.min(1, soleMinutes / convertedMinutes);
 }
 
 /** Whether a device counts as new: first seen recently, and Wardarr has been recording for long enough to say. */

@@ -6,6 +6,7 @@ import {
   findLead,
   isNewDevice,
   MIN_PLAYS,
+  reach,
   scoreDevice,
   type ConvertedPlayCost,
 } from '../src/streams/devices.js';
@@ -221,5 +222,54 @@ describe('isNewDevice', () => {
     expect(isNewDevice({ firstSeenAt: 'nope', recordingSince: iso(60), now })).toBe(false);
     expect(isNewDevice({ firstSeenAt: iso(1), recordingSince: null, now })).toBe(false);
     expect(isNewDevice({ firstSeenAt: iso(-30), recordingSince: iso(60), now })).toBe(false);
+  });
+});
+
+describe('estimates and partial reads', () => {
+  it('keeps the weighted minutes that rest on whole play times apart', () => {
+    const s = scoreDevice({
+      knownPlays: 8,
+      converted: [play('video', 10), play('subtitles', 10, true), play('audio', 40, true)],
+      days: 7,
+    });
+    expect(s.points).toBe(10 + 15 + 10);
+    expect(s.estimatedPoints).toBe(15 + 10);
+    expect(scoreDevice({ knownPlays: 8, converted: [], days: 7 }).estimatedPoints).toBe(0);
+  });
+
+  it('does not judge a device whose converted plays were only partly read, however many plays it has', () => {
+    const s = scoreDevice({ knownPlays: 50, converted: [], days: 7, partial: true });
+    expect(s).toMatchObject({ judged: false, partial: true, perWeek: null });
+    expect(scoreDevice({ knownPlays: 50, converted: [], days: 7 })).toMatchObject({
+      judged: true,
+      perWeek: 0,
+    });
+  });
+
+  it('counts a week over the days given, so a short recording is not stretched', () => {
+    const c = [play('video', 70)];
+    expect(scoreDevice({ knownPlays: 6, converted: c, days: 7 }).perWeek).toBe(70);
+    expect(scoreDevice({ knownPlays: 6, converted: c, days: 14 }).perWeek).toBe(35);
+  });
+});
+
+describe('reach', () => {
+  const copy = { kind: 'copy', strength: 'supported' } as const;
+  it('is the part of the converted time a fix would end, only for a proven fix that removes its cause', () => {
+    expect(reach(copy, 30, 120)).toBe(0.25);
+    expect(reach({ kind: 'sdrCopy', strength: 'supported' }, 120, 120)).toBe(1);
+    // A guess, a setting to check, a cause with no single remedy: no share.
+    expect(reach({ kind: 'copy', strength: 'unconfirmed' }, 30, 120)).toBeNull();
+    expect(reach({ kind: 'textSubtitles', strength: 'unconfirmed' }, 30, 120)).toBeNull();
+    expect(reach({ kind: 'checkClient', strength: 'supported' }, 30, 120)).toBeNull();
+    expect(reach({ kind: 'sameCodec', strength: 'none' }, 30, 120)).toBeNull();
+  });
+  it('says nothing when nothing is left to end, and never more than all', () => {
+    expect(reach(copy, 0, 120)).toBeNull();
+    expect(reach(copy, 30, 0)).toBeNull();
+    expect(reach(copy, Number.NaN, 120)).toBeNull();
+    expect(reach(copy, -5, 120)).toBeNull();
+    expect(reach(copy, Infinity, 120)).toBeNull();
+    expect(reach(copy, 200, 120)).toBe(1);
   });
 });

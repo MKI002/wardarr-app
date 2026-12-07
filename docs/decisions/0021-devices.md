@@ -21,7 +21,12 @@ exists, never a place of its own, and admin only: a device is often named after 
 
 The page opens with a finding sentence, then the chart that backs it, then the list:
 
-> Guest room TV causes 57 % of the conversion load, mostly HEVC HDR10 converted to H.264.
+> Guest room TV causes about 57 % of the conversion load, mostly HEVC HDR10 converted to H.264.
+
+"Mostly" is said only when the leading cause is more than half of that device's weighted load; when it
+is merely the biggest the sentence says "most often". The same rule holds in the list and the chart.
+When a quarter or more of the leading device's load rests on estimated minutes, one more line says
+so (see "Minutes are exact where Wardarr still has them").
 
 The sentence has three forms, and never invents a culprit:
 
@@ -30,15 +35,22 @@ The sentence has three forms, and never invents a culprit:
 - **none** (nobody converted) or **unjudged** (too few plays with a known delivery to judge any
   device) or **silent** (the servers never said how streams were delivered).
 
-The chart is `LoadBars` in `charts.tsx`: one row per device, the eight heaviest, a bar as long as
-its load and split into the causes (colour is the accent in different lightness, and every cause
-also has a stripe pattern, so colour is never the only channel). Below it the list of every device;
+The chart is `LoadBars` in `charts.tsx`: one row per device, the eight
+heaviest, a bar as long as
+its load and split into the causes. Colour is the accent, and every cause has its own pattern (solid,
+stripes, back stripes, dots, a cross-hatch, and a light solid for audio), drawn from gradients wide
+enough to read in a 16 px bar and told apart in the legend in either theme, so colour is never the
+only channel. The shares are also text: each row's sub-line and accessible name carry its biggest
+causes ("57 % subtitles, 30 % same codec"), because on touch a tap opens the device and the legend
+and the pointer readout are not reachable. Below it the list of every device;
 nothing else. Two sections is the limit, so the reader is never asked to compare tables.
 
 ## The score, and why it is not a verdict
 
 The "conversion load" of a device is the sum, over the plays the server converted, of
-`minutes × weight(leading reason)`, divided by the weeks of the range. The weights are a stated
+`minutes × weight(leading reason)`, divided by the weeks the plays cover: the range, or the days since the device's first play in it when
+Wardarr recorded for less than the range (never fewer than 7 days). A 30-day view of an install that
+has 10 days of plays is not divided by 4 weeks. The weights are a stated
 guess at relative effort for the server:
 
 | Leading reason                              | Weight |
@@ -62,25 +74,40 @@ The honesty rules of 0019 carry over unchanged:
   judged. Below that it has no load (`null`), which the list says in words ("Not enough plays to
   judge", "Delivery not reported") and the chart leaves out. A play whose delivery the server did
   not report is counted as unknown, not as direct.
-- **Minutes are exact where Wardarr still has them.** Per-minute samples are kept 14 days. For older
-  plays the whole play counts at most; the page then says "up to X" and gives the minutes it
-  estimated. It never presents an estimate as a measurement.
+- **Minutes are exact where Wardarr still has them.** Per-minute samples are kept 14 days by default;
+  the admin can set 1 to 90. For older plays the whole play counts at most. The report carries the
+  share of the load that rests on such plays (`estimated.share`, and `exactDays`, how far the record
+  reaches); the headline is hedged ("about"), the list marks a device with estimated minutes, and
+  when the leading device's load is at least 25 % estimated the page says "N % of this load rests on
+  whole play times, because the minute record only covers the last D days". It never presents an
+  estimate as a measurement.
+- **What is not counted.** Picture size and bit rate are not in the weights, and tone mapping can cost
+  a server far more than a plain conversion. The page says so under "How the conversion load is
+  counted".
 - **Evidence is per device, not pooled.** 0019 pools the plays of an app on a platform; this page
   judges one device. "This device has played H.264 directly 12 times" counts that device's plays
   alone. Another device of the same app proves nothing about this one.
-- **A share is honest.** "Would stop up to X %" is the cause's part of this device's converted
-  time, counted from its own plays in the range, and said only for fixes that remove the cause
-  (a copy in another format, other subtitles, an SDR copy). Pointing at a setting to check
-  ("check client") does not claim a share it would reach.
+- **A share is honest.** "Would end up to X %" (`reach`) counts only the minutes of plays that had
+  no other conversion (`soleMinutes`: the cluster's `also` reasons, such as burned subtitles or a
+  tone-mapped picture, would keep those plays converted even after the fix). It is printed only for a
+  fix that removes the cause (a copy in another format, an SDR copy) **and** is `supported` by the
+  device's own plays; never for an `unconfirmed` fix (text subtitles are always unconfirmed), and
+  nothing is printed when no minutes would be freed. Where it is not printed, the page says how big
+  the cause is ("This cause is X % of the converted time"), which is a size, not a promise.
+  Pointing at a setting to check ("check client") claims no share. A `supported` copy is hedged in
+  words ("as far as the codec goes"): the evidence is a codec played directly, not a resolution or
+  bit rate.
 - **No device is judged by comparing it with the rest.** The page ranks by load, but the sentence
   that a device "causes 57 %" is a statement about the load, not a grade.
 
 ## New and shared are flags, not verdicts
 
 - **New**: first seen by Wardarr in the last 7 days, and only said once Wardarr has recorded for 14
-  days (twice the window). On a fresh install every device is "new", which says nothing, so the
-  flag is withheld and the filter explains why.
-- **Shared**: played by at least two people. A family television is normal; the page says so in its
+  days (twice the window). "Recording since" is the oldest device row Wardarr still holds, so a device
+  whose older history was pruned can look new; the page says so. On a fresh install every device is
+  "new", which says nothing, so the flag is withheld and the filter explains why.
+- **Shared**: played by at least two people (an account not linked to a person counts as one each;
+  blank user names are ignored). A family television is normal; the page says so in its
   explanation and draws no conclusion. It does not count addresses, score people or log a
   violation: standing, signals and rules are later work (phase 3) and read what this page shows;
   nothing here writes anything for them.
@@ -116,16 +143,24 @@ own question and links here for a device; it does not repeat the device's page.
 Two admin-only endpoints, both bounded:
 
 - `GET /api/devices?days=7|30|90|365&tz=MIN&filter=all|converted|new|shared`: the lead, the eight
-  heaviest devices for the chart, and the list, capped at 200 rows with a count of the rest. The
+  heaviest devices for the chart, and the list, capped at 200 rows with a count of the rest (All and
+  Converted keep the 200 with the most load; New sorts by first seen and Shared by people, so the
+  200 are not the heaviest there). The page says when the list is cut and that the search covers
+  only the listed rows. At most 20 000 converted plays are read (`cut`); a device with plays beyond
+  that is not judged (`partial`) rather than shown with a confident zero, and the page says so next
+  to the numbers. The
   filter is applied on the server; **the search box filters in the browser only**, because request
   URLs are written to the server log and a device is often named after a person.
 - `GET /api/devices/:id?days=&tz=`: one device. The id is the row id; 404 when it does not exist.
+  It runs the same analysis as the list (the other devices' rows are built lazily and not returned),
+  so it costs the same read, not more. Devices are keyed by name and app, so two devices with the same
+  name and app merge into one row; when names repeat, the page adds the person or app.
 
 Neither returns a player address or the media server's own device id. Addresses are only counted
 ("from 3 addresses; 12 of 14 plays kept one", or "network ranges" when the privacy setting
 shortened them) and the page degrades honestly when none are kept. Device names appear in these two
-responses and nowhere else: not in the live stream (SSE), not in the non-admin payloads, not in
-logs (no query carries a name).
+responses and nowhere a non-admin can read: not in the live stream (SSE), not in the non-admin
+payloads, not in logs (no query carries a name).
 
 Measured at **100 000 plays and 20 000 devices** (a test creates them): about 420 ms for a year,
 less for shorter ranges. Every device is ranked from cheap per-device totals in one pass over the
@@ -137,9 +172,12 @@ minute.
 ## Retention
 
 The page adds no record. It reads plays (kept 365 days by default, changeable, 0 keeps all),
-per-minute samples (14 days, then folded into hourly rows) and the device rows that already exist.
+per-minute samples (14 days by default, a setting of 1 to 90, then folded into hourly rows) and the device rows that already exist.
 A device is listed when it played in the range, so the longest useful range is the retention the
-admin chose; minutes older than the samples are estimated and said to be.
+admin chose; minutes older than the samples are estimated and said to be. Plays with no device are
+counted in the shares and in `plays.known` (a deviceless converted play proves the server did
+report delivery), and a converted play with no minutes (zero) is kept as a converted play with
+zero load, so the filter, the row text and the daily chart agree.
 Addresses follow the privacy setting (full for 30 days, then dropped or shortened) and the page
 only counts them.
 
@@ -152,10 +190,12 @@ Mine: the rule that a score exists only for a device with enough plays of known 
 `null`, not zero, otherwise; the weights and the stated-guess framing instead of a "CPU" number; the
 finding sentence with its three honest forms (including "no single device stands out"); judging
 evidence per device rather than per app on a platform; the exact-versus-estimated minutes that the
-page says aloud; the "would stop up to X %" that is given only to fixes that remove the cause; withholding
+page says aloud; the "would end up to X %" counted from sole minutes and given only to supported fixes that remove the cause; withholding
 "new" on a young install; client-side search so names stay out of logs; and the `LoadBars` chart
-(one tab stop, arrow keys, Home and End, a caption line for the row under the pointer, reduced
-motion supported, patterns as well as colours).
+(one tab stop, arrow keys, Home and End, a readout line tied to focus first and to the pointer
+while it is over a bar, reduced motion supported, one pattern per cause as well as colours). The
+round 1 rank ("number 2 of 17") was removed: it repeated the lead and ranked devices that are not
+comparable.
 
 ## What this does not do
 

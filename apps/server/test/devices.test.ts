@@ -3,6 +3,7 @@
 // shared, bounds, and who may ask.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openDatabase } from '../src/db/index.js';
+import { MAX_PLAYS } from '../src/streams/converted.js';
 import { deviceDetail, devicesReport, MAX_ROWS, type DeviceFilter } from '../src/streams/devices.js';
 import { authHeaders, createTestApp, setupAdmin } from './helpers.js';
 
@@ -32,6 +33,7 @@ interface Play {
   user?: string;
   address?: string | null;
   firstSeen?: string;
+  tonemapped?: boolean;
   /** A play with no device row at all. */
   noDevice?: boolean;
 }
@@ -74,8 +76,8 @@ function world() {
       .prepare(
         `insert into stream_history (instance_id, session_id, user, title, media_type, started_at, last_seen_at,
           played_ms, transcoding, play_method, container, video_codec, audio_codec, video_codec_out,
-          audio_codec_out, subtitles, hdr, resolution, client, device_ref, address, source, ended_at)
-         values ('i1', ?, ?, ?, 'movie', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'live', ?)`,
+          audio_codec_out, subtitles, hdr, resolution, client, device_ref, address, tonemapped, source, ended_at)
+         values ('i1', ?, ?, ?, 'movie', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'live', ?)`,
       )
       .run(
         `s${n}`,
@@ -97,6 +99,7 @@ function world() {
         p.device ?? 'Living room TV',
         dev,
         p.address ?? null,
+        p.tonemapped === undefined ? null : p.tonemapped ? 1 : 0,
         new Date(started + minutes * 60_000).toISOString(),
       );
     const id = Number(r.lastInsertRowid);
@@ -143,7 +146,8 @@ describe('the one bad client', () => {
     const tv = r.rows[0]!;
     expect(tv.name).toBe('Living room TV');
     expect(tv.score).toMatchObject({ judged: true, convertedPlays: 12, minutes: 720, points: 720 });
-    expect(tv.score.perWeek).toBeCloseTo(720 / (30 / 7), 5);
+    // The plays of the last week: a week of load is counted over a week, not over the 30 days named.
+    expect(tv.score.perWeek).toBeCloseTo(720, 5);
     expect(tv.convertedShare).toBeCloseTo(12 / 15, 5);
     expect(tv.main).toMatchObject({
       reason: 'video',
@@ -429,7 +433,7 @@ describe('the list', () => {
 });
 
 describe('one device', () => {
-  it('shows its profile, minutes per day, causes, titles, people and rank', () => {
+  it('shows its profile, minutes per day, causes, titles and people', () => {
     const w = world();
     w.owners.set('i1\0anna', { id: 1, name: 'Anna' });
     for (let i = 0; i < 4; i++)
@@ -448,7 +452,6 @@ describe('one device', () => {
     direct(w, 'Other', 6);
     const id = w.report().rows.find((d) => d.name === 'Living room TV')!.id;
     const d = w.detail(id)!;
-    expect(d.rank).toEqual({ position: 1, of: 2 });
     expect(d.profile.video.values).toEqual([
       { value: 'h264', plays: 4 },
       { value: 'hevc', plays: 4 },
@@ -502,15 +505,160 @@ describe('one device', () => {
     expect(d.device).toMatchObject({ name: 'Gone', plays: 0, convertedShare: null });
     expect(d.device.score).toMatchObject({ judged: false, perWeek: null });
     expect(d.trend.every((x) => x.direct === null)).toBe(true);
-    expect(d.rank).toBeNull();
     expect(w.detail(99999)).toBeNull();
   });
+});
 
-  it('has no rank for a device that cannot be judged', () => {
+describe('what the numbers rest on', () => {
+  it('counts a week of load over the days the plays cover, never over less than a week', () => {
     const w = world();
-    w.add({ samples: 10, minutes: 10 });
-    expect(w.detail(w.report().rows[0]!.id)!.rank).toBeNull();
+    // The first play is 20 days old: a 90-day range holds 21 days of plays (three weeks), a 7-day one a week.
+    for (let i = 0; i < 6; i++) w.add({ samples: 60, minutes: 60, daysAgo: 20 - i });
+    expect(w.report({ days: 90 }).rows[0]!.score.perWeek).toBeCloseTo(360 / 3, 5);
+    expect(w.report({ days: 365 }).rows[0]!.score.perWeek).toBeCloseTo(360 / 3, 5);
+    // Six plays within three days: a week of load over one week, not over a scaled-up fraction of it.
+    const x = world();
+    for (let i = 0; i < 6; i++) x.add({ samples: 60, minutes: 60, daysAgo: 1 + (i % 3) });
+    expect(x.report({ days: 30 }).rows[0]!.score.perWeek).toBeCloseTo(360, 5);
   });
+
+  it('says how much of a headline rests on whole play times, so old plays cannot win it unnoticed', () => {
+    const w = world();
+    // B: three recent plays whose minute record is kept: 180 converted minutes, exact.
+    for (let i = 0; i < 3; i++)
+      w.add({ device: 'B', app: 'B App', platform: 'Android', samples: 60, minutes: 60, daysAgo: 2 });
+    direct(w, 'B', 3, { app: 'B App', platform: 'Android' });
+    // A: forty plays from before the minute record began. Each converted five minutes, which nobody recorded:
+    // only the whole play (120 minutes) can be counted, at most.
+    for (let i = 0; i < 40; i++)
+      w.add({ device: 'A', app: 'A App', platform: 'Android', minutes: 120, daysAgo: 20 + (i % 5) });
+    const r = w.report();
+    expect(r.lead.kind).toBe('dominant');
+    expect(r.lead.device!.name).toBe('A');
+    // The report says it: nearly all of the load is estimated, and the minute record reaches back two days.
+    expect(r.estimated.share).toBeCloseTo(4800 / 4980, 5);
+    expect(r.estimated.exactDays).toBe(2);
+    const a = r.lead.device!.score;
+    expect(a.estimatedPoints / a.points).toBe(1);
+    expect(r.lead.device!.main!.estimatedMinutes).toBeGreaterThan(0);
+    const b = r.rows.find((d) => d.name === 'B')!;
+    expect(b.score.estimatedPoints).toBe(0);
+    expect(b.main!.estimatedMinutes).toBe(0);
+  });
+
+  it('says "mostly" only through the share of the leading cause, which is given', () => {
+    const w = world();
+    // Three causes, none above one half: 180 + 180 + 150 weighted minutes.
+    for (let i = 0; i < 3; i++) w.add({ samples: 60, minutes: 60, video: 'hevc' });
+    for (let i = 0; i < 3; i++) w.add({ samples: 60, minutes: 60, video: 'av1' });
+    for (let i = 0; i < 2; i++)
+      w.add({
+        samples: 50,
+        minutes: 50,
+        subtitles: 'burned',
+        method: 'videoTranscode',
+        video: 'h264',
+        videoOut: 'h264',
+      });
+    const main = w.report().rows[0]!.main!;
+    expect(main.pointShare).toBeCloseTo(180 / 510, 5);
+    expect(main.pointShare!).toBeLessThanOrEqual(0.5);
+  });
+
+  it('reaches only the plays that have nothing else to convert, and only with the device’s own proof', () => {
+    const w = world();
+    // Eight plays convert the picture; four of them are also tone-mapped, which a copy would not stop.
+    for (let i = 0; i < 4; i++) w.add({ samples: 60, minutes: 60, hdr: 'hdr10' });
+    for (let i = 0; i < 4; i++) w.add({ samples: 60, minutes: 60, hdr: 'hdr10', tonemapped: true });
+    for (let i = 0; i < 3; i++) w.add({ method: 'directPlay', video: 'h264' });
+    const main = w.report().rows[0]!.main!;
+    expect(main.fix).toMatchObject({ kind: 'copy', strength: 'supported' });
+    expect(main.also).toContain('hdr');
+    expect(main.reach).toBeCloseTo(0.5, 5);
+    // Without a direct play of the target on this device the fix is a guess: no share is promised.
+    const x = world();
+    for (let i = 0; i < 6; i++) x.add({ samples: 60, minutes: 60 });
+    const guess = x.report().rows[0]!.main!;
+    expect(guess.fix.strength).toBe('unconfirmed');
+    expect(guess.reach).toBeNull();
+    // Nothing left to end when every play needs something else too.
+    const y = world();
+    for (let i = 0; i < 6; i++) y.add({ samples: 60, minutes: 60, hdr: 'hdr10', tonemapped: true });
+    for (let i = 0; i < 3; i++) y.add({ method: 'directPlay', video: 'h264' });
+    expect(y.report().rows[0]!.main!.reach).toBeNull();
+  });
+
+  it('counts a converted play that converted no minute: the filter, the row and the days agree', () => {
+    const w = world();
+    // Flagged as converted, and every minute of every play was direct.
+    for (let i = 0; i < 5; i++) w.add({ samples: 30, minutes: 30, directFirst: 30, daysAgo: 1 });
+    const r = w.report({ filter: 'converted' });
+    expect(r.counts.converted).toBe(1);
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0]!.delivery.converted).toBe(5);
+    expect(r.rows[0]!.score).toMatchObject({ convertedPlays: 5, points: 0 });
+    const d = w.detail(r.rows[0]!.id)!;
+    expect(d.causes).toEqual([]);
+    expect(d.trend.find((x) => x.direct !== null)).toMatchObject({ direct: 150, converted: 0 });
+  });
+
+  it('counts the plays without a device as known, so a server that reports only those is not called silent', () => {
+    const w = world();
+    w.add({ noDevice: true, samples: 10, minutes: 10 });
+    w.add({ noDevice: true, method: 'directPlay' });
+    const r = w.report();
+    expect(r.plays).toMatchObject({ total: 2, withoutDevice: 2, known: 2, converted: 1 });
+  });
+
+  it('does not let a blank account make a device look shared', () => {
+    const w = world();
+    direct(w, 'Living room TV', 6, { user: 'Anna' });
+    w.add({ method: 'directPlay', user: '' });
+    w.add({ method: 'directPlay', user: '   ' });
+    const row = w.report().rows[0]!;
+    expect(row.people.count).toBe(1);
+    expect(row.shared).toBe(false);
+  });
+
+  it('marks devices that share a name, so the page can say which one it means', () => {
+    const w = world();
+    direct(w, 'Phone', 6, { app: 'One App', platform: 'Android' });
+    direct(w, 'Phone', 6, { app: 'Other App', platform: 'iOS' });
+    direct(w, 'Tablet', 6);
+    const by = new Map(w.report().rows.map((d) => [`${d.name}|${d.app}`, d.sameName]));
+    expect(by.get('Phone|One App')).toBe(true);
+    expect(by.get('Phone|Other App')).toBe(true);
+    expect(by.get('Tablet|Example TV App')).toBe(false);
+  });
+
+  it('does not judge a device whose converted plays were cut off, instead of giving it a confident zero', () => {
+    const w = world();
+    // Six old converted plays of one device, under more converted plays than Wardarr reads.
+    for (let i = 0; i < 6; i++)
+      w.add({ device: 'Old', app: 'Old App', platform: 'Android', samples: 30, minutes: 30, daysAgo: 25 });
+    w.add({ device: 'Busy', app: 'Busy App', platform: 'Android', samples: 1, minutes: 1, daysAgo: 1 });
+    const busy = (
+      w.sqlite.prepare("select id from stream_devices where name = 'Busy'").get() as { id: number }
+    ).id;
+    const insert = w.sqlite.prepare(
+      `insert into stream_history (instance_id, session_id, user, title, media_type, started_at, last_seen_at,
+        played_ms, transcoding, play_method, container, video_codec, audio_codec, video_codec_out, subtitles,
+        device_ref, source, ended_at)
+       values ('i1', ?, 'u', 't', 'movie', ?, ?, 1800000, 1, 'videoTranscode', 'mkv', 'hevc', 'eac3', 'h264',
+        'none', ?, 'live', ?)`,
+    );
+    w.sqlite.exec('begin');
+    for (let i = 0; i < MAX_PLAYS + 10; i++) {
+      const at = new Date(NOW - DAY + i * 1000).toISOString();
+      insert.run(`bulk${i}`, at, at, busy, at);
+    }
+    w.sqlite.exec('commit');
+    const r = w.report({ days: 90 });
+    expect(r.cut).toBe(true);
+    const old = r.rows.find((d) => d.name === 'Old')!;
+    expect(old.score).toMatchObject({ partial: true, judged: false, perWeek: null });
+    expect(r.rows.find((d) => d.name === 'Busy')!.score).toMatchObject({ partial: false, judged: true });
+  }, 60_000);
 });
 
 describe('cost at scale', () => {

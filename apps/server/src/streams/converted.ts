@@ -209,20 +209,9 @@ export function dayList(now: number, days: number, tzMinutes: number): string[] 
 
 /**
  * The converted plays since `since`, newest first: what each was played on, what the server converted and
- * how many of its recorded minutes were converted. `deviceRef` limits it to one device's plays; `devices`
- * to plays that have a device row.
+ * how many of its recorded minutes were converted.
  */
-export function convertedPlayRows(
-  db: Db,
-  since: string,
-  o: { limit: number; deviceRef?: number; devices?: boolean },
-): PlayRow[] {
-  const only =
-    o.deviceRef !== undefined
-      ? sql`and h.device_ref = ${o.deviceRef}`
-      : o.devices
-        ? sql`and h.device_ref is not null`
-        : sql``;
+export function convertedPlayRows(db: Db, since: string, o: { limit: number }): PlayRow[] {
   return db.all<PlayRow>(sql`
     select h.id as id, h.instance_id as instanceId, coalesce(it.grandparent_title, it.title, h.title) as show,
       h.started_at as startedAt, h.played_ms as playedMs, h.play_method as playMethod, h.transcoding as transcoding,
@@ -237,7 +226,7 @@ export function convertedPlayRows(
     from stream_history h
       left join stream_devices d on d.id = h.device_ref
       left join stream_items it on it.id = h.item_ref
-    where h.started_at >= ${since} and ${CONVERTED} ${only}
+    where h.started_at >= ${since} and ${CONVERTED}
     order by h.started_at desc, h.id desc
     limit ${o.limit}`);
 }

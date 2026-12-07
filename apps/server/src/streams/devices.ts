@@ -14,6 +14,7 @@ import {
   middleValue,
   MIN_PLAYS,
   NEW_DAYS,
+  reach,
   scoreDevice,
   SHARED_PEOPLE,
   suggestFix,
@@ -69,6 +70,13 @@ export interface DeviceCluster {
   share: number | null;
   /** Of `minutes`, the whole play time (at most) of plays whose minute record is gone. */
   estimatedMinutes: number;
+  /** Its share of the device's weighted load, 0 to 1: "mostly" is only said above one half. */
+  pointShare: number | null;
+  /**
+   * The share of the device's converted time this fix would end, "up to": only for a fix that removes the cause
+   * and is backed by the device's own plays, and only plays with no other cause left. Null says nothing.
+   */
+  reach: number | null;
   /** The fix judged on this device's own plays only. */
   fix: Fix;
 }
@@ -76,6 +84,8 @@ export interface DeviceCluster {
 export interface DeviceRow {
   id: number;
   name: string;
+  /** Another device in the range has the same name: the page adds who or what plays on this one. */
+  sameName: boolean;
   app: string | null;
   platform: string | null;
   appVersion: string | null;
@@ -119,6 +129,8 @@ export interface DevicesReport {
   plays: { total: number; withoutDevice: number; known: number; converted: number };
   /** Weighted conversion time over the range, all plays together (devices and plays without a device). */
   points: number;
+  /** How much of that rests on whole play times (the minute record only reaches back `exactDays`). */
+  estimated: { share: number | null; exactFrom: string | null; exactDays: number | null };
   lead: Lead & { device: DeviceRow | null };
   counts: { all: number; converted: number; new: number; shared: number; unjudged: number };
   /** The first day Wardarr knows a device from; `new` is only said when this is long enough ago. */
@@ -137,8 +149,8 @@ export interface DeviceDetail {
   since: string;
   rules: DevicesReport['rules'];
   device: DeviceRow;
-  /** Rank among the devices with a score, by weighted conversion time, and how many have one. */
-  rank: { position: number; of: number } | null;
+  /** Whole days the minute record reaches back: older plays are counted by their whole play time. */
+  exactDays: number | null;
   /** What it plays, by field: the most common values with their plays; unknown is counted apart. */
   profile: Record<
     'container' | 'video' | 'audio' | 'resolution' | 'hdr',
@@ -181,6 +193,8 @@ interface Acc {
   aout: string | null;
   hdr: string | null;
   minutes: number;
+  /** Of `minutes`, those of plays that needed nothing else converted: what a fix for this cause alone would end. */
+  soleMinutes: number;
   points: number;
   plays: number;
   estimated: number;
@@ -207,6 +221,8 @@ interface Light {
 
 interface Work {
   base: Base;
+  /** Converted plays of the device that were read, whatever came of them (the rest were cut). */
+  read: number;
   costs: ConvertedPlayCost[];
   clusters: Map<string, Acc>;
   titles: Map<string, { title: string; plays: number; minutes: number }>;
@@ -256,6 +272,7 @@ function analyse(
   for (const b of bases)
     work.set(b.id, {
       base: b,
+      read: 0,
       costs: [],
       clusters: new Map(),
       titles: new Map(),
@@ -265,15 +282,28 @@ function analyse(
       combos: [],
     });
 
-  const outside = db.get<{ plays: number; converted: number }>(sql`
-    select count(*) as plays, coalesce(sum(${CONVERTED}), 0) as converted from stream_history h
-    where h.started_at >= ${since} and h.device_ref is null`) ?? { plays: 0, converted: 0 };
+  const outside = db.get<{ plays: number; converted: number; known: number }>(sql`
+    select count(*) as plays, coalesce(sum(${CONVERTED}), 0) as converted,
+      coalesce(sum(h.play_method in ('directPlay', 'directStream') or ${CONVERTED}), 0) as known
+    from stream_history h
+    where h.started_at >= ${since} and h.device_ref is null`) ?? { plays: 0, converted: 0, known: 0 };
+  // The first play Wardarr holds in the range: a recording that began later covers fewer days than the range
+  // names, and a week of load is counted over the days it covers (never over less than one week).
+  const firstPlay =
+    db.get<{ m: string | null }>(
+      sql`select min(h.started_at) as m from stream_history h where h.started_at >= ${since}`,
+    )?.m ?? null;
+  const covered = Math.min(
+    o.days,
+    Math.max(7, firstPlay === null ? o.days : Math.ceil((now - Date.parse(firstPlay)) / DAY_MS)),
+  );
 
   // ---- who used each device (accounts, joined to people)
   const users = db.all<{ ref: number; instanceId: string; user: string; plays: number; lastAt: string }>(sql`
     select h.device_ref as ref, h.instance_id as instanceId, h.user as user, count(*) as plays,
       max(h.started_at) as lastAt
-    from stream_history h where h.started_at >= ${since} and h.device_ref is not null
+    from stream_history h
+    where h.started_at >= ${since} and h.device_ref is not null and trim(coalesce(h.user, '')) <> ''
     group by h.device_ref, h.instance_id, h.user`);
   for (const u of users) {
     const w = work.get(u.ref);
@@ -332,7 +362,10 @@ function analyse(
   if (cut) rows.length = MAX_PLAYS;
   const oldest = oldestSampleMinute(db);
   let points = 0;
+  let estimatedPoints = 0;
   for (const p of rows) {
+    const read = p.deviceId === null ? undefined : work.get(p.deviceId);
+    if (read) read.read += 1;
     const { delivery, reasons } = classifyDelivery({
       playMethod: p.playMethod,
       transcoding: p.transcoding === 1,
@@ -348,19 +381,22 @@ function analyse(
     if (delivery !== 'converted' || reasons.length === 0) continue;
     const reason = reasons[0]!;
     const { minutes, complete } = playMinutes(p, oldest);
-    // Flagged as converted and no minute of it was: it cost nothing, as on the converted streams page.
-    if (minutes <= 0) continue;
-    points += minutes * CONVERT_WEIGHT[reason];
-    const w = p.deviceId === null ? undefined : work.get(p.deviceId);
+    // Flagged as converted and no minute of it was: it cost nothing (as on the converted streams page), but it
+    // still is a converted play, so the filter, the counts and the row agree; its time counts as direct.
+    const spent = Math.max(0, minutes);
+    points += spent * CONVERT_WEIGHT[reason];
+    if (!complete) estimatedPoints += spent * CONVERT_WEIGHT[reason];
+    const w = read;
     if (!w) continue;
-    w.costs.push({ reason, minutes, estimated: !complete });
+    w.costs.push({ reason, minutes: spent, estimated: !complete && spent > 0 });
     w.plays.push({
       startedAt: p.startedAt,
       playedMin: Math.max(0, p.playedMs) / 60_000,
-      minutes,
-      complete,
+      minutes: spent,
+      complete: complete || spent === 0,
       method: p.playMethod,
     });
+    if (spent === 0) continue;
     const vin = codecKey(p.videoCodec);
     const vout = codecKey(p.videoCodecOut);
     const ain = codecKey(p.audioCodec);
@@ -387,6 +423,7 @@ function analyse(
         aout: reason === 'audio' ? aout : null,
         hdr: picture ? hdr : null,
         minutes: 0,
+        soleMinutes: 0,
         points: 0,
         plays: 0,
         estimated: 0,
@@ -399,7 +436,10 @@ function analyse(
     a.points += minutes * CONVERT_WEIGHT[reason];
     a.plays += 1;
     if (!complete) a.estimated += minutes;
-    for (const r of reasons.slice(1)) a.also.add(r);
+    const others = reasons.slice(1);
+    for (const r of others) a.also.add(r);
+    // Repackaging is no conversion: only another conversion keeps a play converting after this one is fixed.
+    if (others.every((r) => r === 'container')) a.soleMinutes += minutes;
     a.sourceKbps.push(p.sourceKbps);
     a.sentKbps.push(p.sentKbps);
     const t = w.titles.get(p.show) ?? { title: p.show, plays: 0, minutes: 0 };
@@ -418,7 +458,14 @@ function analyse(
     return {
       w,
       known,
-      score: scoreDevice({ knownPlays: known, converted: w.costs, days: o.days }),
+      score: scoreDevice({
+        knownPlays: known,
+        converted: w.costs,
+        days: covered,
+        // More converted plays than were read, and the device lost a tenth or more of its own: what was read
+        // is only part of its load, so it is not judged (a few plays beyond the cut change nothing).
+        partial: cut && w.read < b.converted * 0.9,
+      }),
       isNew: isNewDevice({ firstSeenAt: b.firstSeenAt, recordingSince, now }),
       shared: w.people.size >= SHARED_PEOPLE,
     };
@@ -431,6 +478,11 @@ function analyse(
       y.w.base.plays - x.w.base.plays ||
       x.w.base.id - y.w.base.id,
   );
+  const names = new Map<string, number>();
+  for (const w of work.values()) {
+    const n = safe(w.base.name, 'Device').toLowerCase();
+    names.set(n, (names.get(n) ?? 0) + 1);
+  }
   const build = (l: Light): DeviceRow & { clusterList: DeviceCluster[] } => {
     const { w, known, score } = l;
     const b = w.base;
@@ -447,6 +499,18 @@ function analyse(
         };
         // This device's own plays only: nothing here is pooled over an app, so the evidence is exact.
         const evidence = clientEvidence(w.capable, spec, new Set([b.id]));
+        const fix = suggestFix({
+          reason: a.reason,
+          sourceVideo: a.vin,
+          targetVideo: a.vout,
+          sourceAudio: a.ain,
+          targetAudio: a.aout,
+          also: [...a.also],
+          sourceHdr: a.hdr,
+          evidence,
+          sourceKbps: middleValue(a.sourceKbps),
+          sentKbps: middleValue(a.sentKbps),
+        });
         return {
           reason: a.reason,
           also: [...a.also].sort(),
@@ -459,18 +523,9 @@ function analyse(
           plays: a.plays,
           share: share(a.minutes, score.minutes),
           estimatedMinutes: Math.round(a.estimated),
-          fix: suggestFix({
-            reason: a.reason,
-            sourceVideo: a.vin,
-            targetVideo: a.vout,
-            sourceAudio: a.ain,
-            targetAudio: a.aout,
-            also: [...a.also],
-            sourceHdr: a.hdr,
-            evidence,
-            sourceKbps: middleValue(a.sourceKbps),
-            sentKbps: middleValue(a.sentKbps),
-          }),
+          pointShare: share(a.points, score.points),
+          reach: reach(fix, a.soleMinutes, score.minutes),
+          fix,
         };
       });
     const people = [...w.people.values()].sort((x, y) => y.plays - x.plays || x.name.localeCompare(y.name));
@@ -490,6 +545,7 @@ function analyse(
       id: b.id,
       // A name is whatever a server sent: cleaned like a person's name is.
       name: safe(b.name, 'Device'),
+      sameName: (names.get(safe(b.name, 'Device').toLowerCase()) ?? 0) > 1,
       app: clean(b.client),
       platform: clean(b.platform),
       appVersion: clean(b.appVersion),
@@ -530,7 +586,24 @@ function analyse(
     };
     return row;
   };
-  return { since, lights, build, fill, work, points, outside, recordingSince, cut, now };
+  const exactFrom = oldest === null ? null : new Date(oldest * 60_000).toISOString();
+  // Whole days the minute record reaches back, so the page can say "the last N days".
+  const exactDays = oldest === null ? null : Math.max(0, Math.round((now - oldest * 60_000) / DAY_MS));
+  return {
+    since,
+    lights,
+    build,
+    fill,
+    work,
+    points,
+    estimatedPoints,
+    outside,
+    recordingSince,
+    exactFrom,
+    exactDays,
+    cut,
+    now,
+  };
 }
 
 const strip = ({ clusterList: _c, ...row }: DeviceRow & { clusterList: DeviceCluster[] }): DeviceRow => row;
@@ -557,7 +630,7 @@ export function devicesReport(
   const filter = o.filter ?? 'all';
   const matching = L.filter((l) =>
     filter === 'converted'
-      ? l.score.convertedPlays > 0
+      ? l.w.base.converted > 0
       : filter === 'new'
         ? l.isNew
         : filter === 'shared'
@@ -582,14 +655,20 @@ export function devicesReport(
     plays: {
       total: sum((b) => b.plays) + a.outside.plays,
       withoutDevice: a.outside.plays,
-      known: sum((b) => b.direct + b.repackaged + b.converted),
+      // Plays without a device count here too, or a server that reports only those would look silent.
+      known: sum((b) => b.direct + b.repackaged + b.converted) + a.outside.known,
       converted: sum((b) => b.converted) + a.outside.converted,
     },
     points: a.points,
+    estimated: {
+      share: a.points > 0 ? Math.min(1, a.estimatedPoints / a.points) : null,
+      exactFrom: a.exactFrom,
+      exactDays: a.exactDays,
+    },
     lead: { ...lead, device: leader ? strip(a.build(leader)) : null },
     counts: {
       all: L.length,
-      converted: L.filter((l) => l.score.convertedPlays > 0).length,
+      converted: L.filter((l) => l.w.base.converted > 0).length,
       new: L.filter((l) => l.isNew).length,
       shared: L.filter((l) => l.shared).length,
       unjudged: L.filter((l) => !l.score.judged).length,
@@ -622,12 +701,6 @@ export function deviceDetail(
     return emptyDetail(db, o, a.since);
   }
   const w = a.work.get(o.id)!;
-  const rank = found.score.judged
-    ? {
-        position: a.lights.filter((l) => l.score.judged && l.score.points > found.score.points).length + 1,
-        of: a.lights.filter((l) => l.score.judged).length,
-      }
-    : null;
 
   const prof = db.all<{
     container: string | null;
@@ -700,15 +773,18 @@ export function deviceDetail(
     since: a.since,
     rules: rules(),
     device: strip(found),
-    rank,
+    exactDays: a.exactDays,
     profile,
     trend,
-    causes: found.score.parts.map((p) => ({
-      reason: p.reason,
-      plays: p.plays,
-      minutes: Math.round(p.minutes),
-      share: share(p.minutes, found.score.minutes),
-    })),
+    // A cause whose plays all cost nothing is not a cause.
+    causes: found.score.parts
+      .filter((p) => p.minutes > 0)
+      .map((p) => ({
+        reason: p.reason,
+        plays: p.plays,
+        minutes: Math.round(p.minutes),
+        share: share(p.minutes, found.score.minutes),
+      })),
     fixes: found.clusterList.slice(0, MAX_FIXES),
     titles,
     people,
@@ -741,9 +817,11 @@ function emptyDetail(
     days: o.days,
     since,
     rules: rules(),
+    exactDays: null,
     device: {
       id: o.id,
       name: safe(d.name, 'Device'),
+      sameName: false,
       app: clean(d.client),
       platform: clean(d.platform),
       appVersion: clean(d.appVersion),
@@ -763,7 +841,6 @@ function emptyDetail(
       loadShare: null,
       main: null,
     },
-    rank: null,
     profile: { container: empty, video: empty, audio: empty, resolution: empty, hdr: empty },
     trend: dayList(o.now.getTime(), o.days, o.tz).map((day) => ({
       day,

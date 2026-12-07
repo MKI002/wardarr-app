@@ -11,7 +11,9 @@ test('Devices finds the one bad client, explains it, and opens its page', async 
   await expect(page.getByRole('heading', { level: 1, name: 'People' })).toBeVisible();
 
   // The first screen is the finding, in a sentence, with the device and the reason.
-  await expect(page.getByText(/^Guest room TV causes \d+ % of the conversion load, mostly /)).toBeVisible();
+  await expect(
+    page.getByText(/^Guest room TV causes about \d+ % of the conversion load, (mostly|most often) /),
+  ).toBeVisible();
 
   // The chart: one tab stop, arrow keys move, Enter opens the device.
   const chart = page.getByRole('list', { name: /^Conversion load per week by device/ });
@@ -22,6 +24,8 @@ test('Devices finds the one bad client, explains it, and opens its page', async 
   await expect(rows.nth(1)).toBeFocused();
   await page.keyboard.press('Home');
   await expect(rows.first()).toBeFocused();
+  // The shares are text too: the row's name carries the biggest causes, for touch and screen readers.
+  await expect(rows.first()).toHaveAccessibleName(/\d+ % of the load, .*\d+ % .+\. Open\./);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/device=\d+/);
 
@@ -29,13 +33,36 @@ test('Devices finds the one bad client, explains it, and opens its page', async 
   await expect(page.getByRole('heading', { level: 2, name: 'Guest room TV' })).toBeFocused();
   await expect(page.getByText('Why it converts')).toBeVisible();
   await expect(page.getByText('What would stop it')).toBeVisible();
-  await expect(page.getByText(/^This cause is \d+ % of this device's converted time\./)).toBeVisible();
-  await expect(page.getByText(/A fix here would reach up to \d+ %/).first()).toBeVisible();
+  // A fix is said to end a share only where it removes the cause; an unconfirmed one only says how big the cause is.
+  await expect(
+    page.getByText(/A fix here would end up to \d+ % of the converted time\./).first(),
+  ).toBeVisible();
+  await page.getByRole('button', { name: /^Show \d+ more/ }).click();
+  await expect(page.getByText(/^This cause is \d+ % of the converted time\./)).toBeVisible();
   await expect(page.getByText('Who uses it')).toBeVisible();
   await page.getByRole('link', { name: 'All devices' }).click();
   await expect(page).toHaveURL(/\/devices$/);
   // The row that was opened has the focus again.
   await expect(page.locator('a[data-device]').first()).toBeVisible();
+});
+
+test('Devices search stays while it has a word, clears with Escape, and Show fewer keeps the focus', async ({
+  page,
+}) => {
+  await page.goto('/devices');
+  const search = page.getByRole('searchbox', { name: 'Find a device or person' });
+  await search.fill('zzzz');
+  await expect(page.getByText('No device matches.')).toBeVisible();
+  // Filtering to nothing must not hide the field that did it.
+  await page.getByText('Shared', { exact: true }).click();
+  await expect(search).toBeVisible();
+  await search.press('Escape');
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+  await page.getByText('All', { exact: true }).first().click();
+  await page.getByRole('button', { name: /^Show \d+ more/ }).click();
+  await page.getByRole('button', { name: 'Show fewer' }).click();
+  await expect(page.locator('a[data-device]').first()).toBeFocused();
 });
 
 test('Devices lists every device, flags new and shared ones, and judges nothing without enough plays', async ({
@@ -46,7 +73,7 @@ test('Devices lists every device, flags new and shared ones, and judges nothing 
   await expect(list.getByRole('link').first()).toBeVisible();
   await page.getByRole('button', { name: /^Show \d+ more/ }).click();
   // Too few plays: said in words, never a zero.
-  await expect(list.getByText('Not enough plays to judge').first()).toBeVisible();
+  await expect(list.getByText(/^\d of 5 plays needed$/).first()).toBeVisible();
   await expect(list.getByText('Delivery not reported')).toBeVisible();
   // Shared and new are flags, not verdicts.
   await expect(list.getByText('3 people')).toBeVisible();
