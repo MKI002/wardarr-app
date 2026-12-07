@@ -20,7 +20,7 @@ point. The move of Calendar and Tdarr is [decision 0013](../decisions/0013-calen
 | 12  | Sharing and misuse signals                   | in review | #103         | 7.5 / 7.5 / 7.0    |
 | 13  | Standing per person                          | in review | #105         | 8 / 7.5 / 7.5      |
 | 14  | Signals and evidence log                     | open      | –            | –                  |
-| 15  | Rules and automations                        | in review | (this PR)    | 7 / 7 / 7          |
+| 15  | Rules and automations                        | in review | #107         | 7 / 7 / 7          |
 | 16  | History import                               | open      | –            | –                  |
 | 17  | Read API                                     | in review | (this PR)    | 7.5 / 7.5 / 7      |
 
