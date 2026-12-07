@@ -20,3 +20,4 @@ export * from './playback/index.js';
 export * from './playback/cadence.js';
 export * from './streams/index.js';
 export * from './streams/control.js';
+export * from './geo/index.js';

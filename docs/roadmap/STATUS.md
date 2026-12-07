@@ -5,11 +5,11 @@ point. The move of Calendar and Tdarr is [decision 0013](../decisions/0013-calen
 
 | #   | Work                                         | State       | Pull request | Scores (D / U / V) |
 | --- | -------------------------------------------- | ----------- | ------------ | ------------------ |
-| 0   | Places: Calendar → Discover, Tdarr → Quality | in review   | –            | –                  |
-| 1   | Deep session capture                         | in progress | –            | –                  |
-| 2   | Faster, cheaper detection                    | open        | –            | –                  |
-| 3   | Offline geolocation                          | open        | –            | –                  |
-| 4   | Identities across servers                    | open        | –            | –                  |
+| 0   | Places: Calendar → Discover, Tdarr → Quality | merged      | #83          | 8.5 / 8 / 7        |
+| 1   | Deep session capture                         | merged      | #84          | 8 / 8 / 8          |
+| 2   | Faster, cheaper detection                    | merged      | #85          | 7 / 7 / 7          |
+| 3   | Offline geolocation                          | in review   | –            | –                  |
+| 4   | Identities across servers                    | in progress | –            | –                  |
 | 5   | Live sessions and stream control             | in review   | –            | –                  |
 | 6   | Stream origin map                            | open        | –            | –                  |
 | 7   | Bandwidth and delivery                       | open        | –            | –                  |
@@ -29,6 +29,11 @@ change merges once all three are 7 or above.
 
 ## Decisions along the way
 
+- Session capture (0015): per-minute samples are folded into hourly rows before they are deleted;
+  the play row is written on change or once a minute. Instant updates (0016): a webhook is a
+  doorbell, never a messenger.
+- Numbers: decision records up to 0018 are taken (0017 geolocation, 0018 live sessions); migrations are at 0016.
+
 - Places: decisions 0013 (the move) and 0014 (where Watching and People go).
-- Live sessions and stream control: [decision 0017](../decisions/0017-live-sessions.md).
+- Live sessions and stream control: [decision 0018](../decisions/0018-live-sessions.md).
 - The Tdarr page keeps its name, Transcoding; media-server conversions are "Converted streams".

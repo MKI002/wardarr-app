@@ -286,7 +286,8 @@ function SessionRow({ s, server }: { s: LiveSession; server?: LiveServer }) {
       : s.appVersion,
     s.platform,
     s.remote === undefined ? null : t(s.remote ? 'live.where.remote' : 'live.where.local'),
-    s.address ? t('live.where.address', { address: s.address }) : null,
+    // A fingerprint ("h:…") only tells plays apart; it is not an address, so it is not shown as one.
+    s.address && !s.address.startsWith('h:') ? t('live.where.address', { address: s.address }) : null,
     s.library,
     s.instanceName,
   ].filter(Boolean);

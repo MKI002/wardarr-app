@@ -32,6 +32,10 @@ const schema = z.object({
     .optional(),
   /** Local checkout of the TRaSH Guides, instead of downloading them from GitHub. */
   WARDARR_TRASH_DIR: z.string().optional(),
+  /** Location database (.mmdb) for towns and countries, instead of one uploaded in Settings. */
+  WARDARR_GEOIP_CITY: z.string().optional(),
+  /** Network database (.mmdb) for providers, instead of one uploaded in Settings. */
+  WARDARR_GEOIP_ASN: z.string().optional(),
 });
 
 export interface Config {
@@ -47,6 +51,8 @@ export interface Config {
   httpTimeoutMs: number;
   publicUrl: string | undefined;
   trashDir: string | undefined;
+  geoipCity: string | undefined;
+  geoipAsn: string | undefined;
 }
 
 /**
@@ -72,5 +78,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     httpTimeoutMs: parsed.WARDARR_HTTP_TIMEOUT_MS,
     publicUrl: parsed.WARDARR_PUBLIC_URL?.replace(/\/+$/, ''),
     trashDir: parsed.WARDARR_TRASH_DIR ? path.resolve(parsed.WARDARR_TRASH_DIR) : undefined,
+    geoipCity: parsed.WARDARR_GEOIP_CITY ? path.resolve(parsed.WARDARR_GEOIP_CITY) : undefined,
+    geoipAsn: parsed.WARDARR_GEOIP_ASN ? path.resolve(parsed.WARDARR_GEOIP_ASN) : undefined,
   };
 }

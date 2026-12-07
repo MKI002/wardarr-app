@@ -60,6 +60,7 @@ export async function createTestApp(
     publicUrl?: string;
     trashDir?: string;
     restart?: () => void;
+    geo?: AppOptions['geo'];
   } = {},
 ) {
   const { db, sqlite, close } = openDatabase(':memory:');
@@ -80,6 +81,8 @@ export async function createTestApp(
     trashDir: extra.trashDir,
     backups,
     restart: extra.restart,
+    geo: extra.geo ?? { dir: path.join(dataDir, 'geoip') },
+    addressKey: randomBytes(32),
   });
   await built.app.ready();
   return {

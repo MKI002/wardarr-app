@@ -49,7 +49,7 @@ Wardarr has seven places, one per question a person opens it with. A place
 can hold several pages. Settings sits apart at the bottom of the sidebar. Where
 the places are heading, and why, is in
 [decision 0013](decisions/0013-calendar-and-tdarr-move.md) and
-[0014](decisions/0014-watching-and-people.md) and [0017](decisions/0017-live-sessions.md).
+[0014](decisions/0014-watching-and-people.md) and [0018](decisions/0018-live-sessions.md).
 
 | Place     | Question                                          | Pages                                               |
 | --------- | ------------------------------------------------- | --------------------------------------------------- |

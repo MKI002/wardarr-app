@@ -231,6 +231,21 @@ export const streamHistory = sqliteTable(
     hdr: text('hdr'),
     tonemapped: integer('tonemapped', { mode: 'boolean' }),
     library: text('library'),
+    /**
+     * Where the player was, looked up while the address was in memory (`geoFields`):
+     * the kind of address, country code, region, town, coordinates rounded to
+     * 0.01°, the database's accuracy radius, the network and whether it rents out servers.
+     */
+    geoKind: text('geo_kind'),
+    country: text('country'),
+    region: text('region'),
+    city: text('city'),
+    lat: real('lat'),
+    lon: real('lon'),
+    accuracyKm: integer('accuracy_km'),
+    asn: integer('asn'),
+    network: text('network'),
+    hosting: integer('hosting', { mode: 'boolean' }),
   },
   (t) => [
     index('stream_history_started').on(t.startedAt),
@@ -734,3 +749,10 @@ export const streamActions = sqliteTable(
   },
   (t) => [index('stream_actions_at').on(t.at)],
 );
+
+/** What Wardarr keeps of player addresses and places, and for how long. One row. */
+export const privacySettings = sqliteTable('privacy_settings', {
+  id: integer('id').primaryKey(),
+  config: text('config', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+  updatedAt: text('updated_at').notNull().default(now),
+});

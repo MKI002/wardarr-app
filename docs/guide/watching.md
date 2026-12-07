@@ -36,11 +36,11 @@ not say why it converts or whether a graphics card does it.
 Each row has **Send message** and **End stream**. Both open a dialog that shows what the viewer will
 see, and nothing happens until you confirm.
 
-| Server   | Send message | End stream                                    |
-| -------- | ------------ | --------------------------------------------- |
-| Jellyfin | yes          | yes; a reason is shown as playback stops     |
-| Emby     | yes          | yes; a reason is shown as playback stops     |
-| Plex     | no           | yes (as far as we know needs Plex Pass)       |
+| Server   | Send message | End stream                               |
+| -------- | ------------ | ---------------------------------------- |
+| Jellyfin | yes          | yes; a reason is shown as playback stops |
+| Emby     | yes          | yes; a reason is shown as playback stops |
+| Plex     | no           | yes (as far as we know needs Plex Pass)  |
 
 A button that does not work is disabled and says why: the server cannot do it, or the player takes no commands from a server (some TV apps). A message is a request: Wardarr can tell that the server was asked, not that someone saw it. The text is plain, one line, up to
 200 characters. At most 10 actions per admin per minute. If the viewer has already left, nothing is

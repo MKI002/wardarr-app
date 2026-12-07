@@ -12,6 +12,7 @@ import enInsights from '../locales/en/insights.json' with { type: 'json' };
 import enIssues from '../locales/en/issues.json' with { type: 'json' };
 import enLive from '../locales/en/live.json' with { type: 'json' };
 import enNotifications from '../locales/en/notifications.json' with { type: 'json' };
+import enPrivacy from '../locales/en/privacy.json' with { type: 'json' };
 import enQuality from '../locales/en/quality.json' with { type: 'json' };
 import enTrash from '../locales/en/trash.json' with { type: 'json' };
 import enUi from '../locales/en/ui.json' with { type: 'json' };
@@ -27,6 +28,7 @@ import deInsights from '../locales/de/insights.json' with { type: 'json' };
 import deIssues from '../locales/de/issues.json' with { type: 'json' };
 import deLive from '../locales/de/live.json' with { type: 'json' };
 import deNotifications from '../locales/de/notifications.json' with { type: 'json' };
+import dePrivacy from '../locales/de/privacy.json' with { type: 'json' };
 import deQuality from '../locales/de/quality.json' with { type: 'json' };
 import deTrash from '../locales/de/trash.json' with { type: 'json' };
 import deUi from '../locales/de/ui.json' with { type: 'json' };
@@ -53,6 +55,7 @@ export const resources = {
       gatekeeper: enGatekeeper,
       streamPause: enStreamPause,
       live: enLive,
+      privacy: enPrivacy,
     },
   },
   de: {
@@ -72,6 +75,7 @@ export const resources = {
       gatekeeper: deGatekeeper,
       streamPause: deStreamPause,
       live: deLive,
+      privacy: dePrivacy,
     },
   },
 } as const;

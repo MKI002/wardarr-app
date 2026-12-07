@@ -354,7 +354,11 @@ const expected = {
   expectedSubtitle: z.string().max(300).nullable().default(null),
   expectedStartedAt: z.string().max(40).nullable().default(null),
 };
-const expectedOf = (b: { expectedTitle: string; expectedSubtitle: string | null; expectedStartedAt: string | null }): Expected => ({
+const expectedOf = (b: {
+  expectedTitle: string;
+  expectedSubtitle: string | null;
+  expectedStartedAt: string | null;
+}): Expected => ({
   title: b.expectedTitle,
   subtitle: b.expectedSubtitle,
   startedAt: b.expectedStartedAt,
@@ -400,7 +404,10 @@ export function registerLiveRoutes(app: FastifyInstance, deps: { live: LiveServi
     { config: limit },
     async (req) => {
       const p = parse(z.object({ instanceId, sessionId: z.string().min(1).max(128) }), req.params);
-      const body = parse(z.object({ reason: z.string().max(2000).optional(), confirm: confirmed, ...expected }), req.body);
+      const body = parse(
+        z.object({ reason: z.string().max(2000).optional(), confirm: confirmed, ...expected }),
+        req.body,
+      );
       await live.act(
         { id: req.user!.id, name: req.user!.displayName ?? req.user!.username },
         p.instanceId,
