@@ -130,7 +130,7 @@ export function catalogPosterUrl(id: number, title: string): string | null {
       .replace(/[^a-z0-9]+/g, ' ')
       .trim();
     const key = Object.keys(demoPosters).find(
-      (k) => k.startsWith('demo-') && name.includes(k.slice('demo-'.length).replace(/-/g, ' ')),
+      (k) => k.startsWith('demo-') && name === k.slice('demo-'.length).replace(/-/g, ' '),
     );
     return key ? (demoPosters[key] ?? null) : null;
   }

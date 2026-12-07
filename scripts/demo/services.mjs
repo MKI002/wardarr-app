@@ -93,7 +93,7 @@ const radarrMovie = (f, id, hasFile) => ({
 const inRadarr = FILMS.filter((f) => f.key !== 'nanook');
 const RADARR_MOVIES = inRadarr.map((f, i) => radarrMovie(f, 101 + i, f.inLibrary));
 // The 4K library is still being filled: only two films have a file.
-const RADARR_4K_MOVIES = inRadarr.map((f, i) => radarrMovie(f, 201 + i, f.key === 'nosferatu'));
+const RADARR_4K_MOVIES = inRadarr.map((f, i) => radarrMovie(f, 201 + i, f.key === 'sunrise'));
 
 // The Great Train Robbery downloads in qBittorrent (the second torrent below), so
 // Radarr's queue, the Overview, the Service map and the Calendar all say the same.
@@ -119,24 +119,26 @@ const radarrQueue = () => {
 };
 
 const radarr4kQueue = () => {
-  const intolerance = RADARR_4K_MOVIES.find((m) => m.title === film('intolerance').title);
+  const orphans = RADARR_4K_MOVIES.find((m) => m.title === film('orphans').title);
   const moon = RADARR_4K_MOVIES.find((m) => m.title === film('moon').title);
   return [
     {
       id: 41,
-      title: 'Intolerance.1916.Restored.2160p.WEB.H265',
+      title: 'Orphans.of.the.Storm.1921.Restored.2160p.WEB.H265',
       status: 'completed',
       trackedDownloadStatus: 'warning',
       trackedDownloadState: 'failed',
       downloadId: 'DEMOFAIL0001',
-      movieId: intolerance.id,
-      movie: intolerance,
+      movieId: orphans.id,
+      movie: orphans,
       size: 31_400_000_000,
       sizeleft: 0,
       protocol: 'torrent',
       downloadClient: 'qBittorrent',
       added: ago(300),
-      statusMessages: [{ title: 'Intolerance.1916.Restored.2160p.WEB.H265', messages: ['Download failed'] }],
+      statusMessages: [
+        { title: 'Orphans.of.the.Storm.1921.Restored.2160p.WEB.H265', messages: ['Download failed'] },
+      ],
     },
     {
       id: 42,
@@ -454,20 +456,20 @@ const SONARR_4K_CALENDAR = SONARR_CALENDAR.filter((e) => e.seriesId === sonarrSe
 /** Restored editions of the public-domain films come out on disc and online. */
 const calendarMovie = (m, key, dates) => ({
   ...m,
-  runtime: { nosferatu: 94, intolerance: 163, nanook: 79, moon: 14, train: 12 }[key],
+  runtime: { sunrise: 94, orphans: 150, nanook: 79, moon: 14, train: 12 }[key],
   studio: 'Archive Restorations',
   overview: film(key).overview,
   images: tmdbImages(film(key).poster),
   ...dates,
 });
 const RADARR_CALENDAR = [
-  calendarMovie(RADARR_MOVIES[0], 'nosferatu', { physicalRelease: dayAt(4), digitalRelease: dayAt(-3) }),
-  calendarMovie(RADARR_MOVIES[3], 'intolerance', { digitalRelease: dayAt(11) }),
+  calendarMovie(RADARR_MOVIES[0], 'sunrise', { physicalRelease: dayAt(4), digitalRelease: dayAt(-3) }),
+  calendarMovie(RADARR_MOVIES[3], 'orphans', { digitalRelease: dayAt(11) }),
   // Out online two days ago and downloading now (see radarrQueue); on disc in three weeks.
   calendarMovie(RADARR_MOVIES[2], 'train', { digitalRelease: dayAt(-2), physicalRelease: dayAt(23) }),
 ];
 const RADARR_4K_CALENDAR = [
-  calendarMovie(RADARR_4K_MOVIES[0], 'nosferatu', { physicalRelease: dayAt(4) }),
+  calendarMovie(RADARR_4K_MOVIES[0], 'sunrise', { physicalRelease: dayAt(4) }),
   calendarMovie(RADARR_4K_MOVIES[1], 'moon', { physicalRelease: dayAt(9) }),
 ];
 
@@ -781,8 +783,26 @@ const TORRENTS = [
     8,
   ],
   ['Lanternfall.S02E03.1080p.WEB.H264', 'queuedDL', 0, 2_200_000_000, 0, 8_640_000, 'tv-sonarr', 3],
-  ['Nosferatu.1922.Restored.2160p.WEB.H265', 'stalledUP', 1, 24_800_000_000, 0, 8_640_000, 'radarr-4k', 2880],
-  ['Intolerance.1916.Restored.2160p.WEB.H265', 'error', 0.41, 31_400_000_000, 0, 8_640_000, 'radarr-4k', 300],
+  [
+    'Sunrise.A.Song.of.Two.Humans.1927.Restored.2160p.WEB.H265',
+    'stalledUP',
+    1,
+    24_800_000_000,
+    0,
+    8_640_000,
+    'radarr-4k',
+    2880,
+  ],
+  [
+    'Orphans.of.the.Storm.1921.Restored.2160p.WEB.H265',
+    'error',
+    0.41,
+    31_400_000_000,
+    0,
+    8_640_000,
+    'radarr-4k',
+    300,
+  ],
   [
     'A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB',
     'pausedUP',
@@ -945,9 +965,9 @@ const SESSIONS = [
         { Type: 'Video', Codec: 'h264', BitRate: 7_400_000 },
         { Type: 'Audio', Codec: 'aac', Channels: 2, BitRate: 192_000 },
       ],
-      Id: film('nosferatu').poster,
+      Id: film('sunrise').poster,
       ImageTags: { Primary: 'demo' },
-      Name: film('nosferatu').title,
+      Name: film('sunrise').title,
       Type: 'Movie',
       RunTimeTicks: 94 * 60_000 * TICKS,
       Height: 1080,
@@ -1279,12 +1299,12 @@ const byKey = (key) => {
 const REQUESTS = [
   [9, 'nanook', 1, 3, false, [], 35],
   [8, 'kestrel', 2, 2, false, [1], 160],
-  [7, 'intolerance', 2, 1, true, [], 300],
+  [7, 'orphans', 2, 1, true, [], 300],
   [6, 'lanternfall', 2, 3, false, [2], 60 * 26],
   [5, 'train', 2, 2, false, [], 60 * 50],
   [4, 'nanook', 3, 2, true, [], 60 * 24 * 3],
   [3, 'salt', 5, 2, false, [1, 2], 60 * 24 * 6],
-  [2, 'nosferatu', 5, 1, false, [], 60 * 24 * 12],
+  [2, 'sunrise', 5, 1, false, [], 60 * 24 * 12],
   [1, 'moon', 4, 3, true, [], 60 * 24 * 15],
 ].map(([id, key, status, userId, is4k, seasons, minutesAgo]) => ({
   id,

@@ -107,9 +107,9 @@ test('the Tdarr view shows space saved, nodes, workers and failed files', async 
   // The big number's caption sits under it now (one shape for every big number).
   await expect(page.getByText(/^saved by transcoding/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Server node' })).toBeVisible();
-  await expect(page.getByText('Nosferatu (1922) Remux-1080p.mkv')).toBeVisible();
+  await expect(page.getByText('Sunrise - A Song of Two Humans (1927) Remux-1080p.mkv')).toBeVisible();
   await expect(page.getByText('Paused in Tdarr. It takes no new jobs.')).toBeVisible();
-  await expect(page.getByText('Intolerance (1916) Bluray-1080p.mkv')).toBeVisible();
+  await expect(page.getByText('Orphans of the Storm (1921) Bluray-1080p.mkv')).toBeVisible();
 });
 
 test('failed files show up in the issue center', async () => {

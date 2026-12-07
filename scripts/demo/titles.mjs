@@ -1,9 +1,11 @@
 // Titles shown in the demo.
 //
 // FILMS are real films in the public domain in the United States and in the
-// European Union (see docs/demo.md). Their overviews are written for this
-// project and their posters are drawn for it (apps/web/src/demo/posters).
-// SERIES are invented. Ratings and TMDB-style ids are invented as well.
+// European Union (see docs/demo.md), and so are the other films the media servers
+// hold (catalog.mjs). Their overviews are written for this project and their
+// posters are the original ones named in docs/demo.md (apps/web/src/demo/posters).
+// SERIES are invented and have no poster on purpose: a made-up show must not look
+// like it has a real one. Ratings and TMDB-style ids are invented.
 //
 // `seerr` holds the Seerr media status for HD and 4K:
 // 1 unknown, 2 requested, 3 processing, 4 partial, 5 available.
@@ -13,16 +15,17 @@ export const DEMO_KEY = '0000000000000000000000000000d3m0';
 
 export const FILMS = [
   {
-    key: 'nosferatu',
+    key: 'sunrise',
     tmdbId: 91922,
-    title: 'Nosferatu',
-    year: 1922,
-    rating: 7.8,
-    poster: 'demo-nosferatu',
+    title: 'Sunrise: A Song of Two Humans',
+    year: 1927,
+    rating: 8.1,
+    poster: 'demo-sunrise-a-song-of-two-humans',
+    genres: ['Drama', 'Romance'],
     seerr: [5, 5],
     inLibrary: true,
     overview:
-      'An estate agent travels to the Carpathians to sell a house to the reclusive Count Orlok, who follows him home and brings a plague with him. F. W. Murnau’s silent classic of German Expressionism.',
+      'A farmer is tempted by a woman from the city to get rid of his wife, but a day in the city draws the couple back together. F. W. Murnau’s first American film, a silent love story told almost entirely in pictures.',
   },
   {
     key: 'moon',
@@ -31,6 +34,7 @@ export const FILMS = [
     year: 1902,
     rating: 8.0,
     poster: 'demo-trip-to-the-moon',
+    genres: ['Science Fiction', 'Fantasy'],
     seerr: [5, 3],
     inLibrary: true,
     overview:
@@ -43,22 +47,24 @@ export const FILMS = [
     year: 1903,
     rating: 6.9,
     poster: 'demo-great-train-robbery',
+    genres: ['Western', 'Crime'],
     seerr: [3, 1],
     inLibrary: false,
     overview:
       'Bandits hold up a steam train, rob its passengers and flee on horseback, with a posse close behind. Edwin S. Porter’s twelve-minute western, an early landmark of film editing.',
   },
   {
-    key: 'intolerance',
+    key: 'orphans',
     tmdbId: 91916,
-    title: 'Intolerance',
-    year: 1916,
-    rating: 7.6,
-    poster: 'demo-intolerance',
+    title: 'Orphans of the Storm',
+    year: 1921,
+    rating: 7.4,
+    poster: 'demo-orphans-of-the-storm',
+    genres: ['Drama', 'History'],
     seerr: [5, 3],
     inLibrary: true,
     overview:
-      'Four stories from four eras, from the fall of Babylon to a modern city, are cut together to show how intolerance repeats through history. D. W. Griffith’s monumental silent epic.',
+      'Two sisters, one of them blind, are separated in Paris on the eve of the French Revolution and have to find each other again amid the terror. D. W. Griffith’s silent historical drama.',
   },
   {
     key: 'nanook',
@@ -66,7 +72,8 @@ export const FILMS = [
     title: 'Nanook of the North',
     year: 1922,
     rating: 7.4,
-    poster: 'demo-nanook',
+    poster: 'demo-nanook-of-the-north',
+    genres: ['Documentary'],
     seerr: [2, 1],
     inLibrary: false,
     overview:

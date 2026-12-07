@@ -37,7 +37,7 @@ export function createTdarr({ now = Date.now(), version = '3.06.00', apiKey = ''
         'w-gpu-1': worker(
           'w-gpu-1',
           'transcodegpu',
-          `${movies}/Nosferatu (1922)/Nosferatu (1922) Remux-1080p.mkv`,
+          `${movies}/Sunrise - A Song of Two Humans (1927)/Sunrise - A Song of Two Humans (1927) Remux-1080p.mkv`,
           63.4,
           142,
           '0:06:51',
@@ -206,7 +206,7 @@ export function createTdarr({ now = Date.now(), version = '3.06.00', apiKey = ''
   const failed = {
     table3: [
       file(
-        `${movies}/Intolerance (1916)/Intolerance (1916) Bluray-1080p.mkv`,
+        `${movies}/Orphans of the Storm (1921)/Orphans of the Storm (1921) Bluray-1080p.mkv`,
         14_200,
         'Transcode error',
         52,

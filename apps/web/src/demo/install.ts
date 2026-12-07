@@ -44,7 +44,7 @@ const data = recording as unknown as {
   mutations: Record<string, Answer>;
 };
 
-const posterFiles = import.meta.glob<string>('./posters/*.svg', {
+const posterFiles = import.meta.glob<string>('./posters/*.webp', {
   eager: true,
   query: '?url',
   import: 'default',
@@ -2812,7 +2812,7 @@ function logExport(input: Record<string, Json>): Response {
 export function installDemo(): void {
   const posters: Record<string, string> = {};
   for (const [file, url] of Object.entries(posterFiles)) {
-    posters[file.replace(/^.*\//, '').replace(/\.svg$/, '')] = url;
+    posters[file.replace(/^.*\//, '').replace(/\.webp$/, '')] = url;
   }
   setDemoPosters(posters);
 
