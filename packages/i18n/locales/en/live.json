@@ -12,7 +12,9 @@
     "slow_one": "{{count}} conversion runs slower than the player plays and will run dry:",
     "slow_other": "{{count}} conversions run slower than the player plays and will run dry:",
     "none": "Nobody is waiting on a stalled stream.",
-    "noneBlind": "Nothing is wrong that {{servers}} can tell us."
+    "noneBlind_one": "{{servers}} reports no problems.",
+    "noneBlind_other": "{{servers}} report no problems.",
+    "noneMixed": "No stalled stream on {{seeing}}; {{blind}} cannot say."
   },
   "finding": {
     "direct_one": "The stream reaches its player unchanged.",
@@ -57,13 +59,14 @@
   "reasonPartial": "{{server}} only tells us this one, so there may be more.",
   "servers": {
     "down": "{{name}} does not answer, so its streams are not shown.",
-    "rate": "{{name}} sends {{rate}} ({{from}} of {{count}} streams report it; paused ones are left out).",
+    "rate": "{{name}} sends {{rate}} (from {{from}} of {{count}} streams; paused ones left out).",
     "noRate": "{{name}} does not report a bit rate.",
-    "blind": "{{name}} cannot tell buffering from playing, so a stall shows only as a gap."
+    "blind": "{{name}} cannot tell buffering from playing."
   },
   "state": {
     "paused": "Paused",
-    "buffering": "Buffering"
+    "buffering": "Buffering",
+    "slow": "Converting too slowly"
   },
   "where": {
     "local": "In the home network",
@@ -135,7 +138,8 @@
       "switch": "{{time}}: delivery changed from {{from}} to {{to}}",
       "buffering": "{{time}}: buffering began",
       "paused": "{{time}}: paused"
-    }
+    },
+    "agoHours": "{{hours}} h ago"
   },
   "control": {
     "message": "Send message",
@@ -147,20 +151,20 @@
     "noRemote": "This player cannot be controlled remotely.",
     "noId": "Wardarr cannot address this stream safely.",
     "messageTitle": "Send a message to {{user}}",
-    "messageBody": "Asks {{device}} to show this to {{user}}. {{title}} keeps playing.",
+    "messageBody": "Asks the player to show this to {{user}} on {{device}}. {{title}} keeps playing.",
     "messageLabel": "Message",
-    "messageHelp": "Plain text, one line, up to {{max}} characters.",
+    "messageHelp": "Plain text, one line, up to {{max}} characters, no invisible joiners (as in family emoji).",
     "messageConfirm": "Send message",
     "endTitle": "End the stream of {{user}}?",
     "endBody": "Playback of {{title}} stops on {{device}} right away. {{user}} can start it again.",
     "reasonLabel": "Reason (optional)",
-    "reasonHelp": "{{user}} sees this as playback stops. Plain text, up to {{max}} characters.",
+    "reasonHelp": "Shown as playback stops. Plain text, one line, up to {{max}} characters, no invisible joiners (as in family emoji).",
     "endConfirm": "End stream",
     "previewTitle": "What {{user}} will see",
-    "previewMessage": "A message on the player, gone after 10 seconds:",
-    "previewReason": "A message on the player as playback stops:",
-    "previewStop": "Playback stops. {{user}} gets no explanation.",
-    "previewPlex": "Plex shows the reason in the player when it stops the stream.",
+    "previewMessage": "Wardarr asks the player to show this message:",
+    "previewReason": "Wardarr asks the player to show this reason as playback stops:",
+    "previewStop": "Playback stops. Wardarr sends no explanation with it.",
+    "previewPlex": "Wardarr asks Plex to show this reason in the player as it stops the stream.",
     "previewEmpty": "Nothing to show yet. Type a message.",
     "sent": {
       "message": "Message sent to {{server}} for {{user}}.",
@@ -173,16 +177,18 @@
       "unsupported": "{{server}} cannot do this.",
       "notControllable": "This player cannot be controlled remotely. Nothing was sent.",
       "unauthorized": "{{server}} refused. Check the key or token of this connection; as far as we know, Plex needs a Plex Pass to end streams.",
-      "unreachable": "{{server}} does not answer. Nothing was sent.",
+      "unreachable": "{{server}} could not be reached. The command most likely did not arrive; check Now to be sure.",
       "rate": "Too many actions in a minute. Wait a moment, then try again.",
       "text": "This text cannot be sent. Use plain text, one line, up to {{max}} characters.",
       "partial": "The message was shown, but {{server}} did not stop the stream.",
-      "other": "{{server}} could not do this."
+      "other": "{{server}} could not do this.",
+      "timeout": "{{server}} did not answer in time. The stream may still have been stopped; check Now.",
+      "notSent": "{{server}} does not answer. Nothing was sent.",
+      "ended": "This stream has ended. Nothing was sent."
     }
   },
   "log": {
     "title": "Recent actions",
-    "empty": "No stream has been messaged or ended yet. Each action will be listed here with who did it.",
     "message": "{{actor}} sent {{viewer}} a message: “{{text}}”",
     "end": "{{actor}} ended the stream of {{viewer}}",
     "endReason": "{{actor}} ended the stream of {{viewer}}: “{{text}}”",

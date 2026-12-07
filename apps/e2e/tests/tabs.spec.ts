@@ -359,7 +359,7 @@ test('the now page lists the running stream and previews a message before anythi
   await expect(dialog.getByText('Dinner is ready', { exact: false }).last()).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  // Cancelled: the log of actions is still empty.
-  await expect(main.getByText('No stream has been messaged or ended yet.', { exact: false })).toBeVisible();
+  // Cancelled: nothing was done, so there is no log of actions either.
+  await expect(main.getByText('Recent actions')).toHaveCount(0);
   await settled(page);
 });

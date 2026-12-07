@@ -83,8 +83,21 @@ export interface ActionRow {
 export interface Expected {
   title: string;
   subtitle: string | null;
+  /** Who watches: on Jellyfin and Emby another user can take over a device and play the same title. */
+  user: string;
   /** When Wardarr first saw this play, as the live view said; null when it had not recorded it yet. */
   startedAt: string | null;
+}
+
+/** Titles and names are cut here, so what the page shows is what the action compares. */
+export const MAX_TEXT = 300;
+const cap = (text: string) => text.slice(0, MAX_TEXT);
+
+/** The stream is not (or no longer) the one the admin saw: nothing was sent. */
+class Refused extends Error {
+  constructor(readonly code: 'sessionGone' | 'sessionChanged') {
+    super(code);
+  }
 }
 
 export class LiveService {
@@ -133,6 +146,9 @@ export class LiveService {
         const play = open.get(`${row.id}\u0000${s.id}\u0000${s.title}`);
         sessions.push({
           ...rest,
+          title: cap(s.title),
+          subtitle: s.subtitle === undefined ? undefined : cap(s.subtitle),
+          user: cap(s.user),
           key: `${row.id}:${s.id}`,
           instanceId: row.id,
           instanceName: row.name,
@@ -254,19 +270,19 @@ export class LiveService {
     const session = snap.snapshot.sessions?.find((s) => s.id === sessionId);
     // The stream may have ended while the admin read the dialog.
     if (!session) throw new HttpError(409, 'sessionGone');
-    // ... or the player may have started something else under the same session id.
+    // ... or the player may have started something else, or somebody else may have taken the
+    // device over, under the same session id. The start of the play is known only if Wardarr
+    // had recorded it when the dialog opened; without it, title, episode and viewer are the guard.
     const play = this.openPlays([instanceId]).get(`${instanceId}\u0000${sessionId}\u0000${session.title}`);
-    if (
-      session.title !== expected.title ||
-      (session.subtitle ?? null) !== expected.subtitle ||
-      (expected.startedAt !== null && play?.startedAt !== expected.startedAt)
-    )
+    if (!same(session, expected) || (expected.startedAt !== null && play?.startedAt !== expected.startedAt))
       throw new HttpError(409, 'sessionChanged');
     // A player that ignores remote commands would accept them and show nothing.
     if (session.controllable === false) throw new HttpError(422, 'notControllable');
     const control = entry.adapter.control;
     const run = action === 'message' ? control?.message : control?.end;
     if (!run) throw new HttpError(422, 'unsupported');
+    // An open circuit means nothing can be sent, and nothing is: this is not an attempt.
+    if (entry.gate.isOpen) throw new HttpError(502, 'controlFailed', { kind: 'unreachable', sent: false });
     const flight = `${instanceId}\u0000${sessionId}\u0000${action}`;
     if (this.inFlight.has(flight)) throw new HttpError(409, 'actionRunning');
     if (this.limited(actor.id)) throw new HttpError(429, 'tooManyRequests', { retryAfter: 60 });
@@ -274,13 +290,24 @@ export class LiveService {
     this.inFlight.add(flight);
     let error: string | null = null;
     let partial = false;
+    let attempted = false;
     try {
-      await entry.gate.run(() =>
-        action === 'message' ? control!.message!(sessionId, text!) : control!.end!(sessionId, text),
-      );
+      await entry.gate.run(async () => {
+        // The snapshot can be seconds old and this call may have queued behind slow reads: ask the
+        // server for the streams now, inside the limit, and check once more right before sending.
+        const now = entry.adapter.sessions ? await entry.adapter.sessions() : snap.snapshot.sessions;
+        const current = now?.find((x) => x.id === sessionId);
+        if (!current) throw new Refused('sessionGone');
+        if (!same(current, expected) || current.controllable === false) throw new Refused('sessionChanged');
+        attempted = true;
+        return action === 'message' ? control!.message!(sessionId, text!) : control!.end!(sessionId, text);
+      });
     } catch (err) {
+      if (err instanceof Refused) throw new HttpError(409, err.code);
       error = err instanceof AdapterError ? err.kind : 'failed';
       partial = err instanceof ControlStepError;
+      // The streams could not even be read: nothing was sent, so there is nothing to log.
+      if (!attempted) throw new HttpError(502, 'controlFailed', { kind: error, sent: false });
     } finally {
       this.inFlight.delete(flight);
     }
@@ -290,7 +317,8 @@ export class LiveService {
     } catch {
       // The action stands; only its log line is missing.
     }
-    // Read again before answering, so what the page fetches next is what the server says now.
+    // Try to read again before answering, so the page's next fetch is as fresh as can be (a read
+    // that is already running is not waited for).
     try {
       await this.runtime.pollSessions(instanceId);
     } catch {
@@ -342,6 +370,15 @@ export class LiveService {
   }
 }
 
+/** Whether a stream is what the dialog showed: title, episode and viewer. */
+function same(s: StreamSession, e: Expected): boolean {
+  return (
+    cap(s.title) === e.title &&
+    (s.subtitle === undefined ? null : cap(s.subtitle)) === e.subtitle &&
+    cap(s.user) === e.user
+  );
+}
+
 const instanceId = z
   .string()
   .min(1)
@@ -350,16 +387,20 @@ const instanceId = z
 const confirmed = z.literal(true, { message: 'confirm' });
 /** What the dialog showed, so a stream that changed underneath it is not acted on. */
 const expected = {
-  expectedTitle: z.string().min(1).max(300),
-  expectedSubtitle: z.string().max(300).nullable().default(null),
+  // Can be empty: a server may report a stream without a title.
+  expectedTitle: z.string().max(MAX_TEXT),
+  expectedUser: z.string().max(MAX_TEXT),
+  expectedSubtitle: z.string().max(MAX_TEXT).nullable().default(null),
   expectedStartedAt: z.string().max(40).nullable().default(null),
 };
 const expectedOf = (b: {
   expectedTitle: string;
+  expectedUser: string;
   expectedSubtitle: string | null;
   expectedStartedAt: string | null;
 }): Expected => ({
   title: b.expectedTitle,
+  user: b.expectedUser,
   subtitle: b.expectedSubtitle,
   startedAt: b.expectedStartedAt,
 });

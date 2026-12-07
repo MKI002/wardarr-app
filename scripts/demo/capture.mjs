@@ -265,14 +265,15 @@ function seedLiveSamples(instanceId) {
   // [minutes so far, what minute i looked like]
   const stories = {
     'session-1': [41, (i) => ({ kbps: wobble(i, 7500, 220), state: 0, method: 0 })],
-    // A weak line: the stream stalls twice, then the server converts and the rate drops.
+    // A weak line: the rate drops, then the server converts the video. (Jellyfin cannot report
+    // a stall, so no minute here is "buffering".)
     'session-2': [
       23,
       (i) =>
         i < 11
           ? { kbps: wobble(i, 8300, 300), state: 0, method: 0 }
           : i < 13
-            ? { kbps: wobble(i, 2200, 400), state: 2, method: 0 }
+            ? { kbps: wobble(i, 2200, 400), state: 0, method: 0 }
             : { kbps: wobble(i, 2800, 120), state: 0, method: 3 },
     ],
     'session-3': [6, (i) => ({ kbps: wobble(i, 22000, 400), state: 0, method: 1 })],
@@ -648,7 +649,12 @@ try {
   const shown = (await must('GET', '/api/streams/live')).sessions;
   const expecting = (id) => {
     const s = shown.find((x) => x.id === id);
-    return { expectedTitle: s.title, expectedSubtitle: s.subtitle ?? null, expectedStartedAt: s.startedAt };
+    return {
+      expectedTitle: s.title,
+      expectedUser: s.user,
+      expectedSubtitle: s.subtitle ?? null,
+      expectedStartedAt: s.startedAt,
+    };
   };
   await must('POST', `/api/streams/sessions/${ids.jellyfin}/session-2/message`, {
     text: 'Your connection is slow right now. Lowering the quality in the app should stop the stalls.',

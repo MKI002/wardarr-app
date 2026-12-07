@@ -14,10 +14,10 @@ import {
   type ConvertReason,
   type PlayMethod,
 } from '@wardarr/core';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { SessionTimeline, useCalm } from '../components/charts';
+import { SessionTimeline, tint, useCalm } from '../components/charts';
 import { PageHeader } from '../components/dash';
 import { Dialog, DialogFooter } from '../components/Dialog';
 import { StreamCover } from '../components/Poster';
@@ -60,6 +60,8 @@ import {
 const QUERY = ['live'];
 /** The one line about reading the strips, which every strip points to. */
 const HOW_ID = 'live-strip-how';
+/** The answer at the top: where the focus goes when no row is left to take it. */
+const HEADLINE_ID = 'live-headline';
 
 export function useLive() {
   return useQuery({
@@ -72,6 +74,7 @@ export function useLive() {
 
 const nowMinute = () => Math.floor(Date.now() / 60_000);
 const cardId = (s: LiveSession) => `stream-${s.key.replace(/[^A-Za-z0-9_-]/g, '-')}`;
+const titleId = (s: LiveSession) => `${cardId(s)}-title`;
 
 export function NowPage() {
   const { t } = useTranslation();
@@ -79,6 +82,32 @@ export function NowPage() {
   const failed = useLoadError(query);
   const data = query.data;
   const sum = data ? summarize(data.sessions) : null;
+  // The dialog lives here, not in the row: a stream that ends while it is open takes its row away,
+  // and the dialog (with what was typed) must stay.
+  const [control, setControl] = useState<{ id: number; s: LiveSession; kind: 'message' | 'end' } | null>(
+    null,
+  );
+  const [controlOpen, setControlOpen] = useState(false);
+  const opened = useRef(0);
+  const ended = useRef(false);
+  const latest = useRef<LiveData | undefined>(undefined);
+  useEffect(() => {
+    latest.current = data;
+  });
+  const openControl = (s: LiveSession, kind: 'message' | 'end') => {
+    ended.current = false;
+    setControl({ id: ++opened.current, s, kind });
+    setControlOpen(true);
+  };
+  /** After a stream was ended: the next row's title, else the answer at the top, never the page's top. */
+  const afterEnd = () => {
+    if (!ended.current || !control) return null;
+    const all = byTrouble(latest.current?.sessions ?? []);
+    const at = all.findIndex((x) => x.key === control.s.key);
+    const rest = all.filter((x) => x.key !== control.s.key);
+    const next = at < 0 ? rest[0] : (all[at + 1] ?? all[at - 1]);
+    return (next && document.getElementById(titleId(next))) || document.getElementById(HEADLINE_ID);
+  };
   const facts = sum?.total
     ? [
         t('live.facts.streams', { count: sum.total }),
@@ -88,6 +117,8 @@ export function NowPage() {
         .join(' · ')
     : null;
 
+  // The line on reading a strip sits with the first strip, not in the answer at the top.
+  const firstStrip = data?.sessions.find((x) => x.timeline.length > 0)?.key;
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t('live.title')} intro={t('live.intro')} eyebrow={facts} />
@@ -103,9 +134,7 @@ export function NowPage() {
           {data.servers
             .filter((s) => s.status === 'down')
             .map((s) => (
-              <p key={s.id} className="text-sm text-warning">
-                {t('live.servers.down', { name: s.name })}
-              </p>
+              <InlineError key={s.id} message={t('live.servers.down', { name: s.name })} />
             ))}
           {data.sessions.length === 0 ? (
             <Card>
@@ -128,13 +157,31 @@ export function NowPage() {
               <Card className="!p-0">
                 <ul className="divide-y divide-border">
                   {byTrouble(data.sessions).map((s) => (
-                    <SessionRow key={s.key} s={s} server={data.servers.find((x) => x.id === s.instanceId)} />
+                    <SessionRow
+                      key={s.key}
+                      s={s}
+                      server={data.servers.find((x) => x.id === s.instanceId)}
+                      first={s.key === firstStrip}
+                      open={openControl}
+                    />
                   ))}
                 </ul>
               </Card>
             </>
           )}
           <ActionLog actions={data.actions} />
+          {control ? (
+            <ControlDialog
+              key={control.id}
+              s={control.s}
+              kind={control.kind}
+              open={controlOpen}
+              gone={!data.sessions.some((x) => x.key === control.s.key)}
+              onClose={() => setControlOpen(false)}
+              onEnded={() => (ended.current = true)}
+              focusOnClose={afterEnd}
+            />
+          ) : null}
         </>
       ) : failed.error ? null : (
         <div className="flex flex-col gap-4" aria-busy>
@@ -156,7 +203,7 @@ function useJump() {
     if (!row) return;
     row.querySelector('details')?.setAttribute('open', '');
     row.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
-    row.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
+    document.getElementById(titleId(s))?.focus({ preventScroll: true });
   };
 }
 
@@ -170,7 +217,8 @@ function Named({ list, jump }: { list: LiveSession[]; jump: (s: LiveSession) => 
           <button
             type="button"
             onClick={() => jump(s)}
-            className="rounded-sm text-accent underline decoration-accent/50 underline-offset-4 hover:decoration-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+            className="rounded-sm text-accent underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+            style={{ textDecorationColor: tint('accent', 50) }}
           >
             {s.user} · {s.title}
           </button>
@@ -209,14 +257,22 @@ function Finding({ data }: { data: LiveData }) {
         <Named list={sum.slow} jump={jump} />
       </p>,
     );
-  if (!trouble.length)
+  if (!trouble.length) {
+    // A server that cannot see stalls cannot say there are none: name it, whoever else is asked.
+    const names = (of: LiveServer[]) => list(of.map((x) => x.name));
     trouble.push(
       <p key="n">
-        {seeing
+        {!blind.length
           ? t('live.trouble.none')
-          : t('live.trouble.noneBlind', { servers: list(blind.map((s) => s.name)) })}
+          : seeing
+            ? t('live.trouble.noneMixed', {
+                seeing: names(servers.filter((x) => reportsBuffering(x.adapter))),
+                blind: names(blind),
+              })
+            : t('live.trouble.noneBlind', { servers: names(blind), count: blind.length })}
       </p>,
     );
+  }
 
   const delivery = [
     sum.converted === 0 && sum.unknown === 0
@@ -239,44 +295,55 @@ function Finding({ data }: { data: LiveData }) {
         : t('live.finding.whyUnknown')
       : null,
     sum.unknown > 0 ? t('live.finding.unknown', { count: sum.unknown }) : null,
+    // What each server sends, and which one cannot see a stall: one short line, not a list.
+    ...servers.map((x) =>
+      [
+        x.kbps === null
+          ? t('live.servers.noRate', { name: x.name })
+          : t('live.servers.rate', {
+              name: x.name,
+              rate: formatBitrate(x.kbps, i18n.language),
+              from: x.kbpsFrom,
+              count: x.streams,
+            }),
+        !reportsBuffering(x.adapter) ? t('live.servers.blind', { name: x.name }) : null,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    ),
   ]
     .filter(Boolean)
     .join(' ');
-  const strips = data.sessions.some((s) => s.timeline.length > 0);
 
   return (
-    <Card className="flex flex-col gap-3">
-      <div className="flex max-w-3xl flex-col gap-1 text-lg font-medium text-pretty">{trouble}</div>
-      <p className="max-w-3xl text-sm text-pretty">{delivery}</p>
-      <ul className="flex flex-col gap-1 text-xs text-muted">
-        {servers.map((s) => (
-          <li key={s.id}>
-            {s.kbps === null
-              ? t('live.servers.noRate', { name: s.name })
-              : t('live.servers.rate', {
-                  name: s.name,
-                  rate: formatBitrate(s.kbps, i18n.language),
-                  from: s.kbpsFrom,
-                  count: s.streams,
-                })}
-            {!reportsBuffering(s.adapter) ? ` ${t('live.servers.blind', { name: s.name })}` : ''}
-          </li>
-        ))}
-      </ul>
-      {strips ? (
-        <p id={HOW_ID} className="max-w-3xl text-xs text-muted">
-          {t('live.timeline.how')}
-        </p>
-      ) : null}
+    <Card className="flex flex-col gap-2">
+      <div
+        id={HEADLINE_ID}
+        tabIndex={-1}
+        className="flex max-w-3xl flex-col gap-1 text-lg font-medium text-pretty outline-none"
+      >
+        {trouble}
+      </div>
+      <p className="max-w-3xl text-sm text-pretty text-muted">{delivery}</p>
     </Card>
   );
 }
 
 // ------------------------------------------------------------------ session
 
-function SessionRow({ s, server }: { s: LiveSession; server?: LiveServer }) {
+function SessionRow({
+  s,
+  server,
+  first,
+  open,
+}: {
+  s: LiveSession;
+  server?: LiveServer;
+  /** The first strip on the page carries the line on how to read them. */
+  first: boolean;
+  open: (s: LiveSession, kind: 'message' | 'end') => void;
+}) {
   const { t, i18n } = useTranslation();
-  const [control, setControl] = useState<'message' | 'end' | null>(null);
   const method = reportedMethod(s);
   const converted = isConverted(s);
   const who = [s.user, s.device ?? s.client].filter(Boolean).join(' · ');
@@ -308,18 +375,18 @@ function SessionRow({ s, server }: { s: LiveSession; server?: LiveServer }) {
           <StreamCover url={s.artwork} mediaType={s.mediaType} className="w-10 shrink-0" />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <h2
+              <p
+                id={titleId(s)}
                 tabIndex={-1}
                 className="line-clamp-2 min-w-0 font-medium outline-none [overflow-wrap:anywhere]"
               >
                 {s.title}
                 {s.subtitle ? <span className="font-normal text-muted"> · {s.subtitle}</span> : null}
-              </h2>
+              </p>
               {s.state === 'paused' ? <Badge tone="neutral">{t('live.state.paused')}</Badge> : null}
               {s.state === 'buffering' ? <Badge tone="critical">{t('live.state.buffering')}</Badge> : null}
-              {method ? (
-                <Badge tone={converted ? 'warning' : 'neutral'}>{t(`ui.library.method.${method}`)}</Badge>
-              ) : null}
+              {method ? <Badge tone="neutral">{t(`ui.library.method.${method}`)}</Badge> : null}
+              {isSlow(s) ? <Badge tone="warning">{t('live.state.slow')}</Badge> : null}
             </div>
             <p className="text-sm [overflow-wrap:anywhere]">{who}</p>
             {meta.length ? (
@@ -327,7 +394,7 @@ function SessionRow({ s, server }: { s: LiveSession; server?: LiveServer }) {
             ) : null}
           </div>
         </div>
-        <Controls s={s} server={server} open={setControl} />
+        <Controls s={s} server={server} open={(kind) => open(s, kind)} />
       </div>
 
       <div className="flex items-center gap-3">
@@ -341,14 +408,13 @@ function SessionRow({ s, server }: { s: LiveSession; server?: LiveServer }) {
         <p className="shrink-0 text-xs text-muted tabular-nums">{position}</p>
       </div>
 
-      <Disclosure title={t('live.details')} defaultOpen={converted || s.state === 'buffering'}>
+      <Disclosure title={t('live.details')} defaultOpen={s.state === 'buffering' || isSlow(s)}>
         <div className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <Delivery s={s} method={method} />
           {converted ? <WhyAndCost s={s} /> : null}
         </div>
-        <Timeline s={s} />
+        <Timeline s={s} howto={first} />
       </Disclosure>
-      {control ? <ControlDialog s={s} kind={control} onClose={() => setControl(null)} /> : null}
     </li>
   );
 }
@@ -457,7 +523,7 @@ function WhyAndCost({ s }: { s: LiveSession }) {
             <ul className="flex flex-wrap gap-1.5">
               {s.reasons.map((r: ConvertReason) => (
                 <li key={r} title={t(`live.reason.${r}`)}>
-                  <Badge tone="warning">{t(`live.reasonShort.${r}`)}</Badge>
+                  <Badge tone="neutral">{t(`live.reasonShort.${r}`)}</Badge>
                 </li>
               ))}
             </ul>
@@ -471,7 +537,7 @@ function WhyAndCost({ s }: { s: LiveSession }) {
       </div>
       <div className="flex flex-col gap-1.5">
         <p className="font-medium">{t('live.cost.label')}</p>
-        <p className={slow ? 'text-critical' : 'text-muted'}>{cost.join(' ')}</p>
+        <p className={slow ? 'text-warning' : 'text-muted'}>{cost.join(' ')}</p>
       </div>
     </section>
   );
@@ -479,7 +545,7 @@ function WhyAndCost({ s }: { s: LiveSession }) {
 
 // ----------------------------------------------------------------- timeline
 
-function Timeline({ s }: { s: LiveSession }) {
+function Timeline({ s, howto }: { s: LiveSession; howto: boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const samples = samplesOf(s.timeline);
@@ -511,6 +577,11 @@ function Timeline({ s }: { s: LiveSession }) {
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm font-medium text-pretty">{finding}</p>
+      {howto && samples.length ? (
+        <p id={HOW_ID} className="max-w-3xl text-xs text-muted">
+          {t('live.timeline.how')}
+        </p>
+      ) : null}
       {samples.length ? (
         <SessionTimeline
           samples={s.timeline.map(([minute, kbps, state, method]) => ({
@@ -523,8 +594,18 @@ function Timeline({ s }: { s: LiveSession }) {
           label={t('live.timeline.label', { finding })}
           describe={describe}
           marks={marks}
-          describedBy={HOW_ID}
-          startText={elapsed < 2 ? t('live.timeline.just') : t('live.timeline.ago', { minutes: elapsed })}
+          describedBy={howto ? HOW_ID : undefined}
+          startText={
+            elapsed < 2
+              ? t('live.timeline.just')
+              : elapsed < 120
+                ? t('live.timeline.ago', { minutes: elapsed })
+                : t('live.timeline.agoHours', {
+                    hours: new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(
+                      Math.round(elapsed / 6) / 10,
+                    ),
+                  })
+          }
           endText={t('live.timeline.now')}
           noRateText={t('live.timeline.noRate')}
           format={(k) => formatBitrate(k, lang)}
@@ -606,7 +687,8 @@ function Controls({
             : null;
   const whyId = `why-${cardId(s)}`;
   // aria-disabled, not disabled: the button stays reachable by keyboard and reads out its reason.
-  const off = 'aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
+  const off =
+    'aria-disabled:cursor-not-allowed aria-disabled:bg-surface-2 aria-disabled:text-muted aria-disabled:hover:bg-surface-2';
   return (
     <div className="flex shrink-0 flex-col gap-2 sm:items-end">
       <div className="flex flex-wrap items-center gap-2">
@@ -619,7 +701,6 @@ function Controls({
           {t('live.control.message')}
         </Button>
         <Button
-          variant="danger"
           className={off}
           aria-disabled={!canEnd || undefined}
           aria-describedby={!canEnd && why ? whyId : undefined}
@@ -648,12 +729,14 @@ function controlError(t: TFunction, err: unknown, server: string): { message: st
     if (err.code === 'invalidText' || err.code === 'invalidInput')
       return { message: t('live.control.err.text', { max: MAX_MESSAGE_LENGTH }) };
     if (err.code === 'controlFailed') {
-      const details = err.details as { kind?: string; partial?: boolean } | undefined;
+      const details = err.details as { kind?: string; partial?: boolean; sent?: boolean } | undefined;
       if (details?.partial) return { message: t('live.control.err.partial', { server }) };
       if (details?.kind === 'unauthorized')
         return { message: t('live.control.err.unauthorized', { server }) };
-      if (details?.kind === 'unreachable' || details?.kind === 'timeout')
-        return { message: t('live.control.err.unreachable', { server }) };
+      // The server could not be asked at all: nothing was sent. A timeout may have been sent.
+      if (details?.sent === false) return { message: t('live.control.err.notSent', { server }) };
+      if (details?.kind === 'timeout') return { message: t('live.control.err.timeout', { server }) };
+      if (details?.kind === 'unreachable') return { message: t('live.control.err.unreachable', { server }) };
       return { message: t('live.control.err.other', { server }) };
     }
     if (err.code === 'unreachable')
@@ -700,20 +783,27 @@ function ViewerPreview({
 }
 
 function ControlDialog({
-  s: live,
+  s,
   kind,
+  open,
+  gone,
   onClose,
+  onEnded,
+  focusOnClose,
 }: {
+  /** The stream as it was when the dialog opened; it does not change while this is open. */
   s: LiveSession;
   kind: 'message' | 'end';
+  open: boolean;
+  /** The stream is no longer reported. */
+  gone: boolean;
   onClose: () => void;
+  onEnded: () => void;
+  focusOnClose: () => HTMLElement | null | undefined;
 }) {
   const { t } = useTranslation();
   const toast = useToast();
   const client = useQueryClient();
-  // What the admin was shown when the dialog opened. The list behind it keeps updating, but the
-  // stream this dialog acts on (and the title it names) must not change underneath it.
-  const [s] = useState(live);
   const [text, setText] = useState('');
   const [error, setError] = useState<{ message: string } | null>(null);
   const cleaned = cleanMessage(text);
@@ -731,11 +821,13 @@ function ControlDialog({
           confirm: true,
           // The server only acts if the player still plays what this dialog named.
           expectedTitle: s.title,
+          expectedUser: s.user,
           expectedSubtitle: s.subtitle ?? null,
           expectedStartedAt: s.startedAt,
         },
       }),
     onSuccess: () => {
+      if (kind === 'end') onEnded();
       toast({ text: t(`live.control.sent.${kind}`, { user: s.user, server: s.instanceName }) });
       onClose();
     },
@@ -744,13 +836,14 @@ function ControlDialog({
   });
   const go = () => {
     // Enter and a click can arrive together: one command per confirmation.
-    if (send.isPending) return;
+    if (send.isPending || gone) return;
     setError(null);
     if (valid) send.mutate();
   };
   return (
     <Dialog
-      open
+      open={open}
+      focusOnClose={focusOnClose}
       onOpenChange={(o) => {
         if (!o) onClose();
       }}
@@ -779,7 +872,11 @@ function ControlDialog({
           }}
         />
         <ViewerPreview s={s} kind={kind} text={cleaned} plex={s.adapter === 'plex'} />
-        {error ? <InlineError message={error.message} /> : null}
+        {gone && !send.isSuccess ? (
+          <InlineError message={t('live.control.err.ended')} />
+        ) : error ? (
+          <InlineError message={error.message} />
+        ) : null}
         <DialogFooter className="sm:justify-end">
           <Button variant="ghost" onClick={onClose} data-autofocus={kind === 'end' ? true : undefined}>
             {t('ui.common.cancel')}
@@ -787,7 +884,7 @@ function ControlDialog({
           <Button
             variant={kind === 'end' ? 'danger' : 'primary'}
             busy={send.isPending}
-            disabled={!valid}
+            disabled={!valid || gone}
             onClick={go}
           >
             {t(kind === 'message' ? 'live.control.messageConfirm' : 'live.control.endConfirm')}
@@ -810,40 +907,38 @@ function ActionLog({ actions }: { actions: LiveAction[] }) {
     enabled: more,
   });
   const shown = more && all.data ? all.data.actions : actions;
+  // Nothing was ever done: no card for it.
+  if (shown.length === 0) return null;
   return (
     <Card className="flex flex-col gap-3">
       <SectionTitle>{t('live.log.title')}</SectionTitle>
-      {shown.length === 0 ? (
-        <p className="-mt-3 text-sm text-muted">{t('live.log.empty')}</p>
-      ) : (
-        <ul className="-mt-3 flex flex-col divide-y divide-border">
-          {shown.map((a) => (
-            <li key={a.id} className="flex flex-col gap-0.5 py-2 text-sm first:pt-0 last:pb-0">
-              <span className="[overflow-wrap:anywhere]">
-                {a.action === 'message'
-                  ? t('live.log.message', { actor: a.actor, viewer: a.viewer, text: a.text ?? '' })
-                  : a.text
-                    ? t('live.log.endReason', { actor: a.actor, viewer: a.viewer, text: a.text })
-                    : t('live.log.end', { actor: a.actor, viewer: a.viewer })}
-              </span>
-              <span className="text-xs text-muted [overflow-wrap:anywhere]">
-                <time dateTime={a.at} title={new Date(a.at).toLocaleString(i18n.language)}>
-                  {formatRelative(a.at, i18n.language)}
-                </time>
-                {' · '}
-                {t('live.log.on', { title: a.title, server: a.instanceName })}
-                {a.result === 'failed'
-                  ? ` · ${t(a.partial ? 'live.log.partial' : 'live.log.failed', {
-                      why: t(
-                        `live.log.kind.${a.error === 'unauthorized' || a.error === 'unreachable' || a.error === 'timeout' ? a.error : 'failed'}`,
-                      ),
-                    })}`
-                  : ''}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="-mt-3 flex flex-col divide-y divide-border">
+        {shown.map((a) => (
+          <li key={a.id} className="flex flex-col gap-0.5 py-2 text-sm first:pt-0 last:pb-0">
+            <span className="[overflow-wrap:anywhere]">
+              {a.action === 'message'
+                ? t('live.log.message', { actor: a.actor, viewer: a.viewer, text: a.text ?? '' })
+                : a.text
+                  ? t('live.log.endReason', { actor: a.actor, viewer: a.viewer, text: a.text })
+                  : t('live.log.end', { actor: a.actor, viewer: a.viewer })}
+            </span>
+            <span className="text-xs text-muted [overflow-wrap:anywhere]">
+              <time dateTime={a.at} title={new Date(a.at).toLocaleString(i18n.language)}>
+                {formatRelative(a.at, i18n.language)}
+              </time>
+              {' · '}
+              {t('live.log.on', { title: a.title, server: a.instanceName })}
+              {a.result === 'failed'
+                ? ` · ${t(a.partial ? 'live.log.partial' : 'live.log.failed', {
+                    why: t(
+                      `live.log.kind.${a.error === 'unauthorized' || a.error === 'unreachable' || a.error === 'timeout' ? a.error : 'failed'}`,
+                    ),
+                  })}`
+                : ''}
+            </span>
+          </li>
+        ))}
+      </ul>
       {!more && actions.length >= 10 ? (
         <div>
           <Button variant="ghost" onClick={() => setMore(true)}>

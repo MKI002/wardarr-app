@@ -26,7 +26,9 @@ const media: {
   messages: boolean;
   /** Held until released, to see two actions at once. */
   hold: Promise<void> | null;
-} = { sessions: [], calls: [], fail: null, failStop: false, messages: true, hold: null };
+  /** Runs when the server is asked for its streams, to change them at the worst moment. */
+  onRead: (() => void) | null;
+} = { sessions: [], calls: [], fail: null, failStop: false, messages: true, hold: null, onRead: null };
 
 const stream = (id: string, over: Partial<StreamSession> = {}): StreamSession => ({
   id,
@@ -60,7 +62,10 @@ const fakeMedia = defineAdapter({
   capabilities: ['sessions', 'sessionControl'],
   create: (ctx) => ({
     testConnection: async () => ({ version: '1.0.0' }),
-    sessions: async () => structuredClone(media.sessions),
+    sessions: async () => {
+      media.onRead?.();
+      return structuredClone(media.sessions);
+    },
     control: {
       ...(media.messages
         ? {
@@ -123,7 +128,7 @@ const send = (path: string, payload: Record<string, unknown>, headers = admin) =
     method: 'POST',
     url: path,
     headers,
-    payload: { expectedTitle: 'Example Film', ...payload } as never,
+    payload: { expectedTitle: 'Example Film', expectedUser: 'Example Viewer', ...payload } as never,
   });
 const rows = () =>
   client(t.db).prepare('select * from stream_actions order by id').all() as Array<Record<string, unknown>>;
@@ -136,6 +141,7 @@ beforeEach(async () => {
     failStop: false,
     messages: true,
     hold: null,
+    onRead: null,
   });
   t = await createTestApp({ adapters: [fakeMedia, quietMedia] });
   admin = await setupAdmin(t);
@@ -405,6 +411,63 @@ describe('acting on a stream', () => {
     });
     expect(ok.statusCode).toBe(200);
     expect(media.calls).toHaveLength(1);
+  });
+
+  it('does not act when somebody else took the device over and plays the same title', async () => {
+    media.sessions = [stream('s1', { user: 'Another Viewer' })];
+    await t.runtime.pollMany([server]);
+    const res = await send(url(server, 's1', 'end'), { confirm: true });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toBe('sessionChanged');
+    expect(media.calls).toHaveLength(0);
+    expect(rows()).toHaveLength(0);
+  });
+
+  it('asks the server again right before sending, so a change after the first check is caught', async () => {
+    // The first check passes against the snapshot; the server's own answer, asked inside the
+    // limit, says the player has moved on.
+    media.onRead = () => {
+      media.sessions = [stream('s1', { title: 'Another Film' })];
+      media.onRead = null;
+    };
+    const res = await send(url(server, 's1', 'end'), { confirm: true });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toBe('sessionChanged');
+    media.onRead = () => {
+      media.sessions = [];
+      media.onRead = null;
+    };
+    const gone = await send(url(server, 's1', 'end'), { confirm: true });
+    expect(gone.json().error).toBe('sessionGone');
+    expect(media.calls).toHaveLength(0);
+    expect(rows()).toHaveLength(0);
+  });
+
+  it('does not log an attempt when the circuit is open and nothing could be sent', async () => {
+    const gate = t.runtime.adapter(server)!.gate;
+    for (let i = 0; i < 20; i++)
+      await gate.run(async () => Promise.reject(new AdapterError('unreachable', 'down'))).catch(() => {});
+    expect(gate.isOpen).toBe(true);
+    const res = await send(url(server, 's1', 'end'), { confirm: true });
+    expect(res.statusCode).toBe(502);
+    expect(res.json().details).toEqual({ kind: 'unreachable', sent: false });
+    expect(media.calls).toHaveLength(0);
+    expect(rows()).toHaveLength(0);
+  });
+
+  it('accepts a stream without a title, and a very long title the page cut short', async () => {
+    media.sessions = [stream('s1', { title: '' })];
+    await t.runtime.pollMany([server]);
+    expect((await send(url(server, 's1', 'end'), { confirm: true, expectedTitle: '' })).statusCode).toBe(200);
+    media.sessions = [stream('s1', { title: 'x'.repeat(500) })];
+    await t.runtime.pollMany([server]);
+    const live = (await t.app.inject({ url: '/api/streams/live', headers: admin })).json();
+    expect(live.sessions[0].title).toBe('x'.repeat(300));
+    const res = await send(url(server, 's1', 'end'), {
+      confirm: true,
+      expectedTitle: live.sessions[0].title,
+    });
+    expect(res.statusCode).toBe(200);
   });
 
   it('needs the title the dialog showed', async () => {

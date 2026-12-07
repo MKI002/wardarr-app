@@ -1113,30 +1113,35 @@ export interface TimelineMark {
 }
 
 /**
- * How a stream was delivered, drawn so no two ways differ by lightness alone:
- * direct play is a solid neutral bar, direct stream the same hatched, audio
- * converted hatched warm and video converted solid warm (the server works).
+ * How a stream was delivered, drawn in one neutral colour with four shapes, so no two ways
+ * depend on hue or lightness: direct play is a solid bar, direct stream stripes, audio converted
+ * dots and video converted a grid. A conversion is not a fault, so none of them is a status colour.
  */
-const METHOD_STYLE: Array<{ tone: ChartTone; hatched: boolean }> = [
-  { tone: 'neutral', hatched: false },
-  { tone: 'neutral', hatched: true },
-  { tone: 'warning', hatched: true },
-  { tone: 'warning', hatched: false },
-];
+const METHOD_SHAPES = ['solid', 'stripes', 'dots', 'grid'] as const;
+type Shape = (typeof METHOD_SHAPES)[number];
 
-/** A small swatch of the legend, drawn like the lane: solid, hatched or hollow. */
-function Swatch({ fill, hatched, hollow }: { fill: string; hatched?: boolean; hollow?: boolean }) {
+/** The legend's small swatch of a lane shape, drawn with the same pattern as the lane. */
+function Swatch({ shape, fill, hollow }: { shape?: Shape; fill: string; hollow?: boolean }) {
+  const ink = `${fill} 0 2px, transparent 2px 4px`;
+  const background =
+    hollow || shape === undefined
+      ? hollow
+        ? 'transparent'
+        : fill
+      : shape === 'solid'
+        ? fill
+        : shape === 'stripes'
+          ? `repeating-linear-gradient(135deg, ${ink})`
+          : shape === 'dots'
+            ? `radial-gradient(circle at 2px 2px, ${fill} 1.1px, transparent 1.3px) 0 0 / 4px 4px`
+            : `repeating-linear-gradient(0deg, ${ink}), repeating-linear-gradient(90deg, ${ink})`;
   return (
     <span
       aria-hidden
-      className="inline-block h-2 w-4 shrink-0 rounded-[2px]"
+      className="inline-block h-2.5 w-5 shrink-0 rounded-[2px]"
       style={{
-        background: hollow
-          ? 'transparent'
-          : hatched
-            ? `repeating-linear-gradient(135deg, ${fill} 0 2px, transparent 2px 4px)`
-            : fill,
-        boxShadow: hollow || hatched ? `inset 0 0 0 1px ${fill}` : undefined,
+        background,
+        boxShadow: hollow || (shape && shape !== 'solid') ? `inset 0 0 0 1px ${fill}` : undefined,
       }}
     />
   );
@@ -1194,7 +1199,7 @@ export function SessionTimeline({
   const [ref, width] = useWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
   const n = samples.length;
-  const H = 90;
+  const H = 96;
   const PAD = 6;
   const TOP = 18;
   const LINE_BOTTOM = 56;
@@ -1239,10 +1244,10 @@ export function SessionTimeline({
     return out;
   };
   const stateLane = lane((s) => (s.state === 2 ? 'buffering' : s.state === 1 ? 'paused' : null));
-  const methodLane = lane((s) => (s.method === null || !METHOD_STYLE[s.method] ? null : String(s.method)));
+  const methodLane = lane((s) => (s.method === null || !METHOD_SHAPES[s.method] ? null : String(s.method)));
   const methodFill = (code: number) => {
-    const st = METHOD_STYLE[code]!;
-    return st.hatched ? `url(#${hatch}-${st.tone})` : toneColor(st.tone);
+    const shape = METHOD_SHAPES[code]!;
+    return shape === 'solid' ? 'var(--muted)' : `url(#${hatch}-${shape})`;
   };
   const usedMethods = [...new Set(methodLane.map((r) => Number(r.key)))].sort();
 
@@ -1304,18 +1309,22 @@ export function SessionTimeline({
         {width > 0 ? (
           <svg width={width} height={H} aria-hidden className="absolute top-0 left-0 overflow-visible">
             <defs>
-              {(['neutral', 'warning'] as const).map((tone) => (
-                <pattern
-                  key={tone}
-                  id={`${hatch}-${tone}`}
-                  width={4}
-                  height={4}
-                  patternUnits="userSpaceOnUse"
-                  patternTransform="rotate(45)"
-                >
-                  <rect width={2} height={4} fill={toneColor(tone)} />
-                </pattern>
-              ))}
+              <pattern
+                id={`${hatch}-stripes`}
+                width={4}
+                height={4}
+                patternUnits="userSpaceOnUse"
+                patternTransform="rotate(45)"
+              >
+                <rect width={2} height={4} fill="var(--muted)" />
+              </pattern>
+              <pattern id={`${hatch}-dots`} width={4} height={4} patternUnits="userSpaceOnUse">
+                <circle cx={2} cy={2} r={1.2} fill="var(--muted)" />
+              </pattern>
+              <pattern id={`${hatch}-grid`} width={4} height={4} patternUnits="userSpaceOnUse">
+                <rect width={2} height={4} fill="var(--muted)" />
+                <rect width={4} height={2} fill="var(--muted)" />
+              </pattern>
             </defs>
             {/* The top of the scale and the floor, so the line has something to be measured against. */}
             <line x1={PAD} x2={width - PAD} y1={LINE_BOTTOM} y2={LINE_BOTTOM} stroke="var(--border)" />
@@ -1340,7 +1349,7 @@ export function SessionTimeline({
             )}
             {runs.map((run, i) => (
               <g key={i}>
-                {area(run) ? <path d={area(run)} fill={tint('accent', 18)} /> : null}
+                {area(run) ? <path d={area(run)} fill={tint('accent', 11)} /> : null}
                 {run.length > 1 ? (
                   <motion.path
                     d={line(run)}
@@ -1400,6 +1409,20 @@ export function SessionTimeline({
                 fill={methodFill(Number(r.key))}
               />
             ))}
+            {/* The lane's words under it, at the start of each run that has the room (the first always). */}
+            {methodLane.map((r, i) =>
+              i === 0 || (r.to - r.from + 1) * step >= 90 ? (
+                <text
+                  key={`l${i}`}
+                  x={Math.max(PAD, x(r.from) - step / 2)}
+                  y={METHOD_Y + LANE + 11}
+                  fontSize={11}
+                  fill="var(--muted)"
+                >
+                  {methodLabels[Number(r.key)]}
+                </text>
+              ) : null,
+            )}
             {/* A change of delivery: a tick through the strip and a diamond in its lane. */}
             {marks
               .filter((m) => m.kind === 'switch')
@@ -1455,7 +1478,7 @@ export function SessionTimeline({
         <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted" aria-hidden>
           {usedMethods.map((code) => (
             <li key={code} className="inline-flex items-center gap-1.5">
-              <Swatch fill={toneColor(METHOD_STYLE[code]!.tone)} hatched={METHOD_STYLE[code]!.hatched} />
+              <Swatch shape={METHOD_SHAPES[code]} fill="var(--muted)" />
               {methodLabels[code]}
             </li>
           ))}
@@ -1467,7 +1490,7 @@ export function SessionTimeline({
           ) : null}
           {stateLane.some((r) => r.key === 'buffering') ? (
             <li className="inline-flex items-center gap-1.5">
-              <Swatch fill="var(--critical)" />
+              <Swatch shape="solid" fill="var(--critical)" />
               {bufferingLabel}
             </li>
           ) : null}

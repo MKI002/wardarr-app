@@ -1,5 +1,5 @@
 {
-  "title": "Jetzt",
+  "title": "Läuft gerade",
   "intro": "Wer gerade was schaut und wie es beim Player ankommt.",
   "facts": {
     "streams_one": "1 Stream",
@@ -12,7 +12,9 @@
     "slow_one": "{{count}} Umwandlung läuft langsamer, als der Player abspielt, und läuft leer:",
     "slow_other": "{{count}} Umwandlungen laufen langsamer, als die Player abspielen, und laufen leer:",
     "none": "Niemand wartet auf einen stockenden Stream.",
-    "noneBlind": "Nichts ist falsch, soweit {{servers}} es uns sagen kann."
+    "noneBlind_one": "{{servers}} meldet keine Probleme.",
+    "noneBlind_other": "{{servers}} melden keine Probleme.",
+    "noneMixed": "Kein stockender Stream auf {{seeing}}; {{blind}} kann es nicht sagen."
   },
   "finding": {
     "direct_one": "Der Stream kommt unverändert beim Player an.",
@@ -57,13 +59,14 @@
   "reasonPartial": "{{server}} nennt nur diesen Grund, es kann also weitere geben.",
   "servers": {
     "down": "{{name}} antwortet nicht, darum fehlen die Streams dieses Servers.",
-    "rate": "{{name}} sendet {{rate}} ({{from}} von {{count}} Streams melden sie; pausierte sind nicht gezählt).",
+    "rate": "{{name}} sendet {{rate}} (von {{from}} von {{count}} Streams; pausierte nicht gezählt).",
     "noRate": "{{name}} meldet keine Bitrate.",
-    "blind": "{{name}} unterscheidet Puffern nicht von Abspielen, ein Aussetzer zeigt sich darum nur als Lücke."
+    "blind": "{{name}} unterscheidet Puffern nicht von Abspielen."
   },
   "state": {
     "paused": "Pausiert",
-    "buffering": "Puffert"
+    "buffering": "Puffert",
+    "slow": "Umwandlung zu langsam"
   },
   "where": {
     "local": "Im Heimnetz",
@@ -135,7 +138,8 @@
       "switch": "{{time}}: Auslieferung wechselte von {{from}} zu {{to}}",
       "buffering": "{{time}}: Puffern begann",
       "paused": "{{time}}: pausiert"
-    }
+    },
+    "agoHours": "vor {{hours}} Std."
   },
   "control": {
     "message": "Nachricht senden",
@@ -147,20 +151,20 @@
     "noRemote": "Dieser Player lässt sich nicht aus der Ferne steuern.",
     "noId": "Wardarr kann diesen Stream nicht sicher ansprechen.",
     "messageTitle": "Nachricht an {{user}} senden",
-    "messageBody": "Bittet {{device}}, {{user}} die Nachricht anzuzeigen. {{title}} läuft weiter.",
+    "messageBody": "Bittet den Player, {{user}} auf {{device}} diese Nachricht zu zeigen. {{title}} läuft weiter.",
     "messageLabel": "Nachricht",
-    "messageHelp": "Nur Text, eine Zeile, höchstens {{max}} Zeichen.",
+    "messageHelp": "Nur Text, eine Zeile, höchstens {{max}} Zeichen, keine unsichtbaren Verbindungszeichen (wie in Familien-Emoji).",
     "messageConfirm": "Nachricht senden",
     "endTitle": "Stream von {{user}} beenden?",
     "endBody": "{{title}} stoppt sofort auf {{device}}. {{user}} kann es erneut starten.",
     "reasonLabel": "Grund (optional)",
-    "reasonHelp": "{{user}} sieht ihn, wenn die Wiedergabe stoppt. Nur Text, höchstens {{max}} Zeichen.",
+    "reasonHelp": "Wird beim Stoppen der Wiedergabe gezeigt. Nur Text, eine Zeile, höchstens {{max}} Zeichen, keine unsichtbaren Verbindungszeichen (wie in Familien-Emoji).",
     "endConfirm": "Stream beenden",
     "previewTitle": "Das sieht {{user}}",
-    "previewMessage": "Eine Nachricht auf dem Player, nach 10 Sekunden wieder weg:",
-    "previewReason": "Eine Nachricht auf dem Player, wenn die Wiedergabe stoppt:",
-    "previewStop": "Die Wiedergabe stoppt. {{user}} bekommt keine Erklärung.",
-    "previewPlex": "Plex zeigt den Grund im Player an, wenn es den Stream stoppt.",
+    "previewMessage": "Wardarr bittet den Player, diese Nachricht zu zeigen:",
+    "previewReason": "Wardarr bittet den Player, diesen Grund beim Stoppen der Wiedergabe zu zeigen:",
+    "previewStop": "Die Wiedergabe stoppt. Wardarr schickt keine Erklärung mit.",
+    "previewPlex": "Wardarr bittet Plex, diesen Grund im Player zu zeigen, wenn es den Stream stoppt.",
     "previewEmpty": "Noch nichts zu zeigen. Schreibe eine Nachricht.",
     "sent": {
       "message": "Nachricht an {{server}} für {{user}} gesendet.",
@@ -173,16 +177,18 @@
       "unsupported": "{{server}} kann das nicht.",
       "notControllable": "Dieser Player lässt sich nicht aus der Ferne steuern. Es wurde nichts gesendet.",
       "unauthorized": "{{server}} hat abgelehnt. Prüfe den Schlüssel oder das Token dieser Verbindung; soweit wir wissen, braucht Plex Plex Pass, um Streams zu beenden.",
-      "unreachable": "{{server}} antwortet nicht. Es wurde nichts gesendet.",
+      "unreachable": "{{server}} war nicht erreichbar. Der Befehl ist höchstwahrscheinlich nicht angekommen; sieh unter „Läuft gerade“ nach.",
       "rate": "Zu viele Aktionen in einer Minute. Warte kurz und versuche es dann erneut.",
       "text": "Dieser Text lässt sich nicht senden. Nimm reinen Text, eine Zeile, höchstens {{max}} Zeichen.",
       "partial": "Die Nachricht wurde angezeigt, aber {{server}} hat den Stream nicht gestoppt.",
-      "other": "{{server}} konnte das nicht ausführen."
+      "other": "{{server}} konnte das nicht ausführen.",
+      "timeout": "{{server}} hat nicht rechtzeitig geantwortet. Der Stream wurde vielleicht trotzdem gestoppt; sieh unter „Läuft gerade“ nach.",
+      "notSent": "{{server}} antwortet nicht. Es wurde nichts gesendet.",
+      "ended": "Dieser Stream ist beendet. Es wurde nichts gesendet."
     }
   },
   "log": {
     "title": "Letzte Aktionen",
-    "empty": "Bisher wurde kein Stream benachrichtigt oder beendet. Jede Aktion steht hier, mit dem Namen, wer sie ausgelöst hat.",
     "message": "{{actor}} hat {{viewer}} eine Nachricht gesendet: „{{text}}“",
     "end": "{{actor}} hat den Stream von {{viewer}} beendet",
     "endReason": "{{actor}} hat den Stream von {{viewer}} beendet: „{{text}}“",

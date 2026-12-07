@@ -7,7 +7,7 @@ This is the first page of the Watching place proposed in [0014](0014-watching-an
 ## The place and the page
 
 **Watching → Now** shows every stream that runs right now. Home's Now playing card stays the
-summary and links to it ("Full view"). Watching holds only this page until the next pages of
+summary and links to it ("See all streams"). Watching holds only this page until the next pages of
 the place exist, so it takes the page's name and icon, like Discover does without Seerr.
 It is wired into the place list, the tab paths, the server's tab list (`now`, needs a media
 server, admin only), the command palette and the phone bar (second, after Home).
@@ -71,12 +71,20 @@ Every action:
 - goes through a confirm dialog that previews what the viewer will see, and the request must carry
   `confirm: true`;
 - is bound to the stream the admin saw, not just to its session id: a player keeps its session id
-  from one play to the next. The dialog freezes the session when it opens and sends the title,
-  subtitle (episode) and the play's start; the server answers `409 sessionChanged` and makes no
-  adapter call if any differs, and `409 sessionGone` if the stream is no longer reported;
+  from one play to the next, and on Jellyfin and Emby another user can take a device over. The
+  dialog freezes the session when it opens and sends the title (which may be empty), the
+  subtitle (episode), the viewer and the play's start. The server compares them with its snapshot
+  and again with what the media server says when the command is about to go out (inside the
+  per-server limit, so a call that queued behind slow reads is checked against fresh data); it
+  answers `409 sessionChanged` and makes no command call if any differs, and `409 sessionGone`
+  if the stream is no longer reported. Titles and names longer than 300 characters are cut in the
+  live view, so what the page shows is what is compared. A play Wardarr has not recorded yet has
+  no start: then only title, subtitle and viewer guard the stream, which is weaker for a player
+  that starts the same title again under the same session id;
 - turns away a second identical action (server, session, action) while the first is running
-  (`409 actionRunning`), and answers only after the sessions were read again, so what the page
-  fetches next is what the server says now;
+  (`409 actionRunning`), and tries to read the sessions again before it answers, so what the page
+  fetches next is usually what the server says now (a read that is already running is not waited
+  for, and an open circuit skips it);
 - validates the ids (`isSessionId`: at most 128 of letters, digits and `._:=-`) and the text
   (`cleanMessage`: one line, at most 200 characters, no control, format, surrogate or private
   characters); the id is encoded when it becomes part of a path; the web disables the buttons for
@@ -86,8 +94,8 @@ Every action:
 - is limited to 10 per admin per minute (and 30 per minute per client by the route's rate limit);
 - is written to the audit table `stream_actions` (who, when, server, viewer, title, text, result,
   failure kind, partial). Every attempt that reached the server is written, failed or not; one
-  that was refused before (changed, gone, unsupported, rate limited, invalid) is not, as nothing
-  was sent. The action has already happened when the row is written, so a log that cannot be
+  that was refused before (changed, gone, unsupported, rate limited, invalid, or the circuit to the
+  server is open) is not, as nothing was sent. The action has already happened when the row is written, so a log that cannot be
   written does not turn it into an error. Rows older than 365 days, and anything beyond 5000
   rows, are pruned. The page lists the latest ten, and on request the latest fifty. A failure
   answers `502 controlFailed` with the kind and `partial`.

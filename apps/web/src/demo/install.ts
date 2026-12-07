@@ -697,7 +697,8 @@ function streamAction(
   if (!session) return { status: 409, body: { error: 'sessionGone' } };
   if (
     session.title !== input.expectedTitle ||
-    (session.subtitle ?? null) !== (input.expectedSubtitle ?? null)
+    (session.subtitle ?? null) !== (input.expectedSubtitle ?? null) ||
+    session.user !== input.expectedUser
   )
     return { status: 409, body: { error: 'sessionChanged' } };
   const raw = action === 'message' ? input.text : input.reason;

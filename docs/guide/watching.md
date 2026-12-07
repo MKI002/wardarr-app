@@ -12,10 +12,10 @@ how many streams are converted and why, what each server sends, and which server
 from playing. Streams somebody waits on come first.
 
 Each stream is one row. Title, viewer, device, state and how it is delivered are always visible;
-**Details** (open at first for converted and stalled streams) holds the rest:
+**Details** (open at first for streams that stall or convert too slowly) holds the rest:
 
 - **Who and what**: the viewer, the title, the device and client, and whether the player is in your
-  home network. The healthy state has no colour: only paused, stalled and converted streams are marked. The player's address is shown only if Wardarr keeps it (see
+  home network. The healthy state has no colour: only paused, stalled and slow streams are marked. A conversion is shown in the neutral colour: it is how the stream is delivered, not a fault. The player's address is shown only if Wardarr keeps it (see
   [Session capture](session-capture.md)); it never appears for normal users.
 - **The file and what the player gets**: container, video, audio, subtitles and bit rate, side by
   side, so a conversion is visible as a difference.
@@ -43,7 +43,7 @@ see, and nothing happens until you confirm.
 | Plex     | no           | yes (as far as we know needs Plex Pass)  |
 
 A button that does not work is disabled and says why: the server cannot do it, or the player takes no commands from a server (some TV apps). A message is a request: Wardarr can tell that the server was asked, not that someone saw it. The text is plain, one line, up to
-200 characters. At most 10 actions per admin per minute. If the viewer has already left, nothing is
+200 characters, without invisible joining characters (so family emoji do not go through). A message asks the player to show it; whether it does is up to the player. At most 10 actions per admin per minute. If the viewer has already left, nothing is
 sent.
 
 **Recent actions** at the bottom lists each action with who did it, to whom and the result. Wardarr
