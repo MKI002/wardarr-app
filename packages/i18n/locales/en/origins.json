@@ -1,0 +1,167 @@
+{
+  "intro": "Where plays came from, by the places Wardarr looked up on your own server.",
+  "range": {
+    "label": "Time range",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "updating": "Updating…"
+  },
+  "errors": {
+    "load": "Origins could not be loaded.",
+    "range": "The last {{count}} days could not be loaded. The numbers shown are the earlier ones.",
+    "here": "The latest plays from here could not be loaded."
+  },
+  "empty": {
+    "title": "No plays in this time",
+    "body": "Plays show up here once a media server reports them. Try a longer time range."
+  },
+  "places_one": "{{count}} place",
+  "places_other": "{{count}} places",
+  "countries_one": "{{count}} country",
+  "countries_other": "{{count}} countries",
+  "people_one": "{{count}} person",
+  "people_other": "{{count}} people",
+  "plays_one": "{{count}} play",
+  "plays_other": "{{count}} plays",
+  "hero": {
+    "outside_one": "of {{count}} play with a known address came from outside your home network.",
+    "outside_other": "of {{count}} plays with a known address came from outside your home network.",
+    "homeOnly_one": "The one play came from your home network.",
+    "homeOnly_other": "All {{count}} plays came from your home network.",
+    "nothingKnown_one": "Wardarr has no address for this play, so it cannot say where it came from.",
+    "nothingKnown_other": "Wardarr has no address for these {{count}} plays, so it cannot say where they came from.",
+    "noPlace": "Wardarr could not place them.",
+    "pairs_one": "{{count}} pair to look at.",
+    "pairs_other": "{{count}} pairs to look at.",
+    "pairsNone": "No pair found among plays with a place.",
+    "pairsNothing": "No one was seen in more than one place, so there is nothing to compare.",
+    "seePairs": "See them",
+    "pairsNonePartial": "No pair found in the plays that were read."
+  },
+  "filtered": {
+    "place": "plays from {{place}} by {{people}}",
+    "person": "plays by {{person}} from {{places}}",
+    "personNone": "plays by {{person}}, none with a place",
+    "both": "plays by {{person}} from {{place}}",
+    "showing": "Showing {{what}}",
+    "showingBoth": "Showing {{person}} in {{place}}",
+    "clear": "Show everything",
+    "nothing": "No plays match this choice in this time.",
+    "spread": "{{places}} across {{countries}}",
+    "gone": "What you chose has no plays in this time."
+  },
+  "notes": {
+    "label": "Notes about the data",
+    "noDatabase": "No location database is set up, so new plays from outside get no place. Home network and outside are still told apart.",
+    "setUp": "Set one up in Settings → Privacy",
+    "cut": "There are more places than Wardarr reads at once. The smallest are left out of the map and the lists.",
+    "oldPlaces": "Towns are kept for {{count}} days, so older plays in this range show only their country.",
+    "oldPlacesLink": "Change this in Settings → Privacy"
+  },
+  "map": {
+    "title": "Where plays came from",
+    "label": "Places plays came from, in order of plays. Arrow keys move between places, Enter chooses one, Escape lets go.",
+    "loading": "Loading the map…",
+    "failed": "The map could not be loaded. The list shows the same places.",
+    "fit": {
+      "label": "Map view",
+      "places": "Fit to places",
+      "world": "Whole world"
+    },
+    "legend": {
+      "dot": "Dot: a town or region, bigger for more plays",
+      "ring": "Dashed ring: how far off the database says it may be",
+      "hatch": "Hatched country: only the country is known",
+      "arc": "Dashed line: a pair to look at"
+    },
+    "noPosition_one": "{{count}} place is only in the list: this map has no position for its country.",
+    "noPosition_other": "{{count}} places are only in the list: this map has no position for their countries.",
+    "mostFrom": "Most plays from outside came from {{place}}.",
+    "spread": "Plays from outside came from {{places}} across {{countries}}."
+  },
+  "list": {
+    "by": "List by",
+    "places": "Places",
+    "people": "People",
+    "placesLabel": "Places, most plays first",
+    "peopleLabel": "People, most plays first",
+    "classesLabel": "Plays without a place",
+    "noPlace": "Without a place",
+    "showFewer": "Show fewer",
+    "peopleCaption": "{{places}} across {{countries}}",
+    "peopleNoPlace": "No place known",
+    "peopleUnplaced": "{{count}} more from networks without a place",
+    "more_one": "{{count}} smaller place is left out.",
+    "more_other": "{{count}} smaller places are left out.",
+    "otherPerson": "Not matched to a person",
+    "showMore": "Show more"
+  },
+  "accuracy": "within about {{km}} km",
+  "level": {
+    "region": "region only",
+    "country": "only the country is known",
+    "noPoint": "no coordinates, shown as the country"
+  },
+  "classes": {
+    "home": {
+      "label": "Home network",
+      "caption": "Your own network, or a reverse proxy",
+      "filtered": "plays from your home network by {{people}}"
+    },
+    "cgnat": {
+      "label": "Shared address (carrier-grade NAT)",
+      "caption": "Shared address, counted as outside",
+      "filtered": "plays from shared addresses by {{people}}"
+    },
+    "hosting": {
+      "label": "Outside, from a hosting network",
+      "caption": "VPN, proxy or rented server",
+      "captionNamed": "VPN, proxy or rented server ({{names}})",
+      "filtered": "plays from hosting networks by {{people}}"
+    },
+    "outside": {
+      "label": "Outside, place not known",
+      "caption": "Public address, no place found",
+      "filtered": "plays from outside, place not known, by {{people}}"
+    },
+    "unrecorded": {
+      "label": "No address recorded",
+      "caption": "No usable address",
+      "filtered": "plays with no address recorded, by {{people}}"
+    }
+  },
+  "pairs": {
+    "title": "To look at",
+    "intro": "One person with streams open in two far-apart places at once; a VPN, a phone on mobile data or a second household often explains it.",
+    "row": "{{name}}: between {{a}} and {{b}}",
+    "detail": "At least {{km}} km apart. Both were open for {{duration}} together, from {{when}}.",
+    "repeat": "{{count}} pairs of plays overlapped like this.",
+    "show": "Show on the map",
+    "showFewer": "Show fewer",
+    "cut": "{{count}} more are not listed.",
+    "partial": "Some plays or places were left out of the search, so there may be more pairs.",
+    "list": "Pairs to look at",
+    "showMore": "Show more",
+    "cutFiltered": "{{count}} more pairs are not listed; some may belong to this choice."
+  },
+  "here": {
+    "title": "Latest plays: {{place}}",
+    "titlePerson": "Latest plays: {{person}} in {{place}}",
+    "list": "Latest plays here",
+    "empty": "No plays found here in this time.",
+    "detail": "{{person}} · {{when}} · {{player}}",
+    "unknownPlayer": "unknown player",
+    "unknownPerson": "no person",
+    "network": "network {{name}}",
+    "accuracy": "{{place}} is known within about {{km}} km."
+  },
+  "caveats": {
+    "title": "What this map can and cannot say",
+    "where": "A place is where the location database puts an address, not where the person is. Mobile networks, VPNs and shared connections can be far from the viewer.",
+    "classes": "Home network: your own network, or a reverse proxy in front of your media server. A shared address (carrier-grade NAT) is shared by many customers or a VPN mesh and counts as outside. A hosting network is a VPN, a proxy or a rented server. Outside, place not known: a public address the database could not place. No address recorded: none was sent, the play is from before places were recorded, or it was not a real address.",
+    "pairs": "A pair to look at means two streams of one person were open together for at least {{minutes}} minutes in places at least {{km}} km apart, less how unsure each place is. That accuracy is the database’s confidence radius, not a hard limit. Families share accounts and people use VPNs, so it is a reason to look, not a finding.",
+    "map": "The map file ships with Wardarr (Natural Earth, public domain). Nothing is fetched from a map service."
+  },
+  "placesDat_one": "{{count}} place",
+  "placesDat_other": "{{count}} places"
+}
