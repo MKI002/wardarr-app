@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" role="img" aria-label="THE QUIET CARTEL">
-<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(297 45% 34%)"/><stop offset="1" stop-color="hsl(257 38% 16%)"/></linearGradient></defs>
-<rect width="400" height="600" fill="url(#g)"/><rect x="90" y="120" width="220" height="220" rx="18" fill="hsl(277 70% 82%)"/><text x="200" y="450" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="36" letter-spacing="4" fill="#fffaf0">THE QUIET</text><text x="200" y="492" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="36" letter-spacing="4" fill="#fffaf0">CARTEL</text>
-<text x="200" y="548" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="15" letter-spacing="5" fill="#fffaf0">1999</text>
-</svg>

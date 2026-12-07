@@ -175,13 +175,19 @@ async function seedImports(ids, get) {
       const at = new Date(now - (to + rand() * (from - to)) * DAY);
       at.setUTCHours(pick([12, 18, 19, 20, 20, 21, 21, 22]), Math.floor(rand() * 60), 0, 0);
       const film = rand() < 0.4;
-      const full = film ? pick([94, 13, 12, 79]) * 60 : (48 + Math.floor(rand() * 10)) * 60;
+      const FILMS = [
+        ['Sunrise: A Song of Two Humans', 94],
+        ['A Trip to the Moon', 13],
+        ['The Great Train Robbery', 12],
+        ['Nanook of the North', 79],
+      ];
+      const [filmName, filmMinutes] = pick(FILMS);
+      const full = (film ? filmMinutes : 48 + Math.floor(rand() * 10)) * 60;
       // About a quarter of the rows do not say how long it ran, and not every row says how it was delivered.
       const played = rand() < 0.25 ? '' : Math.round(full * (rand() < 0.8 ? 1 : 0.4));
       const delivery = rand() < 0.4 ? '' : pick(['directPlay', 'directPlay', 'directStream', 'converted']);
       if (film) {
-        const f = pick(['Nosferatu', 'A Trip to the Moon', 'The Great Train Robbery', 'Nanook of the North']);
-        rows.push([at.toISOString(), user, f, 'movie', '', '', '', played, full, device, delivery]);
+        rows.push([at.toISOString(), user, filmName, 'movie', '', '', '', played, full, device, delivery]);
       } else {
         const show = pick(Object.keys(EPISODES));
         const n = Math.floor(rand() * EPISODES[show].length);
@@ -343,7 +349,7 @@ function seedStreamHistory(instanceId) {
     ],
     'Kestrel Station': ['Pressure Drop', 'Isobars', 'Night Reading'],
   };
-  const MINUTES = { nosferatu: 94, moon: 13, train: 12, intolerance: 163, nanook: 79 };
+  const MINUTES = { sunrise: 94, moon: 13, train: 12, orphans: 150, nanook: 79 };
   const users = [
     ['Mira', 'Jellyfin Web', false, '1080p'],
     ['Jonas', 'Jellyfin Android', true, '720p'],
@@ -413,10 +419,10 @@ function seedStreamHistory(instanceId) {
   // Titles that were started and never finished by anyone: the catalog's
   // third report. [title, episode, viewer, percent watched, minutes in all, days ago]
   const GIVEN_UP = [
-    ['Hollow Meridian', null, 'Mira', 22, 112, 61],
-    ['Hollow Meridian', null, 'Jonas', 31, 112, 34],
-    ['The Copper Orchard', null, 'Jonas', 12, 124, 18],
-    ['Paper Lanterns', null, 'Demo', 48, 98, 95],
+    ['Monsieur Beaucaire', null, 'Mira', 22, 118, 61],
+    ['Monsieur Beaucaire', null, 'Jonas', 31, 118, 34],
+    ['Way Down East', null, 'Jonas', 12, 145, 18],
+    ['Nosferatu', null, 'Demo', 48, 94, 95],
     ['Harbour Lights', 'S01E01 · Pilot', 'Mira', 40, 44, 52],
     ['Harbour Lights', 'S01E01 · Pilot', 'Jonas', 25, 44, 47],
     ['Harbour Lights', 'S01E01 · Pilot', 'Demo', 35, 44, 29],
@@ -452,10 +458,10 @@ function seedStreamHistory(instanceId) {
   const EXTRA = [
     ...Array.from({ length: 640 }, () => ['The Salt Archive', 2 + Math.floor(spread() * 350)]),
     ...Array.from({ length: 24 }, () => ['Lanternfall', 2 + Math.floor(spread() * 62)]),
-    ['Nosferatu', 410],
+    ['Sunrise: A Song of Two Humans', 410],
   ];
   EXTRA.forEach(([title, daysAgo], i) => {
-    const film = title === 'Nosferatu';
+    const film = title === 'Sunrise: A Song of Two Humans';
     const n = i % 6;
     const start = now - daysAgo * 86_400_000 - 19 * 3_600_000 - i * 60_000;
     const minutes = film ? 94 : 50;
@@ -517,9 +523,9 @@ function seedStreamHistory(instanceId) {
   const itemRef = {};
   // A film is the same item to the history as to the catalog: the media server's own id.
   const FILM_KEYS = {
-    Nosferatu: 'film-nosferatu',
+    'Sunrise: A Song of Two Humans': 'film-sunrise',
     'A Trip to the Moon': 'film-moon',
-    Intolerance: 'film-intolerance',
+    'Orphans of the Storm': 'film-orphans',
   };
   const item = (title, film) =>
     (itemRef[title] ??= Number(
@@ -1359,7 +1365,7 @@ function seedSignals(jellyfinId) {
       ...where,
     );
   };
-  const FILMS_SEEN = ['The Salt Archive', 'Nosferatu', 'Kestrel Station', 'Lanternfall'];
+  const FILMS_SEEN = ['The Salt Archive', 'Sunrise: A Song of Two Humans', 'Kestrel Station', 'Lanternfall'];
   db.transaction(() => {
     const tv = device('demo-odile-tv', 'Living room TV', 'Jellyfin Android TV', 'Android TV', 46 * DAY);
     for (let i = 0; i < 14; i++)
@@ -2882,7 +2888,7 @@ try {
     await record('POST', `/api/trash/instances/${id}/suggest`);
   }
   await record('POST', `/api/trash/instances/${encodeURIComponent(ids.radarr)}/release-test`, {
-    title: 'Nosferatu.1922.1080p.BluRay.x264-EXAMPLE',
+    title: 'Sunrise.A.Song.of.Two.Humans.1927.1080p.BluRay.x264-EXAMPLE',
   });
 
   // Signals: the two detections that are off by default are turned on and a pass runs. Mira's second place is
@@ -3250,7 +3256,16 @@ function seedAutomationRuns(rules, who) {
     row(9 * DAY + HOUR, rules.third, ...b, who.mira, 'fired', null, third('Lanternfall', 'S03E02'), [
       { action: 'message', result: 'gone', server: 'Jellyfin' },
     ]);
-    row(3 * DAY + 6 * HOUR, rules.third, ...b, who.odile, 'fired', null, third('Nosferatu', null), [asked]);
+    row(
+      3 * DAY + 6 * HOUR,
+      rules.third,
+      ...b,
+      who.odile,
+      'fired',
+      null,
+      third('Sunrise: A Song of Two Humans', null),
+      [asked],
+    );
 
     const c = ['End it once I confirm', 'signalConfirmed'];
     const wouldEnd = [
@@ -3286,7 +3301,16 @@ function seedAutomationRuns(rules, who) {
     row(17 * DAY + 3 * HOUR, rules.night, ...d, who.tobi, 'fired', null, late('The Salt Archive', 'S02E03'), [
       tell,
     ]);
-    row(8 * DAY + HOUR, rules.night, ...d, who.mira, 'fired', null, late('Nosferatu', null), [tell]);
+    row(
+      8 * DAY + HOUR,
+      rules.night,
+      ...d,
+      who.mira,
+      'fired',
+      null,
+      late('Sunrise: A Song of Two Humans', null),
+      [tell],
+    );
   })();
   db.close();
 }
@@ -3307,9 +3331,9 @@ function inventSearches(inst, n, now) {
       'Kestrel Station – Kestrel Station S01E03',
     ],
     radarr: [
-      'Nosferatu (1922)',
+      'Sunrise: A Song of Two Humans (1927)',
       'A Trip to the Moon (1902)',
-      'Intolerance (1916)',
+      'Orphans of the Storm (1921)',
       'Nanook of the North (1922)',
       'The Great Train Robbery (1903)',
     ],
@@ -3371,9 +3395,9 @@ function inventCleanerDays(inst, n, activity, history) {
       'The.Salt.Archive.S02E06.1080p.WEB.H264',
     ],
     radarr: [
-      'Nosferatu.1922.1080p.BluRay.x264-EXAMPLE',
+      'Sunrise.A.Song.of.Two.Humans.1927.1080p.BluRay.x264-EXAMPLE',
       'A.Trip.to.the.Moon.1902.Hand.Colored.2160p.WEB',
-      'Intolerance.1916.Restored.2160p.WEB.H265',
+      'Orphans.of.the.Storm.1921.Restored.2160p.WEB.H265',
     ],
     lidarr: ['The Lamplighters-Night Shift', 'Marrow & Pine-Low Tide'],
   };
