@@ -101,7 +101,7 @@ const v1Routes = () => t.routes.filter((r) => r.url.startsWith('/api/v1/'));
 /** The routes the document describes: everything that is not a catch-all or the document itself. */
 const documented = () =>
   v1Routes().filter((r) => r.method === 'GET' && !r.url.endsWith('/*') && r.url !== '/api/v1/openapi.json');
-const concrete = (url: string) => url.replace(/:([a-zA-Z]+)/g, '1').replace('*', 'anything');
+const concrete = (url: string) => url.replace(/:([a-zA-Z]+)/g, '1').replaceAll('*', 'anything');
 
 describe('every /api/v1 route', () => {
   it('is declared as a key route, or is the one public document', () => {
@@ -181,7 +181,10 @@ describe('keys', () => {
     expect(k.secret).toMatch(/^wdr_[0-9a-f]{12}_[A-Za-z0-9_-]{43}$/);
     const row = client(t.db).prepare('select * from api_keys').get() as Record<string, string>;
     expect(JSON.stringify(row)).not.toContain(k.secret.slice(-43));
-    expect(row.secret_hash).toBe(createHash('sha256').update(k.secret.slice(-43)).digest('hex'));
+    // Keyed with the install's own key: a plain hash of the secret, which a copy of the database could check a
+    // guessed key against, is not what is stored.
+    expect(row.secret_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(row.secret_hash).not.toBe(createHash('sha256').update(k.secret.slice(-43)).digest('hex'));
     const list = await t.app.inject({ url: '/api/api-keys', headers: admin });
     expect(list.body).not.toContain(k.secret.slice(-43));
     expect(list.body).not.toContain(row.secret_hash);

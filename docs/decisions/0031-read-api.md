@@ -70,10 +70,16 @@ routes that exist.
 ### Keys
 
 - `wdr_<12 hex>_<43 characters>`: the first part names the row and is what the list and the logs show;
-  the second is 256 random bits. The row holds the **SHA-256** of the secret. A fast hash is right for
-  a value that is random and long: there is nothing to guess, and a slow hash would only make every
-  request slower. The comparison is constant time and a key that does not exist costs the same as a
-  wrong secret.
+  the second is 256 random bits. The row holds **hash version 1: HMAC-SHA256 of the secret under a
+  key of the install**. That key is derived (HMAC with the label `wardarr:api-key:v1`) from the key the
+  address fingerprints use, which itself comes from the server's secret key, so there is no second secret
+  to keep and it is not the key that encrypts credentials. A fast hash is right for a value that is random
+  and long: there is nothing to guess, and a slow one (scrypt, pbkdf2) would only make every request
+  slower, while a password hash is for passwords people choose. The key adds that a copy of the database
+  alone cannot even confirm a guessed key. The first draft stored a plain SHA-256; no release has ever
+  held a key, so there are no stored hashes to migrate, and the table has no hash-version column: a later
+  change of the hash is a new key format (the prefix would change), not a silent rehash. The comparison is
+  constant time and a key that does not exist costs the same as a wrong secret.
 - The secret is returned once, by the request that made the key, with `Cache-Control: no-store`. The
   list, the logs and the demo never hold it (the request logger already redacts `Authorization` and
   `X-API-Key`). The form that shows it asks before it closes if the key was not copied.

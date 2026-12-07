@@ -576,7 +576,10 @@ function apiKeyMutation(method: string, path: string, input: Record<string, Json
   const keys = list(view.keys).map(obj);
   const save = (next: Json[]) => answers.set('/api/api-keys', ok({ ...view, keys: next }));
   if (path === '/api/api-keys' && method === 'POST') {
-    const id = `${Math.random().toString(16).slice(2, 14).padEnd(12, '0')}`;
+    // The demo makes up its keys, but no key of it comes from Math.random.
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) =>
+      b.toString(16).padStart(2, '0'),
+    ).join('');
     const days = Number(input.expiresInDays ?? 0);
     const key = {
       id,

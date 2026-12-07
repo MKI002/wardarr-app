@@ -1,7 +1,9 @@
 // API keys. A key looks like `wdr_<12 hex>_<43 characters>`: the first part names the row (and is what the list
 // and the logs show), the second is a random secret that exists in clear text only in the answer that made it.
-// The row holds its SHA-256. A secret is 256 random bits, so a fast hash is enough: there is nothing to guess.
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+// The row holds an HMAC-SHA256 of the secret under a key of the install (derived from the server's secret key, the
+// way the address fingerprints' key is). A secret is 256 random bits, so a fast hash is enough: there is nothing to
+// guess, and the key means a copy of the database alone cannot even confirm a guessed key.
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { apiKeys, users } from '../db/schema.js';
@@ -28,9 +30,13 @@ export const HEAVY_UNITS_PER_MINUTE = 120;
 /** The last-used time is written at most this often per key: a busy key does not write on every request. */
 const TOUCH_MS = 60_000;
 
-const digest = (secret: string) => createHash('sha256').update(secret).digest();
-/** What a key that does not exist is compared with, so a wrong id takes as long as a wrong secret. */
-const NOTHING = digest('no such key');
+/**
+ * The key that keys the hash of every secret: derived from the key the address fingerprints use (which comes from
+ * the server's secret key), so there is no second secret to store, and it is not that key itself.
+ */
+export function deriveApiKeyKey(addressKey: Buffer): Buffer {
+  return createHmac('sha256', addressKey).update('wardarr:api-key:v1').digest();
+}
 
 /** A key as the list shows it: never the secret and never its hash. */
 export interface ApiKeyView {
@@ -84,10 +90,20 @@ export class ApiKeyStore {
     wrong: new WindowLimiter(),
   };
 
+  /** What a key that does not exist is compared with, so a wrong id takes as long as a wrong secret. */
+  private readonly nothing: Buffer;
+
   constructor(
     private readonly db: Db,
+    private readonly hashKey: Buffer,
     private readonly now: () => Date = () => new Date(),
-  ) {}
+  ) {
+    this.nothing = this.digest('no such key');
+  }
+
+  private digest(secret: string): Buffer {
+    return createHmac('sha256', this.hashKey).update(secret).digest();
+  }
 
   list(): ApiKeyView[] {
     return this.db
@@ -129,7 +145,7 @@ export class ApiKeyStore {
       .values({
         id,
         name: input.name.trim(),
-        secretHash: digest(secret).toString('hex'),
+        secretHash: this.digest(secret).toString('hex'),
         userId,
         scopes,
         ratePerMinute: input.ratePerMinute ?? RATE_DEFAULT,
@@ -174,8 +190,8 @@ export class ApiKeyStore {
       .innerJoin(users, eq(users.id, apiKeys.userId))
       .where(eq(apiKeys.id, id))
       .get();
-    const stored = row ? Buffer.from(row.k.secretHash, 'hex') : NOTHING;
-    const same = timingSafeEqual(stored, digest(secret));
+    const stored = row ? Buffer.from(row.k.secretHash, 'hex') : this.nothing;
+    const same = timingSafeEqual(stored, this.digest(secret));
     if (!row || !same) return 'unauthenticated';
     if (row.k.revokedAt) return 'keyRevoked';
     const at = this.now();
