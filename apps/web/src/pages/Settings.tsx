@@ -1,4 +1,5 @@
 import { BackupsSection } from '../components/BackupsSection';
+import { PrivacySection } from '../components/PrivacySection';
 import { NotificationsSection } from '../components/NotificationsSection';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useRouter, useSearch } from '@tanstack/react-router';
@@ -62,7 +63,7 @@ import { useOverview } from './Overview';
 import { ServiceLogo } from '../components/ServiceLogo';
 import type { RequestOptions } from '../lib/media';
 
-type Section = 'instances' | 'users' | 'notifications' | 'backups' | 'appearance';
+type Section = 'instances' | 'users' | 'notifications' | 'backups' | 'privacy' | 'appearance';
 type Health = Overview['instances'][number];
 
 // ---------------------------------------------------------------- instances
@@ -1349,7 +1350,7 @@ export function SettingsPage() {
   const params = useParams({ strict: false }) as { id?: string };
   const isAdmin = me.role === 'admin';
   const sections: Section[] = isAdmin
-    ? ['instances', 'users', 'notifications', 'backups', 'appearance']
+    ? ['instances', 'users', 'notifications', 'backups', 'privacy', 'appearance']
     : ['appearance'];
   const active: Section =
     params.id && isAdmin
@@ -1362,6 +1363,7 @@ export function SettingsPage() {
     users: t('ui.settings.users'),
     notifications: t('ui.settings.notifications'),
     backups: t('backups.title'),
+    privacy: t('ui.settings.privacy'),
     appearance: t('ui.settings.appearance'),
   };
   const content: Record<Section, ReactNode> = {
@@ -1369,6 +1371,7 @@ export function SettingsPage() {
     users: <UsersSection />,
     notifications: <NotificationsSection />,
     backups: <BackupsSection />,
+    privacy: <PrivacySection />,
     appearance: <AppearanceSection />,
   };
 

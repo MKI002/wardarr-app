@@ -1,0 +1,126 @@
+{
+  "intro": "Player addresses and places are personal data. Here you decide what Wardarr keeps of them and for how long. Only admins can see them.",
+  "saved": "Privacy settings saved.",
+  "unsaved": "Unsaved privacy settings",
+  "invalid": "Use whole days from {{min}} to {{max}}.",
+  "days_one": "{{count}} day",
+  "days_other": "{{count}} days",
+  "daysUnit_one": "day",
+  "daysUnit_other": "days",
+  "keep": {
+    "title": "What Wardarr keeps",
+    "preview": "Not saved yet:",
+    "answer": "{{address}} The town is kept for {{city}}, the country with each play {{history}}.",
+    "address": "Player address",
+    "city": "Town and coordinates",
+    "country": "Country and network",
+    "cityDetail": "then only the country is left",
+    "countryDetail": "kept as long as the play history",
+    "axisStart": "Day of the play",
+    "axisEnd_one": "{{count}} day later",
+    "axisEnd_other": "{{count}} days later",
+    "answerAddress": "Player addresses are kept {{form}} for {{days}}.",
+    "answerNoAddress": "Player addresses are not stored.",
+    "historyFor": "for {{days}}",
+    "historyForever": "for good",
+    "foreverShort": "for good",
+    "notKept": "not kept"
+  },
+  "form": {
+    "title": "How addresses are kept",
+    "mode": "Store the address",
+    "hashed": "as a fingerprint",
+    "truncated": "as its network only",
+    "full": "in full",
+    "addressDays": "Keep the address for",
+    "cityDays": "Keep the town for",
+    "applies": "Wardarr looks up the place while the address is in memory, so the place is right whatever form is stored. Shorter times also clear older plays at the next daily clean-up; a new form applies to plays from now on.",
+    "none": "not at all"
+  },
+  "mode": {
+    "hashed": "Fingerprint",
+    "hashedBody": "A code made with this server's secret key. The same address gives the same code, so plays still match, but nobody can read the address from it.",
+    "truncated": "Network only",
+    "truncatedBody": "The last part is dropped: 203.0.113.7 becomes 203.0.113.0/24. Enough to see a household or a provider, not one device.",
+    "full": "Full address",
+    "fullBody": "Stored as the media server reports it. Most useful when you hunt a problem, and the most personal.",
+    "none": "Not at all",
+    "noneBody": "Nothing of the address is stored. The place is still looked up while the address is in memory, but plays can no longer be matched by address."
+  },
+  "db": {
+    "title": "Location database",
+    "offline": "Wardarr finds places in database files on this server. It never asks a service on the internet and never downloads a file by itself.",
+    "none": "No database yet, so plays get no country, town or provider. Wardarr never asks a service on the internet; it needs a file from you.",
+    "upload": "Upload a database",
+    "uploaded": "Database uploaded.",
+    "removed": "{{name}} removed.",
+    "remove": "Remove",
+    "removeTitle": "Remove the database?",
+    "where": "Free files in MMDB format: GeoLite2 City and GeoLite2 ASN from MaxMind (needs a free account), or the DB-IP Lite city and ASN files (no account). Wardarr tells by itself which kind a file is. They are not downloaded automatically, because their licences need your own account. Update them about once a month.",
+    "built": "built {{date}}",
+    "fromEnv": "set by {{env}}",
+    "ageLabel": "Age of {{name}}",
+    "age_one": "{{count}} day old",
+    "age_other": "{{count}} days old",
+    "fresh": "Counts as out of date after {{days}} days (the line).",
+    "stale": "Out of date: older than {{days}} days. Addresses change hands, so places get less reliable. Upload a newer file.",
+    "city": {
+      "title": "Towns and countries",
+      "what": "GeoLite2 City or Country, or DB-IP Lite City",
+      "missing": "Not set up. Plays get no country or town.",
+      "removeBody": "Plays from now on get no country or town until you upload a new file. What is already stored stays."
+    },
+    "asn": {
+      "title": "Networks and providers",
+      "what": "GeoLite2 ASN or DB-IP Lite ASN",
+      "missing": "Not set up. Plays get no provider, and Wardarr cannot spot hosting networks such as VPNs.",
+      "removeBody": "Plays from now on get no provider, and hosting networks go unnoticed, until you upload a new file. What is already stored stays."
+    },
+    "error": {
+      "unreadable": "The file set in {{env}} cannot be read as a database. Check the path and the file.",
+      "wrongKind": "The file set in {{env}} is a different kind of database."
+    }
+  },
+  "lookup": {
+    "title": "Try an address",
+    "label": "Address",
+    "help": "IPv4 or IPv6. Only this server looks it up; nothing is stored.",
+    "go": "Look up",
+    "kind": {
+      "private": "home network (private address). It has no place.",
+      "linkLocal": "this local network only (link-local). It has no place.",
+      "uniqueLocal": "home network (IPv6 unique local). It has no place.",
+      "loopback": "this device itself. It has no place.",
+      "cgnat": "carrier-grade NAT: a provider shares it among many customers, and VPN meshes use it too. It has no place.",
+      "documentation": "a range kept for documentation. No real player uses it.",
+      "multicast": "a multicast address. No player uses it.",
+      "reserved": "a reserved range that is not used on the internet.",
+      "public": "a public address.",
+      "hosting": "a hosting network: most likely a VPN, a proxy or a rented server, not a home.",
+      "invalid": "This is not an address."
+    },
+    "placeWithin": "{{place}}, within about {{km}} km",
+    "place": {
+      "city": "{{place}}",
+      "region": "{{place}} (the database is not sure of the town)",
+      "country": "{{place}} (the database only knows the country)"
+    },
+    "noPlace": "Not in the location database.",
+    "hostingList": "Hosting provider: {{org}}. Known to rent out servers.",
+    "hostingName": "Hosting provider: {{org}}. Its name says it rents out servers.",
+    "network": "Network AS{{asn}} {{org}}"
+  },
+  "errors": {
+    "tooLarge": "The file is larger than 256 MB.",
+    "notADatabase": "This is not an MMDB database file.",
+    "unknownDatabase": "Wardarr cannot use this database: it holds neither places nor networks.",
+    "setByEnvironment": "This kind of database is set by an environment variable, which wins over an upload."
+  },
+  "err": {
+    "load": "Could not load the privacy settings.",
+    "save": "Could not save the privacy settings.",
+    "upload": "Could not use the uploaded file.",
+    "remove": "Could not remove the database.",
+    "lookup": "Could not look up the address."
+  }
+}

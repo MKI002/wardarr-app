@@ -1,0 +1,126 @@
+{
+  "intro": "Adressen und Orte von Abspielgeräten sind personenbezogene Daten. Hier legst du fest, was Wardarr davon behält und wie lange. Sehen können sie nur Admins.",
+  "saved": "Datenschutz-Einstellungen gespeichert.",
+  "unsaved": "Ungespeicherte Datenschutz-Einstellungen",
+  "invalid": "Nur ganze Tage von {{min}} bis {{max}}.",
+  "days_one": "{{count}} Tag",
+  "days_other": "{{count}} Tage",
+  "daysUnit_one": "Tag",
+  "daysUnit_other": "Tage",
+  "keep": {
+    "title": "Was Wardarr behält",
+    "preview": "Noch nicht gespeichert:",
+    "answer": "{{address}} Der Ort bleibt {{city}} lang, das Land mit jeder Wiedergabe {{history}}.",
+    "address": "Adresse des Geräts",
+    "city": "Ort und Koordinaten",
+    "country": "Land und Netz",
+    "cityDetail": "danach bleibt nur das Land",
+    "countryDetail": "so lange wie der Wiedergabeverlauf",
+    "axisStart": "Tag der Wiedergabe",
+    "axisEnd_one": "{{count}} Tag später",
+    "axisEnd_other": "{{count}} Tage später",
+    "answerAddress": "Adressen von Abspielgeräten bleiben {{form}} {{days}} lang.",
+    "answerNoAddress": "Adressen von Abspielgeräten werden nicht gespeichert.",
+    "historyFor": "{{days}} lang",
+    "historyForever": "dauerhaft",
+    "foreverShort": "dauerhaft",
+    "notKept": "nicht gespeichert"
+  },
+  "form": {
+    "title": "Wie Adressen gespeichert werden",
+    "mode": "Adresse speichern",
+    "hashed": "als Fingerabdruck",
+    "truncated": "nur als Netz",
+    "full": "vollständig",
+    "addressDays": "Adresse behalten für",
+    "cityDays": "Ort behalten für",
+    "applies": "Wardarr ermittelt den Ort, solange die Adresse im Speicher ist. Der Ort stimmt also, egal in welcher Form die Adresse gespeichert wird. Kürzere Zeiten gelten bei der nächsten täglichen Bereinigung auch für ältere Wiedergaben; eine neue Form gilt ab jetzt.",
+    "none": "gar nicht"
+  },
+  "mode": {
+    "hashed": "Fingerabdruck",
+    "hashedBody": "Ein Code aus dem geheimen Schlüssel dieses Servers. Dieselbe Adresse ergibt denselben Code, Wiedergaben lassen sich also weiter zuordnen, aber niemand kann die Adresse daraus lesen.",
+    "truncated": "Nur das Netz",
+    "truncatedBody": "Der letzte Teil fällt weg: aus 203.0.113.7 wird 203.0.113.0/24. Das reicht für einen Haushalt oder einen Anbieter, nicht für ein einzelnes Gerät.",
+    "full": "Ganze Adresse",
+    "fullBody": "So gespeichert, wie der Medienserver sie meldet. Am nützlichsten bei der Fehlersuche und am persönlichsten.",
+    "none": "Gar nicht",
+    "noneBody": "Von der Adresse wird nichts gespeichert. Der Ort wird trotzdem ermittelt, solange die Adresse im Speicher ist, aber Wiedergaben lassen sich nicht mehr über die Adresse zuordnen."
+  },
+  "db": {
+    "title": "Standort-Datenbank",
+    "offline": "Wardarr findet Orte in Datenbankdateien auf diesem Server. Es fragt nie einen Dienst im Internet und lädt nie selbst eine Datei herunter.",
+    "none": "Noch keine Datenbank, Wiedergaben bekommen also kein Land, keinen Ort und keinen Anbieter. Wardarr fragt nie einen Dienst im Internet; es braucht eine Datei von dir.",
+    "upload": "Datenbank hochladen",
+    "uploaded": "Datenbank hochgeladen.",
+    "removed": "{{name}} entfernt.",
+    "remove": "Entfernen",
+    "removeTitle": "Datenbank entfernen?",
+    "where": "Kostenlose Dateien im MMDB-Format: GeoLite2 City und GeoLite2 ASN von MaxMind (mit kostenlosem Konto) oder die DB-IP-Lite-Dateien für Orte und ASN (ohne Konto). Welche Art eine Datei ist, erkennt Wardarr selbst. Sie werden nicht automatisch geladen, weil ihre Lizenzen ein eigenes Konto verlangen. Am besten etwa einmal im Monat erneuern.",
+    "built": "erstellt am {{date}}",
+    "fromEnv": "gesetzt über {{env}}",
+    "ageLabel": "Alter: {{name}}",
+    "age_one": "{{count}} Tag alt",
+    "age_other": "{{count}} Tage alt",
+    "fresh": "Gilt nach {{days}} Tagen als veraltet (der Strich).",
+    "stale": "Veraltet: älter als {{days}} Tage. Adressen wechseln den Besitzer, Orte werden ungenauer. Lade eine neuere Datei hoch.",
+    "city": {
+      "title": "Orte und Länder",
+      "what": "GeoLite2 City oder Country, DB-IP Lite City",
+      "missing": "Nicht eingerichtet. Wiedergaben bekommen kein Land und keinen Ort.",
+      "removeBody": "Neue Wiedergaben bekommen kein Land und keinen Ort, bis du eine neue Datei hochlädst. Was schon gespeichert ist, bleibt."
+    },
+    "asn": {
+      "title": "Netze und Anbieter",
+      "what": "GeoLite2 ASN oder DB-IP Lite ASN",
+      "missing": "Nicht eingerichtet. Wiedergaben bekommen keinen Anbieter, und Wardarr erkennt keine Hosting-Netze wie VPNs.",
+      "removeBody": "Neue Wiedergaben bekommen keinen Anbieter, und Hosting-Netze fallen nicht mehr auf, bis du eine neue Datei hochlädst. Was schon gespeichert ist, bleibt."
+    },
+    "error": {
+      "unreadable": "Die Datei aus {{env}} lässt sich nicht als Datenbank lesen. Prüfe Pfad und Datei.",
+      "wrongKind": "Die Datei aus {{env}} ist eine andere Art von Datenbank."
+    }
+  },
+  "lookup": {
+    "title": "Adresse ausprobieren",
+    "label": "Adresse",
+    "help": "IPv4 oder IPv6. Nur dieser Server schlägt sie nach; gespeichert wird nichts.",
+    "go": "Nachschlagen",
+    "kind": {
+      "private": "Heimnetz (private Adresse). Sie hat keinen Ort.",
+      "linkLocal": "nur dieses lokale Netz (link-lokal). Sie hat keinen Ort.",
+      "uniqueLocal": "Heimnetz (lokale IPv6-Adresse). Sie hat keinen Ort.",
+      "loopback": "dieses Gerät selbst. Sie hat keinen Ort.",
+      "cgnat": "Carrier-Grade-NAT: Ein Anbieter teilt sie unter vielen Kunden, und VPN-Netze nutzen sie auch. Sie hat keinen Ort.",
+      "documentation": "ein Bereich für Dokumentation. Kein echtes Gerät nutzt ihn.",
+      "multicast": "eine Multicast-Adresse. Kein Gerät nutzt sie.",
+      "reserved": "ein reservierter Bereich, der im Internet nicht vorkommt.",
+      "public": "eine öffentliche Adresse.",
+      "hosting": "ein Hosting-Netz: sehr wahrscheinlich ein VPN, ein Proxy oder ein gemieteter Server, kein Zuhause.",
+      "invalid": "Das ist keine Adresse."
+    },
+    "placeWithin": "{{place}}, auf etwa {{km}} km genau",
+    "place": {
+      "city": "{{place}}",
+      "region": "{{place}} (beim Ort ist sich die Datenbank nicht sicher)",
+      "country": "{{place}} (die Datenbank kennt nur das Land)"
+    },
+    "noPlace": "Nicht in der Standort-Datenbank.",
+    "hostingList": "Hosting-Anbieter: {{org}}. Bekannt dafür, Server zu vermieten.",
+    "hostingName": "Hosting-Anbieter: {{org}}. Laut Name vermietet er Server.",
+    "network": "Netz AS{{asn}} {{org}}"
+  },
+  "errors": {
+    "tooLarge": "Die Datei ist größer als 256 MB.",
+    "notADatabase": "Das ist keine MMDB-Datenbankdatei.",
+    "unknownDatabase": "Mit dieser Datenbank kann Wardarr nichts anfangen: Sie enthält weder Orte noch Netze.",
+    "setByEnvironment": "Diese Art von Datenbank ist über eine Umgebungsvariable gesetzt, und die geht einem Upload vor."
+  },
+  "err": {
+    "load": "Die Datenschutz-Einstellungen konnten nicht geladen werden.",
+    "save": "Die Datenschutz-Einstellungen konnten nicht gespeichert werden.",
+    "upload": "Die hochgeladene Datei ließ sich nicht verwenden.",
+    "remove": "Die Datenbank konnte nicht entfernt werden.",
+    "lookup": "Die Adresse konnte nicht nachgeschlagen werden."
+  }
+}
