@@ -8,7 +8,7 @@ point. The move of Calendar and Tdarr is [decision 0013](../decisions/0013-calen
 | 0   | Places: Calendar → Discover, Tdarr → Quality | merged      | #83          | 8.5 / 8 / 7        |
 | 1   | Deep session capture                         | merged      | #84          | 8 / 8 / 8          |
 | 2   | Faster, cheaper detection                    | merged      | #85          | 7 / 7 / 7          |
-| 3   | Offline geolocation                          | in review   | –            | –                  |
+| 3   | Offline geolocation                          | merged      | #87          | 7.5 / 7 / 7        |
 | 4   | Identities across servers                    | in progress | –            | –                  |
 | 5   | Live sessions and stream control             | in review   | –            | –                  |
 | 6   | Stream origin map                            | open        | –            | –                  |
