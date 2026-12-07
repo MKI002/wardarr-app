@@ -6,7 +6,7 @@
 // talked to invented services (scripts/demo/capture.mjs). Timestamps are
 // moved forward to today, so "3 minutes ago" stays 3 minutes ago. Changes a
 // visitor makes live in memory and are gone after a reload.
-import { planRetention, retentionPolicy, type BackupKind } from '@wardarr/core';
+import { classifyAddress, planRetention, retentionPolicy, type BackupKind } from '@wardarr/core';
 import i18n from '../lib/i18n';
 import { setDemoPosters } from '../lib/media';
 import recording from './fixtures.json';
@@ -686,6 +686,39 @@ function userMutation(method: string, path: string, input: Record<string, Json>)
   return ok(next);
 }
 
+/** Privacy settings change in memory; files need a server. */
+function privacyMutation(path: string, input: Record<string, Json>): Answer {
+  if (path === '/api/privacy/settings') {
+    const view = obj(body('/api/privacy'));
+    const next = { ...view, settings: { ...obj(view.settings), ...input } };
+    answers.set('/api/privacy', ok(next));
+    return ok(next);
+  }
+  // The demo stores no player addresses, so a shorter time removes nothing.
+  if (path === '/api/privacy/impact') return ok({ addresses: 0, places: 0 });
+  // Honest about the kind of address; the demo has no database, so no place.
+  if (path === '/api/geo/lookup') {
+    const c = classifyAddress(String(input.address ?? ''));
+    return ok({
+      kind: c.kind,
+      reason: c.reason,
+      address: c.address ?? null,
+      precision: 'none',
+      countryCode: null,
+      region: null,
+      city: null,
+      lat: null,
+      lon: null,
+      accuracyKm: null,
+      asn: null,
+      org: null,
+      hosting: false,
+      hostingBy: null,
+    });
+  }
+  return { status: 409, body: { error: 'demo' } };
+}
+
 /** The home page's line under Now playing follows what pause while streaming holds. */
 function holdingOnHome(targets: Json[]) {
   const holding = targets
@@ -744,6 +777,7 @@ async function mutate(method: string, path: string, init: RequestInit | undefine
   }
 
   if (path.startsWith('/api/backups')) return backupMutation(method, path, input);
+  if (path.startsWith('/api/privacy') || path.startsWith('/api/geo/')) return privacyMutation(path, input);
   if (path.startsWith('/api/notifications')) return notificationMutation(method, path, input);
   if (path.startsWith('/api/requests/links/')) return requestLinkMutation(path, input);
   if (path.startsWith('/api/users')) return userMutation(method, path, input);

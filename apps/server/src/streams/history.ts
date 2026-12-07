@@ -12,9 +12,10 @@ import {
   type StreamSession,
   type StreamSettings,
 } from '@wardarr/core';
-import { and, desc, eq, gte, isNull, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
 import { streamDevices, streamHistory, streamItems, streamSamples, streamSettings } from '../db/schema.js';
+import type { GeoFields } from '../geo/privacy.js';
 import type { InstanceRuntime } from '../instances/runtime.js';
 
 /** A gap longer than this between two polls is not counted as play time. */
@@ -77,6 +78,10 @@ export class StreamHistoryService {
    * a shortened one, a keyed hash, or nothing (null).
    */
   protectAddress: (address: string) => string | null = (a) => a;
+  /** Where a player address is, looked up before the address is protected; null without a lookup. */
+  locate: (address: string) => GeoFields | null = () => null;
+  /** Plays started before these times lose their address, or keep only their country; null keeps everything. */
+  privacyCutoffs: () => { addressBefore: string; cityBefore: string } | null = () => null;
   /** Open plays only; an entry goes when its play ends, so this never outgrows the live sessions. */
   private readonly lastSample = new Map<number, LastSample>();
   /** When an open play's row was last written, and what it said then: rows change at most once a minute unless something does. */
@@ -178,6 +183,8 @@ export class StreamHistoryService {
               peakKbps: Math.max(row.peakKbps ?? 0, written?.peak ?? 0, rate) || null,
               sourceKbps: row.sourceKbps ?? s.sourceKbps ?? null,
               address: row.address ?? this.addressOf(s),
+              // An address that arrives after the first read still gets its place.
+              ...(row.geoKind === null ? this.placeOf(s) : {}),
               videoCodecOut: row.videoCodecOut ?? s.videoCodecOut ?? null,
               audioCodecOut: row.audioCodecOut ?? s.audioCodecOut ?? null,
               subtitles:
@@ -208,6 +215,7 @@ export class StreamHistoryService {
               itemRef: this.itemRef(tx, instanceId, s),
               deviceRef: this.deviceRef(tx, instanceId, s, at),
               address: this.addressOf(s),
+              ...this.placeOf(s),
               playMethod: s.playMethod ?? null,
               sourceKbps: s.sourceKbps ?? null,
               peakKbps: s.targetKbps ?? null,
@@ -263,6 +271,14 @@ export class StreamHistoryService {
 
   private addressOf(s: StreamSession): string | null {
     return s.address ? this.protectAddress(s.address) : null;
+  }
+
+  /** The place columns of a play, from the raw address that never reaches the database itself. */
+  private placeOf(s: StreamSession): Partial<typeof streamHistory.$inferInsert> {
+    const f = s.address ? this.locate(s.address) : null;
+    if (!f) return {};
+    const { org, ...rest } = f;
+    return { ...rest, network: org };
   }
 
   /** One row per item and server; later plays of the same item reuse it. */
@@ -556,6 +572,26 @@ export class StreamHistoryService {
     const sampleCutoff = hourOfMinute(minuteOf(now - sampleKeepDays * 86_400_000 - HOUR_MS)) * 60;
     if (failure === undefined)
       this.db.delete(streamSamples).where(lt(streamSamples.minute, sampleCutoff)).run();
+    // What the privacy setting keeps shorter than the play: the address, then town and coordinates.
+    // ponytail: rescans already-cleared old rows each day via the started_at index; fine up to a few million plays.
+    const privacy = this.privacyCutoffs();
+    if (privacy) {
+      this.db
+        .update(streamHistory)
+        .set({ address: null })
+        .where(and(lt(streamHistory.startedAt, privacy.addressBefore), isNotNull(streamHistory.address)))
+        .run();
+      this.db
+        .update(streamHistory)
+        .set({ region: null, city: null, lat: null, lon: null, accuracyKm: null })
+        .where(
+          and(
+            lt(streamHistory.startedAt, privacy.cityBefore),
+            or(isNotNull(streamHistory.region), isNotNull(streamHistory.city), isNotNull(streamHistory.lat)),
+          ),
+        )
+        .run();
+    }
     if (historyKeepDays > 0) {
       const cutoff = new Date(now - historyKeepDays * 86_400_000).toISOString();
       this.db.delete(streamHistory).where(lt(streamHistory.startedAt, cutoff)).run();

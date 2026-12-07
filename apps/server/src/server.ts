@@ -8,6 +8,7 @@ import { BackupService } from './backups/service.js';
 import type { Config } from './config.js';
 import { openDatabase } from './db/index.js';
 import { Scheduler } from './jobs/scheduler.js';
+import { deriveAddressKey } from './geo/privacy.js';
 import { createSecretBox, loadOrCreateKey } from './security/crypto.js';
 
 export interface RunningServer {
@@ -47,6 +48,8 @@ async function boot(config: Config, webDir: string, requestRestart: () => void):
     trashDir: config.trashDir,
     backups,
     restart: requestRestart,
+    geo: { dir: path.join(config.dataDir, 'geoip'), cityPath: config.geoipCity, asnPath: config.geoipAsn },
+    addressKey: deriveAddressKey(key),
   });
   if (restored !== null) app.log.info({ backup: restored }, 'restored backup');
 
