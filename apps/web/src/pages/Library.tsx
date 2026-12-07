@@ -282,7 +282,7 @@ function Apart({ stats, admin }: { stats: StreamStats; admin: boolean }) {
   ].filter((x): x is string => !!x);
   if (parts.length === 0) return null;
   const link =
-    'rounded underline underline-offset-4 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none';
+    'inline-flex min-h-8 items-center rounded px-1 underline underline-offset-4 hover:text-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11';
   return (
     <p className="text-sm text-muted">
       {t('ui.library.apart', {
@@ -291,6 +291,7 @@ function Apart({ stats, admin }: { stats: StreamStats; admin: boolean }) {
       {admin ? (
         <>
           {' '}
+          {t('ui.library.apartOpen')}{' '}
           {music && music.plays > 0 ? (
             <Link to="/music" className={link}>
               {t('ui.tabs.music')}

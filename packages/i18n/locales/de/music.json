@@ -45,8 +45,8 @@
     "hint": "Fahre über einen Stapel oder nutze die Pfeiltasten, um ihn zu lesen.",
     "detail_one": "{{label}}: {{formatted}} Hörsitzung",
     "detail_other": "{{label}}: {{formatted}} Hörsitzungen",
-    "unit_one": "Ein Punkt steht für {{count}} Hörsitzung.",
-    "unit_other": "Ein Punkt steht für {{count}} Hörsitzungen.",
+    "unit_one": "Ein Punkt steht für etwa {{count}} Hörsitzung. Die Längenklassen sind nicht gleich breit.",
+    "unit_other": "Ein Punkt steht für etwa {{count}} Hörsitzungen. Die Längenklassen sind nicht gleich breit.",
     "bin": {
       "0": "unter 10 Min.",
       "1": "10 bis 30 Min.",
@@ -72,6 +72,8 @@
     "albums": "Alben",
     "tracks": "Titel",
     "none": "Für die Musik in diesem Zeitraum wurden keine Namen erfasst.",
+    "showAll": "Alle {{count}} zeigen",
+    "showFewer": "Weniger zeigen",
     "label": {
       "artists": "Künstler nach Hörzeit",
       "albums": "Alben nach Hörzeit",
@@ -104,7 +106,8 @@
     "session": "Eine Hörsitzung ist eine Folge von Musik eines Kontos auf einem Server, die eine Pause von mehr als 30 Minuten beendet.",
     "plays": "Eine Wiedergabe zählt mit der Zeit, die tatsächlich gehört wurde, nicht mit der Länge des Titels. Ein Titel, der nach wenigen Sekunden übersprungen wird, bringt wenige Sekunden.",
     "fresh": "Eine Wiedergabe ist neu, wenn dieses Konto denselben Titel zuvor nicht gespielt hatte. Beurteilt wird erst zwei Wochen nach der ersten Musik, die Wardarr gesehen hat, und nur bei Wiedergaben mit erfasstem Titel.",
-    "pooled": "Namen, die sich nur in Groß- und Kleinschreibung oder Leerzeichen unterscheiden, zählen als ein Künstler, ein Album oder ein Titel.",
+    "pooled": "Namen, die sich nur in Groß- und Kleinschreibung oder Leerzeichen unterscheiden, zählen als ein Künstler, ein Album oder ein Titel. Künstler ist der Album-Künstler, wo der Server einen kennt, deshalb kann „Various Artists“ die Rangliste anführen.",
+    "repeat": "Ein Titel, der in einer Hörsitzung direkt nach sich selbst noch einmal läuft, zählt als eine Wiedergabe.",
     "hours": "Die Stunden folgen der Uhr des Browsers, mit dem du schaust.",
     "since": "Wardarr zeichnet Wiedergaben seit dem {{date}} auf.",
     "truncated": "In diesem Zeitraum gibt es mehr Wiedergaben, als auf einmal gelesen werden. Gezählt werden die letzten {{max}}, zurück bis zum {{date}}."

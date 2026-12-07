@@ -30,6 +30,7 @@ import type { Db } from '../db/index.js';
 import { streamDevices, streamHistory, streamItems, streamSamples, streamSettings } from '../db/schema.js';
 import type { GeoFields } from '../geo/privacy.js';
 import type { InstanceRuntime } from '../instances/runtime.js';
+import { rangeStartMs } from './rhythm.js';
 
 /** A gap longer than this between two polls is not counted as play time. */
 const MAX_GAP_MS = 5 * 60_000;
@@ -456,6 +457,7 @@ export class StreamHistoryService {
   stats(days: number, withUsers: boolean, tzMinutes = 0): StreamStats {
     const since = new Date(this.now().getTime() - days * 86_400_000).toISOString();
     const where = and(gte(streamHistory.startedAt, since), notInArray(streamHistory.mediaType, APART));
+    const apartSince = new Date(rangeStartMs(this.now().getTime(), days, tzMinutes)).toISOString();
     // What this page leaves out, so it can say where it went (the index on kind and time keeps this a short read).
     const left = this.db
       .select({
@@ -464,7 +466,8 @@ export class StreamHistoryService {
         playedMs: sql<number>`coalesce(sum(${streamHistory.playedMs}), 0)`,
       })
       .from(streamHistory)
-      .where(and(gte(streamHistory.startedAt, since), inArray(streamHistory.mediaType, APART)))
+      // The same start as the Music and Live TV pages (the viewer's midnight), so the line here is their total.
+      .where(and(gte(streamHistory.startedAt, apartSince), inArray(streamHistory.mediaType, APART)))
       .groupBy(streamHistory.mediaType)
       .all();
     const apart = (kind: string) => {
@@ -632,9 +635,7 @@ export class StreamHistoryService {
     if (historyKeepDays > 0) {
       const cutoff = new Date(now - historyKeepDays * 86_400_000).toISOString();
       this.db.delete(streamHistory).where(lt(streamHistory.startedAt, cutoff)).run();
-      this.db.run(
-        sql`delete from stream_live_hourly where hour < ${Math.floor((now - historyKeepDays * 86_400_000) / HOUR_MS)}`,
-      );
+      // stream_live_hourly stays, like stream_hourly: a day it has no row for must not read as a quiet one.
       // Samples of deleted plays go too, unless the roll-up failed: they are not folded yet.
       if (failure === undefined)
         this.db.run(sql`delete from stream_samples where play_id not in (select id from stream_history)`);

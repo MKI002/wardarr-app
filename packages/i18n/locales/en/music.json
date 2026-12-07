@@ -45,8 +45,8 @@
     "hint": "Move over a pile, or use the arrow keys, to read it.",
     "detail_one": "{{label}}: {{formatted}} sitting",
     "detail_other": "{{label}}: {{formatted}} sittings",
-    "unit_one": "One dot is {{count}} sitting.",
-    "unit_other": "One dot is {{count}} sittings.",
+    "unit_one": "One dot is about {{count}} sitting. The length classes are not equally wide.",
+    "unit_other": "One dot is about {{count}} sittings. The length classes are not equally wide.",
     "bin": {
       "0": "under 10 min",
       "1": "10 to 30 min",
@@ -72,6 +72,8 @@
     "albums": "Albums",
     "tracks": "Tracks",
     "none": "No names were recorded for the music in this time.",
+    "showAll": "Show all {{count}}",
+    "showFewer": "Show fewer",
     "label": {
       "artists": "Artists ranked by time listened",
       "albums": "Albums ranked by time listened",
@@ -104,7 +106,8 @@
     "session": "A sitting is a run of music by one account on one server, ended by a pause of more than 30 minutes.",
     "plays": "A play counts for the time it was actually listened to, not for the length of the track. A track skipped after a few seconds adds a few seconds.",
     "fresh": "A play is new when that account had not played the same track before. It is judged only from two weeks after Wardarr first saw music, and only for plays with a track recorded.",
-    "pooled": "Names that differ only in capitals or spacing are one artist, album or track.",
+    "pooled": "Names that differ only in capitals or spacing are one artist, album or track. The artist is the album artist where the server has one, so \"Various Artists\" can top the ranking.",
+    "repeat": "A track played again straight after itself in one sitting counts as one play.",
     "hours": "Hours follow the clock of the browser you are looking from.",
     "since": "Wardarr has recorded plays since {{date}}.",
     "truncated": "This range has more plays than are read at once. The last {{max}} are counted, back to {{date}}."

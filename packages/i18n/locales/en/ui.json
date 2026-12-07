@@ -1169,7 +1169,8 @@
     },
     "apart": "Not counted here: {{list}}.",
     "apartMusic": "{{time}} of music",
-    "apartLive": "{{time}} of live TV"
+    "apartLive": "{{time}} of live TV",
+    "apartOpen": "Open:"
   },
   "indexers": {
     "title": "Indexers",

@@ -188,6 +188,8 @@ export async function liveTvReport(
     atMost: false,
   }));
   let peak: LiveTvReport['peak'] = null;
+  /** Per day: the most channels in an hour where every stream named its channel. */
+  const sure: Array<number | undefined> = [];
   if (server) {
     const rolled = db.all<{ hour: number; streams: number; channels: number; unnamed: number }>(sql`
       select hour, peak_streams as streams, peak_channels as channels, unnamed
@@ -223,24 +225,38 @@ export async function liveTvReport(
       }
     }
     for (const r of [...rolled, ...tail]) {
-      const day = perDay[dayOf(r.hour)];
+      const i = dayOf(r.hour);
+      const day = perDay[i];
       if (!day) continue;
       day.channels = Math.max(day.channels ?? 0, r.channels);
       day.streams = Math.max(day.streams ?? 0, r.streams);
-      if (r.unnamed && r.channels >= (day.channels ?? 0)) day.atMost = true;
-      if (!peak || r.channels > peak.channels || (r.channels === peak.channels && r.streams > peak.streams))
+      // An hour with an unnamed stream only gives a ceiling; one with every channel named is exact.
+      if (!r.unnamed) sure[i] = Math.max(sure[i] ?? 0, r.channels);
+      // The busiest hour; on a tie the exact one wins over a ceiling, then the one with more streams.
+      const exact = !r.unnamed;
+      if (
+        !peak ||
+        r.channels > peak.channels ||
+        (r.channels === peak.channels &&
+          (exact && peak.atMost ? true : exact === !peak.atMost && r.streams > peak.streams))
+      )
         peak = {
           channels: r.channels,
           streams: r.streams,
           at: new Date(r.hour * HOUR_MS).toISOString(),
-          atMost: !!r.unnamed,
+          atMost: !exact,
         };
     }
+    // A day is a ceiling only where its busiest hour is: a later exact hour that reaches as many settles it.
+    perDay.forEach((day, i) => {
+      day.atMost = day.channels !== null && day.channels > (sure[i] ?? 0);
+    });
   }
-  // "Every tuner in use" is only said against a number the server gave in full: a floor proves nothing.
+  // "Every tuner in use" is only said against a number the server gave in full: a floor proves nothing, and an
+  // hour with an unnamed stream proves nothing either. A day counts when some hour with every channel named did.
   const daysAtLimit =
     tuners.state === 'known' && !tuners.atLeast
-      ? perDay.filter((x) => x.channels !== null && !x.atMost && x.channels >= tuners.count).length
+      ? sure.filter((c) => c !== undefined && c >= tuners.count).length
       : null;
   const liveFrom =
     db.get<{ m: string | null }>(

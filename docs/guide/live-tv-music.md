@@ -43,7 +43,9 @@ At the top is the time watched, on how many channels, by how many accounts.
   question is not how many streams ran, but how many **different channels** ran at once. The chart shows that
   per day (the busiest moment of the day), the streams at once as a line, and, when the server says how many
   tuners it has, a dashed line for them and a dot on each day every tuner was in use. With several media
-  servers you pick one: their tuners are separate.
+  servers you pick one: their tuners are separate. Plex shares a tuner between viewers of one channel itself. On
+  Jellyfin and Emby it depends on the tuner host passing one stream to several viewers; where it does not, each
+  viewer takes a tuner and the real demand is higher than the chart shows.
 
 ### What a server says about its tuners
 
@@ -63,13 +65,16 @@ a gap in the chart, not a zero.
 ## What is kept
 
 The plays themselves follow your history retention (a year by default). The **busiest moment per hour** of
-live TV is folded into a small table before the per-minute measurements are deleted (14 days), and kept as
-long as the plays, so a tuner chart for 365 days is possible after the minutes are gone.
+live TV is folded into a small table before the per-minute measurements are deleted (14 days), and, like the
+hourly rows of every other stream, it is kept for good (about 8 800 small rows a year per server). So the tuner
+chart reaches back past the plays, and a day is never shown as quiet only because its plays are gone.
 
 ## Limits
 
 - Recordings are not live TV. A media server plays them like films, and they are counted with films.
-- A library that does not tag music has no artists: the time counts, the ranking cannot.
+- A library that does not tag music has no artists: the time counts, the ranking cannot. The artist is the album
+  artist where the server has one, so a compilation filed under "Various Artists" can top the artist ranking.
+- A track played again straight after itself in one sitting counts as one play.
 - Sittings are per account and server; the same person on two servers has two. See
   [People](people.md).
 - Hours of the day follow your browser's clock.

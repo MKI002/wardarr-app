@@ -2532,6 +2532,8 @@ export interface AreaLine {
   markLabel?: string;
   /** What a marked day says in the readout and the table, e.g. "Nearly full: 89 % of 18 Mbit/s"; else `markLabel`. */
   markDetail?: (i: number) => string;
+  /** A value of this line in the readout and the table, when it is not counted in the units of the areas. */
+  format?: (n: number) => string;
 }
 
 /**
@@ -2559,6 +2561,7 @@ export function StackedArea({
   limit,
   bands,
   bandsLabel,
+  stepped = false,
 }: {
   days: AreaDay[];
   series: AreaSeries[];
@@ -2592,6 +2595,8 @@ export function StackedArea({
   /** Runs of days (first and last index) marked under the chart, such as when downloads were held back. */
   bands?: Array<{ from: number; to: number }>;
   bandsLabel?: string;
+  /** Each day is a level held across its own width instead of a point joined to the next: for whole counts. */
+  stepped?: boolean;
 }) {
   const calm = useCalm();
   const [ref, width] = useWidth<HTMLDivElement>();
@@ -2633,9 +2638,21 @@ export function StackedArea({
   });
   const cum = (i: number, upTo: number) =>
     days[i]!.values.slice(0, upTo).reduce<number>((s, v) => s + (v ?? 0), 0);
+  // A day as a level: from half a step before it to half a step after, never past the plot.
+  const span = (i: number): [number, number] => [
+    Math.max(left, x(i) - step / 2),
+    Math.min(left + innerW, x(i) + step / 2),
+  ];
+  const steps = (idx: number[], at: (i: number) => number) =>
+    idx.map((i, j) => `${j ? 'L' : 'M'} ${span(i)[0]} ${at(i)} H ${span(i)[1]}`).join(' ');
   const layer = (k: number) =>
     runs
       .map(([a, b]) => {
+        if (stepped) {
+          const idx = Array.from({ length: b - a + 1 }, (_, j) => a + j);
+          const down = [...idx].reverse().map((i) => `L ${span(i)[1]} ${y(cum(i, k))} H ${span(i)[0]}`);
+          return `${steps(idx, (i) => y(cum(i, k + 1)))} ${down.join(' ')} Z`;
+        }
         // One day alone is a short block, since a line needs two points.
         if (a === b) {
           const half = Math.max(2, Math.min(step, 24) * 0.4);
@@ -2687,7 +2704,7 @@ export function StackedArea({
           ...(day.values.every((v) => v === null)
             ? [noRecord]
             : series.map((s, j) => `${s.label} ${format(day.values[j] ?? 0)}`)),
-          ...(line && lineAt(at!) !== null ? [`${line.label} ${format(lineAt(at!)!)}`] : []),
+          ...(line && lineAt(at!) !== null ? [`${line.label} ${(line.format ?? format)(lineAt(at!)!)}`] : []),
           ...(line?.marks?.[at!] && lineAt(at!) !== null
             ? [line.markDetail?.(at!) ?? line.markLabel ?? '']
             : []),
@@ -2701,6 +2718,11 @@ export function StackedArea({
   const edge = (k: number) =>
     runs
       .map(([a, b]) => {
+        if (stepped)
+          return steps(
+            Array.from({ length: b - a + 1 }, (_, j) => a + j),
+            (i) => y(cum(i, k + 1)),
+          );
         if (a === b) {
           const half = Math.max(2, Math.min(step, 24) * 0.4);
           return `M ${x(a) - half} ${y(cum(a, k + 1))} H ${x(a) + half}`;
@@ -2719,12 +2741,13 @@ export function StackedArea({
     else lineRuns.push([i, i]);
   });
   const linePath = lineRuns
-    .filter(([a, b]) => a !== b)
-    .map(([a, b]) =>
-      Array.from({ length: b - a + 1 }, (_, j) => a + j)
-        .map((i, j) => `${j ? 'L' : 'M'} ${x(i)} ${y(line!.values[i]!)}`)
-        .join(' '),
-    )
+    .filter(([a, b]) => stepped || a !== b)
+    .map(([a, b]) => {
+      const idx = Array.from({ length: b - a + 1 }, (_, j) => a + j);
+      return stepped
+        ? steps(idx, (i) => y(line!.values[i]!))
+        : idx.map((i, j) => `${j ? 'L' : 'M'} ${x(i)} ${y(line!.values[i]!)}`).join(' ');
+    })
     .join(' ');
   // Three labels fit a wide chart; under about 400 px they would run into each other, so the ends only.
   const xTicks =
@@ -2875,7 +2898,7 @@ export function StackedArea({
               <g aria-hidden>
                 <path d={linePath} fill="none" stroke="var(--text)" strokeWidth={2} strokeLinejoin="round" />
                 {lineRuns
-                  .filter(([a, b]) => a === b)
+                  .filter(([a, b]) => !stepped && a === b)
                   .map(([a]) => (
                     <circle key={a} cx={x(a)} cy={y(line.values[a]!)} r={2.5} fill="var(--text)" />
                   ))}
@@ -3026,7 +3049,7 @@ export function StackedArea({
               {series.map((s, j) => (
                 <td key={s.key}>{d.values[j] === null ? noRecord : format(d.values[j] ?? 0)}</td>
               ))}
-              {line ? <td>{lineAt(i) === null ? noRecord : format(lineAt(i)!)}</td> : null}
+              {line ? <td>{lineAt(i) === null ? noRecord : (line.format ?? format)(lineAt(i)!)}</td> : null}
               {line?.marks && line.markLabel ? (
                 <td>{line.marks[i] ? (line.markDetail?.(i) ?? line.markLabel) : ''}</td>
               ) : null}
@@ -3211,6 +3234,14 @@ export function Ridgeline({
   const base = (r: number) => reach + r * rowH;
   const x = (c: number) => left + (c + 0.5) * step;
   const y = (r: number, v: number) => base(r) - (v / max) * reach;
+  /** Where the smoothed ridge really is above column c: its end points are exact, between them it is weighted by the neighbours. */
+  const onCrest = (r: number, c: number) => {
+    const row = values[r] ?? [];
+    const v = row[c] ?? 0;
+    const smooth =
+      c <= 0 || c >= row.length - 1 ? v : 0.125 * (row[c - 1] ?? 0) + 0.75 * v + 0.125 * (row[c + 1] ?? 0);
+    return y(r, smooth);
+  };
   const crest = (r: number) => {
     const pts = (values[r] ?? []).map((v, c) => [x(c), y(r, v)] as const);
     if (pts.length === 0) return '';
@@ -3342,7 +3373,7 @@ export function Ridgeline({
             {peak ? (
               <circle
                 cx={x(peak[1])}
-                cy={y(peak[0], values[peak[0]]?.[peak[1]] ?? 0)}
+                cy={onCrest(peak[0], peak[1])}
                 r={3.5}
                 fill="var(--accent)"
                 stroke="var(--surface)"
@@ -3362,7 +3393,7 @@ export function Ridgeline({
                 />
                 <circle
                   cx={x(at[1])}
-                  cy={y(at[0], values[at[0]]?.[at[1]] ?? 0)}
+                  cy={onCrest(at[0], at[1])}
                   r={4.5}
                   fill="var(--surface)"
                   stroke="var(--text)"
@@ -3457,6 +3488,8 @@ export function DotHistogram({
   const cols = useRef<Array<HTMLDivElement | null>>([]);
   const max = Math.max(1, ...bins.map((b) => b.count));
   const unit = Math.max(1, Math.ceil(max / DOT_ROWS));
+  // Rounded, but a class with anything in it keeps at least one dot.
+  const dots = (count: number) => (count === 0 ? 0 : Math.max(1, Math.round(count / unit)));
   const n = bins.length;
   const stop = Math.max(0, Math.min(stopAt, n - 1));
   const onKey = (e: ReactKeyboardEvent) => {
@@ -3513,7 +3546,7 @@ export function DotHistogram({
             }}
             className={`flex h-full min-w-0 flex-1 flex-col-reverse items-center gap-1 rounded-md pb-1 outline-none focus-visible:ring-2 focus-visible:ring-accent pointer-coarse:min-w-11 ${at === i ? 'bg-surface-2' : ''}`}
           >
-            {Array.from({ length: Math.ceil(b.count / unit) }, (_, k) => (
+            {Array.from({ length: dots(b.count) }, (_, k) => (
               <motion.span
                 key={k}
                 className="size-2.5 shrink-0 rounded-full bg-accent"

@@ -140,12 +140,13 @@ function Body({ report, onServer }: { report: Report; onServer: (id: string) => 
   return (
     <>
       <Hero report={report} />
+      {/* The tuner answer comes right after the numbers: it is what the page is asked for. */}
+      <TunerDemand report={report} onServer={onServer} />
       <Channels report={report} />
       <Card className="flex min-w-0 flex-col gap-3">
         <SectionTitle>{t('liveTv.rhythm.title')}</SectionTitle>
         <WeekRhythm minutes={report.rhythm} ns="liveTv" />
       </Card>
-      <TunerDemand report={report} onServer={onServer} />
       <Notes report={report} />
     </>
   );
@@ -288,6 +289,7 @@ function TunerDemand({ report, onServer }: { report: Report; onServer: (id: stri
           series={[{ key: 'channels', label: t('liveTv.tuners.series'), color: tint('accent', 55) }]}
           label={t('liveTv.tuners.chart', { server: server.name })}
           height={180}
+          stepped
           format={(v) => t('liveTv.tuners.value', { count: v })}
           // Channels are whole: no half channel on the axis.
           axisFormat={(v) => (Number.isInteger(v) ? t('liveTv.tuners.value', { count: v }) : '')}
@@ -299,6 +301,7 @@ function TunerDemand({ report, onServer }: { report: Report; onServer: (id: stri
           line={{
             label: t('liveTv.tuners.viewers'),
             values: report.perDay.map((d) => d.streams),
+            format: (v) => t('liveTv.tuners.streamsCount', { count: v }),
             // Marked where the server's own number was reached and that is certain (no unnamed channel in it).
             marks:
               limit === null

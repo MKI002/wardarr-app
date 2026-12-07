@@ -182,6 +182,18 @@ describe('what a live play keeps, and what the film pages leave out', () => {
     ).toEqual(['episode', 'movie', 'other']);
   });
 
+  it('leaves out the same time the Music page counts: both start at the viewer midnight, not 24 hours per day back', () => {
+    const w = world();
+    // 14 hours before Saturday noon is Friday evening: inside a rolling three days, before the third midnight.
+    w.insert({ kind: 'track', at: NOW - 2 * DAY - 14 * HOUR, minutes: 30, artist: 'A', album: 'B' });
+    w.insert({ kind: 'track', at: NOW - 3 * HOUR, minutes: 20, artist: 'A', album: 'B' });
+    const apart = w.history.stats(3, false, 0).apart.music;
+    const page = musicReport(w.db, { days: 3, tz: 0, now: new Date(NOW) });
+    expect(apart.playedMs).toBe(page.playedMs);
+    expect(apart.playedMs).toBe(20 * MIN);
+    expect(apart.plays).toBe(page.plays);
+  });
+
   it('says zero only when it counted: no music in range is zero plays, not a missing field', () => {
     const w = world();
     w.insert({ kind: 'movie', at: NOW - HOUR, minutes: 10 });
@@ -248,7 +260,7 @@ describe('the roll-up learns how many channels were watched at once', () => {
     expect(hours(w).map((h) => (h as { instance_id: string }).instance_id)).toEqual(['i1', 'i2']);
   });
 
-  it('drops the rows with the plays they belong to, and keeps them while the plays are kept', () => {
+  it('keeps the rows when the plays go, like the hourly rows of every other stream', () => {
     const w = world();
     w.insert({ kind: 'live', at: NOW - 400 * DAY, minutes: 5, channel: 'Old', samples: 5 });
     w.insert({ kind: 'live', at: at(3), minutes: 5, channel: 'New', samples: 5 });
@@ -256,8 +268,7 @@ describe('the roll-up learns how many channels were watched at once', () => {
     expect(hours(w)).toHaveLength(2);
     w.history.prune();
     expect(w.sqlite.prepare('select count(*) as n from stream_history').get()).toEqual({ n: 1 });
-    expect(hours(w)).toHaveLength(1);
-    expect(hours(w)[0]).toMatchObject({ hour: Math.floor(at(3) / HOUR) });
+    expect(hours(w)).toHaveLength(2);
   });
 });
 
@@ -726,6 +737,59 @@ const fakeMedia = defineAdapter({
       return { tuners: 2, atLeast: false };
     },
   }),
+});
+
+describe('a day that is exact once an hour is', () => {
+  const tuners = async () => ({ tuners: 2, atLeast: false });
+  const run = (w: World) =>
+    liveTvReport(
+      { db: w.db, now: new Date(NOW), servers: [{ id: 'i1', name: 'Main server' }], tuners },
+      { days: 7, tz: 0, server: 'i1' },
+    );
+  const hourAt = (hoursAgo: number) => Math.floor((NOW - hoursAgo * HOUR) / HOUR) * HOUR;
+
+  it('counts the day at the limit when a later hour has every channel named, though an earlier one had an unnamed stream', async () => {
+    const w = world();
+    w.insert({ kind: 'live', at: hourAt(5) + MIN, minutes: 10, channel: null, samples: 10 });
+    w.insert({ kind: 'live', at: hourAt(2) + MIN, minutes: 10, channel: 'Demo One', samples: 10 });
+    w.insert({ kind: 'live', at: hourAt(2) + MIN, minutes: 10, channel: 'Demo Two', samples: 10 });
+    w.history.rollup();
+    const r = await run(w);
+    expect(r.daysAtLimit).toBe(1);
+    const day = r.perDay.find((d) => d.channels === 2)!;
+    expect(day.atMost).toBe(false);
+    expect(r.peak).toMatchObject({ channels: 2, atMost: false });
+  });
+
+  it('does not count a day whose busiest hour has an unnamed stream, and says it is a ceiling', async () => {
+    const w = world();
+    w.insert({ kind: 'live', at: hourAt(5) + MIN, minutes: 10, channel: 'Demo One', samples: 10 });
+    w.insert({ kind: 'live', at: hourAt(5) + MIN, minutes: 10, channel: null, samples: 10 });
+    w.insert({ kind: 'live', at: hourAt(2) + MIN, minutes: 10, channel: 'Demo One', samples: 10 });
+    w.history.rollup();
+    const r = await run(w);
+    expect(r.daysAtLimit).toBe(0);
+    expect(r.perDay.find((d) => d.channels === 2)!.atMost).toBe(true);
+    expect(r.peak).toMatchObject({ channels: 2, atMost: true });
+  });
+
+  it('does not turn days the plays no longer cover into quiet ones when the history is kept shorter', async () => {
+    const w = world();
+    for (const ch of ['Demo One', 'Demo Two', 'Demo Three'])
+      w.insert({ kind: 'live', at: NOW - 200 * DAY, minutes: 10, channel: ch, samples: 10 });
+    w.history.rollup();
+    w.sqlite
+      .prepare('insert or replace into stream_settings (id, config) values (1, ?)')
+      .run(JSON.stringify({ historyKeepDays: 90, sampleKeepDays: 14 }));
+    w.history.prune();
+    expect(w.sqlite.prepare('select count(*) as n from stream_history').get()).toEqual({ n: 0 });
+    const r = await liveTvReport(
+      { db: w.db, now: new Date(NOW), servers: [{ id: 'i1', name: 'Main server' }], tuners },
+      { days: 365, tz: 0, server: 'i1' },
+    );
+    expect(r.perDay.filter((d) => d.channels === 3)).toHaveLength(1);
+    expect(r.peak).toMatchObject({ channels: 3 });
+  });
 });
 
 describe('who may ask, and what is asked', () => {

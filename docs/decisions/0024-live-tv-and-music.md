@@ -37,7 +37,7 @@ filter to it, and shows plays per day and top titles. For music that is the wron
 playlist is ten plays and one evening, so "plays per day" measures how many songs are short, and "top title"
 ranks the one-hit track over the album that carried the whole week. For live TV a "play" is a stay on a channel
 that lasts as long as the television is on, and the question that matters (are the tuners enough?) is not
-the number of streams at all, because viewers of one channel share one tuner.
+the number of streams at all, because viewers of one channel share one tuner (Plex does this itself; on Jellyfin and Emby it depends on the tuner host sharing a stream, so there the demand can be understated).
 
 **This one** measures what the thing is:
 
@@ -112,11 +112,11 @@ report, which reads `hour >= start` over all servers.
 
 **Retention and rollup.** The per-minute samples of live plays are folded into this table by the same hourly
 rollup that folds `stream_hourly` (`liveFold`, guarded so an hour is folded once, and starting from the live
-plays through `stream_history_kind` so it never scans the samples of films). The hourly rows follow the plays:
-`prune()` deletes them with the plays at the history cutoff (365 days by default; 0 keeps all), where
-`stream_hourly`'s rows are kept for good, because a tuner peak older than the plays that explain it
-cannot be drilled into and would show a channel count with no channel. Per-minute samples keep their own 14 days
-([0015](0015-session-capture.md)).
+plays through `stream_history_kind` so it never scans the samples of films). The hourly rows are kept for good, like
+`stream_hourly`'s (about 8 800 rows a year per server): the report marks a day with streams and no live play as 0
+from `stream_hourly`, so if the live rows went with the plays at a shorter history setting, those days would
+read as quiet when they are only forgotten. (A first version deleted them with the plays; a test now prunes
+at 90 days and reads 365.) Per-minute samples keep their own 14 days ([0015](0015-session-capture.md)).
 
 Music needs no new table: the per-play rows are the data, and the rhythm, sittings and rankings are computed
 when asked from at most 50 000 plays of the range, newest first.
@@ -155,6 +155,8 @@ range choice as Origins and keep it in the address (`?range=`, and `?by=` and `?
 
 ## What it does not do
 
+- A track played again straight after itself in one sitting is one play, and the artist is the album artist
+  where the server gives one, so "Various Artists" can lead the ranking.
 - It does not know what a track is _called_ in a library that does not tag it: a play with no artist is counted
   in time but not ranked.
 - It does not tell tuners from streams on a server that does not say which channel a stream is on; those

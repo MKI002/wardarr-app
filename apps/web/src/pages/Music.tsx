@@ -3,6 +3,7 @@
 // much is new, and which artists, albums and tracks carry it. Admins only.
 // (Statistics counts films and shows only; it says how much music it leaves out and links here.)
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { DotHistogram, RankedBars, SegmentBar } from '../components/charts';
@@ -56,6 +57,8 @@ const BYS = ['artists', 'albums', 'tracks'] as const;
 type By = (typeof BYS)[number];
 /** What the server reads at most; the note on a cut range quotes it. */
 const MAX_PLAYS = 50_000;
+/** How many artists, albums or tracks the ranking shows before "Show all". */
+const FIRST = 5;
 const tz = () => -new Date().getTimezoneOffset();
 
 export function MusicPage() {
@@ -243,6 +246,7 @@ function Sittings({ report }: { report: Report }) {
 /** Plays of a track the listener had not played before, against ones they had: said only where it can be. */
 function Discovery({ report }: { report: Report }) {
   const { t, i18n } = useTranslation();
+  const n = new Intl.NumberFormat(i18n.language);
   const { fresh, again, unjudged, judgedFrom } = report.discovery;
   const judged = fresh + again;
   const date = judgedFrom
@@ -260,6 +264,7 @@ function Discovery({ report }: { report: Report }) {
       </p>
       <SegmentBar
         tall
+        format={(v) => `${n.format(v)} (${Math.round((v / (fresh + again + unjudged)) * 100)} %)`}
         label={t('music.discovery.label')}
         segments={[
           { key: 'fresh', label: t('music.discovery.fresh'), value: fresh, tone: 'accent' },
@@ -287,7 +292,10 @@ function Discovery({ report }: { report: Report }) {
 function Top({ report, by, onBy }: { report: Report; by: By; onBy: (by: By) => void }) {
   const { t, i18n } = useTranslation();
   const n = new Intl.NumberFormat(i18n.language);
-  const list = report[by];
+  const [all, setAll] = useState(false);
+  const full = report[by];
+  // Five are the answer; the rest is one click away.
+  const list = all ? full : full.slice(0, FIRST);
   const plays = (c: number) => t('music.hero.plays', { count: c, formatted: n.format(c) });
   const tracks = (c: number) => t('music.hero.tracks', { count: c });
   const top = list[0];
@@ -340,6 +348,18 @@ function Top({ report, by, onBy }: { report: Report; by: By; onBy: (by: By) => v
                       }),
             }))}
           />
+          {full.length > FIRST ? (
+            <div className="-mt-1">
+              <button
+                type="button"
+                onClick={() => setAll(!all)}
+                aria-expanded={all}
+                className="-mx-1 inline-flex min-h-8 items-center rounded px-1 text-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
+              >
+                {all ? t('music.top.showFewer') : t('music.top.showAll', { count: full.length })}
+              </button>
+            </div>
+          ) : null}
           <p className="text-xs text-muted">
             {t(`music.top.of.${by}`, {
               count: report.distinct[by],
@@ -369,6 +389,7 @@ function Notes({ report }: { report: Report }) {
         <li>{t('music.notes.plays')}</li>
         <li>{t('music.notes.fresh')}</li>
         <li>{t('music.notes.pooled')}</li>
+        <li>{t('music.notes.repeat')}</li>
         <li>{t('music.notes.hours')}</li>
         {report.recordedFrom ? (
           <li>{t('music.notes.since', { date: day.format(new Date(report.recordedFrom)) })}</li>
