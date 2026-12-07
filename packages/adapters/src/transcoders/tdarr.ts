@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { compatSignal, detectionCache, majorOf, type ApiDetection } from '../shared/apiVersion.js';
 import { jsonOf } from '../shared/http.js';
 import { folder, part } from '../shared/topology.js';
+import { fieldNames, readPies, readPieStats } from './tdarrPies.js';
 
 /** Tdarr reports sizes in gigabytes. */
 const GB = 1024 ** 3;
@@ -29,6 +30,9 @@ const GB = 1024 ** 3;
  * `x-api-key` header, but switches authentication on for new installs.
  */
 const TESTED_MAJORS = { min: 2, max: 3 };
+
+/** Libraries read at most (one request each); more than this is not a home setup. */
+const MAX_LIBRARIES = 40;
 
 /** Per-library statistics have their own endpoint from this version on. */
 const PIES_ENDPOINT_FROM = [2, 24, 1] as const;
@@ -101,7 +105,9 @@ interface RawPie {
     totalTranscodeCount?: number;
     sizeDiff?: number;
     totalHealthCheckCount?: number;
-  };
+    /** The statistics by status, codec, container and resolution; the shape varies by version. */
+    pies?: unknown;
+  } & Record<string, unknown>;
 }
 
 interface RawFile {
@@ -292,7 +298,10 @@ export const tdarr = defineAdapter({
     const statistics = () => crud<RawStatistics>('StatisticsJSONDB', 'getById', 'statistics');
     const libraries = async () => {
       const list = await crud<RawLibrary[]>('LibrarySettingsJSONDB', 'getAll');
-      return (Array.isArray(list) ? list : []).filter((l) => typeof l?._id === 'string');
+      // At most this many libraries are read for their statistics: one request each.
+      return (Array.isArray(list) ? list : [])
+        .filter((l) => typeof l?._id === 'string')
+        .slice(0, MAX_LIBRARIES);
     };
 
     /** Rows of one of Tdarr's status tables, newest first as Tdarr sorts them. */
@@ -362,6 +371,9 @@ export const tdarr = defineAdapter({
           transcodes: null,
           healthChecks: null,
           savedBytes: null,
+          stats: null,
+          statsUnavailable: null,
+          statsFields: [],
         });
         if (versionAtLeast(d.productVersion, PIES_ENDPOINT_FROM)) {
           return Promise.all(
@@ -372,8 +384,13 @@ export const tdarr = defineAdapter({
               );
               const p = pie?.pieStats;
               const saved = num(p?.sizeDiff);
+              const stats = readPieStats(p);
               return {
                 ...base(l),
+                stats,
+                // One answer for the whole library: a failed read and a response without pies are told apart.
+                statsUnavailable: stats ? null : pie ? ('unreported' as const) : ('read' as const),
+                statsFields: stats ? [] : fieldNames(p),
                 files: num(p?.totalFiles),
                 transcodes: num(p?.totalTranscodeCount),
                 healthChecks: num(p?.totalHealthCheckCount),
@@ -392,8 +409,13 @@ export const tdarr = defineAdapter({
         return libs.map((l) => {
           const r = rows.get(l._id!);
           const saved = num(r?.[4]);
+          // The statistics rows end in the pies, if the version kept them there.
+          const stats = r ? readPies(r.slice(6)) : null;
           return {
             ...base(l),
+            stats,
+            // A version before 2.24.01 kept no pies per library in a form Wardarr knows of.
+            statsUnavailable: stats ? null : ('version' as const),
             files: num(r?.[2]),
             transcodes: num(r?.[3]),
             healthChecks: num(r?.[5]),

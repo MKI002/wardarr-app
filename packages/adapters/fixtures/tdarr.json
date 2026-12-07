@@ -173,7 +173,116 @@
           "totalFiles": 420,
           "totalTranscodeCount": 201,
           "sizeDiff": 330.2,
-          "totalHealthCheckCount": 410
+          "totalHealthCheckCount": 410,
+          "status": {
+            "transcode": [
+              {
+                "name": "Transcode success",
+                "value": 201
+              },
+              {
+                "name": "Not required",
+                "value": 150
+              },
+              {
+                "name": "Queued",
+                "value": 57
+              },
+              {
+                "name": "Hold",
+                "value": 3
+              },
+              {
+                "name": "Transcode error",
+                "value": 4
+              },
+              {
+                "name": "Cancelled",
+                "value": 8
+              }
+            ],
+            "healthcheck": [
+              {
+                "name": "Success",
+                "value": 396
+              },
+              {
+                "name": "Queued",
+                "value": 12
+              },
+              {
+                "name": "Error",
+                "value": 2
+              }
+            ]
+          },
+          "video": {
+            "codecs": [
+              {
+                "name": "h264",
+                "value": 260
+              },
+              {
+                "name": "hevc",
+                "value": 160
+              },
+              {
+                "name": "mpeg4",
+                "value": 10
+              }
+            ],
+            "containers": [
+              {
+                "name": "mkv",
+                "value": 380
+              },
+              {
+                "name": "mp4",
+                "value": 40
+              }
+            ],
+            "resolutions": [
+              {
+                "name": "1080p",
+                "value": 300
+              },
+              {
+                "name": "720p",
+                "value": 70
+              },
+              {
+                "name": "4kUHD",
+                "value": 50
+              }
+            ]
+          },
+          "audio": {
+            "codecs": [
+              {
+                "name": "ac3",
+                "value": 200
+              },
+              {
+                "name": "aac",
+                "value": 150
+              },
+              {
+                "name": "eac3",
+                "value": 70
+              }
+            ],
+            "containers": [
+              {
+                "name": "mkv",
+                "value": 380
+              },
+              {
+                "name": "mp4",
+                "value": 40
+              }
+            ],
+            "resolutions": []
+          }
         }
       }
     },
@@ -193,7 +302,30 @@
           "totalFiles": 820,
           "totalTranscodeCount": 117,
           "sizeDiff": 82.4,
-          "totalHealthCheckCount": 780
+          "totalHealthCheckCount": 780,
+          "status": {
+            "transcode": [],
+            "healthcheck": []
+          },
+          "video": {
+            "codecs": [
+              {
+                "name": "h264",
+                "value": 700
+              },
+              {
+                "name": "hevc",
+                "value": 120
+              }
+            ],
+            "containers": [],
+            "resolutions": []
+          },
+          "audio": {
+            "codecs": [],
+            "containers": [],
+            "resolutions": []
+          }
         }
       }
     },

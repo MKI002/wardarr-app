@@ -585,15 +585,20 @@ export interface Segment {
   tone: ChartTone;
   /** Opacity for steps of one hue (sequential), 0-1. */
   shade?: number;
-  /** Diagonal stripes over the colour: a part that differs from its neighbour by more than lightness. */
-  hatched?: boolean;
+  /**
+   * Stripes over the colour: a part that differs from its neighbour by more than lightness. `true` is
+   * the usual forward stripe; `'back'` and `'wide'` are other looks, so parts of one bar that are all
+   * hatched can be told apart by pattern, not only by their place in the legend.
+   */
+  hatched?: boolean | 'back' | 'wide';
 }
 
 /** A part's fill: its colour, or its colour striped. */
-export function stripedFill(color: string, hatched?: boolean): string {
-  return hatched
-    ? `repeating-linear-gradient(45deg, ${color} 0 3px, color-mix(in srgb, var(--surface) 70%, ${color}) 3px 6px)`
-    : color;
+export function stripedFill(color: string, hatched?: boolean | 'back' | 'wide'): string {
+  if (!hatched) return color;
+  const angle = hatched === 'back' ? -45 : 45;
+  const step = hatched === 'wide' ? 6 : 3;
+  return `repeating-linear-gradient(${angle}deg, ${color} 0 ${step}px, color-mix(in srgb, var(--surface) 70%, ${color}) ${step}px ${step * 2}px)`;
 }
 
 /**

@@ -3,7 +3,7 @@
 import { defineAdapter, type TranscodeNode, type TranscodeStatus } from '@wardarr/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { createTestApp, setupAdmin } from './helpers.js';
+import { authHeaders, createTestApp, setupAdmin } from './helpers.js';
 
 const node = (id: string, progress: number | null): TranscodeNode => ({
   id,
@@ -58,6 +58,21 @@ const fakeTdarr = defineAdapter({
           transcodes: 4,
           healthChecks: 9,
           savedBytes: 5e9,
+          stats: {
+            transcodeStatus: [{ name: 'Queued', count: 3, state: 'queued' }],
+            healthStatus: null,
+            videoCodecs: [
+              { name: 'h264', count: 6 },
+              { name: 'hevc', count: 4 },
+            ],
+            videoContainers: null,
+            videoResolutions: null,
+            audioCodecs: null,
+            skipped: 0,
+            unknown: [],
+          },
+          statsUnavailable: null,
+          statsFields: [],
         },
       ],
       transcodeFailures: async () => [
@@ -123,9 +138,36 @@ describe('transcoding', () => {
     expect(inst.nodes.map((n: { name: string }) => n.name)).toEqual(['Node A', 'Node B']);
     expect(inst.totals.transcodes).toBe(10);
     expect(inst.libraries[0].name).toBe('Movies');
+    // The library statistics pass through as the adapter read them; what is missing stays null.
+    expect(inst.libraries[0].stats.videoCodecs).toEqual([
+      { name: 'h264', count: 6 },
+      { name: 'hevc', count: 4 },
+    ]);
+    expect(inst.libraries[0].stats.healthStatus).toBeNull();
+    expect(inst.libraries[0].statsUnavailable).toBeNull();
     expect(inst.failures).toHaveLength(1);
     expect(inst.history).toHaveLength(30);
     expect(await openIssues()).toEqual([]);
+  });
+
+  it('keeps the view, library statistics included, to admins', async () => {
+    const res = await t.app.inject({ url: '/api/tdarr' });
+    expect(res.statusCode).toBe(401);
+    // A signed-in user who is not an admin is refused too.
+    await t.app.inject({
+      method: 'POST',
+      url: '/api/users',
+      headers,
+      payload: { username: 'viewer', password: 'viewer-password-1', role: 'user' },
+    });
+    const login = await t.app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      headers: { 'x-wardarr-request': '1' },
+      payload: { username: 'viewer', password: 'viewer-password-1' },
+    });
+    const user = authHeaders(login);
+    expect((await t.app.inject({ url: '/api/tdarr', headers: user })).statusCode).toBe(403);
   });
 
   it('builds a daily history from the running totals', async () => {
