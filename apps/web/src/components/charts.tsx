@@ -679,21 +679,22 @@ export function SegmentBar({
             const body = (
               <>
                 <span
-                  className="size-2.5 rounded-sm"
+                  className="size-2.5 shrink-0 rounded-sm"
                   style={{ background: stripedFill(tint(s.tone, (s.shade ?? 1) * 100), s.hatched) }}
                   aria-hidden
                 />
-                {s.label}
-                <span className="text-text tabular-nums">{format(s.value)}</span>
+                {/* A long name wraps under its swatch instead of pushing the item out of the card. */}
+                <span className="min-w-0 break-words">{s.label}</span>
+                <span className="shrink-0 text-text tabular-nums">{format(s.value)}</span>
               </>
             );
             return (
-              <li key={s.key} className="flex items-center gap-1.5">
+              <li key={s.key} className="flex max-w-full min-w-0 items-center gap-1.5">
                 {onSelect ? (
                   <button
                     type="button"
                     onClick={() => onSelect(s.key)}
-                    className="-mx-1 flex items-center gap-1.5 rounded px-1 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
+                    className="-mx-1 flex min-w-0 items-center gap-1.5 rounded px-1 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
                   >
                     {body}
                   </button>
