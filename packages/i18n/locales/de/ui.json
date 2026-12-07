@@ -93,11 +93,13 @@
     "tdarr": "Transkodierung",
     "gatekeeper": "Gesperrte Dateien",
     "streamPause": "Pause beim Streamen",
+    "now": "Läuft gerade",
     "people": "Personen"
   },
   "hubs": {
     "home": "Start",
     "discover": "Entdecken",
+    "watching": "Wiedergabe",
     "library": "Bibliothek",
     "quality": "Qualität",
     "downloads": "Downloads",

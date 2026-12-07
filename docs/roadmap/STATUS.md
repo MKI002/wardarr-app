@@ -3,26 +3,26 @@
 Where the work on sessions, people and their analytics stands, so it can be picked up at any
 point. The move of Calendar and Tdarr is [decision 0013](../decisions/0013-calendar-and-tdarr-move.md); where Watching and People go is [0014](../decisions/0014-watching-and-people.md).
 
-| #   | Work                                         | State       | Pull request | Scores (D / U / V) |
-| --- | -------------------------------------------- | ----------- | ------------ | ------------------ |
-| 0   | Places: Calendar → Discover, Tdarr → Quality | merged      | #83          | 8.5 / 8 / 7        |
-| 1   | Deep session capture                         | merged      | #84          | 8 / 8 / 8          |
-| 2   | Faster, cheaper detection                    | merged      | #85          | 7 / 7 / 7          |
-| 3   | Offline geolocation                          | merged      | #87          | 7.5 / 7 / 7        |
-| 4   | Identities across servers                    | in review   | –            | –                  |
-| 5   | Live sessions and stream control             | in progress | –            | –                  |
-| 6   | Stream origin map                            | open        | –            | –                  |
-| 7   | Bandwidth and delivery                       | open        | –            | –                  |
-| 8   | Devices and client health                    | open        | –            | –                  |
-| 9   | Media server transcodes                      | open        | –            | –                  |
-| 10  | Live TV and music                            | open        | –            | –                  |
-| 11  | Catalog and content reports                  | open        | –            | –                  |
-| 12  | Sharing and misuse signals                   | open        | –            | –                  |
-| 13  | Standing per person                          | open        | –            | –                  |
-| 14  | Signals and evidence log                     | open        | –            | –                  |
-| 15  | Rules and automations                        | open        | –            | –                  |
-| 16  | History import                               | open        | –            | –                  |
-| 17  | Read API                                     | open        | –            | –                  |
+| #   | Work                                         | State     | Pull request | Scores (D / U / V) |
+| --- | -------------------------------------------- | --------- | ------------ | ------------------ |
+| 0   | Places: Calendar → Discover, Tdarr → Quality | merged    | #83          | 8.5 / 8 / 7        |
+| 1   | Deep session capture                         | merged    | #84          | 8 / 8 / 8          |
+| 2   | Faster, cheaper detection                    | merged    | #85          | 7 / 7 / 7          |
+| 3   | Offline geolocation                          | merged    | #87          | 7.5 / 7 / 7        |
+| 4   | Identities across servers                    | in review | –            | –                  |
+| 5   | Live sessions and stream control             | in review | –            | –                  |
+| 6   | Stream origin map                            | open      | –            | –                  |
+| 7   | Bandwidth and delivery                       | open      | –            | –                  |
+| 8   | Devices and client health                    | open      | –            | –                  |
+| 9   | Media server transcodes                      | open      | –            | –                  |
+| 10  | Live TV and music                            | open      | –            | –                  |
+| 11  | Catalog and content reports                  | open      | –            | –                  |
+| 12  | Sharing and misuse signals                   | open      | –            | –                  |
+| 13  | Standing per person                          | open      | –            | –                  |
+| 14  | Signals and evidence log                     | open      | –            | –                  |
+| 15  | Rules and automations                        | open      | –            | –                  |
+| 16  | History import                               | open      | –            | –                  |
+| 17  | Read API                                     | open      | –            | –                  |
 
 Scores: D design, U ease of use, V value, each from a reviewer who did not write the change. A
 change merges once all three are 7 or above.
@@ -32,8 +32,9 @@ change merges once all three are 7 or above.
 - Session capture (0015): per-minute samples are folded into hourly rows before they are deleted;
   the play row is written on change or once a minute. Instant updates (0016): a webhook is a
   doorbell, never a messenger.
-- Numbers: decision records 0015 to 0017 are taken, 0020 is Identities; its migration is 0018 (0016 and 0017 are the stream-control and tone-mapping ones).
+- Numbers: decision records up to 0018 are taken (0017 geolocation, 0018 live sessions) and 0020 is Identities; migrations: 0016 is stream control, the Identities migration is 0018.
 
 - Places: decisions 0013 (the move) and 0014 (where Watching and People go).
+- Live sessions and stream control: [decision 0018](../decisions/0018-live-sessions.md).
 - The Tdarr page keeps its name, Transcoding; media-server conversions are "Converted streams".
 - Identities ([0020](../decisions/0020-identities.md), guide [People](../guide/people.md)): People is a place of its own, admin only. One person has one account per server; strong needs two independent kinds of evidence; address evidence needs addresses kept in full; forgetting a person is for good.

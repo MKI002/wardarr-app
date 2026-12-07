@@ -2,7 +2,8 @@
 // icons. The server decides which pages a user may see (/api/capabilities);
 // this file only decides where they go.
 
-export type HubId = 'home' | 'discover' | 'people' | 'library' | 'quality' | 'downloads' | 'indexers';
+export type HubId =
+  'home' | 'discover' | 'watching' | 'people' | 'library' | 'quality' | 'downloads' | 'indexers';
 
 /**
  * The places in the sidebar, in order. Each answers one question and holds
@@ -13,6 +14,8 @@ export const HUBS: Array<{ id: HubId; tabs: string[] }> = [
   { id: 'home', tabs: ['overview', 'issues', 'map'] },
   // What to add next, and when it arrives.
   { id: 'discover', tabs: ['discover', 'requests', 'calendar'] },
+  // Who plays what, and how it reaches them. Origins, Delivery and History join it with their work.
+  { id: 'watching', tabs: ['now'] },
   // Who watches, across servers: admins only, and only with a media server connected.
   { id: 'people', tabs: ['people'] },
   { id: 'library', tabs: ['library', 'storage', 'streamPause'] },
@@ -32,6 +35,7 @@ export const TAB_PATHS: Record<string, string> = {
   people: '/people',
   quality: '/quality',
   calendar: '/calendar',
+  now: '/now',
   cleaner: '/cleaner',
   hunting: '/hunting',
   trash: '/trash',
@@ -119,9 +123,19 @@ export const isHubActive = (hub: NavHub, pathname: string) => hub.tabs.some((id)
 /**
  * The places a phone shows in its bottom bar, first chosen first: the four
  * most used, in the sidebar's order. Downloads before Quality: a stuck
- * download is checked on the go, scores and profiles at a desk.
+ * download is checked on the go, scores and profiles at a desk. Watching
+ * comes before Library: "who is streaming and why does it stutter" is asked
+ * on the go too, and decision 0014 puts it in the bar in place of Discover.
  */
-const PHONE_PRIORITY: string[] = ['home', 'library', 'discover', 'downloads', 'quality', 'people'];
+const PHONE_PRIORITY: string[] = [
+  'home',
+  'watching',
+  'library',
+  'downloads',
+  'discover',
+  'quality',
+  'people',
+];
 
 export function phoneHubs(hubs: NavHub[], settings: boolean): { primary: NavHub[]; rest: boolean } {
   if (hubs.length <= (settings ? 4 : 5)) return { primary: hubs, rest: settings };
@@ -147,6 +161,9 @@ const ICONS: Record<string, string> = {
   issues: 'M12 3 2 20h20zm0 6v5m0 3h.01',
   map: 'M3 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M10 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 6h10M6 7.7l5 8.6M18 7.7l-5 8.6',
   discover: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm3.5 5.5-2 5-5 2 2-5z',
+  // A screen with a play triangle: something is playing now.
+  watching: 'M3 5h18v11H3zM8 20h8M12 16v4M10.5 8.5v4.5l4-2.25z',
+  now: 'M3 5h18v11H3zM8 20h8M12 16v4M10.5 8.5v4.5l4-2.25z',
   requests: 'M8 4h8l1 3H7zM5 7h14v13H5zM9 12h6M9 16h4',
   library: 'M4 4h4v16H4zM10 4h4v16h-4zM16 5l3.5-1 2 15.5-3.5 1z',
   quality: 'M7 4h10l4 5-9 11L3 9zM3 9h18M10 4 8.5 9 12 20l3.5-11L14 4',
