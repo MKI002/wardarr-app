@@ -125,6 +125,27 @@ describe('groupTitles', () => {
       0,
     );
   });
+  it('keeps titles apart when the first id is shared and the second contradicts, in either order', () => {
+    const a = { tmdb: '1', imdb: 'tt1' };
+    const b = { tmdb: '1', imdb: 'tt2' };
+    expect(groupTitles([item(1, a), item(2, b)]).size).toBe(0);
+    expect(groupTitles([item(1, b), item(2, a)]).size).toBe(0);
+    // A third title that knows only the shared id may join one of them, never both.
+    const g = groupTitles([item(1, a), item(2, b), item(3, { tmdb: '1' })]);
+    expect(g.get(1) === g.get(2) && g.has(1)).toBe(false);
+    // Two groups that share their first id keep two keys, so nothing downstream folds them into one.
+    const two = groupTitles([item(1, a), item(2, a), item(3, b), item(4, b)]);
+    expect(two.get(1)).toBe(two.get(2));
+    expect(two.get(3)).toBe(two.get(4));
+    expect(two.get(1)).not.toBe(two.get(3));
+    // The same through TVDb for a series.
+    expect(
+      groupTitles([
+        item(1, { kind: 'show', tvdb: '9', tmdb: '4' }),
+        item(2, { kind: 'show', tvdb: '9', tmdb: '5' }),
+      ]).size,
+    ).toBe(0);
+  });
   it('does not let a missing year merge titles that merely share a name', () => {
     expect(groupTitles([item(1, { year: null }), item(2, { year: null })]).size).toBe(0);
   });
@@ -199,6 +220,15 @@ describe('what to keep and what a copy costs', () => {
     });
     const unknownKeeper = at(1, 'a', { sizeBytes: null });
     expect(groupSavings([unknownKeeper, at(2, 'a')], unknownKeeper).exact).toBe(false);
+  });
+  it('does not free a series copy whose episodes are not the keeper’s: it may hold episodes the keeper lacks', () => {
+    const keep = at(1, 'a', { kind: 'show', episodes: 24, sizeBytes: 90 });
+    const fewer = at(2, 'a', { kind: 'show', episodes: 12, sizeBytes: 40 });
+    const same = at(3, 'a', { kind: 'show', episodes: 24, sizeBytes: 30 });
+    const s = groupSavings([keep, fewer, same], keep);
+    expect(s).toMatchObject({ freed: 30, elsewhere: 40 });
+    expect(s.roles.get(2)).toBe('elsewhere');
+    expect(s.roles.get(3)).toBe('extra');
   });
   it('says "at least" for a copy whose size is only partly known (some files without a size)', () => {
     const keep = at(1, 'a', { sizeBytes: 50 });

@@ -1,7 +1,6 @@
 {
   "title": "Katalog",
   "intro": "Was deine Medienserver enthalten. Wardarr macht nur Vorschläge und löscht nie etwas.",
-  "checked": "Geprüft {{when}}",
   "count": "Jetzt prüfen",
   "checking": "Wird geprüft…",
   "noServers": "Kein Medienserver verbunden",
@@ -15,15 +14,6 @@
   "sizeUnknown": "Größe unbekannt",
   "more": "Mehr anzeigen",
   "shown": "{{shown}} von {{total}} angezeigt",
-  "showAll_one": "In der Liste zeigen",
-  "showAll_other": "Alle {{formatted}} in der Liste zeigen",
-  "runway_one": "Bei heutigem Tempo reicht der Platz auf {{disk}} damit etwa 1 Tag länger. Das ist eine Schätzung.",
-  "runway_other": "Bei heutigem Tempo reicht der Platz auf {{disk}} damit etwa {{count}} Tage länger. Das ist eine Schätzung.",
-  "state": {
-    "partial": "{{name}}: Die letzte Prüfung hat nur einen Teil der Bibliothek gelesen. Die Titel bleiben auf dem Stand von {{when}}, nichts wurde entfernt.",
-    "short": "{{name}}: Die letzte Prüfung fand weit weniger Titel als zuvor. Wardarr behält die Liste vom {{when}}, bis eine spätere Prüfung dasselbe meldet.",
-    "failed": "{{name}}: Die letzte Prüfung ist fehlgeschlagen. Die Titel stammen von {{when}}."
-  },
   "kind": {
     "movie": "Film",
     "show": "Serie",
@@ -45,22 +35,22 @@
     "mark": "{{count}} T",
     "all": "Jeder Server hat genug Verlauf für alle drei Zeiträume gesehen.",
     "none": "Noch kein Server hat {{count}} Tage Verlauf gesehen, daher lässt sich nichts als ungespielt bezeichnen.",
-    "partial": "Ein Server wird nur für die Zeiträume beurteilt, die sein Verlauf abdeckt.",
     "noPlaysYet": "Noch nicht gesehen",
     "noPlays": "Keine Wiedergabe in {{count}} Tagen",
     "reach_one": "1 Tag Wiedergaben gesehen",
     "reach_other": "{{count}} Tage Wiedergaben gesehen",
+    "partial_one": "Nur {{list}} hat Verlauf für alle {{days}} Tage.",
+    "partial_other": "Nur {{list}} haben Verlauf für alle {{days}} Tage.",
+    "notAll": "Noch kein Server hat Verlauf für alle {{days}} Tage.",
+    "pick": "Wähle einen Server, um unten nur ihn zu zeigen.",
     "unmatched": "Nur {{percent}} % der Wiedergaben passen zu einem Titel, zu wenig für ein Urteil",
-    "selected": "Ausgewählt"
+    "unmatchedLow": "Unter 1 % der Wiedergaben passen zu einem Titel, zu wenig für ein Urteil"
   },
   "sure": {
     "title": "Wie sicher ist das?",
-    "what": "„Nicht gespielt“ heißt: Im Verlauf, den Wardarr gesehen hat, wurde keine Wiedergabe aufgezeichnet. Es heißt nicht, dass ein Titel unbedenklich gelöscht werden kann.",
-    "rests": "Ein Titel gilt mit größerer Sicherheit als nicht gespielt, nur wenn sein Server den ganzen Zeitraum beobachtet wurde, mindestens {{bar}} % der Wiedergaben dieses Servers einem Titel zugeordnet sind und das Hinzugefügt-Datum bekannt ist. Diese Trefferquote gilt für den gesamten Verlauf, nicht für einen Zeitraum oder einen Titel. Ein Titel auf mehreren Servern braucht das auf jedem von ihnen.",
-    "overlap": "Ein Titel kann in mehreren Berichten vorkommen, die Zahlen überschneiden sich daher und werden nicht addiert.",
-    "dup": "Überzählige Kopien zählen nur dann als frei, wenn sie dieselbe ID in derselben Bibliothek eines Servers haben, also eigene Dateien sind. Verschiedene Fassungen oder Sprachen teilen eine ID, prüfe also vor dem Löschen.",
-    "pick": "Wähle im Verlaufsdiagramm einen Server, um nur ihn in der Liste ungespielter Titel und in der Titelliste zu zeigen. Die Zahlen oben bleiben für alle Server.",
-    "where": "Wie der Platz für {{count}} Tage verteilt ist",
+    "what": "„Nicht gespielt“ heißt: Im Verlauf, den Wardarr gesehen hat, wurde keine Wiedergabe aufgezeichnet. Das heißt nicht, dass ein Titel unbedenklich gelöscht werden kann: Denk an Kinder- und Saisontitel und an andere Apps, die den Server nutzen.",
+    "rests": "Ein Server wird nur für die Zeiträume beurteilt, die sein Verlauf abdeckt. Ein Titel gilt nur dann mit größerer Sicherheit als nicht gespielt, wenn mindestens {{bar}} % der Wiedergaben dieses Servers im letzten Jahr einem Titel zugeordnet wurden und das Datum des Hinzufügens bekannt ist. Ein Titel auf mehreren Servern braucht das auf jedem von ihnen.",
+    "dup": "Zusätzliche Kopien zählen nur dann als frei, wenn sie dieselbe ID in derselben Bibliothek eines Servers haben und damit eigene Dateien sind. Fassungen und Sprachen teilen eine ID, prüfe also vorher; zwei Einträge in einer Bibliothek können auch Hardlinks derselben Datei sein, das gibt nichts frei. Ein Titel kann in mehreren Listen vorkommen: Die Zahlen überschneiden sich und werden nicht addiert.",
     "whereLabel": "Platz nach Wiedergabestatus für den Zeitraum von {{count}} Tagen",
     "fields": "Was jeder Server Wardarr verrät"
   },
@@ -75,10 +65,10 @@
     "picture": "Bildqualität",
     "year": "Jahr",
     "ids": "IDs",
-    "added": "Hinzugefügt-Datum"
+    "added": "Datum des Hinzufügens"
   },
   "freed": {
-    "title": "Was sich freigeben ließe"
+    "title": "Einen Blick wert"
   },
   "dup": {
     "title": "Zusätzliche Kopien",
@@ -87,7 +77,7 @@
     "headNone": "In einer Bibliothek wurde keine zusätzliche Kopie gefunden.",
     "notCounted": "Nicht mitgezählt: {{list}}.",
     "nc": {
-      "elsewhere": "{{size}} in Kopien auf anderen Servern oder Bibliotheken (nur eine Ersparnis, wenn es getrennte Dateien sind)",
+      "elsewhere": "{{size}} in Kopien auf anderen Servern oder Bibliotheken oder in Serien mit abweichenden Folgen (nur eine Ersparnis, wenn es getrennte Dateien sind)",
       "check": "{{size}}, nur per Name und Jahr gefunden oder als Versionen eines Films behalten"
     },
     "show_one": "Den Titel zeigen",
@@ -107,21 +97,21 @@
       "name": "Nur per Name und Jahr zugeordnet. Prüfe, ob es wirklich derselbe Titel ist.",
       "versions": "Ein Film in mehreren Versionen auf einem Server, oft mit Absicht."
     },
-    "elsewhereNote": "Eine Kopie auf einem anderen Server oder in einer anderen Bibliothek kann dieselben Dateien sein, nur zweimal gesehen."
+    "elsewhereNote": "Eine Kopie auf einem anderen Server oder in einer anderen Bibliothek kann dieselben Dateien sein, nur zweimal gesehen; eine Serie mit anderen Folgen kann Folgen haben, die der besten Kopie fehlen.",
+    "overlap": "Einige davon können auch unter den ungespielten Titeln sein, die beiden Zahlen werden daher nicht addiert.",
+    "lastPlayed": "zuletzt gespielt {{when}}"
   },
   "look": {
-    "title": "Titel zum Ansehen",
-    "label": "Welche Titelliste"
+    "title": "Titel zum Prüfen",
+    "label": "Welche Titelliste",
+    "stale": "Nicht gespielt",
+    "quit": "Abgebrochen"
   },
   "stale": {
     "title": "Nicht gespielt",
     "period": "Zeitraum",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
-    "head_one": "Niemand hat 1 Titel in {{days}} Tagen gespielt, soweit Wardarr sehen konnte.",
-    "head_other": "Niemand hat {{formatted}} Titel in {{days}} Tagen gespielt, soweit Wardarr sehen konnte.",
-    "headNone": "Wardarr hat keinen Titel gefunden, den in {{count}} Tagen niemand gespielt hat.",
-    "check": "Vor dem Löschen prüfen: Kinder- und Saisontitel sowie andere Apps, die den Server nutzen.",
     "plus": "{{formatted}} weitere ({{size}}) wirken ebenfalls ungespielt, aber Wardarr ist sich weniger sicher.",
     "also": "Weitere {{size}} liegen in anderen Kopien dieser Titel. Das gibt nur Platz frei, wenn es getrennte Dateien sind.",
     "notYet": "Noch kein Medienserver hat {{count}} Tage Wiedergabeverlauf, daher gibt es nichts zu beurteilen.",
@@ -134,19 +124,11 @@
       "unknown": "Nicht beurteilbar"
     },
     "probably": "weniger sicher",
-    "biggest": "Die {{shown}} größten von {{total}}",
     "lastPlayed": "zuletzt gespielt {{when}}",
     "playedOn": "gespielt auf {{server}} {{when}}",
     "alsoOn": "auch auf {{servers}}",
     "alsoBytes": "{{size}} in der anderen Kopie",
-    "noPlayIn_one": "keine Wiedergabe in 1 Tag Beobachtung",
-    "noPlayIn_other": "keine Wiedergabe in {{count}} Tagen Beobachtung",
-    "note": {
-      "coverage": "{{name}} fehlt im Bericht: Wardarr beobachtet diesen Server erst seit {{observed}} Tagen. Der Zeitraum von {{count}} Tagen beginnt, sobald die Beobachtung so lange läuft.",
-      "coverageNone": "{{name}} fehlt im Bericht: Wardarr hat für diesen Server noch keinen Wiedergabeverlauf. Der Zeitraum von {{count}} Tagen beginnt, sobald die Beobachtung so lange läuft.",
-      "noPlays": "{{name}} fehlt im Bericht: Es wurde nichts abgespielt, daher lässt sich nichts als ungespielt bezeichnen.",
-      "unmatched": "{{name}} fehlt im Bericht: Nur {{rate}} % der Wiedergaben ließen sich Titeln zuordnen."
-    }
+    "lead": "Die größten zuerst. In den {{count}} Tagen, die Wardarr beobachtet hat, sah es davon keine Wiedergabe."
   },
   "quit": {
     "title": "Angefangen, nicht zu Ende geschaut",
@@ -175,7 +157,10 @@
     "unsized_one": "1 Titel hat vom Server keine Größe und ist in diesen Zahlen nicht enthalten.",
     "unsized_other": "{{formatted}} Titel haben vom Server keine Größe und sind in diesen Zahlen nicht enthalten.",
     "empty": "Noch keine Größen bekannt",
-    "emptyBody": "Keiner deiner Medienserver meldet Dateigrößen für seine Titel."
+    "emptyBody": "Keiner deiner Medienserver meldet Dateigrößen für seine Titel.",
+    "under": "unter 1 %",
+    "titles_one": "{{count}} Titel",
+    "titles_other": "{{count}} Titel"
   },
   "played": {
     "never": "Keine Wiedergabe aufgezeichnet",
@@ -228,5 +213,14 @@
     "stale": "Die ungespielten Titel konnten nicht geladen werden.",
     "quit": "Die nicht zu Ende geschauten Titel konnten nicht geladen werden.",
     "list": "Die Titel konnten nicht geladen werden."
+  },
+  "showAll": "Alle in der Liste zeigen",
+  "partial": "{{list}} wurde bei der letzten Prüfung nicht vollständig gelesen, hier können Kopien fehlen.",
+  "showing": "Gezeigt: {{name}}",
+  "showingRemove": "Alle Server zeigen",
+  "state": {
+    "partial": "nur teilweise gelesen, Stand {{when}}",
+    "short": "viel weniger Titel als zuvor, Stand {{when}}",
+    "failed": "Prüfung fehlgeschlagen, Stand {{when}}"
   }
 }

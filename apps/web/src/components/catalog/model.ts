@@ -57,7 +57,6 @@ export interface Overview {
   stale: Record<string, Record<StaleKey, StaleBucket>>;
   duplicates: { byId: DupBucket; byName: DupBucket; versions: DupBucket; sameServer: number } | null;
   unfinished: { titles: number; severalViewers: number; quitPlays: number } | null;
-  runway: { label: string; bytesPerDay: number; daysLeft: number | null } | null;
   facets: { libraries: string[]; resolutions: string[]; codecs: string[] };
 }
 
@@ -143,12 +142,16 @@ export interface Filters {
 
 /** Numbers and shares the way the page language writes them. */
 export function useFormat() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   return useMemo(() => {
     const nf = new Intl.NumberFormat(i18n.language);
     const pf = new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 0 });
-    return { num: (n: number) => nf.format(Math.round(n)), pct: (share: number) => pf.format(share) };
-  }, [i18n.language]);
+    return {
+      num: (n: number) => nf.format(Math.round(n)),
+      /** A share as a percentage; a part that is there but under one percent says so instead of "0%". */
+      pct: (share: number) => (share > 0 && share < 0.01 ? t('catalog.space.under') : pf.format(share)),
+    };
+  }, [t, i18n.language]);
 }
 
 /** Names in a sentence: "Alpha, Beta and Gamma" (und, in German). */

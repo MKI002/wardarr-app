@@ -131,7 +131,7 @@ test('the library shows statistics of the test setup', async () => {
 // The same count fills the catalog: titles, a film held twice, and a play history too short to judge.
 test('the catalog lists the titles, finds the duplicate and says what it cannot judge', async () => {
   await admin.goto('/catalog');
-  await expect(admin.getByRole('heading', { name: 'What could be freed', level: 2 })).toBeVisible();
+  await expect(admin.getByRole('heading', { name: 'Worth a look', level: 2 })).toBeVisible();
   await expect(admin.getByRole('heading', { name: 'Extra copies', level: 2 })).toBeVisible();
   await expect(admin.getByText(/sit in extra copies of titles held twice in one library/)).toBeVisible();
   await expect(admin.getByRole('button', { name: 'Check now' })).toBeVisible();

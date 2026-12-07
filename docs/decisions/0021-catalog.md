@@ -61,14 +61,17 @@ page says "as of <date>" for that server and why) when
   its episodes, so a tally from a cut-short episode list is smaller than the truth and would
   replace a good size and episode count with a smaller one. Truncation is permanent for a library
   that large (100 000 files per library), not a passing state: its series keep the numbers of the
-  last whole read, and series added since do not appear until the library is under the cap;
+  last whole read, and series added since do not appear until the library is under the cap. The
+  state is per server: the page names the server on its history strip, and says on the extra copies
+  and the not played lists that a server read in part may be missing copies;
 - **it found fewer than half the titles of the last accepted count**, unless that count held 20
   titles or fewer. A server that answers 200 with an empty or short list (a scan in progress, a
   permissions glitch) must not empty the catalog. The short count is remembered, and the next
   count is believed if it lands within about a fifth of it: a server that really is that small now
   says so twice, and two unrelated glimpses do not agree by accident. A count that fails or is cut
-  short in between forgets the doubt. An empty server is therefore taken over after two empty
-  counts in a row with nothing failing between them.
+  short in between forgets the doubt. An **empty answer is never believed** for a catalog of more
+  than 20 titles, however often it comes: nothing tells "empty" from "not now", and a server that
+  was really emptied is removed or switched off, which drops its titles at once.
 
 A count that fails altogether keeps the old titles and marks the server as failed. The day Wardarr
 first read a server (the start of what it can vouch for) is set by the first count that ends well,
@@ -114,19 +117,25 @@ A zero is only shown when Wardarr could have seen something. Per server:
   the day the server was added: a server that was added months ago and disabled or unreachable
   would otherwise count as watched all that time. A server that is later switched off for a
   while is not told apart from one that was quiet; the observed days are an upper bound.
-- **Match rate**: the share of its plays that could be matched to one of its titles. Series are
-  matched by series name, so two series of one name on a server make both unjudged.
+- **Match rate**: the share of its plays **of the last year** (the longest period) that could be
+  matched to one of its titles. Plays older than that are left out of both numbers, because titles
+  that have since left the library would make a long history look unmatched. Series are matched by
+  series name, so two series of one name on a server make both unjudged.
 - A server is judged for a period only when it has observed at least that many days, at least
   **50%** of its plays match, and it has plays at all. Below that it is left out of the report
   and the page says so. A title is "sure" only from **95%** matched plays and with a known date
   added (one play in twenty unmatched is the most we are willing to leave to chance, and series
-  are matched by name only); otherwise it is "less sure". The match rate is worked out over the
-  server's whole play history, not for the period or for the title being judged, and the page
-  says so. The coverage strip prints the observed days per server, so the claim can be checked.
+  are matched by name only); otherwise it is "less sure". The rate is worked out over the last
+  year's plays of the server, not for the period or for the title being judged. The coverage strip
+  prints the observed days per server, and why a server cannot be judged (one reason, in its
+  caption), so the claim can be checked.
 - "Sure" is a statement about plays: nobody played it in the history Wardarr saw. It is not a
   statement that deleting is safe. Children's and seasonal titles, and other apps that use the
   server, can matter; the card says "check before deleting" in its head.
-- A title added within the period is "too new to judge", not stale.
+- A title added within the period is "too new to judge", not stale. For a title on several servers
+  the newest arrival of any copy counts, as it does for its idle date. A series' date added is the
+  series item's own, not its newest episode: a season added to an old series does not make it new.
+  Where a server reports no date for an item, the title is never "sure".
 - If no server qualifies the headline says there is nothing to judge, not "nothing is stale".
 - A title is judged as a **title**, not as a copy: when another copy in its group (on another
   server) was played later than this one, that play counts. The film played on Plex is not "not
@@ -162,9 +171,12 @@ added to it. The three reports overlap (a title can be a duplicate and idle at t
 their figures are not added up either. The figure the page opens with is the sure "not played"
 part for the chosen period (a title once), with how many titles it is, and the extra copies have
 their own card with their own wording: they are a different kind of statement (files that are
-surely there twice) from "nobody played it". The runway line ("about N more days on /data") is an
-estimate from how fast the disk filled lately, and says so. The page opens on 365 days:
-children's and seasonal titles may be played once a year.
+surely there twice) from "nobody played it". The page makes no claim about how long the room lasts:
+a first version set the unplayed bytes against the fastest-filling disk, which is not where those
+titles are. The page opens on 365 days: children's and seasonal titles may be played once a year.
+
+"Started, not finished" is likewise a statement about a title: given up on one server and finished
+on another is finished, and a title held twice counts once in the totals and the list.
 
 ## Privacy
 
@@ -219,20 +231,30 @@ tables and their indexes and touches nothing else (no index on `stream_history`)
 
 ## Interface
 
-One page, hand-built charts, no new dependency, about 2 520 px tall at 1 440 px wide (it was
+One page, hand-built SVG charts, no new dependency, about 2 500 px tall at 1 440 px wide (it was
 4 450: the cut is what the second review asked for). A coverage strip shows each server's reach back
-against the 90, 180 and 365 day marks (a mark reached is a filled dot, not a colour; a chosen
-server is marked with a tick and bold, never with the accent ring, which is for keyboard focus), a
-treemap shows where the space goes by picture quality with a text legend under it (every part a
-button doing what its tile does; tile text is always the page's text colour on a tint of 30 to 62%,
-which is at least 4.5:1 in both themes), and the lists use the existing ranked bars. Status colours
+against the 90, 180 and 365 day marks (a mark reached is a filled dot, not a colour; a server too
+thin to judge has a dashed bar; a server that can be picked has an open circle, a chosen one a tick
+and bold, never the accent ring, which is for keyboard focus), the bar of where the space stands
+sits under it, and a treemap shows where the space goes by picture quality. Its tiles differ by
+step and hatch, not by shade alone; a tile's name sits on a chip of the card's surface, so its text
+has the contrast of any text; parts under 3% are not drawn and are in the legend, which names every
+part with its number of titles and is a button doing what the tile does. The lists use the existing
+ranked bars. Status colours
 are not used for healthy or decorative things: the bars use the accent for the verdict and neutral
 steps for the rest. Every chart has a text alternative and a keyboard equivalent, nothing depends
 on colour alone, motion respects reduced motion, and the layout holds at 360 px. The list filters
 live in the address, so a link keeps them (the filters open on their own when one is set); a filter
 no control shows gets a removable line of its own. Reports and list share one set of numbers:
 selecting a tile filters the list below it. The server selected in the strip narrows the not played
-list and the list of everything; the figure at the top stays for all servers.
+list and the list of everything, both say so ("Showing: Jellyfin", removable), and the figure at
+the top stays for all servers. Asked for one server, the not played list shows every idle copy
+there (also a mirror whose twin is the copy to keep elsewhere); for all servers it shows one copy
+per title.
+
+Copies of one series that do not hold the same number of episodes are not counted as freed: the
+copy may have episodes the one to keep lacks. Each copy shows its seasons and episodes, and the
+bytes sit with the copies to check.
 
 ## What it deliberately does not do
 

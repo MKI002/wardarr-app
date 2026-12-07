@@ -258,7 +258,6 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   const storage = new StorageService(opts.db, runtime, bus, app.log);
   const catalog = new CatalogService(opts.db, runtime, history, bus);
   catalog.scoreLookup = () => quality.scoreLookup();
-  catalog.growth = () => storage.growth();
   library.catalog = catalog;
   const trash = new TrashService(opts.db, runtime, bus, app.log, {
     source: opts.trashSource,

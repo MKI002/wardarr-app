@@ -19,6 +19,7 @@ import {
   TextField,
   useLoadError,
 } from '../ui';
+import { ServerChip } from './Reports';
 import { useFormat, useShowMore, type Filters, type Overview, type Period, type TitleRow } from './model';
 
 const PAGE = 8;
@@ -99,6 +100,7 @@ export function BrowseCard({
     hidden.push({ key: 'library', name: t('catalog.browse.library'), value: filters.library });
 
   // The filters one chooses, apart from the search: they open the panel when they come from elsewhere (a link, a report).
+  const chosenServer = overview.servers.find((s) => s.instanceId === filters.server);
   const chosen = [filters.server, filters.kind, filters.library, filters.resolution, filters.played].filter(
     Boolean,
   ).length;
@@ -107,13 +109,18 @@ export function BrowseCard({
       <SectionTitle id="catalog-list" tight>
         {t('catalog.browse.title')}
       </SectionTitle>
-      <TextField
-        label={t('catalog.browse.search')}
-        type="search"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        autoComplete="off"
-      />
+      <div className="max-w-sm">
+        <TextField
+          label={t('catalog.browse.search')}
+          type="search"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          autoComplete="off"
+        />
+      </div>
+      {chosenServer ? (
+        <ServerChip name={chosenServer.name} onClear={() => onChange({ server: undefined })} />
+      ) : null}
       <Disclosure
         key={String(chosen > 0)}
         defaultOpen={chosen > 0}

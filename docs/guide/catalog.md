@@ -6,8 +6,9 @@ page can.
 
 The page opens with one figure: how much space is taken by titles **nobody has played** in the
 chosen period, **as far as Wardarr saw**. Next to it is **how far back Wardarr can see** for each
-media server. That matters: "nobody played this in half a year" is only true if Wardarr was
-watching for half a year. A title held on two servers counts once.
+media server (select a server there to show only it in the lists below), and under both a bar of
+where the space stands. That matters: "nobody played this in half a year" is only true if Wardarr
+was watching for half a year. A title held on two servers counts once.
 
 "Not played" is a statement about plays, not a promise that a title is safe to delete. Children's
 and seasonal titles, and other apps that use the server (a second household, a kiosk), can matter.
@@ -26,45 +27,58 @@ name **and** year together, never to the name alone, so two films of one name fr
 stay apart. Titles with neither an id nor a year cannot be compared; the page counts them (under
 **How sure is this?**).
 
-- **Same id, same library of one server**: the copies are files of their own. This is the figure in
-  the head.
-- **Not counted**: copies in other libraries or on other servers (they may be the same files seen
-  twice), and anything matched by name and year only, or one film a server keeps in several
-  versions on purpose. Both are named under the head, never added to it.
+The figure in the head is only what Wardarr is sure is files of their own: copies with the same id
+in the **same library of one server**. Everything else is named under the head and never added to
+it:
+
+- copies in other libraries or on other servers (they may be the same files seen twice),
+- a series whose copies do not hold the same episodes (a copy may have episodes the one to keep
+  lacks; each copy shows its seasons and episodes),
+- anything matched by name and year only, and one film a server keeps in several versions on
+  purpose.
 
 **Different editions or languages share an id** (a director's cut, an extended cut, 3D, a German
-dub), so check before deleting even a copy in the same library.
+dub), so check before deleting even a copy in the same library. Two entries in one library may also
+be **hardlinks** of one file: deleting one then frees nothing.
 
 For each group you see which copy Wardarr would keep (for a series the most complete one, then the
-better picture, then the larger file), which are extra, and which are "best copy elsewhere". A size
-shown as "At least" means a copy had no size from its server, or only some of its files had.
+better picture, then the larger file), which are extra, and which are "best copy elsewhere", with
+the library, seasons and episodes, picture and last play of each. A size shown as "At least" means a
+copy had no size from its server, or only some of its files had. If a server could only be read in
+part at the last check, the card says its copies may be missing here.
 
 ### Titles to look at
 
-One card with two views.
+One card with two views ("Not played" and "Not finished").
 
 **Not played.** Titles nobody played for 90, 180 or 365 days, biggest first. Choose the **time
-range**; it starts on 365 days. The head says how many titles, and how many more look unplayed with
-less certainty. A title held on several servers is listed once, on the copy Wardarr would keep, with
-"also on" the other servers and what their copies take: that is only freed if they are separate
-files.
+range**; it starts on 365 days. The line above the list says how long Wardarr has watched, once;
+a row says only what is its own (its size, a last play, "less sure"). How many titles it is, and how
+many more look unplayed with less certainty, is in the figure at the top and in the line under the
+head. A title held on several servers is listed once, on the copy Wardarr would keep, with "also on"
+the other servers and what their copies take: that is only freed if they are separate files. Ask
+for one server and every idle copy on it is listed, so a mirror whose twin is the copy to keep
+elsewhere is not missing.
 
 A server is only judged when Wardarr has watched it for that long and can match its plays to
-titles. Otherwise the list leaves it out and tells you why, for example "Wardarr has watched this
-server for only 41 days; the 90 day period starts once it has watched that long". If no server
-qualifies there is no list, and the page says that instead of showing a zero. A title held on
-several servers is judged only if **every** one of them is judged.
+titles. Otherwise the list leaves it out; the history strip says why in one line under the server
+(for example "37 days of plays seen"). If no server qualifies there is no list, and the page says
+that instead of showing a zero. A title held on several servers is judged only if **every** one of
+them is judged.
 
 A title is judged as a **title**: if another copy of it, on another server, was played later, that
 play counts, and the row says where. A title that arrived within the period counts as too new, not
-as unplayed. A title that shares its name with another title on the same server is not judged (the
-play history only records names), and is not listed as unplayed either.
+as unplayed (for a title on several servers the newest arrival of any copy counts; a series' date
+added is the series item's own, not its newest episode). A title that shares its name with another
+title on the same server is not judged (the play history only records names), and is not listed as
+unplayed either.
 
 **Started, not finished.** Titles somebody began and gave up on, where nobody finished them. A
 play counts as given up when it stopped before 90% after at least **two minutes** (a shorter one is
 a glance and is ignored). Each person is counted once per title, however often they started it.
 Wardarr shows how many people stopped, and for a film about where; for a series it says that no
-episode was finished. It counts people, never names them. Plays imported from older history are
+episode was finished. A title given up on one server and finished on another counts as finished, and
+a title held twice counts once. It counts people, never names them. Plays imported from older history are
 left out, because they carry no reliable position. The head counts the titles that **two or more**
 people gave up on; a title one person gave up on is one viewer's taste, not a verdict.
 
@@ -79,14 +93,12 @@ the page says how many.
 
 - A title is called not played with more confidence ("sure") only when its server was watched for
   the whole period, **at least 95%** of that server's plays matched a title (below **50%** the server
-  is left out altogether), and the date it was added is known. The match rate covers the server's
-  whole history, not one period or one title. Anything between is "less sure".
-- Where each title stands for the period, as a bar.
+  is left out altogether), and the date it was added is known. The match rate is measured over the
+  last year's plays, not one period or one title, so titles that left the library long ago do not
+  spoil it. Anything between is "less sure".
 - What each server tells Wardarr: which facts it reports (size, picture quality, year, ids, date
   added) and which are missing or partial. A server that reports no sizes gives lower numbers; one
   without ids gets fewer matches.
-- That selecting a server in the history strip shows only it in the not played list and in the list
-  of all titles. The figure at the top stays for all servers.
 
 ## The list of all titles
 
@@ -112,9 +124,11 @@ and the page does not wait for it. Removing or switching off a server updates th
 A check only removes titles when it is whole and believable. If a batch could not be stored, if the
 library had more pages than Wardarr reads, or if the server suddenly reports fewer than half of the
 titles it had (a library scan in progress, say), Wardarr keeps the earlier list and the page says
-"as of <date>" for that server. A server that really did shrink is believed when the next check
-finds about the same number again. A library cut short at the page limit keeps the sizes of its
-series from the last whole read.
+"as of <date>" for that server, under it on the history strip and as a note on the lists that may be
+missing its copies. A server that really did shrink is believed when the next check finds about the
+same number again; an empty answer is never believed for a catalog of more than 20 titles. A library
+cut short at the page limit keeps the sizes of its series from the last whole read: the limit is a
+property of that server and library, so the page keeps saying so.
 
 Wardarr keeps only the titles currently on the servers, as numbers and names of titles: no viewer
 names. The reasoning, limits and what is kept are in
@@ -128,4 +142,3 @@ names. The reasoning, limits and what is kept are in
   apart, so neither is judged.
 - A server that was switched off for a while looks watched for that time: the observed days are
   counted from the first time Wardarr read its libraries.
-- The "days more room" line is an estimate from how fast a disk filled lately.

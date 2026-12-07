@@ -223,7 +223,7 @@ test('the catalog is a tab of Library, opens, and settles', async () => {
   await tabs.getByRole('link', { name: 'Catalog', exact: true }).click();
   await expect(page).toHaveURL(/\/catalog/);
   await expect(page.getByRole('heading', { name: 'Library', level: 1 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'What could be freed', level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Worth a look', level: 2 })).toBeVisible();
   await settled(page);
 });
 

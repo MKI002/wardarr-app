@@ -382,8 +382,10 @@ describe('stale content', () => {
 
   it('keeps a title unjudged when only an imported play, older than the retention, is there', async () => {
     const { catalog, count, play } = setup([{ id: 'a', name: 'Alpha', createdAt: ago(30) }]);
-    await count('a', [film('1', 'One', 2001)]);
+    await count('a', [film('1', 'One', 2001), film('2', 'Two', 2002)]);
     play({ key: '1', title: 'One', daysAgo: 800, source: 'import' });
+    // The match rate is measured over the last year: one recent play that finds its title is what lets the server speak.
+    play({ key: '2', title: 'Two', daysAgo: 5 });
     await catalog.rollup();
     // The imported play reaches back 800 days: the server is covered, and the title was played long ago.
     const r = catalog.stale({ days: 365, offset: 0, limit: 10 });
@@ -510,10 +512,9 @@ describe('a count that must not empty the catalog', () => {
     expect(await count('a', [])).toBe('short');
     expect(list(catalog).total).toBe(100);
     expect(catalog.overview().servers[0]!.countState).toBe('short');
-    // A server that really is empty now says so twice.
-    expect(await count('a', [])).toBe('ok');
-    expect(list(catalog).total).toBe(0);
-    await count('a', many(100));
+    // An empty answer is never believed over a catalog of this size, however often it comes.
+    expect(await count('a', [])).toBe('short');
+    expect(list(catalog).total).toBe(100);
     expect(await count('a', many(49))).toBe('short');
     expect(list(catalog).total).toBe(100);
     // Half is fine: a library is allowed to shrink by less than half in one go.
@@ -1095,5 +1096,76 @@ describe('over the API', () => {
     expect((await get('days=45')).statusCode).toBe(400);
     expect((await get('sort=password')).statusCode).toBe(400);
     expect((await get('played=never&days=90&limit=100')).statusCode).toBe(200);
+  });
+});
+
+describe('one server asked for, and what the figures are measured over', () => {
+  const two: Srv[] = [
+    { id: 'a', name: 'Alpha', createdAt: ago(400) },
+    { id: 'b', name: 'Beta', createdAt: ago(400) },
+  ];
+  const mirrored = async (t: ReturnType<typeof setup>, over: Partial<CatalogEntry> = {}) => {
+    await t.count('a', [film('1', 'Mirrored Film', 2001, { tmdb: '5' }), film('2', 'Alpha Only', 2002)]);
+    await t.count('b', [
+      film('9', 'Mirrored Film', 2001, { tmdb: '5', ...over }),
+      film('8', 'Beta Only', 2003),
+    ]);
+    for (let i = 0; i < 40; i++) {
+      t.play({ instance: 'a', key: '2', title: 'Alpha Only', daysAgo: 3 + i });
+      t.play({ instance: 'b', key: '8', title: 'Beta Only', daysAgo: 3 + i });
+    }
+    await t.catalog.rollup();
+  };
+  it('lists the stale copy on the server asked for, though another server holds the copy to keep', async () => {
+    const t = setup(two);
+    await mirrored(t);
+    const all = t.catalog.stale({ days: 365, offset: 0, limit: 10 });
+    expect(all.total).toBe(1);
+    expect(all.titles[0]).toMatchObject({ serverName: 'Alpha', alsoOn: ['Beta'] });
+    // Beta holds the other copy of it: asked for Beta, it is listed there too, not "nothing".
+    const beta = t.catalog.stale({ days: 365, offset: 0, limit: 10, server: 'b' });
+    expect(beta.total).toBe(1);
+    expect(beta.titles[0]).toMatchObject({ title: 'Mirrored Film', serverName: 'Beta', alsoOn: ['Alpha'] });
+    expect(t.catalog.stale({ days: 365, offset: 0, limit: 10, server: 'a' }).total).toBe(1);
+    expect(list(t.catalog, { played: 'stale', days: 365, server: 'b' }).total).toBe(1);
+    expect(list(t.catalog, { played: 'stale', days: 365 }).total).toBe(1);
+  });
+  it('measures the match rate over the last year, not over a history that predates the library', async () => {
+    const t = setup();
+    await t.count('a', [film('1', 'One', 2001), film('2', 'Two', 2002)]);
+    for (let i = 0; i < 20; i++) t.play({ key: '2', title: 'Two', daysAgo: 3 + i });
+    // Two hundred plays of titles that have long left the library.
+    for (let i = 0; i < 200; i++) t.play({ title: 'Long Gone', daysAgo: 500 + i, source: 'import' });
+    await t.catalog.rollup();
+    const s = t.catalog.overview().servers[0]!;
+    expect(s.plays).toBe(20);
+    expect(s.matchRate).toBe(1);
+  });
+  it('calls a title too new by the newest arrival of any copy, not only the one to keep', async () => {
+    const t = setup(two);
+    await mirrored(t, { addedAt: ago(10) });
+    const o = t.catalog.overview().stale['365']!;
+    expect(o.tooNew.titles).toBe(1);
+    expect(o.sure.titles + o.likely.titles).toBe(0);
+  });
+  it('counts titles nobody finished once, and not when another server finished them', async () => {
+    const t = setup(two);
+    await t.count('a', [
+      film('1', 'Left Here', 2001, { tmdb: '5' }),
+      film('3', 'Left Twice', 2003, { tmdb: '7' }),
+    ]);
+    await t.count('b', [
+      film('9', 'Left Here', 2001, { tmdb: '5' }),
+      film('4', 'Left Twice', 2003, { tmdb: '7' }),
+    ]);
+    t.play({ instance: 'a', key: '1', title: 'Left Here', user: 'Ann', progress: 30, playedMin: 30 });
+    t.play({ instance: 'b', key: '9', title: 'Left Here', user: 'Ben', progress: 100 });
+    t.play({ instance: 'a', key: '3', title: 'Left Twice', user: 'Ann', progress: 30, playedMin: 30 });
+    t.play({ instance: 'b', key: '4', title: 'Left Twice', user: 'Ben', progress: 40, playedMin: 30 });
+    await t.catalog.rollup();
+    const u = t.catalog.unfinished({ offset: 0, limit: 10 });
+    expect(u.titles.map((x) => x.title)).toEqual(['Left Twice']);
+    expect(u.total).toBe(1);
+    expect(t.catalog.overview().unfinished).toMatchObject({ titles: 1, quitPlays: 2 });
   });
 });

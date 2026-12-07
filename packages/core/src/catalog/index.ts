@@ -159,11 +159,24 @@ export function groupTitles<T extends Matchable>(items: Array<{ id: number } & T
     for (const f of ID_FIELDS) if (target.ids[f]) register(`${m.kind}:${f}:${target.ids[f]}`, target);
   }
   const out = new Map<number, string>();
+  /** Which group holds each key: two groups that share their first id (and differ on the second) must not share a key. */
+  const owner = new Map<string, Cluster>();
+  const keyOf = new Map<Cluster, string>();
   for (const [id, first] of clusters) {
     const c = find(first);
     if (c.count < 2) continue;
-    const f = ID_FIELDS.find((x) => c.ids[x]);
-    out.set(id, c.loose ?? (f ? `${c.kind}:${f}:${c.ids[f]}` : (c.title ?? `${c.kind}:?${id}`)));
+    let key = keyOf.get(c);
+    if (!key) {
+      const f = ID_FIELDS.find((x) => c.ids[x]);
+      key = c.loose ?? (f ? `${c.kind}:${f}:${c.ids[f]}` : (c.title ?? `${c.kind}:?${id}`));
+      if (owner.has(key) && owner.get(key) !== c)
+        key = `${key}+${ID_FIELDS.filter((x) => c.ids[x])
+          .map((x) => `${x}:${c.ids[x]}`)
+          .join('+')}`;
+      owner.set(key, c);
+      keyOf.set(c, key);
+    }
+    out.set(id, key);
   }
   return out;
 }
@@ -230,7 +243,11 @@ export function groupSavings<T extends CopyFacts & { place: string }>(copies: T[
   const out: Savings = { freed: 0, versions: 0, elsewhere: 0, exact: true, roles: new Map() };
   for (const c of copies) {
     const best = bestOf.get(c.place) === c.id;
-    const role: CopyRole = c.id === keeper.id ? 'keep' : best ? 'elsewhere' : 'extra';
+    // A series whose episodes are not the keeper's cannot be told to be a copy of it: it may hold episodes the
+    // keeper lacks, so deleting it is a thing to check, never a figure for the headline.
+    const differs =
+      c.kind === 'show' && keeper.episodes !== null && c.episodes !== null && c.episodes !== keeper.episodes;
+    const role: CopyRole = c.id === keeper.id ? 'keep' : best || differs ? 'elsewhere' : 'extra';
     out.roles.set(c.id, role);
     if (c.sizeBytes === null) {
       out.exact = false;

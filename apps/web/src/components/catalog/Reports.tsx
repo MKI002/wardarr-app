@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
 import { loadError } from '../../lib/errors';
 import { formatBytes, formatRelative } from '../../lib/format';
-import { BarRow, SegmentBar, Treemap, useCalm, type Segment } from '../charts';
+import { BarRow, Treemap, useCalm, type Segment } from '../charts';
 import {
   Badge,
   Button,
@@ -42,27 +42,82 @@ const LEAD = 'text-lg leading-snug font-medium text-balance';
 
 type T = ReturnType<typeof useTranslation>['t'];
 
-function Notes({ items }: { items: string[] }) {
-  if (!items.length) return null;
+/** A server whose latest count did not go through: its titles are as of an earlier one, so copies may be missing from a list. */
+function PartialNote({ overview }: { overview: Overview }) {
+  const { t } = useTranslation();
+  const list = useList();
+  const names = overview.servers.filter((s) => s.countState !== 'ok').map((s) => s.name);
+  if (!names.length) return null;
+  return <p className="text-sm text-muted">{t('catalog.partial', { list: list(names) })}</p>;
+}
+
+/** "Showing: Jellyfin", with a way to show every server again: the lists below it are narrowed to one server. */
+export function ServerChip({ name, onClear }: { name: string; onClear: () => void }) {
+  const { t } = useTranslation();
   return (
-    <ul className="flex flex-col gap-1.5">
-      {items.map((text) => (
-        <li key={text} className="flex items-start gap-2 text-sm text-muted">
-          <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-muted" aria-hidden />
-          {text}
-        </li>
-      ))}
-    </ul>
+    <div>
+      <Button
+        variant="secondary"
+        aria-label={t('catalog.showingRemove')}
+        onClick={onClear}
+        className="min-h-8 gap-1.5 px-2.5 text-sm pointer-coarse:min-h-11"
+      >
+        {t('catalog.showing', { name })}
+        <svg
+          viewBox="0 0 24 24"
+          className="size-3.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          aria-hidden
+        >
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </Button>
+    </div>
   );
 }
 
-/** "About 6 more days of room on /data at today's pace", an estimate, only where a disk is known to fill. */
-export function useRunway(overview: Overview, bytes: number): string | null {
+/**
+ * Where the space stands for a period, as segments of one bar: neutral steps for what is not a verdict, the
+ * accent for the verdict itself (no colour says "good" or "bad").
+ */
+export function useStaleSegments(overview: Overview, days: Period): Segment[] {
   const { t } = useTranslation();
-  const r = overview.runway;
-  if (!r || bytes <= 0) return null;
-  const days = Math.round(bytes / r.bytesPerDay);
-  return days >= 1 ? t('catalog.runway', { count: days, disk: r.label }) : null;
+  const b = overview.stale[String(days)];
+  if (!b) return [];
+  return [
+    {
+      key: 'recent',
+      label: t('catalog.stale.seg.recent', { count: days }),
+      value: b.recent.bytes,
+      tone: 'neutral',
+      shade: 0.25,
+    },
+    {
+      key: 'tooNew',
+      label: t('catalog.stale.seg.tooNew'),
+      value: b.tooNew.bytes,
+      tone: 'neutral',
+      shade: 0.45,
+    },
+    {
+      key: 'unknown',
+      label: t('catalog.stale.seg.unknown'),
+      value: b.unknown.bytes,
+      tone: 'neutral',
+      shade: 0.7,
+    },
+    {
+      key: 'likely',
+      label: t('catalog.stale.seg.likely'),
+      value: b.likely.bytes,
+      tone: 'accent',
+      shade: 0.5,
+    },
+    { key: 'sure', label: t('catalog.stale.seg.sure'), value: b.sure.bytes, tone: 'accent' },
+  ];
 }
 
 // ---------------------------------------------------------------- duplicates
@@ -70,7 +125,7 @@ export function useRunway(overview: Overview, bytes: number): string | null {
 const DUP_PAGE = 6;
 
 export function DuplicatesCard({ overview }: { overview: Overview }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { num } = useFormat();
   const list = useList();
   const d = overview.duplicates;
@@ -127,6 +182,8 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
           {notCounted.length ? (
             <p className="text-sm text-muted">{t('catalog.dup.notCounted', { list: list(notCounted) })}</p>
           ) : null}
+          {freed > 0 ? <p className="text-sm text-muted">{t('catalog.dup.overlap')}</p> : null}
+          <PartialNote overview={overview} />
         </>
       )}
       {failed.error ? (
@@ -169,8 +226,22 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
                           <span className="font-medium">{c.serverName}</span>
                           <span className="text-muted">
                             {' · '}
-                            {[c.library, c.resolution, c.videoCodec].filter(Boolean).join(' · ') ||
-                              t('catalog.unknown')}
+                            {[
+                              c.library,
+                              // A series says how much of it this copy holds: copies may differ.
+                              c.kind === 'show'
+                                ? `${t('catalog.browse.seasons', { count: c.seasons ?? 0 })}, ${t('catalog.browse.episodes', { count: c.episodes ?? 0 })}`
+                                : null,
+                              c.resolution,
+                              c.videoCodec,
+                              c.lastPlayedAt
+                                ? t('catalog.dup.lastPlayed', {
+                                    when: formatRelative(c.lastPlayedAt, i18n.language),
+                                  })
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ') || t('catalog.unknown')}
                           </span>
                         </span>
                         <span className="flex items-center gap-2">
@@ -217,7 +288,6 @@ function lastPlayed(
   t: T,
   lang: string,
   title: { lastPlayedAt: string | null; playedElsewhere: { at: string; server: string } | null },
-  observedDays: number | null,
 ): string {
   if (title.lastPlayedAt)
     return t('catalog.stale.lastPlayed', { when: formatRelative(title.lastPlayedAt, lang) });
@@ -226,7 +296,8 @@ function lastPlayed(
       server: title.playedElsewhere.server,
       when: formatRelative(title.playedElsewhere.at, lang),
     });
-  return observedDays === null ? '' : t('catalog.stale.noPlayIn', { count: observedDays });
+  // No play at all is what the lead of the list says once: a row says only what is its own.
+  return '';
 }
 
 type View = 'stale' | 'quit';
@@ -238,18 +309,17 @@ export function LookCard({
   server,
   onDays,
   onShow,
+  onServer,
 }: {
   overview: Overview;
   days: Period;
   server: string | undefined;
   onDays: (d: Period) => void;
   onShow: (played: Played) => void;
+  onServer: (id: string | undefined) => void;
 }) {
   const { t } = useTranslation();
   const [view, setView] = useState<View>('stale');
-  const b = overview.stale[String(days)];
-  const stale = b ? b.sure.titles + b.likely.titles : 0;
-  const quit = overview.unfinished?.titles ?? 0;
   return (
     <Card className="flex min-w-0 flex-col gap-4">
       <SectionTitle tight>{t('catalog.look.title')}</SectionTitle>
@@ -260,13 +330,20 @@ export function LookCard({
         value={view}
         onChange={setView}
         options={[
-          ['stale', t('catalog.stale.title'), stale > 0 ? stale : undefined],
-          ['quit', t('catalog.quit.title'), quit > 0 ? quit : undefined],
+          ['stale', t('catalog.look.stale')],
+          ['quit', t('catalog.look.quit')],
         ]}
       />
       <div role="tabpanel" id="catalog-look" aria-labelledby={tabId('catalog-look', view)}>
         {view === 'stale' ? (
-          <StaleView overview={overview} days={days} server={server} onDays={onDays} onShow={onShow} />
+          <StaleView
+            overview={overview}
+            days={days}
+            server={server}
+            onDays={onDays}
+            onShow={onShow}
+            onServer={onServer}
+          />
         ) : (
           <UnfinishedView overview={overview} onShow={onShow} />
         )}
@@ -281,12 +358,14 @@ function StaleView({
   server,
   onDays,
   onShow,
+  onServer,
 }: {
   overview: Overview;
   days: Period;
   server: string | undefined;
   onDays: (d: Period) => void;
   onShow: (played: Played) => void;
+  onServer: (id: string | undefined) => void;
 }) {
   const { t, i18n } = useTranslation();
   const { num } = useFormat();
@@ -310,15 +389,9 @@ function StaleView({
     (s) => (!server || s.instanceId === server) && !notes.some((n) => n.instanceId === s.instanceId),
   );
   const inScope = overview.servers.filter((s) => !server || s.instanceId === server);
-  const observed = new Map(overview.servers.map((s) => [s.instanceId, s.observedDays]));
-  const noteText = (n: StalePage['notes'][number]) =>
-    n.reason === 'coverage'
-      ? n.observedDays === null
-        ? t('catalog.stale.note.coverageNone', { name: n.name, count: days })
-        : t('catalog.stale.note.coverage', { name: n.name, observed: n.observedDays, count: days })
-      : n.reason === 'noPlays'
-        ? t('catalog.stale.note.noPlays', { name: n.name })
-        : t('catalog.stale.note.unmatched', { name: n.name, rate: Math.round((n.matchRate ?? 0) * 100) });
+  // How long Wardarr watched the servers the list speaks for: said once here, not on every row.
+  const watched = judged.length ? Math.min(...judged.map((s) => s.observedDays ?? days)) : days;
+  const chosen = overview.servers.find((s) => s.instanceId === server);
   const max = page.data?.titles[0]?.sizeBytes ?? 0;
   const none = inScope.length > 0 && judged.length === 0;
   return (
@@ -335,12 +408,7 @@ function StaleView({
             </p>
           ) : (
             <>
-              <p className={LEAD}>
-                {sure > 0
-                  ? t('catalog.stale.head', { count: sure, formatted: num(sure), days })
-                  : t('catalog.stale.headNone', { count: days })}
-              </p>
-              <p className="text-sm text-muted">{t('catalog.stale.check')}</p>
+              <p className={LEAD}>{t('catalog.stale.lead', { count: watched })}</p>
               {likely > 0 ? (
                 <p className="text-sm text-muted">
                   {t('catalog.stale.plus', {
@@ -368,7 +436,8 @@ function StaleView({
           ])}
         />
       </div>
-      <Notes items={notes.map(noteText)} />
+      {chosen ? <ServerChip name={chosen.name} onClear={() => onServer(undefined)} /> : null}
+      <PartialNote overview={overview} />
       {failed.error ? (
         <InlineError
           {...loadError(t, 'catalog.err.stale', failed.error)}
@@ -401,7 +470,7 @@ function StaleView({
                         x.sizeBytes === null
                           ? t('catalog.sizeUnknown')
                           : `${x.sizePartial ? t('catalog.atLeast') + ' ' : ''}${formatBytes(x.sizeBytes)}`,
-                        lastPlayed(t, i18n.language, x, observed.get(x.instanceId) ?? null),
+                        lastPlayed(t, i18n.language, x),
                       ]
                         .filter(Boolean)
                         .join(' · ')}
@@ -426,20 +495,19 @@ function StaleView({
               </li>
             ))}
           </ul>
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
-            <span>
-              {t('catalog.stale.biggest', { shown: page.data.titles.length, total: num(page.data.total) })}
-            </span>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                onShow('stale');
-                jumpToList(calm);
-              }}
-            >
-              {t('catalog.showAll', { count: page.data.total, formatted: num(page.data.total) })}
-            </Button>
-          </div>
+          {page.data.total > page.data.titles.length ? (
+            <div className="flex justify-end">
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  onShow('stale');
+                  jumpToList(calm);
+                }}
+              >
+                {t('catalog.showAll')}
+              </Button>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -522,7 +590,7 @@ function UnfinishedView({ overview, onShow }: { overview: Overview; onShow: (p: 
                   jumpToList(calm);
                 }}
               >
-                {t('catalog.showAll', { count: page.data.total, formatted: num(page.data.total) })}
+                {t('catalog.showAll')}
               </Button>
             </div>
           ) : null}
@@ -569,12 +637,10 @@ function fieldsText(t: T, s: ServerOverview): string {
  */
 export function InsightCard({
   overview,
-  days,
   resolution,
   onResolution,
 }: {
   overview: Overview;
-  days: Period;
   /** The picture quality the list below is filtered by, if any. */
   resolution: string | undefined;
   onResolution: (r: string) => void;
@@ -587,57 +653,9 @@ export function InsightCard({
   const name = (key: string) => (key === 'unknown' ? t('catalog.picture.unknown') : key);
   const items = overview.byResolution
     .filter((r) => r.bytes > 0)
-    .map((r) => {
-      const share = pct(total > 0 ? r.bytes / total : 0);
-      return {
-        key: r.key,
-        label: name(r.key),
-        value: r.bytes,
-        short: `${formatBytes(r.bytes)} · ${share}`,
-        detail: t('catalog.space.tile', {
-          size: formatBytes(r.bytes),
-          share,
-          count: r.titles,
-          formatted: num(r.titles),
-        }),
-      };
-    });
+    .map((r) => ({ key: r.key, label: name(r.key), value: r.bytes, count: r.titles }));
   const top = [...items].sort((a, b) => b.value - a.value)[0];
-  const b = overview.stale[String(days)];
-  // Neutral steps for what is not a verdict, the accent for the verdict itself: no colour says "good" or "bad".
-  const segments: Segment[] = b
-    ? [
-        {
-          key: 'recent',
-          label: t('catalog.stale.seg.recent', { count: days }),
-          value: b.recent.bytes,
-          tone: 'neutral',
-          shade: 0.25,
-        },
-        {
-          key: 'tooNew',
-          label: t('catalog.stale.seg.tooNew'),
-          value: b.tooNew.bytes,
-          tone: 'neutral',
-          shade: 0.45,
-        },
-        {
-          key: 'unknown',
-          label: t('catalog.stale.seg.unknown'),
-          value: b.unknown.bytes,
-          tone: 'neutral',
-          shade: 0.7,
-        },
-        {
-          key: 'likely',
-          label: t('catalog.stale.seg.likely'),
-          value: b.likely.bytes,
-          tone: 'accent',
-          shade: 0.5,
-        },
-        { key: 'sure', label: t('catalog.stale.seg.sure'), value: b.sure.bytes, tone: 'accent' },
-      ]
-    : [];
+  const short = (value: number) => `${formatBytes(value)} · ${pct(total > 0 ? value / total : 0)}`;
   return (
     <Card className="flex min-w-0 flex-col divide-y divide-border !py-2">
       <div className="py-3">
@@ -653,6 +671,15 @@ export function InsightCard({
                 otherLabel={t('catalog.space.other')}
                 pressed={resolution}
                 height={200}
+                short={short}
+                legend={(count) => t('catalog.space.titles', { count, formatted: num(count) })}
+                describe={(i) =>
+                  `${i.label}: ${t('catalog.space.tile', {
+                    size: formatBytes(i.value),
+                    share: pct(total > 0 ? i.value / total : 0),
+                    count: i.count,
+                  })}`
+                }
                 onSelect={(key) => {
                   onResolution(key);
                   jumpToList(calm);
@@ -676,20 +703,7 @@ export function InsightCard({
             <p>{t('catalog.sure.what')}</p>
             <p>{t('catalog.sure.rests', { bar: Math.round(overview.rules.sureMatchRate * 100) })}</p>
             <p>{t('catalog.sure.dup')}</p>
-            <p>{t('catalog.sure.overlap')}</p>
-            <p>{t('catalog.sure.pick')}</p>
           </div>
-          {segments.some((s) => s.value > 0) ? (
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium">{t('catalog.sure.where', { count: days })}</span>
-              <SegmentBar
-                segments={segments}
-                label={t('catalog.sure.whereLabel', { count: days })}
-                legend
-                format={(n) => formatBytes(n)}
-              />
-            </div>
-          ) : null}
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium">{t('catalog.sure.fields')}</span>
             <ul className="flex flex-col gap-2 text-sm">

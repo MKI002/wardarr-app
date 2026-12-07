@@ -39,6 +39,8 @@ export const MIN_KEEP_SHARE = 0.5;
 export const SMALL_CATALOG = 20;
 /** A far smaller count is believed when the next one agrees with it to within this share (it is really that small now). */
 export const SHORT_AGREES = 0.2;
+/** The match rate is measured over the plays of this many days: the longest period the page judges. */
+export const RATE_DAYS = 365;
 /** Plays are read one viewer at a time, and a viewer with more plays than this in several windows of time: no single query holds the process for long. */
 const QUERY_ROWS = 25_000;
 /** How a count ended: taken over whole, cut short, far smaller than before, or failed. */
@@ -49,6 +51,8 @@ export const MAX_PAGE = 100;
 
 interface Agg {
   plays: number;
+  /** Plays within the longest period (the match rate is measured over these, not over a history that may predate the library). */
+  recent: number;
   viewers: number;
   last: string | null;
   finishedViewers: number;
@@ -59,6 +63,7 @@ interface Agg {
 
 const EMPTY_AGG: Agg = {
   plays: 0,
+  recent: 0,
   viewers: 0,
   last: null,
   finishedViewers: 0,
@@ -72,6 +77,7 @@ function merge(a: Agg | undefined, b: Agg | undefined): Agg {
   if (!b) return a;
   return {
     plays: a.plays + b.plays,
+    recent: a.recent + b.recent,
     // Distinct viewers cannot be added up exactly across two ways of finding a title; the larger is the floor.
     viewers: Math.max(a.viewers, b.viewers),
     last: a.last && b.last ? (a.last > b.last ? a.last : b.last) : (a.last ?? b.last),
@@ -242,6 +248,8 @@ interface UserPlays {
   iid: string;
   k: string;
   n: number;
+  /** How many of the `n` plays fall within the longest period. */
+  nr: number;
   last: string;
   /** 1 when one of the plays was finished. */
   fin: number;
@@ -270,8 +278,6 @@ export class CatalogService {
   /** Looks a title up in Radarr and Sonarr's scores; set by the app. */
   scoreLookup: () => (kind: CatalogKind, norm: string, year: number | null) => number | null = () => () =>
     null;
-  /** The disk that fills fastest, for "this buys N days"; set by the app. */
-  growth: () => { label: string; bytesPerDay: number; daysLeft: number | null } | null = () => null;
 
   constructor(
     private readonly db: Db,
@@ -441,8 +447,11 @@ export class CatalogService {
       )
       .get(instanceId) as { last: number | null; shortCount: number | null } | undefined;
     const last = srv?.last ?? null;
+    // An empty answer is never believed over a catalog of any size: nothing says "empty" as well as "not now".
     const agrees =
-      srv?.shortCount != null && Math.abs(counted - srv.shortCount) <= srv.shortCount * SHORT_AGREES;
+      counted > 0 &&
+      srv?.shortCount != null &&
+      Math.abs(counted - srv.shortCount) <= srv.shortCount * SHORT_AGREES;
     let state: CountState = 'ok';
     if (outcome.failed) state = 'failed';
     else if (outcome.truncated) state = 'partial';
@@ -496,10 +505,11 @@ export class CatalogService {
     user: string,
     lo: string,
     hi: string,
+    recentFrom: string,
   ): UserPlays[] {
     return this.sqlite
       .prepare(
-        `select h.instance_id as iid, ${key} as k, count(*) as n, max(h.started_at) as last,
+        `select h.instance_id as iid, ${key} as k, count(*) as n, sum(h.started_at >= ?) as nr, max(h.started_at) as last,
            max(case when h.source = 'live' and h.ended_at is not null and h.progress >= ${FINISHED_PERCENT} then 1 else 0 end) as fin,
            sum(case when h.source = 'live' and h.ended_at is not null and h.progress < ${FINISHED_PERCENT} and h.played_ms >= ${GLANCE_MS} then 1 else 0 end) as ab,
            sum(case when h.source = 'live' and h.ended_at is not null and h.progress < ${FINISHED_PERCENT} and h.played_ms >= ${GLANCE_MS} then h.progress else 0 end) as abp
@@ -507,7 +517,7 @@ export class CatalogService {
          where h.user = ? and h.started_at >= ? and h.started_at < ? and ${where}
          group by h.instance_id, k`,
       )
-      .all(user, lo, hi) as UserPlays[];
+      .all(recentFrom, user, lo, hi) as UserPlays[];
   }
 
   /**
@@ -518,7 +528,8 @@ export class CatalogService {
    * many there are, and the plays per title key: films by the server's own id, films and series by name.
    */
   private async readPlays() {
-    const seen = new Map<string, { first: string | null; plays: number }>();
+    const seen = new Map<string, { first: string | null; plays: number; recent: number }>();
+    const recentFrom = new Date(this.now().getTime() - RATE_DAYS * 86_400_000).toISOString();
     const kinds = {
       movies: {
         from: 'join stream_items i on i.id = h.item_ref',
@@ -540,7 +551,7 @@ export class CatalogService {
       'select user from stream_history where user > ? order by user limit 1',
     );
     const reach = this.sqlite.prepare(
-      `select instance_id as iid, min(started_at) as first, count(*) as n from stream_history
+      `select instance_id as iid, min(started_at) as first, count(*) as n, sum(started_at >= ?) as nr from stream_history
        where user = ? and started_at >= ? and started_at < ? and media_type in ('movie', 'episode') group by instance_id`,
     );
     let user = (
@@ -562,9 +573,15 @@ export class CatalogService {
         for (let a = lo; a < end; a += step) {
           const from = new Date(a).toISOString();
           const to = new Date(a + step).toISOString();
-          for (const r of reach.all(user, from, to) as Array<{ iid: string; first: string; n: number }>) {
-            const e = seen.get(r.iid) ?? { first: null, plays: 0 };
+          for (const r of reach.all(recentFrom, user, from, to) as Array<{
+            iid: string;
+            first: string;
+            n: number;
+            nr: number;
+          }>) {
+            const e = seen.get(r.iid) ?? { first: null, plays: 0, recent: 0 };
             e.plays += r.n;
+            e.recent += r.nr;
             if (!e.first || r.first < e.first) e.first = r.first;
             seen.set(r.iid, e);
           }
@@ -572,12 +589,13 @@ export class CatalogService {
           for (const kind of Object.keys(kinds) as Array<keyof typeof kinds>) {
             const k = kinds[kind];
             // The same title may be met in two windows: this viewer's plays of it are added up before they count as a viewer.
-            for (const r of this.playsIn(k.from, k.where, k.key, user, from, to)) {
+            for (const r of this.playsIn(k.from, k.where, k.key, user, from, to, recentFrom)) {
               const id = `${r.iid}\u0000${r.k}`;
               const e = mine[kind].get(id);
               if (!e) mine[kind].set(id, r);
               else {
                 e.n += r.n;
+                e.nr += r.nr;
                 e.fin = Math.max(e.fin, r.fin);
                 e.ab += r.ab;
                 e.abp += r.abp;
@@ -591,6 +609,7 @@ export class CatalogService {
           for (const [id, u] of mine[kind]) {
             const a = out[kind].get(id) ?? { ...EMPTY_AGG };
             a.plays += u.n;
+            a.recent += u.nr;
             a.viewers++;
             if (!a.last || u.last > a.last) a.last = u.last;
             a.finishedViewers += u.fin;
@@ -673,7 +692,9 @@ export class CatalogService {
           keepDays: historyKeepDays,
           nowMs,
         }),
-        plays: r?.plays ?? 0,
+        // What the rate is measured over: the plays of the longest period. A history older than that says
+        // nothing about today's library (titles that have since left it would look "unmatched").
+        plays: r?.recent ?? 0,
         matched: 0,
       });
     }
@@ -735,7 +756,7 @@ export class CatalogService {
         const named = (t.kind === 'movie' ? movieNames : showNames).get(nameKey);
         // Plays found by name cannot be given to one of two titles of one name.
         const agg = merge(byKey, dupName ? undefined : named);
-        matchedPlays.set(t.instanceId, (matchedPlays.get(t.instanceId) ?? 0) + agg.plays);
+        matchedPlays.set(t.instanceId, (matchedPlays.get(t.instanceId) ?? 0) + agg.recent);
         const f = fieldCounts.get(t.instanceId) ?? emptyFields();
         f.titles++;
         f.bytes += t.sizeBytes ?? 0;
@@ -817,20 +838,28 @@ export class CatalogService {
         sure: every && all.every((o) => o.sure),
       });
     }
+    // "Started, not finished" is about the title: given up on one server and finished on another is finished.
+    const groupAgg = new Map<string, Agg>();
+    for (const [key, list] of members)
+      groupAgg.set(
+        key,
+        list.reduce<Agg | undefined>((a, c) => merge(a, c.agg), undefined)!,
+      );
     const changed: Array<Record<string, unknown>> = [];
     for (const t of seenTitles) {
       const o = own.get(t.id)!;
       const key = keyOf.get(t.id) ?? null;
       const gi = key ? groupIdle.get(key) : undefined;
+      const qa = (key ? groupAgg.get(key) : undefined) ?? t.agg;
       const next = {
         id: t.id,
         plays: t.agg.plays,
         viewers: t.agg.viewers,
         last: t.agg.last,
-        quitViewers: t.agg.quitViewers,
-        finishedViewers: t.agg.finishedViewers,
-        quitPlays: t.agg.quitPlays,
-        quitAt: t.agg.quitPlays > 0 ? Math.round(t.agg.quitProgress / t.agg.quitPlays) : null,
+        quitViewers: qa.quitViewers,
+        finishedViewers: qa.finishedViewers,
+        quitPlays: qa.quitPlays,
+        quitAt: qa.quitPlays > 0 ? Math.round(qa.quitProgress / qa.quitPlays) : null,
         ambiguous: t.isAmbiguous ? 1 : 0,
         idle: gi ? gi.idle : o.idle,
         sure: (gi ? gi.sure : o.sure) ? 1 : 0,
@@ -1011,7 +1040,8 @@ export class CatalogService {
                    when t.last_played_at > @cutoff or t.elsewhere_played_at > @cutoff then 'recent'
                    when t.idle_since is null then 'unknown'
                    when t.idle_since <= @cutoff then (case t.idle_sure when 1 then 'sure' else 'likely' end)
-                   when t.added_at > @cutoff and s.observed_since <= @cutoff then 'tooNew'
+                   when coalesce((select max(m.added_at) from catalog_titles m where m.group_key = t.group_key), t.added_at) > @cutoff
+                     and s.observed_since <= @cutoff then 'tooNew'
                    else 'unknown'
                  end as b
                from catalog_titles t left join catalog_servers s on s.instance_id = t.instance_id
@@ -1067,8 +1097,8 @@ export class CatalogService {
       };
       const un = this.sqlite
         .prepare(
-          `select count(*) as titles, sum(quit_viewers >= 2) as several, sum(quit_plays) as plays
-           from catalog_titles where instance_id in (${marks}) and quit_viewers > 0 and finished_viewers = 0`,
+          `select count(*) as titles, sum(t.quit_viewers >= 2) as several, sum(t.quit_plays) as plays
+           from catalog_titles t where t.instance_id in (${marks}) and t.quit_viewers > 0 and t.finished_viewers = 0 and ${KEEPER}`,
         )
         .get(...ids) as { titles: number; several: number | null; plays: number | null };
       summary.unfinished = { titles: un.titles, severalViewers: un.several ?? 0, quitPlays: un.plays ?? 0 };
@@ -1181,8 +1211,6 @@ export class CatalogService {
       staleDays: [...STALE_DAYS],
       duplicates: summary?.duplicates ?? null,
       unfinished: summary?.unfinished ?? null,
-      /** Where room is running out, so a saving can be put in days. */
-      runway: this.growth(),
     };
   }
 
@@ -1286,8 +1314,10 @@ export class CatalogService {
       add('t.last_played_at is null and t.elsewhere_played_at is null and t.ambiguous = 0');
     else if (q.played === 'recent')
       add('(t.last_played_at > ? or t.elsewhere_played_at > ?)', cutoff, cutoff);
-    else if (q.played === 'stale') add(`t.idle_since <= ? and ${KEEPER}`, cutoff);
-    else if (q.played === 'unfinished') add('t.quit_viewers > 0 and t.finished_viewers = 0');
+    // A title held on several servers is listed once (its keeper) unless one server is asked for: there, every
+    // copy that is idle is listed, so a stale mirror on the second server is not "nothing".
+    else if (q.played === 'stale') add(`t.idle_since <= ?${q.server ? '' : ` and ${KEEPER}`}`, cutoff);
+    else if (q.played === 'unfinished') add(`t.quit_viewers > 0 and t.finished_viewers = 0 and ${KEEPER}`);
     else if (q.played === 'duplicate') add('t.group_key is not null');
     const sort = SORTS[q.sort];
     const order = `(${sort} is null), ${sort} ${q.dir === 'asc' ? 'asc' : 'desc'}, t.id`;
@@ -1342,16 +1372,18 @@ export class CatalogService {
     if (!ids.length)
       return { days: q.days, notes, total: 0, titles: [] as ReturnType<CatalogService['enrich']> };
     const marks = ids.map(() => '?').join(',');
+    // One server asked for: every idle copy on it. All servers: one copy per title.
+    const keep = q.server ? '1 = 1' : KEEPER;
     const total = (
       this.sqlite
         .prepare(
-          `select count(*) as n from catalog_titles t where t.instance_id in (${marks}) and t.idle_since <= ? and ${KEEPER}`,
+          `select count(*) as n from catalog_titles t where t.instance_id in (${marks}) and t.idle_since <= ? and ${keep}`,
         )
         .get(...ids, cutoff) as { n: number }
     ).n;
     const rows = this.sqlite
       .prepare(
-        `select ${COLS} from catalog_titles t where t.instance_id in (${marks}) and t.idle_since <= ? and ${KEEPER}
+        `select ${COLS} from catalog_titles t where t.instance_id in (${marks}) and t.idle_since <= ? and ${keep}
          order by (t.size_bytes is null), t.size_bytes desc, t.id limit ? offset ?`,
       )
       .all(...ids, cutoff, Math.min(q.limit, MAX_PAGE), q.offset) as Raw[];
@@ -1363,7 +1395,7 @@ export class CatalogService {
     const ids = this.servers().map((s) => s.id);
     if (!ids.length) return { total: 0, titles: [] as ReturnType<CatalogService['enrich']> };
     const marks = ids.map(() => '?').join(',');
-    const where = `t.instance_id in (${marks}) and t.quit_viewers > 0 and t.finished_viewers = 0`;
+    const where = `t.instance_id in (${marks}) and t.quit_viewers > 0 and t.finished_viewers = 0 and ${KEEPER}`;
     const total = (
       this.sqlite.prepare(`select count(*) as n from catalog_titles t where ${where}`).get(...ids) as {
         n: number;
