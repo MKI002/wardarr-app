@@ -811,6 +811,50 @@ export interface TranscodeLibrary {
   transcodes: number | null;
   healthChecks: number | null;
   savedBytes: number | null;
+  /**
+   * What Tdarr's library statistics (its "pies") say about the files; `null`
+   * when Tdarr did not report them (see `statsUnavailable`), never an empty
+   * set that reads as "nothing".
+   */
+  stats: TranscodeLibraryStats | null;
+  /**
+   * Why `stats` is missing: Tdarr is too old to report them, answered without
+   * any, or could not be read.
+   */
+  statsUnavailable: 'version' | 'unreported' | 'read' | null;
+  /** The names of the fields Tdarr sent when no statistics could be read; names only, never values. */
+  statsFields: string[];
+}
+
+/** One slice of a library statistic: a codec, a container, a resolution or a status. */
+export interface TranscodeSlice {
+  name: string;
+  count: number;
+  /** Everything beyond the largest slices, folded together by the adapter. */
+  other?: boolean;
+}
+
+/** A status slice, with what Wardarr made of Tdarr's wording. */
+export interface TranscodeStatusSlice extends TranscodeSlice {
+  /** `cancelled` is a choice, not a failure; `held` is on hold or pending. */
+  state: 'done' | 'notRequired' | 'queued' | 'held' | 'failed' | 'cancelled' | 'other';
+}
+
+/**
+ * A library's statistics. Each part is `null` when Tdarr did not send that
+ * statistic: unknown stays unknown.
+ */
+export interface TranscodeLibraryStats {
+  transcodeStatus: TranscodeStatusSlice[] | null;
+  healthStatus: TranscodeStatusSlice[] | null;
+  videoCodecs: TranscodeSlice[] | null;
+  videoContainers: TranscodeSlice[] | null;
+  videoResolutions: TranscodeSlice[] | null;
+  audioCodecs: TranscodeSlice[] | null;
+  /** Statistics Tdarr sent that Wardarr does not know and left out. */
+  skipped: number;
+  /** Names (`group.name`, bounded) of lists with data that Wardarr does not know; names only. */
+  unknown: string[];
 }
 
 /** A file whose transcode or health check failed. */

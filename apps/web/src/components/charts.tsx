@@ -585,15 +585,20 @@ export interface Segment {
   tone: ChartTone;
   /** Opacity for steps of one hue (sequential), 0-1. */
   shade?: number;
-  /** Diagonal stripes over the colour: a part that differs from its neighbour by more than lightness. */
-  hatched?: boolean;
+  /**
+   * Stripes over the colour: a part that differs from its neighbour by more than lightness. `true` is
+   * the usual forward stripe; `'back'` and `'wide'` are other looks, so parts of one bar that are all
+   * hatched can be told apart by pattern, not only by their place in the legend.
+   */
+  hatched?: boolean | 'back' | 'wide';
 }
 
 /** A part's fill: its colour, or its colour striped. */
-export function stripedFill(color: string, hatched?: boolean): string {
-  return hatched
-    ? `repeating-linear-gradient(45deg, ${color} 0 3px, color-mix(in srgb, var(--surface) 70%, ${color}) 3px 6px)`
-    : color;
+export function stripedFill(color: string, hatched?: boolean | 'back' | 'wide'): string {
+  if (!hatched) return color;
+  const angle = hatched === 'back' ? -45 : 45;
+  const step = hatched === 'wide' ? 6 : 3;
+  return `repeating-linear-gradient(${angle}deg, ${color} 0 ${step}px, color-mix(in srgb, var(--surface) 70%, ${color}) ${step}px ${step * 2}px)`;
 }
 
 /**
@@ -674,21 +679,22 @@ export function SegmentBar({
             const body = (
               <>
                 <span
-                  className="size-2.5 rounded-sm"
+                  className="size-2.5 shrink-0 rounded-sm"
                   style={{ background: stripedFill(tint(s.tone, (s.shade ?? 1) * 100), s.hatched) }}
                   aria-hidden
                 />
-                {s.label}
-                <span className="text-text tabular-nums">{format(s.value)}</span>
+                {/* A long name wraps under its swatch instead of pushing the item out of the card. */}
+                <span className="min-w-0 break-words">{s.label}</span>
+                <span className="shrink-0 text-text tabular-nums">{format(s.value)}</span>
               </>
             );
             return (
-              <li key={s.key} className="flex items-center gap-1.5">
+              <li key={s.key} className="flex max-w-full min-w-0 items-center gap-1.5">
                 {onSelect ? (
                   <button
                     type="button"
                     onClick={() => onSelect(s.key)}
-                    className="-mx-1 flex items-center gap-1.5 rounded px-1 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
+                    className="-mx-1 flex min-w-0 items-center gap-1.5 rounded px-1 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11"
                   >
                     {body}
                   </button>

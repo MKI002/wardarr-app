@@ -25,6 +25,7 @@ only when authentication is on. Create one under **Tools → API Keys** in Tdarr
 | Nodes, workers, CPU, memory  | `GET /api/v2/get-nodes`, with every poll                    |
 | Totals, queue, failures      | the statistics document (`/api/v2/cruddb`), with every poll |
 | Space saved per library      | `POST /api/v2/stats/get-pies` (Tdarr 2.24.01 and later)     |
+| What each library holds      | the same `get-pies` answer: its statistics per library      |
 | Failed files                 | Tdarr's error tables (`/api/v2/client/status-tables`)       |
 | Library folders, for the map | the library settings (`/api/v2/cruddb`)                     |
 
@@ -34,6 +35,65 @@ numbers per library in its statistics document, and Wardarr reads them from
 there. Tdarr 3 is a rewrite of the server that keeps the same API. Versions
 other than 2.x and 3.x run in compatibility mode, which the issue center
 mentions once.
+
+## Libraries
+
+The **Libraries** card on the tab says what is in each library, one library at a
+time (pick it above the text; the arrow keys move between them). It uses the
+statistics Tdarr keeps per library, which come with the numbers Wardarr already
+reads: no extra request, and the same reading every five minutes.
+
+- **A finding first.** "Most of Films is H.264 (54%); 38% is already HEVC or
+  AV1." With the bar of video codecs under it, and its numbers in the legend.
+- **What waits and what failed**, from the library's statuses: "5 files are
+  waiting to be transcoded. 2 more are on hold or pending. 1 transcode failed.
+  1 file failed its health check." Tdarr's "Queued" is waiting; "Hold" and
+  "Pending" are said apart; "Cancelled" is a choice and never counts as failed.
+  Any status whose name says error or fail counts as failed, and one that says
+  cancel as cancelled, whatever the exact wording. These are Tdarr's counts per
+  library, not its error list: the failed files list further down and the number
+  in the headline come from the error tables, so the numbers can differ.
+  When Tdarr sent neither status list, the card says the counts are not reported
+  rather than reading as "nothing waits".
+- **A rough saving**, only when files are waiting and the library has at least
+  10 finished conversions: "Past conversions here saved about 8.6 GB each; the 5
+  waiting files could save around 43 GB at that rate. Files Tdarr finds need no
+  conversion save nothing." It multiplies Tdarr's lifetime tally of space saved
+  by its count of jobs, a tally that keeps files you have since deleted. Tdarr
+  reports no file sizes per library, so Wardarr cannot know what a waiting file
+  would save. Sizes are shown as Tdarr's gigabytes, read as 1024-based like
+  every size in Wardarr.
+- **Show details** opens the transcode and health check statuses, the
+  containers, the resolutions and the audio codecs; it stays open when you pick
+  another library, so two can be compared. More than six parts fold into
+  "Other". Tdarr's "Error" reads "Failed" here.
+
+Wardarr never draws what Tdarr did not send. A statistic that is missing is
+named as "not reported by Tdarr", and an empty list (a video library has no
+audio codecs) counts as missing, not as zero. A library with none says why: the
+Tdarr version is older than 2.24.01, Tdarr sent nothing Wardarr can read (the
+card then names the fields of the answer, names only), or the read failed
+(**Check again** tries once more). A share of HEVC or AV1 is called "at least"
+when Wardarr folded smaller codecs together and cannot see inside them.
+
+Tdarr does not document these statistics. Wardarr reads the shape Tdarr 2.2x and
+2.7x return, observed from public sample data: inside `pieStats`, a `status`
+object (`transcode`, `healthcheck`), a `video` object (`codecs`, `containers`,
+`resolutions`) and an `audio` object, each holding lists of `{ name, value }`.
+The spelling of the health check key is not verified against a live server:
+two public integrations write it lowercase (`healthcheck`) while some public
+sample data writes camelCase (`healthCheck`), and Wardarr accepts both by
+matching keys without regard to case. Lists with data under names
+Wardarr does not know are named in the details ("Tdarr also sent lists Wardarr
+does not show: ..."), so a different spelling shows up instead of passing as
+"not reported". The shape has not been checked against a live server, and nobody has seen what Tdarr 3
+sends: Tdarr 3 keeps the API, so the same reading is tried, with other layouts
+(titled pies, a list of pies, found by title or by what the parts are called:
+"h264", "Queued", "Not required") as a fallback. What Wardarr does not know is
+skipped and counted: the details say "Tdarr sent 1 more statistic that Wardarr
+does not show." If a library shows no statistics on a version that should have
+them, open an issue with the field names the card shows, or with the answer of
+`POST /api/v2/stats/get-pies` for that library (remove file names first).
 
 Tdarr only keeps running totals. Wardarr stores them once per day, so the
 history of jobs per day and the space saved trend fill up while Wardarr runs.

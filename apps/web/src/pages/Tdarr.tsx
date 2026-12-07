@@ -5,13 +5,23 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { motion } from 'motion/react';
 import { Fragment, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BarRow, Columns, LiveDot, tint, type ColumnDatum } from '../components/charts';
+import {
+  BarRow,
+  Columns,
+  LiveDot,
+  SegmentBar,
+  tint,
+  type ChartTone,
+  type ColumnDatum,
+  type Segment,
+} from '../components/charts';
 import { BIG_NUMBER, InstanceChips, Odometer, PageHeader } from '../components/dash';
 import { useToast } from '../components/Toast';
 import {
   Badge,
   Button,
   Card,
+  Disclosure,
   EmptyState,
   InlineError,
   ProgressBar,
@@ -19,6 +29,8 @@ import {
   StableLabel,
   StatusChip,
   StatusDot,
+  Tabs,
+  tabId,
   ViewTransition,
   spring,
   useLoadError,
@@ -27,6 +39,17 @@ import { api, type InstanceStatus } from '../lib/api';
 import { loadError } from '../lib/errors';
 import { formatBytes, formatDuration, formatRelative } from '../lib/format';
 import { STATUS_TONE } from '../lib/instances';
+import {
+  foldSlices,
+  libraryFacts,
+  percentText,
+  type LibraryView,
+  sentFields,
+  statusLabel,
+  unknownLists,
+  type Slice,
+  type StatusSlice,
+} from '../lib/tdarrLibrary';
 
 interface Worker {
   id: string;
@@ -87,15 +110,7 @@ interface TdarrView {
   offline: Array<{ id: string; name: string; lastSeenAt: string }>;
   totals: Totals | null;
   history: Day[];
-  libraries: Array<{
-    id: string;
-    name: string;
-    folder: string | null;
-    files: number | null;
-    transcodes: number | null;
-    healthChecks: number | null;
-    savedBytes: number | null;
-  }> | null;
+  libraries: LibraryView[] | null;
   failures: Array<{
     file: string;
     kind: 'transcode' | 'healthCheck';
@@ -286,6 +301,7 @@ function InstanceView({ view }: { view: TdarrView }) {
         }}
       />
       <NodesSection view={view} />
+      <LibrariesSection view={view} />
       <HistoryCard history={view.history} />
       <FailuresSection view={view} heading={failuresHeading} />
     </div>
@@ -587,6 +603,303 @@ function QuietNode({
   );
 }
 
+// -------------------------------------------------------------- libraries
+
+/** Opacity steps of the accent for the named parts of one mix, largest first. */
+const MIX_SHADES = [1, 0.8, 0.68, 0.68];
+/**
+ * Every step keeps at least 3:1 against the card (measured in both themes), so the fourth shares the third's
+ * lightness and is told apart by its stripes.
+ */
+const MIX_HATCHED = [false, false, false, true];
+/** At most this many named parts; the rest folds into "Other". */
+const MIX_NAMED = 4;
+
+/** The parts of a mix as bar segments: the accent in steps, the folded rest in neutral and hatched. */
+function mixSegments(list: Slice[], otherLabel: string): Segment[] {
+  const all = foldSlices(list, 99);
+  const named = all.filter((s) => !s.other);
+  const rest = [...named.slice(MIX_NAMED), ...all.filter((s) => s.other)];
+  const parts: Slice[] = [
+    ...named.slice(0, MIX_NAMED),
+    ...(rest.length ? [{ name: 'other', count: rest.reduce((n, x) => n + x.count, 0), other: true }] : []),
+  ];
+  return parts.map((s, i) => ({
+    key: `${i}:${s.name}`,
+    label: s.other ? otherLabel : s.name,
+    value: s.count,
+    tone: s.other ? 'neutral' : 'accent',
+    shade: s.other ? 0.75 : (MIX_SHADES[i] ?? 0.68),
+    hatched: s.other || MIX_HATCHED[i] === true,
+  }));
+}
+
+/**
+ * Status slices are quiet: the accent stays for progress, so done and waiting are neutral steps, and
+ * only a failure takes the status colour. Cancelled is a choice, not a failure.
+ */
+const STATE_LOOK: Record<
+  StatusSlice['state'],
+  { tone: ChartTone; shade: number; hatched?: boolean | 'back' | 'wide' }
+> = {
+  done: { tone: 'neutral', shade: 1 },
+  queued: { tone: 'neutral', shade: 0.82 },
+  notRequired: { tone: 'neutral', shade: 0.65 },
+  // Held and cancelled sit too near the card in lightness: a pattern says they are parts, not gaps, and
+  // each has its own (backward, wide, forward) so none relies on its place in the legend.
+  held: { tone: 'neutral', shade: 0.7, hatched: 'back' },
+  // A failure is hatched too, so it is found without relying on its colour.
+  failed: { tone: 'critical', shade: 1, hatched: true },
+  cancelled: { tone: 'neutral', shade: 0.85, hatched: 'wide' },
+  other: { tone: 'neutral', shade: 0.65, hatched: true },
+};
+
+function LibrariesSection({ view }: { view: TdarrView }) {
+  const { t } = useTranslation();
+  const [picked, setPicked] = useState<string | null>(null);
+  // A failed read of the libraries is said in the hero; there is nothing more to show here.
+  if (!view.libraries) return null;
+  const libs = view.libraries;
+  const lib = libs.find((l) => l.id === picked) ?? libs[0];
+  return (
+    <Card className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-base font-semibold">{t('ui.tdarr.lib.title')}</h2>
+        {/* Two places count failures, from two sources: say which, so the numbers are not read as one. */}
+        <p className="text-xs text-muted">{t('ui.tdarr.lib.source')}</p>
+      </div>
+      {!lib ? (
+        <p className="text-sm text-muted">{t('ui.tdarr.noLibraries')}</p>
+      ) : (
+        <>
+          {/* One library at a time keeps the page short; a single library needs no picker. */}
+          {libs.length > 1 ? (
+            <Tabs
+              variant="pills"
+              label={t('ui.tdarr.lib.pick')}
+              panel="tdarr-library"
+              value={lib.id}
+              options={libs.map((l) => [l.id, l.name] as [string, string])}
+              onChange={setPicked}
+            />
+          ) : null}
+          <div
+            role="tabpanel"
+            id="tdarr-library"
+            aria-labelledby={tabId('tdarr-library', lib.id)}
+            className="flex min-w-0 flex-col gap-3"
+          >
+            <LibraryBlock lib={lib} />
+            {/* Not inside the block, and mounted even for a library without statistics (hidden), so details
+                opened once stay open for the next library. */}
+            <div hidden={!lib.stats}>
+              <Disclosure title={t('ui.tdarr.lib.showMore')}>
+                {lib.stats ? <LibraryDetails lib={lib} stats={lib.stats} /> : null}
+              </Disclosure>
+            </div>
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}
+
+/** The finding, what waits and what failed, and the codec mix: what a library says at a glance. */
+function LibraryBlock({ lib }: { lib: LibraryView }) {
+  const { t, i18n } = useTranslation();
+  const n = new Intl.NumberFormat(i18n.language);
+  const facts = libraryFacts(lib);
+  const stats = lib.stats;
+  const other = t('ui.tdarr.lib.other');
+  const c = facts.codec;
+  const sentences: string[] = [];
+  if (c) {
+    const vars = {
+      name: lib.name,
+      codec: c.top,
+      percent: percentText(c.topShare),
+      modern: percentText(c.modernShare),
+    };
+    // The share of HEVC or AV1 is a floor when a folded "other" part could hold more of them.
+    // A mix led by HEVC or AV1 needs no second figure: the largest part is that share.
+    const modern = c.topModern
+      ? 'Plain'
+      : c.modernShare > 0
+        ? c.exact
+          ? 'Share'
+          : 'Floor'
+        : c.exact
+          ? 'None'
+          : 'Plain';
+    sentences.push(
+      c.topShare > 0.5 && c.topModern
+        ? t('ui.tdarr.lib.codecModern', vars)
+        : t(`ui.tdarr.lib.${c.topShare > 0.5 ? 'codecMost' : 'codecMix'}${modern}`, vars),
+    );
+  }
+  // What waits and what failed read as one line; the estimate is its own, quieter line.
+  const queue = [
+    facts.waiting
+      ? t('ui.tdarr.lib.waiting', { count: facts.waiting, formatted: n.format(facts.waiting) })
+      : null,
+    facts.held ? t('ui.tdarr.lib.held', { formatted: n.format(facts.held) }) : null,
+    facts.transcodeFailed
+      ? t('ui.tdarr.lib.transcodesFailed', {
+          count: facts.transcodeFailed,
+          formatted: n.format(facts.transcodeFailed),
+        })
+      : null,
+    facts.healthFailed
+      ? t('ui.tdarr.lib.healthFailed', {
+          count: facts.healthFailed,
+          formatted: n.format(facts.healthFailed),
+        })
+      : null,
+  ].filter(Boolean);
+  const saving =
+    facts.saving && facts.waiting
+      ? t('ui.tdarr.lib.saving', {
+          count: facts.waiting,
+          formatted: n.format(facts.waiting),
+          each: formatBytes(facts.saving.perJob),
+          size: formatBytes(facts.saving.bytes),
+        })
+      : null;
+  const codecs = stats?.videoCodecs ? mixSegments(stats.videoCodecs, other) : null;
+  if (!stats)
+    return (
+      <p className="text-sm text-muted">
+        {lib.statsUnavailable === 'unreported' && sentFields(lib).length > 0
+          ? t('ui.tdarr.lib.unavailable.fields', { name: lib.name, fields: sentFields(lib).join(', ') })
+          : t(`ui.tdarr.lib.unavailable.${lib.statsUnavailable ?? 'unreported'}`, { name: lib.name })}
+      </p>
+    );
+  return (
+    <>
+      {sentences.length > 0 || queue.length > 0 ? (
+        <div className="flex flex-col gap-1 text-sm text-pretty">
+          {sentences.map((x) => (
+            <p key={x} className="font-medium">
+              {x}
+            </p>
+          ))}
+          {queue.length > 0 ? <p>{queue.join(' ')}</p> : null}
+          {saving ? <p className="text-xs text-muted">{saving}</p> : null}
+        </div>
+      ) : null}
+      {!stats.transcodeStatus || !stats.healthStatus ? (
+        // Without them the card must not read as "nothing waits, nothing failed".
+        <p className="text-xs text-muted">
+          {t(
+            stats.transcodeStatus
+              ? 'ui.tdarr.lib.noHealthCounts'
+              : stats.healthStatus
+                ? 'ui.tdarr.lib.noTranscodeCounts'
+                : 'ui.tdarr.lib.noCounts',
+          )}
+        </p>
+      ) : null}
+      {!codecs ? (
+        <p className="text-xs text-muted">
+          {t('ui.tdarr.lib.notReported', { what: t('ui.tdarr.lib.codecs') })}
+        </p>
+      ) : codecs.length > 1 ? (
+        // One part would be a full bar that says nothing the sentence has not said.
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs text-muted">{t('ui.tdarr.lib.codecs')}</span>
+          <SegmentBar
+            segments={codecs}
+            legend
+            label={t('ui.tdarr.lib.setOf', { set: t('ui.tdarr.lib.codecs'), name: lib.name })}
+            format={(v) => n.format(v)}
+            percent={(share) => t('ui.common.percent', { value: percentText(share) })}
+          />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** The statuses and the other mixes, behind the library's "Show details". */
+function LibraryDetails({ lib, stats }: { lib: LibraryView; stats: NonNullable<LibraryView['stats']> }) {
+  const { t, i18n } = useTranslation();
+  const n = new Intl.NumberFormat(i18n.language);
+  const other = t('ui.tdarr.lib.other');
+  const statusSegments = (list: StatusSlice[]): Segment[] =>
+    list.map((s, i) => ({
+      key: `${i}:${s.name}`,
+      label: statusLabel(s.name),
+      value: s.count,
+      ...STATE_LOOK[s.state],
+    }));
+  const more: Array<{ key: string; label: string; segments: Segment[] | null }> = [
+    {
+      key: 'transcodeStatus',
+      label: t('ui.tdarr.lib.transcodeStatus'),
+      segments: stats.transcodeStatus ? statusSegments(stats.transcodeStatus) : null,
+    },
+    {
+      key: 'healthStatus',
+      label: t('ui.tdarr.lib.healthStatus'),
+      segments: stats.healthStatus ? statusSegments(stats.healthStatus) : null,
+    },
+    {
+      key: 'videoContainers',
+      label: t('ui.tdarr.lib.containers'),
+      segments: stats.videoContainers ? mixSegments(stats.videoContainers, other) : null,
+    },
+    {
+      key: 'videoResolutions',
+      label: t('ui.tdarr.lib.resolutions'),
+      segments: stats.videoResolutions ? mixSegments(stats.videoResolutions, other) : null,
+    },
+    {
+      key: 'audioCodecs',
+      label: t('ui.tdarr.lib.audio'),
+      segments: stats.audioCodecs ? mixSegments(stats.audioCodecs, other) : null,
+    },
+  ];
+  return (
+    <>
+      {more.map((m) =>
+        !m.segments && (m.key === 'transcodeStatus' || m.key === 'healthStatus') ? null : !m.segments ? (
+          <p key={m.key} className="text-xs text-muted">
+            {t('ui.tdarr.lib.notReported', { what: m.label })}
+          </p>
+        ) : m.segments.length === 1 ? (
+          // A single part is a full bar; a line says it faster.
+          <p key={m.key} className="text-sm">
+            {t('ui.tdarr.lib.allOf', {
+              what: m.label,
+              name: m.segments[0]!.label,
+              count: n.format(m.segments[0]!.value),
+            })}
+          </p>
+        ) : (
+          <div key={m.key} className="flex flex-col gap-1.5">
+            <span className="text-xs text-muted">{m.label}</span>
+            <SegmentBar
+              segments={m.segments}
+              label={t('ui.tdarr.lib.setOf', { set: m.label, name: lib.name })}
+              format={(v) => n.format(v)}
+              percent={(share) => t('ui.common.percent', { value: percentText(share) })}
+              legend
+            />
+          </div>
+        ),
+      )}
+      {unknownLists(stats).length > 0 ? (
+        <p className="text-xs text-muted">
+          {t('ui.tdarr.lib.unknownNames', { names: unknownLists(stats).join(', ') })}
+        </p>
+      ) : null}
+      {stats.skipped > 0 ? (
+        <p className="text-xs text-muted">{t('ui.tdarr.lib.skipped', { count: stats.skipped })}</p>
+      ) : null}
+    </>
+  );
+}
+
 // ---------------------------------------------------------------- history
 
 function HistoryCard({ history }: { history: Day[] }) {
@@ -610,13 +923,14 @@ function HistoryCard({ history }: { history: Day[] }) {
         label={t('ui.tdarr.history')}
         emptyLabel={t('ui.tdarr.historyEmpty')}
       />
-      <ul className="mt-3 flex gap-4 text-xs text-muted">
-        <li className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-accent" aria-hidden />
+      {/* Wraps, so a wider font puts the second entry under the first instead of out of the card. */}
+      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+        <li className="flex min-w-0 items-center gap-1.5">
+          <span className="size-2.5 shrink-0 rounded-sm bg-accent" aria-hidden />
           {t('ui.tdarr.finished')}
         </li>
-        <li className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-critical" aria-hidden />
+        <li className="flex min-w-0 items-center gap-1.5">
+          <span className="size-2.5 shrink-0 rounded-sm bg-critical" aria-hidden />
           {t('ui.tdarr.state.failed')}
         </li>
       </ul>

@@ -123,6 +123,68 @@ export function createTdarr({ now = Date.now(), version = '3.06.00', apiKey = ''
     { _id: 'lib-films-4k', name: 'Films 4K', folder: '/data/media/movies-4k' },
     { _id: 'lib-series', name: 'Series', folder: tv },
   ];
+  /** Slices as Tdarr names them: `{ name, value }`. */
+  const slices = (...pairs) => pairs.map(([name, value]) => ({ name, value }));
+  /**
+   * The nested shape of `pieStats` that Tdarr 2.2x and 2.7x return, observed from public sample data:
+   * `status`, `video` and `audio`, each holding lists. A list that does not apply is empty.
+   */
+  const nested = ({ transcode = [], healthCheck = [], video = {}, audio = {} }) => ({
+    status: { transcode, healthcheck: healthCheck },
+    video: { codecs: [], containers: [], resolutions: [], ...video },
+    audio: { codecs: [], containers: [], resolutions: [], ...audio },
+  });
+  const stats = {
+    'lib-films': nested({
+      transcode: slices(
+        ['Transcode success', 47],
+        ['Not required', 6],
+        ['Queued', 5],
+        ['Hold', 2],
+        ['Transcode error', 1],
+      ),
+      healthCheck: slices(['Success', 59], ['Error', 1]),
+      video: {
+        codecs: slices(['h264', 33], ['hevc', 23], ['mpeg4', 3], ['vc1', 2]),
+        containers: slices(['mkv', 52], ['mp4', 8], ['avi', 1]),
+        resolutions: slices(['1080p', 38], ['720p', 12], ['480p', 7], ['4kUHD', 4]),
+      },
+      audio: {
+        codecs: slices(['ac3', 28], ['aac', 17], ['eac3', 9], ['dts', 7]),
+        containers: slices(['mkv', 52], ['mp4', 8], ['avi', 1]),
+      },
+    }),
+    // A small library that holds only what is already HEVC; Tdarr has no audio statistic for it yet.
+    'lib-films-4k': nested({
+      transcode: slices(['Not required', 6]),
+      healthCheck: slices(['Success', 6]),
+      video: {
+        codecs: slices(['hevc', 5], ['h264', 1]),
+        containers: slices(['mkv', 6]),
+        resolutions: slices(['4kUHD', 6]),
+      },
+    }),
+    'lib-series': nested({
+      transcode: slices(
+        ['Transcode success', 540],
+        ['Not required', 749],
+        ['Queued', 83],
+        ['Pending', 6],
+        ['Transcode error', 6],
+        ['Cancelled', 1],
+      ),
+      healthCheck: slices(['Success', 1309], ['Queued', 21], ['Error', 2]),
+      video: {
+        codecs: slices(['h264', 1004], ['hevc', 340], ['mpeg4', 31], ['mpeg2video', 10]),
+        containers: slices(['mkv', 1300], ['mp4', 85]),
+        resolutions: slices(['1080p', 820], ['720p', 480], ['480p', 85]),
+      },
+      audio: {
+        codecs: slices(['aac', 700], ['ac3', 500], ['eac3', 185]),
+        containers: slices(['mkv', 1300], ['mp4', 85]),
+      },
+    }),
+  };
   const pies = {
     'lib-films': { totalFiles: 61, totalTranscodeCount: 48, sizeDiff: 412.3, totalHealthCheckCount: 60 },
     'lib-films-4k': { totalFiles: 6, totalTranscodeCount: 0, sizeDiff: 0, totalHealthCheckCount: 6 },
@@ -254,8 +316,10 @@ export function createTdarr({ now = Date.now(), version = '3.06.00', apiKey = ''
       return send(res, 200, {});
     }
     if (path === '/api/v2/stats/get-pies') {
-      const pie = pies[data.libraryId];
-      return pie ? send(res, 200, { pieStats: pie }) : send(res, 404, {});
+      const totals = pies[data.libraryId];
+      return totals
+        ? send(res, 200, { pieStats: { ...totals, ...stats[data.libraryId] } })
+        : send(res, 404, {});
     }
     if (path === '/api/v2/client/status-tables') {
       const rows = failed[data.opts?.table] ?? [];
