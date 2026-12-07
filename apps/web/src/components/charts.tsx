@@ -1551,7 +1551,7 @@ export interface AreaDay {
 
 /**
  * Parts of a whole over time as stacked areas. A day without a record is a
- * gap, not a zero. One tab stop: the arrow keys move a marker from day to day
+ * gap, not a zero (and says so under the chart, so a gap is not read as an outage). One tab stop: the arrow keys move a marker from day to day
  * (Home and End jump), the pointer and a tap move it too, and the line under
  * the chart reads out that day. The areas draw in from the left unless
  * motion is reduced.
@@ -1568,6 +1568,8 @@ export function StackedArea({
   startNote,
   dayHeading,
   timeAxis = false,
+  mark,
+  gapNote,
 }: {
   days: AreaDay[];
   series: AreaSeries[];
@@ -1587,6 +1589,10 @@ export function StackedArea({
   dayHeading?: string;
   /** The values are minutes: the axis ends on whole minutes or hours (8 h, 4 h) instead of 8.3 h. */
   timeAxis?: boolean;
+  /** A dot on the top of the first (bottom) series on one day, and its name in the legend: the day a caption names. */
+  mark?: { key: string; label: string };
+  /** Shown under the chart, in plain text, when some day has no record. */
+  gapNote?: string;
 }) {
   const calm = useCalm();
   const [ref, width] = useWidth<HTMLDivElement>();
@@ -1663,6 +1669,8 @@ export function StackedArea({
     setKeyboard(false);
     setAt(Math.max(0, Math.min(n - 1, i)));
   };
+  const markAt = mark ? days.findIndex((d) => d.key === mark.key) : -1;
+  const hasGap = totals.some((t) => t === null);
   const day = at === null ? null : (days[at] ?? null);
   const said = day
     ? day.values.every((v) => v === null)
@@ -1785,6 +1793,17 @@ export function StackedArea({
                 </g>
               ))}
             </g>
+            {markAt >= 0 && totals[markAt] !== null ? (
+              <circle
+                cx={x(markAt)}
+                cy={y(cum(markAt, 1))}
+                r={4.5}
+                fill="var(--accent)"
+                stroke="var(--surface)"
+                strokeWidth={2}
+                aria-hidden
+              />
+            ) : null}
             {xTicks.map((i) => (
               <text
                 key={i}
@@ -1837,7 +1856,14 @@ export function StackedArea({
             {s.label}
           </li>
         ))}
+        {mark && markAt >= 0 ? (
+          <li className="flex items-center gap-1.5">
+            <span className="size-3 rounded-full border-2 border-surface bg-accent" aria-hidden />
+            {mark.label}
+          </li>
+        ) : null}
       </ul>
+      {hasGap && gapNote ? <p className="text-xs text-muted">{gapNote}</p> : null}
       {/* The numbers as a table for screen readers: the chart is a picture of it. */}
       <table className="sr-only">
         <caption>{label}</caption>

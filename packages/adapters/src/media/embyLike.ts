@@ -187,9 +187,11 @@ function embySubtitles(s: SessionInfo, streams: MediaStream[], method: PlayMetho
 }
 
 /**
- * Whether HDR was turned into SDR, only where the server says so: Jellyfin names it in the reasons of a
- * conversion ("VideoRangeTypeNotSupported"). A conversion whose reasons do not include it is "no";
- * without reasons (Emby, older servers) it is not known, and an HDR video conversion is not guessed to be it.
+ * Whether the server's reason is that the player does not support the HDR range, only where the server says
+ * so: Jellyfin names it in the reasons of a conversion ("VideoRangeTypeNotSupported"). That is not "tone
+ * mapping happened" (it may be off, or the server converted Dolby Vision to HDR10). A conversion whose reasons
+ * do not include it is "no"; without reasons (Emby, older servers) it is not known, and an HDR video
+ * conversion is not guessed to be it.
  */
 function tonemapped(
   hdr: string | undefined,

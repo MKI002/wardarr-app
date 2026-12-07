@@ -10,7 +10,7 @@ import {
   NO_EVIDENCE,
   suggestFix,
   type ClientEvidence,
-  type ConvertReason,
+  type ConvertCause,
   type Fix,
 } from '@wardarr/core';
 import { sql } from 'drizzle-orm';
@@ -40,9 +40,9 @@ export interface ClusterTitle {
 export interface Cluster {
   /** Stable for the same data, so a link or a selection survives a reload. */
   id: string;
-  reason: ConvertReason;
+  reason: ConvertCause;
   /** Other reasons some of these plays also showed (never the leading one). */
-  also: ConvertReason[];
+  also: ConvertCause[];
   client: string | null;
   platform: string | null;
   videoCodec: string | null;
@@ -67,7 +67,7 @@ export interface Cluster {
 }
 
 export interface Cause {
-  reason: ConvertReason;
+  reason: ConvertCause;
   minutes: number;
   plays: number;
   titleCount: number;
@@ -92,8 +92,8 @@ export interface ConvertedReport {
   since: string;
   plays: { total: number; direct: number; repackaged: number; converted: number; unknown: number };
   /**
-   * Servers whose latest live play has no delivery method: they do not report it. `plays` are the live plays
-   * of the range without one, which are left out.
+   * Servers whose latest finished live play has no delivery method: they do not report it. `plays` are the
+   * live plays of the range without one, which are left out.
    */
   silent: Array<{ instanceId: string; name: string; plays: number }>;
   /** Stream minutes in the range from the hourly roll-up (and the samples after it). */
@@ -107,6 +107,11 @@ export interface ConvertedReport {
   estimatedMinutes: number;
   /** Plays that started before this have no complete minute record; null when there is no record at all. */
   exactFrom: string | null;
+  /**
+   * The local day of the oldest play still kept, null when none. The causes and suggestions rest on plays; the
+   * minutes and the trend rest on the hourly roll-up, which can reach further back.
+   */
+  playsFrom: string | null;
   repackaged: { plays: number; containers: Array<{ container: string | null; plays: number }> };
   /** More converted plays than were read: the newest are in the answer. */
   truncated: boolean;
@@ -152,10 +157,20 @@ interface CapabilityRow {
   n: number;
 }
 
+/** A capability row with its comparison keys made once, not for every cluster. */
+interface Capable extends CapabilityRow {
+  player: string;
+  video: string | null;
+  audio: string | null;
+}
+
+/** NUL cannot be in a name, so two different players never make one key. */
+const playerKey = (app: string | null, platform: string | null) => [lower(app), lower(platform)].join('\0');
+
 interface Acc {
   id: string;
-  reason: ConvertReason;
-  also: Set<ConvertReason>;
+  reason: ConvertCause;
+  also: Set<ConvertCause>;
   app: string | null;
   platform: string | null;
   videoCodec: string | null;
@@ -167,6 +182,8 @@ interface Acc {
   plays: number;
   titles: Map<string, ClusterTitle>;
   devices: Map<string, { name: string; n: number }>;
+  /** Rows of the device table behind the plays (a play without one has none). */
+  deviceRefs: Set<number>;
   estimatedMinutes: number;
   sourceKbps: Array<number | null>;
   sentKbps: Array<number | null>;
@@ -203,6 +220,7 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
     name: string | null;
     plays: number;
     liveNull: number;
+    finished: number;
     latest: string | null;
     direct: number;
     repackaged: number;
@@ -210,8 +228,9 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
   }>(sql`
     select h.instance_id as instanceId, i.name as name, count(*) as plays,
       coalesce(sum(h.source = 'live' and h.play_method is null), 0) as liveNull,
+      coalesce(sum(h.source = 'live' and h.ended_at is not null), 0) as finished,
       (select x.play_method from stream_history x where x.instance_id = h.instance_id and x.source = 'live'
-        order by x.id desc limit 1) as latest,
+        and x.ended_at is not null order by x.id desc limit 1) as latest,
       coalesce(sum(h.play_method = 'directPlay'), 0) as direct,
       coalesce(sum(h.play_method = 'directStream'), 0) as repackaged,
       coalesce(sum(${CONVERTED}), 0) as converted
@@ -225,8 +244,9 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
     plays.direct += s.direct;
     plays.repackaged += s.repackaged;
     plays.converted += s.converted;
-    // Silent is what the server does now: older plays from before Wardarr kept the method do not count.
-    if (s.liveNull > 0 && s.latest === null)
+    // Silent is what the server does now: older plays from before Wardarr kept the method do not count, and
+    // neither does a play still running, whose method may not be known yet.
+    if (s.liveNull > 0 && s.finished > 0 && s.latest === null)
       silent.push({ instanceId: s.instanceId, name: s.name ?? s.instanceId, plays: s.liveNull });
   }
   plays.unknown = plays.total - plays.direct - plays.repackaged - plays.converted;
@@ -294,11 +314,13 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
   // The oldest minute still kept: a play that began before it has lost the start of its record.
   const oldestSample =
     db.get<{ m: number | null }>(sql`select min(minute) as m from stream_samples`)?.m ?? null;
+  const oldestPlay =
+    db.get<{ m: string | null }>(sql`select min(started_at) as m from stream_history`)?.m ?? null;
   const truncated = rows.length > MAX_PLAYS;
   if (truncated) rows.length = MAX_PLAYS;
 
   const accs = new Map<string, Acc>();
-  const titlesByReason = new Map<ConvertReason, Set<string>>();
+  const titlesByReason = new Map<ConvertCause, Set<string>>();
   let estimatedMinutes = 0;
   let zeroMinutePlays = 0;
   for (const p of rows) {
@@ -363,6 +385,7 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
         plays: 0,
         titles: new Map(),
         devices: new Map(),
+        deviceRefs: new Set(),
         estimatedMinutes: 0,
         sourceKbps: [],
         sentKbps: [],
@@ -379,6 +402,7 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
     t.plays += 1;
     t.minutes += minutes;
     a.titles.set(p.show, t);
+    if (p.deviceId !== null) a.deviceRefs.add(p.deviceId);
     if (p.deviceName) {
       // One device is one row of the device table, whatever it is called (two "Chrome" are two devices).
       const key = p.deviceId === null ? `name:${lower(p.deviceName)}` : `id:${p.deviceId}`;
@@ -395,6 +419,16 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
     titlesByReason.set(reason, set);
   }
 
+  // What each player did, with the keys to compare made once.
+  const byPlayer = new Map<string, Capable[]>();
+  for (const c of capability) {
+    const key = playerKey(c.app, c.platform);
+    const row: Capable = { ...c, player: key, video: codecKey(c.videoCodec), audio: codecKey(c.audioCodec) };
+    const list = byPlayer.get(key);
+    if (list) list.push(row);
+    else byPlayer.set(key, [row]);
+  }
+
   const evidenceFor = (a: Acc): ClientEvidence => {
     // A player that names neither app nor platform is not one player: other plays like it say nothing.
     if (!lower(a.app) && !lower(a.platform)) return { ...NO_EVIDENCE };
@@ -402,26 +436,34 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
     const devices = {
       player: new Set<number | null>(),
       source: new Set<number | null>(),
+      other: new Set<number | null>(),
       target: new Set<number | null>(),
       hdr: new Set<number | null>(),
       sdr: new Set<number | null>(),
       subtitles: new Set<number | null>(),
     };
-    const me = `${lower(a.app)}|${lower(a.platform)}`;
-    for (const c of capability) {
-      if (`${lower(c.app)}|${lower(c.platform)}` !== me) continue;
+    const hdrA = a.hdr;
+    for (const c of byPlayer.get(playerKey(a.app, a.platform)) ?? []) {
       devices.player.add(c.deviceRef);
+      // Only a device that was converted says what that device can do. Others of the same app say what the
+      // app can do elsewhere (a phone playing HEVC does not show a tablet can), and a play with no device
+      // row belongs to none.
+      const own = c.deviceRef !== null && a.deviceRefs.has(c.deviceRef);
       if (a.reason === 'audio') {
         // A codec the server did not report is never compared: "unknown" is not the same sound.
-        const codec = codecKey(c.audioCodec);
         const kept = c.playMethod === 'directPlay' || c.playMethod === 'directStream';
-        if (a.audioCodec !== null && codec === a.audioCodec && kept) {
-          e.sourceDirect += c.n;
-          devices.source.add(c.deviceRef);
+        if (a.audioCodec !== null && c.audio === a.audioCodec && kept) {
+          if (own) {
+            e.sourceDirect += c.n;
+            devices.source.add(c.deviceRef);
+          } else {
+            e.otherSourceDirect += c.n;
+            devices.other.add(c.deviceRef);
+          }
         }
-        if (a.audioCodec !== null && codec === a.audioCodec && c.playMethod === 'audioTranscode')
+        if (a.audioCodec !== null && c.audio === a.audioCodec && c.playMethod === 'audioTranscode')
           e.sourceConverted += c.n;
-        if (a.audioCodecOut !== null && codec === a.audioCodecOut && kept) {
+        if (a.audioCodecOut !== null && c.audio === a.audioCodecOut && kept) {
           e.targetDirect += c.n;
           devices.target.add(c.deviceRef);
         }
@@ -430,26 +472,36 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
       // The picture passed through unchanged unless it was converted for video: a play that only had its
       // sound converted shows the player decodes the picture.
       const passed = c.playMethod !== 'videoTranscode';
-      const codec = codecKey(c.videoCodec);
       const hdr = c.hdr ? lower(c.hdr) : null;
       // An HDR cluster is only answered by plays of the same HDR; an SDR play says nothing about it.
-      const sameRange = a.hdr === null || hdr === a.hdr;
-      if (a.videoCodec !== null && codec === a.videoCodec && sameRange) {
-        if (passed) {
+      const sameRange = hdrA === null || hdr === hdrA;
+      if (a.videoCodec !== null && c.video === a.videoCodec && sameRange) {
+        if (!passed) e.sourceConverted += c.n;
+        else if (own) {
           e.sourceDirect += c.n;
           devices.source.add(c.deviceRef);
-        } else e.sourceConverted += c.n;
+        } else {
+          e.otherSourceDirect += c.n;
+          devices.other.add(c.deviceRef);
+        }
       }
-      if (a.videoCodecOut !== null && codec === a.videoCodecOut && passed) {
+      if (a.videoCodecOut !== null && c.video === a.videoCodecOut && passed) {
         e.targetDirect += c.n;
         devices.target.add(c.deviceRef);
       }
       // The same HDR format on the same codec: Dolby Vision is not answered by HDR10, nor HEVC by AV1.
-      if (a.hdr !== null && hdr === a.hdr && a.videoCodec !== null && codec === a.videoCodec && passed) {
+      if (
+        own &&
+        hdrA !== null &&
+        hdr === hdrA &&
+        a.videoCodec !== null &&
+        c.video === a.videoCodec &&
+        passed
+      ) {
         e.hdrDirect += c.n;
         devices.hdr.add(c.deviceRef);
       }
-      if (hdr === null && a.videoCodec !== null && codec === a.videoCodec && passed) {
+      if (own && hdr === null && a.videoCodec !== null && c.video === a.videoCodec && passed) {
         e.sdrDirect += c.n;
         devices.sdr.add(c.deviceRef);
       }
@@ -460,6 +512,7 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
     }
     e.playerDevices = devices.player.size;
     e.sourceDirectDevices = devices.source.size;
+    e.otherSourceDirectDevices = devices.other.size;
     e.targetDirectDevices = devices.target.size;
     e.hdrDirectDevices = devices.hdr.size;
     e.sdrDirectDevices = devices.sdr.size;
@@ -529,7 +582,7 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
   causes.sort((x, y) => y.minutes - x.minutes || y.plays - x.plays || x.reason.localeCompare(y.reason));
 
   // The biggest overall, plus the biggest few of each cause, so a filter by cause never meets an empty list.
-  const seen = new Map<ConvertReason, number>();
+  const seen = new Map<ConvertCause, number>();
   const picked = all.filter((c, i) => {
     const n = (seen.get(c.reason) ?? 0) + 1;
     seen.set(c.reason, n);
@@ -553,6 +606,10 @@ export function convertedReport(db: Db, o: { days: number; tz: number; now: Date
     zeroMinutePlays,
     estimatedMinutes: Math.round(estimatedMinutes),
     exactFrom: oldestSample === null ? null : new Date(oldestSample * 60_000).toISOString(),
+    playsFrom:
+      oldestPlay === null
+        ? null
+        : new Date(Date.parse(oldestPlay) + o.tz * 60_000).toISOString().slice(0, 10),
     repackaged: { plays: plays.repackaged, containers: repackaged },
     truncated,
   };

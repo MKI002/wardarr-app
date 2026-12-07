@@ -37,6 +37,8 @@ interface Play {
   app?: string;
   platform?: string;
   item?: string;
+  /** Still running: no end time yet. */
+  running?: boolean;
 }
 
 function world() {
@@ -85,8 +87,9 @@ function world() {
       .prepare(
         `insert into stream_history (instance_id, session_id, user, title, media_type, started_at, last_seen_at,
           played_ms, transcoding, play_method, container, video_codec, audio_codec, video_codec_out,
-          audio_codec_out, subtitles, hdr, tonemapped, source_kbps, peak_kbps, client, device_ref, item_ref, source)
-         values (?, ?, 'Example Viewer', ?, 'movie', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          audio_codec_out, subtitles, hdr, tonemapped, source_kbps, peak_kbps, client, device_ref, item_ref, source,
+          ended_at)
+         values (?, ?, 'Example Viewer', ?, 'movie', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         p.instance ?? 'i1',
@@ -114,6 +117,7 @@ function world() {
         device(p.device ?? 'Living room TV', p.app ?? 'Example TV App', p.platform ?? 'Android TV'),
         item(p.item ?? p.title ?? 'Example Film'),
         p.source ?? 'live',
+        p.running ? null : new Date(started + minutes * 60_000).toISOString(),
       );
     const id = Number(r.lastInsertRowid);
     const samples = p.samples ?? 0;
@@ -160,6 +164,21 @@ describe('a server that says nothing about delivery', () => {
     v.add({ method: 'directPlay' });
     v.add({ method: null });
     expect(report(v).silent).toEqual([{ instanceId: 'i1', name: 'Jellyfin', plays: 1 }]);
+  });
+  it('judges by the latest finished play: one still running without a method does not make a server silent', () => {
+    const w = world();
+    w.add({ method: 'directPlay' });
+    w.add({ method: null, running: true });
+    expect(report(w).silent).toEqual([]);
+    // A server whose finished plays say nothing is silent, whatever a running play says.
+    const v = world();
+    v.add({ method: null });
+    v.add({ method: 'directPlay', running: true });
+    expect(report(v).silent.map((x) => x.instanceId)).toEqual(['i1']);
+    // Only a play that has not finished: too early to say.
+    const u = world();
+    u.add({ method: null, running: true });
+    expect(report(u).silent).toEqual([]);
   });
   it('is not named when it only has imported plays, and a server that does report stays out of it', () => {
     const w = world();
@@ -266,6 +285,65 @@ describe('the diagnosis', () => {
     const w2 = world();
     w2.add({ video: 'hevc', videoOut: 'h264', samples: 10, minutes: 10 });
     expect(report(w2).clusters[0]!.fix).toMatchObject({ kind: 'copy', strength: 'unconfirmed' });
+  });
+
+  it('takes proof of a codec only from the devices that were converted, not from another device of the app', () => {
+    const w = world();
+    // The tablet was converted; the phone of the same app plays HEVC directly. That says nothing about the tablet.
+    w.add({
+      video: 'hevc',
+      videoOut: 'h264',
+      app: 'Pool App',
+      platform: 'Box',
+      device: 'Tablet',
+      title: 'a',
+    });
+    w.add({
+      video: 'hevc',
+      method: 'directPlay',
+      app: 'Pool App',
+      platform: 'Box',
+      device: 'Phone',
+      title: 'b',
+    });
+    const a = report(w).clusters[0]!;
+    expect(a.evidence).toMatchObject({ sourceDirect: 0, otherSourceDirect: 1, otherSourceDirectDevices: 1 });
+    expect(a.fix).toMatchObject({ kind: 'copy', strength: 'unconfirmed', facts: { other: 1 } });
+    // The converted device itself played it directly at another time: that is proof.
+    w.add({
+      video: 'hevc',
+      method: 'directPlay',
+      app: 'Pool App',
+      platform: 'Box',
+      device: 'Tablet',
+      title: 'c',
+    });
+    const b = report(w).clusters[0]!;
+    expect(b.evidence).toMatchObject({ sourceDirect: 1, sourceDirectDevices: 1, otherSourceDirect: 1 });
+    expect(b.fix.kind).toBe('checkClient');
+    // Sound follows the same rule.
+    const v = world();
+    v.add({
+      method: 'audioTranscode',
+      audio: 'eac3',
+      audioOut: 'aac',
+      app: 'Pool App',
+      platform: 'Box',
+      device: 'Tablet',
+    });
+    v.add({
+      method: 'directPlay',
+      audio: 'eac3',
+      app: 'Pool App',
+      platform: 'Box',
+      device: 'Phone',
+      title: 'b',
+    });
+    expect(report(v).clusters[0]!.fix).toMatchObject({
+      kind: 'copy',
+      strength: 'unconfirmed',
+      facts: { other: 1 },
+    });
   });
 
   it('counts only the minutes the server converted, and falls back to the whole play without samples', () => {
@@ -419,6 +497,24 @@ describe('the diagnosis', () => {
     const u = report(v).clusters[0]!;
     expect(u.evidence).toMatchObject({ targetDirect: 0, playerDevices: 0 });
     expect(u.fix).toMatchObject({ kind: 'copy', strength: 'unconfirmed' });
+  });
+
+  it('says from which day the plays reach back, since the minutes can reach further', () => {
+    const w = world();
+    expect(report(w).playsFrom).toBeNull();
+    w.add({ videoOut: 'h264', daysAgo: 12 });
+    w.add({ videoOut: 'h264', daysAgo: 3 });
+    expect(report(w, 30).playsFrom).toBe('2026-06-03');
+    // In the viewer's own day: 09:00 UTC is still the evening before at UTC-12.
+    expect(report(w, 30, -720).playsFrom).toBe('2026-06-02');
+  });
+
+  it('keeps the evidence of players apart whatever their names contain', () => {
+    const w = world();
+    w.add({ videoOut: 'h264', app: 'a|b', platform: 'c', device: 'D1', title: 'x' });
+    w.add({ video: 'hevc', method: 'directPlay', app: 'a', platform: 'b|c', device: 'D2', title: 'y' });
+    const c = report(w).clusters[0]!;
+    expect(c.evidence).toMatchObject({ playerDevices: 1, sourceDirect: 0, otherSourceDirect: 0 });
   });
 
   it('keeps players apart whatever their names contain', () => {

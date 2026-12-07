@@ -158,6 +158,34 @@ describe('what would stop it', () => {
       strength: 'unconfirmed',
     });
   });
+  it('counts proof only from the devices that were converted: another device of the app plays it proves nothing', () => {
+    // A phone of the same app played HEVC directly; the tablet that was converted never did.
+    const elsewhere = { ...none, otherSourceDirect: 6, otherSourceDirectDevices: 1, targetDirect: 9 };
+    expect(suggestFix(input({ evidence: elsewhere }))).toMatchObject({
+      kind: 'copy',
+      strength: 'unconfirmed',
+      facts: { other: 1 },
+    });
+    expect(
+      suggestFix(input({ reason: 'audio', sourceAudio: 'eac3', targetAudio: 'aac', evidence: elsewhere })),
+    ).toMatchObject({ kind: 'copy', strength: 'unconfirmed', facts: { other: 1 } });
+    // The same device, or no other player, keeps the earlier answers.
+    expect(suggestFix(input({ evidence: { ...none, sourceDirect: 2 } })).kind).toBe('checkClient');
+    expect(suggestFix(input({ evidence: { ...none, targetDirect: 4 } }))).toMatchObject({
+      strength: 'supported',
+      facts: { other: 0 },
+    });
+  });
+  it('says the sound counts do not look at the channel layout, and that a downmix is a channel matter too', () => {
+    const audio = input({ reason: 'audio', sourceAudio: 'eac3', targetAudio: 'aac' });
+    expect(suggestFix(audio).facts).toMatchObject({ channelsUnchecked: 1 });
+    expect(suggestFix(input({})).facts).toMatchObject({ channelsUnchecked: 0 });
+    expect(suggestFix({ ...audio, targetAudio: 'eac3' }).kind).toBe('channels');
+  });
+  it('knows DCA as DTS', () => {
+    expect(codecKey('DCA')).toBe('dts');
+    expect(codecKey('dts')).toBe('dts');
+  });
   it('suggests text subtitles, never more than the usual remedy, since the subtitle format is not visible', () => {
     for (const subtitlesDirect of [0, 5])
       expect(
@@ -183,10 +211,11 @@ describe('what would stop it', () => {
       strength: 'unconfirmed',
       facts: { nearFile: 0 },
     });
-    // Sent as much as the file has: a cap is unlikely, but the 10-bit and profile causes remain: not "nothing".
+    // Sent as much as the file has: a cap is unlikely and the 10-bit and profile causes cannot be told apart,
+    // so there is no single remedy to name (the card still explains, it does not claim a usual remedy).
     expect(suggestFix(input({ reason: 'limit', sourceKbps: 8000, sentKbps: 7600 }))).toMatchObject({
       kind: 'sameCodec',
-      strength: 'unconfirmed',
+      strength: 'none',
       facts: { nearFile: 1 },
     });
     expect(suggestFix(input({ reason: 'limit' }))).toMatchObject({

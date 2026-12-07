@@ -40,6 +40,7 @@ interface Fix {
 interface Evidence {
   sourceDirect: number;
   sourceConverted: number;
+  otherSourceDirect: number;
   targetDirect: number;
   hdrDirect: number;
   sdrDirect: number;
@@ -90,13 +91,14 @@ interface Report {
   zeroMinutePlays: number;
   estimatedMinutes: number;
   exactFrom: string | null;
+  playsFrom: string | null;
   repackaged: { plays: number; containers: Array<{ container: string | null; plays: number }> };
   truncated: boolean;
 }
 
 const RANGES = [7, 30, 90, 365] as const;
 /** Cards shown before "Show more". */
-const FIRST = 3;
+const FIRST = 1;
 /** What the server reads at most; the note on a cut range quotes it. */
 const MAX_PLAYS = 20_000;
 const FIXES_ID = 'converted-fixes';
@@ -273,15 +275,15 @@ function Body({
       <Hero report={report} />
       <Trend report={report} />
       <Causes report={report} cause={cause} onCause={onCause} />
-      {report.causes.length > 0 ? <Fixes report={report} cause={cause} /> : null}
-      <Repackaged report={report} />
+      {report.causes.length > 0 ? <Fixes report={report} cause={cause} onCause={onCause} /> : null}
     </>
   );
 }
 
 // -------------------------------------------------------------------- hero
 
-const SHADES = { direct: 40, repackaged: 68, converted: 100 } as const;
+// Healthy delivery carries no colour: direct play and direct stream are greys, only converted time is accent.
+const SHADES = { direct: 30, repackaged: 55, converted: 100 } as const;
 
 /** Converted time as the answer, what to change first, and how it sits among direct play and direct stream. */
 function Hero({ report }: { report: Report }) {
@@ -289,11 +291,14 @@ function Hero({ report }: { report: Report }) {
   const { direct, repackaged, converted } = report.minutes;
   const total = direct + repackaged + converted;
   const percent = total > 0 ? Math.round((converted / total) * 100) : 0;
-  const top = report.causes[0];
-  // Only when the plays account for minutes: a share of nothing is not "0 %".
-  const topShare = top?.share ?? null;
-  // What to change first: the biggest conversion of the picture, which is the heavy part; sound only when nothing else is.
-  const first = report.clusters.find((c) => c.reason !== 'audio') ?? report.clusters[0];
+  // What to change first: the biggest group that has something to suggest, a picture before sound (the heavy part).
+  // Only when none has a suggestion does it fall back to the biggest one.
+  const picture = (c: Cluster) => c.reason !== 'audio';
+  const first =
+    report.clusters.find((c) => c.fix.kind !== 'none' && picture(c)) ??
+    report.clusters.find((c) => c.fix.kind !== 'none') ??
+    report.clusters.find(picture) ??
+    report.clusters[0];
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
@@ -302,19 +307,12 @@ function Hero({ report }: { report: Report }) {
             <Odometer text={inMinutes(converted)} className={BIG_NUMBER} />
             <span className="text-sm text-muted">{t('converted.hero.of', { count: report.days })}</span>
             <p className="text-base font-medium text-balance">
-              {converted === 0
-                ? t('converted.hero.none')
-                : t('converted.hero.share', { percent, total: inMinutes(total) })}
+              {converted > 0
+                ? t('converted.hero.share', { percent, total: inMinutes(total) })
+                : // Plays flagged as converted without a converted minute on record are still listed below.
+                  t(report.causes.length > 0 ? 'converted.hero.noneEstimated' : 'converted.hero.none')}
             </p>
-            {converted > 0 && top && topShare !== null ? (
-              <p className="text-base font-medium text-balance">
-                {t(top.reason === 'audio' ? 'converted.hero.topLight' : 'converted.hero.top', {
-                  cause: t(`converted.causes.reason.${top.reason}`),
-                  percent: Math.round(topShare * 100),
-                })}
-              </p>
-            ) : null}
-            {converted > 0 && first ? (
+            {first ? (
               <p className="flex flex-wrap items-baseline gap-x-3 text-sm">
                 <span className="min-w-0 text-pretty">
                   {t('converted.hero.start', { what: heading(t, first) })}
@@ -337,14 +335,14 @@ function Hero({ report }: { report: Report }) {
               key: 'direct',
               label: t('converted.hero.direct'),
               value: direct,
-              tone: 'accent',
+              tone: 'neutral',
               shade: SHADES.direct / 100,
             },
             {
               key: 'repackaged',
               label: t('converted.hero.repackaged'),
               value: repackaged,
-              tone: 'accent',
+              tone: 'neutral',
               shade: SHADES.repackaged / 100,
               hatched: true,
             },
@@ -378,10 +376,11 @@ function Trend({ report }: { report: Report }) {
   const { t, i18n } = useTranslation();
   const dayFmt = new Intl.DateTimeFormat(i18n.language, { weekday: 'short', day: 'numeric', month: 'short' });
   const date = (day: string) => new Date(`${day}T12:00:00`);
+  // Converted time at the bottom of the stack, where its own size can be read from the axis.
   const days = report.trend.map((d) => ({
     key: d.day,
     label: dayFmt.format(date(d.day)),
-    values: [d.direct, d.repackaged, d.converted],
+    values: [d.converted, d.repackaged, d.direct],
   }));
   // The busiest day for conversions: the finding the chart proves.
   let peak: (typeof report.trend)[number] | null = null;
@@ -405,14 +404,14 @@ function Trend({ report }: { report: Report }) {
       <StackedArea
         days={days}
         series={[
-          { key: 'direct', label: t('converted.hero.direct'), color: tint('accent', SHADES.direct) },
+          { key: 'converted', label: t('converted.hero.converted'), color: tint('accent', SHADES.converted) },
           {
             key: 'repackaged',
             label: t('converted.hero.repackaged'),
-            color: tint('accent', SHADES.repackaged),
+            color: tint('neutral', SHADES.repackaged),
             hatched: true,
           },
-          { key: 'converted', label: t('converted.hero.converted'), color: tint('accent', SHADES.converted) },
+          { key: 'direct', label: t('converted.hero.direct'), color: tint('neutral', SHADES.direct) },
         ]}
         label={t('converted.trend.label')}
         height={200}
@@ -420,7 +419,9 @@ function Trend({ report }: { report: Report }) {
         format={(n) => inMinutes(n)}
         axisFormat={(n) => nb(n === 0 ? '0' : n >= 60 ? `${hours.format(n / 60)} h` : `${n} min`)}
         noRecord={t('converted.trend.noRecord')}
-        caption={t(days.length > 120 ? 'converted.trend.hintMonth' : 'converted.trend.hint')}
+        caption={t('converted.trend.hint')}
+        mark={peak ? { key: peak.day, label: t('converted.trend.peakMark') } : undefined}
+        gapNote={t('converted.trend.gap')}
         startNote={(day) => t('converted.trend.start', { day })}
         dayHeading={t('converted.trend.day')}
       />
@@ -450,15 +451,15 @@ function Causes({
   onCause: (cause: string | null) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const day = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short' });
+  const dayYear = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short', year: 'numeric' });
   const total = report.causes.reduce((s, c) => s + c.minutes, 0);
   const estimated = total > 0 ? Math.round((report.estimatedMinutes / total) * 100) : 0;
-  const chosen = report.causes.find((c) => c.reason === cause);
-  const shown = report.clusters.filter((c) => c.reason === cause).length;
-  const exactFrom = report.exactFrom
-    ? new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'short' }).format(
-        new Date(report.exactFrom),
-      )
-    : '';
+  const exactFrom = report.exactFrom ? day.format(new Date(report.exactFrom)) : '';
+  // The minutes reach back to the hourly roll-up; the causes only as far as the plays Wardarr still keeps.
+  const firstRecorded = report.trend.find((d) => d.converted !== null)?.day ?? null;
+  const shortRetention =
+    report.playsFrom !== null && firstRecorded !== null && report.playsFrom > firstRecorded;
   // The finding the chart shows, in a sentence: the biggest cause and how much the first two make.
   const [c0, c1] = report.causes;
   const lead =
@@ -502,43 +503,10 @@ function Causes({
               }),
             }))}
           />
-          <p className="text-xs text-muted">{t('converted.causes.hint')}</p>
-          {/* Always there, so a screen reader hears the filter when it is chosen. */}
-          <p
-            role="status"
-            className={cause ? 'flex flex-wrap items-center gap-x-3 text-sm font-medium' : 'sr-only'}
-          >
-            {cause && chosen
-              ? t(
-                  shown < chosen.clusterCount
-                    ? 'converted.causes.filteredPartial'
-                    : 'converted.causes.filtered',
-                  {
-                    cause: t(`converted.causes.reason.${cause}`),
-                    shown,
-                    suggestions: t('converted.suggestions', { count: chosen.clusterCount }),
-                  },
-                )
-              : ''}
-          </p>
           {cause ? (
-            <div className="-mt-1 flex flex-wrap gap-x-4">
+            <div className="-mt-1">
               <TextButton onClick={goToFixes}>{t('converted.causes.seeThem')}</TextButton>
-              <TextButton onClick={() => onCause(null)}>{t('converted.causes.showAll')}</TextButton>
             </div>
-          ) : null}
-          {estimated > 0 ? (
-            <p className="text-xs text-muted">
-              {t(report.exactFrom ? 'converted.causes.estimated' : 'converted.causes.estimatedNoRecord', {
-                percent: estimated,
-                date: exactFrom,
-              })}
-            </p>
-          ) : null}
-          {report.zeroMinutePlays > 0 ? (
-            <p className="text-xs text-muted">
-              {t('converted.causes.zero', { count: report.zeroMinutePlays })}
-            </p>
           ) : null}
           {report.truncated ? (
             <p className="text-xs text-muted">
@@ -547,6 +515,30 @@ function Causes({
               })}
             </p>
           ) : null}
+          {shortRetention ? (
+            <p className="text-xs text-muted">
+              {t('converted.causes.retention', {
+                date: dayYear.format(new Date(`${report.playsFrom}T12:00:00`)),
+              })}
+            </p>
+          ) : null}
+          <Disclosure title={t('converted.causes.about')}>
+            <div className="flex max-w-3xl flex-col gap-2 text-xs text-muted text-pretty">
+              <p>{t('converted.causes.hint')}</p>
+              {estimated > 0 ? (
+                <p>
+                  {t(report.exactFrom ? 'converted.causes.estimated' : 'converted.causes.estimatedNoRecord', {
+                    percent: estimated,
+                    date: exactFrom,
+                  })}
+                </p>
+              ) : null}
+              {report.zeroMinutePlays > 0 ? (
+                <p>{t('converted.causes.zero', { count: report.zeroMinutePlays })}</p>
+              ) : null}
+              <Repackaged report={report} />
+            </div>
+          </Disclosure>
         </>
       )}
     </Card>
@@ -607,11 +599,20 @@ function fixText(t: TFunction, c: Cluster): { short: string[]; more: string[] } 
       const short = [
         t(`converted.fixes.${c.reason === 'audio' ? 'copyAudio' : 'copy'}.${state}`, { to, devices, n }),
       ];
+      // Other devices of this app played it directly: the app is not what cannot, so say where else to look.
+      if (facts.other)
+        short.push(
+          t('converted.fixes.copy.other', {
+            codec: codec(c.reason === 'audio' ? c.audioCodec : c.videoCodec),
+          }),
+        );
       if (facts.hdrLost) short.push(t('converted.fixes.hdrLost', { to }));
       const more =
-        c.reason === 'video' && c.videoCodec?.toLowerCase() === 'hevc' && isBrowser(c)
-          ? [t('converted.fixes.browserHevc')]
-          : [];
+        c.reason === 'audio'
+          ? [t('converted.fixes.copyAudio.more')]
+          : c.reason === 'video' && c.videoCodec?.toLowerCase() === 'hevc' && isBrowser(c)
+            ? [t('converted.fixes.browserHevc')]
+            : [];
       return { short, more };
     }
     case 'checkClient': {
@@ -650,7 +651,10 @@ function fixText(t: TFunction, c: Cluster): { short: string[]; more: string[] } 
       };
     case 'sdrCopy':
       return {
-        short: [t(`converted.fixes.sdrCopy.${state}`, { codec: codec(c.videoCodec), devices, n })],
+        short: [
+          t('converted.fixes.sdrCopy.reason'),
+          t(`converted.fixes.sdrCopy.${state}`, { codec: codec(c.videoCodec), devices, n }),
+        ],
         more: [],
       };
     case 'sameCodec': {
@@ -659,6 +663,8 @@ function fixText(t: TFunction, c: Cluster): { short: string[]; more: string[] } 
         short: [
           t(`converted.fixes.sameCodec.${variant}`, { codec: codec(c.videoCodec), source, sent }),
           ...(facts.hdr ? [t('converted.fixes.sameCodec.hdr')] : []),
+          // Where a limit would be set, in one line: the long version is under the details.
+          ...(variant === 'nearFile' ? [] : [t('converted.fixes.sameCodec.settings')]),
         ],
         more: [t('converted.fixes.sameCodec.causes'), t('converted.fixes.sameCodec.where')],
       };
@@ -714,13 +720,22 @@ function basis(t: TFunction, c: Cluster): string {
   }
 }
 
-function Fixes({ report, cause }: { report: Report; cause: Reason | null }) {
+function Fixes({
+  report,
+  cause,
+  onCause,
+}: {
+  report: Report;
+  cause: Reason | null;
+  onCause: (cause: string | null) => void;
+}) {
   const { t } = useTranslation();
   const tabs = useTabs();
   const [all, setAll] = useState(false);
   const list = useRef<HTMLUListElement>(null);
   const opened = useRef(false);
   const shown = report.clusters.filter((c) => !cause || c.reason === cause);
+  const chosen = report.causes.find((c) => c.reason === cause);
   const cards = all ? shown : shown.slice(0, FIRST);
   // After "Show more" the focus moves to the first card that appeared, so the keyboard continues there.
   useEffect(() => {
@@ -731,7 +746,30 @@ function Fixes({ report, cause }: { report: Report; cause: Reason | null }) {
   return (
     <div id={FIXES_ID} className="min-w-0">
       <Card className="flex min-w-0 flex-col gap-3">
-        <SectionTitle>{t('converted.fixes.title')}</SectionTitle>
+        {/* The filter lives with what it filters. The row keeps its height, so choosing a cause moves nothing. */}
+        <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <SectionTitle>{t('converted.fixes.title')}</SectionTitle>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3">
+            {/* Always there, so a screen reader hears the filter when it is chosen. */}
+            <p role="status" className={cause ? 'text-sm font-medium' : 'sr-only'}>
+              {cause && chosen
+                ? t(
+                    shown.length < chosen.clusterCount
+                      ? 'converted.causes.filteredPartial'
+                      : 'converted.causes.filtered',
+                    {
+                      cause: t(`converted.causes.reason.${cause}`),
+                      shown: shown.length,
+                      suggestions: t('converted.suggestions', { count: chosen.clusterCount }),
+                    },
+                  )
+                : ''}
+            </p>
+            {cause ? (
+              <TextButton onClick={() => onCause(null)}>{t('converted.causes.showAll')}</TextButton>
+            ) : null}
+          </div>
+        </div>
         {shown.length === 0 ? (
           <p className="text-sm text-muted">{t('converted.fixes.empty')}</p>
         ) : (
@@ -783,6 +821,8 @@ function FixItem({ cluster: c }: { cluster: Cluster }) {
   const rest = c.titleCount - c.titles.length;
   const more = c.deviceCount - c.devices.length;
   const strength = c.fix.kind === 'none' ? 'none' : c.fix.strength;
+  // A same-codec conversion with no remedy to name says that, not "nothing": the card still explains it.
+  const strengthLabel = c.fix.kind === 'sameCodec' && strength === 'none' ? 'noSingle' : strength;
   const text = fixText(t, c);
   const unnamed = !c.client && !c.platform;
   return (
@@ -807,7 +847,7 @@ function FixItem({ cluster: c }: { cluster: Cluster }) {
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone="neutral">
           <span aria-hidden>{GLYPH[strength]}</span>
-          {t(`converted.fixes.strength.${strength}`)}
+          {t(`converted.fixes.strength.${strengthLabel}`)}
         </Badge>
         {c.also.length > 0 ? (
           <span className="text-xs text-muted">
@@ -825,6 +865,9 @@ function FixItem({ cluster: c }: { cluster: Cluster }) {
             </p>
           ))}
           <p>{basis(t, c)}</p>
+          {c.evidence.otherSourceDirect > 0 ? (
+            <p>{t('converted.fixes.basis.other', { n: c.evidence.otherSourceDirect })}</p>
+          ) : null}
           <p className="text-xs text-muted">
             {unnamed
               ? t('converted.fixes.basis.unnamed')
@@ -879,11 +922,7 @@ function Repackaged({ report }: { report: Report }): ReactNode {
   const containers = r.containers
     .slice(0, 3)
     .map((c) => (c.container ? c.container.toUpperCase() : t('converted.repackaged.unknownContainer')));
-  return (
-    <p className="text-sm text-muted">
-      {t('converted.repackaged.note', { count: r.plays, containers: list.format(containers) })}
-    </p>
-  );
+  return <p>{t('converted.repackaged.note', { count: r.plays, containers: list.format(containers) })}</p>;
 }
 
 // ---------------------------------------------------------------- skeleton
