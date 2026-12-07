@@ -1,6 +1,6 @@
 # Contributing to Wardarr
 
-Thanks for wanting to help. Bug reports, translations, new adapters and fixes
+Thanks for wanting to help. Bug reports, new adapters and fixes
 are all welcome.
 
 ## Ground rules
@@ -45,15 +45,16 @@ pnpm dev            # server on :8484, web UI with hot reload
 | `apps/e2e`          | Playwright tests and the mock services they run against           |
 | `packages/core`     | Adapter contract, issue rules, Queue Cleaner and Hunting logic    |
 | `packages/adapters` | One adapter per service, with invented fixtures                   |
-| `packages/i18n`     | English and German texts                                          |
+| `packages/i18n`     | The interface texts, in English                                   |
 | `docs/decisions`    | Why things are the way they are                                   |
 
 ## Making a change
 
 1. Open an issue first for larger changes, so we can agree on the approach.
 2. Keep pull requests focused. Add tests for new behaviour.
-3. Every text the interface shows goes into `packages/i18n/locales/en` **and**
-   `de`. A test fails when keys or placeholders differ.
+3. Wardarr is English only. Every text the interface shows goes into
+   `packages/i18n/locales/en`; no other language is shipped. A test fails when
+   code uses a key that is missing there.
 4. Every endpoint declares its access (`public`, `user` or `admin`); the default
    is admin. Secrets are write-only and never leave the server.
 5. Record decisions that others would wonder about in `docs/decisions/`.
@@ -62,13 +63,6 @@ pnpm dev            # server on :8484, web UI with hot reload
 ## Adding a service
 
 See the [adapter guide](docs/guide/adapters.md).
-
-## Translations
-
-Copy the English files in `packages/i18n/locales/en` to a new folder, translate
-the values (not the keys), keep every `{{placeholder}}` and register the
-language in `packages/i18n/src/index.ts`. The parity test tells you what is
-missing.
 
 ## Design
 

@@ -92,7 +92,7 @@ wrap it. A finding carries `rule`, a stable `key`, `firstAt`, `lastAt`, `count`,
 
 **Adding a rule**: add its id to `RULE_IDS` in `types.ts`, write a `RuleDef` in `rules.ts` (a
 pure function over `PersonInput`: no I/O, no clock but `input.now`), register it in `RULES` in
-`index.ts`, add its words to `signals.json` in both languages (`rules.<id>`, `summary.<id>`,
+`index.ts`, add its words to `signals.json` (`rules.<id>`, `summary.<id>`,
 `fields.*`) and a case to `summaryOf` in `Signals.tsx`. Settings forms, the test button, storage,
 teaching and the list need nothing else. Add tests next to `packages/core/test/signals.test.ts`.
 

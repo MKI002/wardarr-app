@@ -308,7 +308,7 @@ export function RuleForm({
               <p className="text-sm text-muted">
                 {t('automations.form.notifyNone')}{' '}
                 <Link to="/settings" className="text-accent underline underline-offset-2">
-                  {t('ui.nav.settings')}
+                  {t('ui.tabs.settings')}
                 </Link>
               </p>
             ) : (

@@ -130,7 +130,7 @@ interface Entry {
 }
 
 export function ApiReferenceSection() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const doc = useQuery({
     queryKey: ['api-reference'],
     queryFn: () => api<Doc>(DOCUMENT),
@@ -188,9 +188,6 @@ export function ApiReferenceSection() {
             {t('apiKeys.ref.guide')}
           </a>
         </p>
-        {i18n.language.startsWith('en') ? null : (
-          <p className="text-xs text-muted">{t('apiKeys.ref.english')}</p>
-        )}
       </div>
 
       {failed.error ? (

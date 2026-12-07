@@ -152,7 +152,7 @@ function useFit(enabled: boolean, deps: unknown) {
   return [ref, enabled ? fit : METRICS.length] as const;
 }
 
-/** What the score weighs per part, as a formatted share: "22%" in English, "22 %" in German. */
+/** What the score weighs per part, as a formatted share: "22%". */
 function weightsOf(lang: string): Partial<Record<Col, string>> {
   const weights: Array<[string, number]> = [
     ['success', SCORE_WEIGHTS.successRate],

@@ -5,6 +5,7 @@
 // protected by the random token in its path, which works like a password:
 // only its hash is stored, it can be revoked at any time, and it stops working
 // when the account is disabled or deleted.
+import { DEFAULT_LANGUAGE } from '@wardarr/i18n';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { HttpError, parse } from '../http/validate.js';
@@ -80,11 +81,10 @@ export function registerCalendarRoutes(
         new Date(now.getTime() - FEED_BACK_DAYS * DAY),
         new Date(now.getTime() + FEED_AHEAD_DAYS * DAY),
       );
-      const lang = owner.preferences.language === 'de' ? 'de' : 'en';
       reply.header('content-type', 'text/calendar; charset=utf-8');
       reply.header('content-disposition', 'inline; filename="wardarr.ics"');
       reply.header('cache-control', 'private, max-age=300');
-      return reply.send(buildCalendar({ name: 'Wardarr', lang, items, now }));
+      return reply.send(buildCalendar({ name: 'Wardarr', lang: DEFAULT_LANGUAGE, items, now }));
     },
   );
 }

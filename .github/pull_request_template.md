@@ -10,6 +10,6 @@
 
 - [ ] `pnpm lint`, `pnpm typecheck` and `pnpm test` pass
 - [ ] New or changed behaviour has tests
-- [ ] Texts are in both `en` and `de` (`packages/i18n/locales`)
+- [ ] Texts are in `packages/i18n/locales/en` (English only)
 - [ ] No real names, e-mail addresses, IP addresses, host names, keys, user names or library data, also not in screenshots, fixtures or the commit messages
 - [ ] Docs updated where needed

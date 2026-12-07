@@ -1,5 +1,4 @@
 // Notification channels. Admin only (the default access).
-import { SUPPORTED_LANGUAGES } from '@wardarr/i18n';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { parse } from '../http/validate.js';
@@ -11,7 +10,6 @@ const input = z
     name: z.string().trim().min(1).max(80),
     kind: z.enum(CHANNEL_KINDS),
     enabled: z.boolean().default(true),
-    language: z.enum(SUPPORTED_LANGUAGES).default('en'),
     events: z
       .object({
         issueOpened: z.enum(['critical', 'warning', 'info', 'off']),

@@ -995,7 +995,6 @@ function Caveats() {
       <ul className="flex max-w-3xl list-disc flex-col gap-2 pl-5 text-sm text-pretty">
         <li>{t('origins.caveats.where')}</li>
         <li>{t('origins.caveats.classes')}</li>
-        <li>{t('origins.caveats.sure')}</li>
         <li>
           {t('origins.caveats.pairs', {
             km: PAIR_LIMITS.minApartKm,

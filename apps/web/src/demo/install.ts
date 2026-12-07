@@ -28,7 +28,6 @@ import {
   type RuleId,
   type StandingLine,
 } from '@wardarr/core';
-import i18n from '../lib/i18n';
 import { setDemoPosters } from '../lib/media';
 import recording from './fixtures.json';
 
@@ -906,7 +905,7 @@ function notificationMutation(method: string, path: string, input: Record<string
   };
   const fields = (target: Record<string, Json>) => {
     const next: Record<string, Json> = { ...target };
-    for (const k of ['name', 'kind', 'enabled', 'language', 'events', 'config'] as const)
+    for (const k of ['name', 'kind', 'enabled', 'events', 'config'] as const)
       if (input[k] !== undefined) next[k] = input[k];
     next.secrets = secrets(input.secret, target.secrets);
     return next;
@@ -1707,19 +1706,16 @@ function withSearchCount(inst: Record<string, Json>): Record<string, Json> {
 }
 
 function banner() {
-  const de = i18n.language === 'de';
   const bar = document.createElement('div');
   bar.setAttribute('role', 'note');
   bar.style.cssText =
     'display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;padding:6px 16px;font:500 13px/1.4 system-ui,sans-serif;' +
     'background:var(--accent);color:var(--accent-contrast);text-align:center';
   const text = document.createElement('span');
-  text.textContent = de
-    ? 'Demo mit erfundenen Diensten und gemeinfreien Filmen. Änderungen bleiben nur bis zum Neuladen.'
-    : 'Demo with invented services and public-domain films. Changes last until you reload.';
+  text.textContent = 'Demo with invented services and public-domain films. Changes last until you reload.';
   const link = document.createElement('a');
   link.href = 'https://github.com/MKI002/wardarr-app';
-  link.textContent = de ? 'Wardarr auf GitHub' : 'Wardarr on GitHub';
+  link.textContent = 'Wardarr on GitHub';
   link.style.cssText = 'color:inherit;text-decoration:underline;text-underline-offset:2px';
   bar.append(text, link);
   document.body.prepend(bar);

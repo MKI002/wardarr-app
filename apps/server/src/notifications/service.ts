@@ -6,7 +6,7 @@
 // limit, and a resolved message only goes where the issue was announced.
 import { randomUUID } from 'node:crypto';
 import { AdapterError, type IssueEvent, type MediaRequest } from '@wardarr/core';
-import type { Language } from '@wardarr/i18n';
+import { DEFAULT_LANGUAGE, type Language } from '@wardarr/i18n';
 import { eq } from 'drizzle-orm';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Db } from '../db/index.js';
@@ -53,7 +53,6 @@ export interface ChannelInput {
   name: string;
   kind: ChannelKind;
   enabled: boolean;
-  language: Language;
   events: ChannelEvents;
   config: Record<string, unknown>;
   /** Secret fields; a missing or empty field keeps the stored value. */
@@ -65,7 +64,6 @@ export interface ChannelView {
   name: string;
   kind: ChannelKind;
   enabled: boolean;
-  language: Language;
   events: ChannelEvents;
   config: Record<string, unknown>;
   /** Which secret fields are set. Secret values never leave the server. */
@@ -117,7 +115,6 @@ export class NotificationService {
       name: row.name,
       kind: row.kind,
       enabled: row.enabled,
-      language: (row.language === 'de' ? 'de' : 'en') as Language,
       events: { ...DEFAULT_EVENTS, ...(row.events as Partial<ChannelEvents>) },
       config: row.config,
       secrets: Object.fromEntries(
@@ -193,7 +190,6 @@ export class NotificationService {
         name: input.name.trim(),
         kind: input.kind,
         enabled: input.enabled,
-        language: input.language,
         events: input.events as unknown as Record<string, unknown>,
         config,
         secret: this.box.encrypt(JSON.stringify(secret), `notification:${id}`),
@@ -213,7 +209,6 @@ export class NotificationService {
       .set({
         name: input.name.trim(),
         enabled: input.enabled,
-        language: input.language,
         events: input.events as unknown as Record<string, unknown>,
         config,
         secret: this.box.encrypt(JSON.stringify(secret), `notification:${id}`),
@@ -232,7 +227,7 @@ export class NotificationService {
 
   async test(id: string): Promise<{ ok: boolean; error: string | null }> {
     const row = this.row(id);
-    const lang = this.view(row).language;
+    const lang = DEFAULT_LANGUAGE;
     const error = await this.deliver(
       row,
       {
@@ -369,7 +364,7 @@ export class NotificationService {
         const before = done.get(row.id);
         // Announce again only when the issue became more severe.
         if (before !== undefined && RANK[severity]! >= RANK[before]!) return;
-        const lang = view.language;
+        const lang = DEFAULT_LANGUAGE;
         const body = [renderMsg(lang, issue.group.affected), renderMsg(lang, issue.group.fix)]
           .filter(Boolean)
           .join('\n\n');
@@ -403,15 +398,15 @@ export class NotificationService {
     await Promise.all(
       this.channels()
         .filter(({ row, view }) => done.has(row.id) && view.events.issueResolved)
-        .map(({ row, view }) => {
-          const title = renderMsg(view.language, group.title);
+        .map(({ row }) => {
+          const title = renderMsg(DEFAULT_LANGUAGE, group.title);
           return this.deliver(
             row,
             {
               event: 'issueResolved',
               level: 'ok',
-              title: t(view.language, 'notifications.resolved.title', { title }),
-              body: t(view.language, 'notifications.resolved.body'),
+              title: t(DEFAULT_LANGUAGE, 'notifications.resolved.title', { title }),
+              body: t(DEFAULT_LANGUAGE, 'notifications.resolved.body'),
               url: this.link('/issues?view=resolved'),
               at: this.now().toISOString(),
             },
@@ -429,8 +424,8 @@ export class NotificationService {
     await Promise.all(
       this.channels()
         .filter(({ view }) => view.events.requestPending)
-        .map(({ row, view }) => {
-          const lang = view.language;
+        .map(({ row }) => {
+          const lang = DEFAULT_LANGUAGE;
           const title = req.title ?? t(lang, 'notifications.request.unknownTitle');
           return this.deliver(
             row,
@@ -453,8 +448,8 @@ export class NotificationService {
   // Rules.
 
   /**
-   * What a rule tells the channels it names (every enabled one when it names none), in each channel's
-   * language. The channel's own rate limit applies, so a rule cannot flood one.
+   * What a rule tells the channels it names (every enabled one when it names none), in
+   * English. The channel's own rate limit applies, so a rule cannot flood one.
    */
   async automation(
     ids: string[],
@@ -463,8 +458,8 @@ export class NotificationService {
     const chosen = this.channels().filter(({ row }) => ids.length === 0 || ids.includes(row.id));
     const out = { channels: chosen.length, sent: 0, failed: 0, rateLimited: 0 };
     await Promise.all(
-      chosen.map(async ({ row, view }) => {
-        const m = make(view.language);
+      chosen.map(async ({ row }) => {
+        const m = make(DEFAULT_LANGUAGE);
         const error = await this.deliver(
           row,
           {

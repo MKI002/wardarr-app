@@ -19,7 +19,6 @@ const loginSchema = z.object({
 
 const preferencesSchema = z
   .object({
-    language: z.enum(['en', 'de']).optional(),
     theme: z.enum(['system', 'dark', 'light']).optional(),
     reducedMotion: z.enum(['system', 'reduce', 'full']).optional(),
   })

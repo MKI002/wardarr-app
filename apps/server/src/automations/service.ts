@@ -829,7 +829,7 @@ export class AutomationsService {
     }
   }
 
-  /** What a message says, in the language of the channel. Names and titles only: never an address. */
+  /** What a message says, in English. Names and titles only: never an address. */
   private words(lang: Language, row: RuleRow, e: AutomationEvent) {
     if (e.kind === 'streamStarted') {
       const who = e.person?.name ?? e.stream.user;

@@ -16,7 +16,6 @@ import { useToast } from './Toast';
 import {
   Button,
   Card,
-  Choice,
   EmptyState,
   InlineError,
   ListCard,
@@ -46,7 +45,6 @@ interface Channel {
   name: string;
   kind: Kind;
   enabled: boolean;
-  language: 'en' | 'de';
   events: Events;
   config: Record<string, string>;
   secrets: Record<string, { isSet: boolean }>;
@@ -109,7 +107,6 @@ function KindIcon({ kind }: { kind: Kind }) {
 interface FormDraft {
   name: string;
   enabled: boolean;
-  language: 'en' | 'de';
   events: Events;
   config: Record<string, string>;
   secret: Record<string, string>;
@@ -467,7 +464,7 @@ function ChannelForm({
   /** Saved; a new channel passes its id, so its row takes the focus. */
   onDone: (addedId?: string) => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const client = useQueryClient();
   const toast = useToast();
   const [form, setForm] = useState<FormDraft>(
@@ -475,13 +472,12 @@ function ChannelForm({
       draft ?? {
         name: channel?.name ?? t(`ui.notifications.kind.${kind}`),
         enabled: channel?.enabled ?? true,
-        language: channel?.language ?? (i18n.language.startsWith('de') ? 'de' : 'en'),
         events: channel?.events ?? DEFAULT_EVENTS,
         config: channel?.config ?? INITIAL_CONFIG[kind] ?? {},
         secret: {},
       },
   );
-  const { name, enabled, language, events, config, secret } = form;
+  const { name, enabled, events, config, secret } = form;
   const set = (patch: Partial<FormDraft> | ((f: FormDraft) => Partial<FormDraft>)) =>
     setForm((f) => {
       const next = { ...f, ...(typeof patch === 'function' ? patch(f) : patch) };
@@ -528,7 +524,6 @@ function ChannelForm({
     name: name.trim(),
     kind,
     enabled,
-    language,
     events,
     config: Object.fromEntries(Object.entries(config).filter(([, v]) => v !== '')),
     secret: Object.fromEntries(
@@ -667,15 +662,6 @@ function ChannelForm({
           help={t('ui.notifications.requestsHelp')}
           checked={events.requestPending}
           onChange={(v) => set((d) => ({ events: { ...d.events, requestPending: v } }))}
-        />
-        <Choice
-          label={t('ui.notifications.language')}
-          value={language}
-          onChange={(v) => set({ language: v })}
-          options={[
-            ['en', t('ui.languages.en')],
-            ['de', t('ui.languages.de')],
-          ]}
         />
       </div>
       {save.isError ? <InlineError {...loadError(t, 'ui.notifications.err.save', save.error)} /> : null}
