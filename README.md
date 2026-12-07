@@ -90,29 +90,27 @@
 <br />
 
 <p>
-<img src="apps/web/src/assets/logos/sonarr.svg" height="26" alt="Sonarr" />&nbsp;&nbsp;
-<img src="apps/web/src/assets/logos/radarr.svg" height="26" alt="Radarr" />&nbsp;&nbsp;
-<img src="apps/web/src/assets/logos/lidarr.svg" height="26" alt="Lidarr" />&nbsp;&nbsp;
-<img src="apps/web/src/assets/logos/readarr.svg" height="26" alt="Readarr" />&nbsp;&nbsp;
-<img src="apps/web/src/assets/logos/whisparr.svg" height="26" alt="Whisparr" />&nbsp;&nbsp;
-<img src="apps/web/src/assets/logos/prowlarr.svg" height="26" alt="Prowlarr" />&nbsp;&nbsp;
-<img src="apps/web/src/assets/logos/bazarr.png" height="26" alt="Bazarr" />&nbsp;&nbsp;
-<img src="apps/web/src/assets/logos/seerr.svg" height="26" alt="Seerr" />
+<a href="https://sonarr.tv"><img src="apps/web/src/assets/logos/sonarr.svg" height="26" alt="Sonarr" /></a>&nbsp;&nbsp;
+<a href="https://radarr.video"><img src="apps/web/src/assets/logos/radarr.svg" height="26" alt="Radarr" /></a>&nbsp;&nbsp;
+<a href="https://lidarr.audio"><img src="apps/web/src/assets/logos/lidarr.svg" height="26" alt="Lidarr" /></a>&nbsp;&nbsp;
+<a href="https://readarr.com"><img src="apps/web/src/assets/logos/readarr.svg" height="26" alt="Readarr" /></a>&nbsp;&nbsp;
+<a href="https://whisparr.com"><img src="apps/web/src/assets/logos/whisparr.svg" height="26" alt="Whisparr" /></a>&nbsp;&nbsp;
+<a href="https://prowlarr.com"><img src="apps/web/src/assets/logos/prowlarr.svg" height="26" alt="Prowlarr" /></a>&nbsp;&nbsp;
+<a href="https://www.bazarr.media"><img src="apps/web/src/assets/logos/bazarr.png" height="26" alt="Bazarr" /></a>&nbsp;&nbsp;
+<a href="https://github.com/seerr-team/seerr"><img src="apps/web/src/assets/logos/seerr.svg" height="26" alt="Seerr" /></a>
 </p>
 
 <p>
-<img src="apps/web/src/assets/logos/sabnzbd.svg" height="26" alt="SABnzbd" />&nbsp;&nbsp;
-<img src="apps/web/src/assets/logos/nzbget.svg" height="26" alt="NZBGet" />&nbsp;&nbsp;
-<img src="apps/web/src/assets/logos/qbittorrent.svg" height="26" alt="qBittorrent" />&nbsp;&nbsp;
-<img src="apps/web/src/assets/logos/transmission.svg" height="26" alt="Transmission" />&nbsp;&nbsp;
-<img src="apps/web/src/assets/logos/deluge.png" height="26" alt="Deluge" />&nbsp;&nbsp;
-<img src="apps/web/src/assets/logos/jellyfin.svg" height="26" alt="Jellyfin" />&nbsp;&nbsp;
-<img src="apps/web/src/assets/logos/plex.svg" height="26" alt="Plex" />&nbsp;&nbsp;
-<img src="apps/web/src/assets/logos/emby.png" height="26" alt="Emby" />&nbsp;&nbsp;
-<img src="apps/web/src/assets/logos/tdarr.png" height="26" alt="Tdarr" />
+<a href="https://sabnzbd.org"><img src="apps/web/src/assets/logos/sabnzbd.svg" height="26" alt="SABnzbd" /></a>&nbsp;&nbsp;
+<a href="https://nzbget.com"><img src="apps/web/src/assets/logos/nzbget.svg" height="26" alt="NZBGet" /></a>&nbsp;&nbsp;
+<a href="https://www.qbittorrent.org"><img src="apps/web/src/assets/logos/qbittorrent.svg" height="26" alt="qBittorrent" /></a>&nbsp;&nbsp;
+<a href="https://transmissionbt.com"><img src="apps/web/src/assets/logos/transmission.svg" height="26" alt="Transmission" /></a>&nbsp;&nbsp;
+<a href="https://deluge-torrent.org"><img src="apps/web/src/assets/logos/deluge.png" height="26" alt="Deluge" /></a>&nbsp;&nbsp;
+<a href="https://jellyfin.org"><img src="apps/web/src/assets/logos/jellyfin.svg" height="26" alt="Jellyfin" /></a>&nbsp;&nbsp;
+<a href="https://www.plex.tv"><img src="apps/web/src/assets/logos/plex.svg" height="26" alt="Plex" /></a>&nbsp;&nbsp;
+<a href="https://emby.media"><img src="apps/web/src/assets/logos/emby.png" height="26" alt="Emby" /></a>&nbsp;&nbsp;
+<a href="https://tdarr.io"><img src="apps/web/src/assets/logos/tdarr.png" height="26" alt="Tdarr" /></a>
 </p>
-
-<sub><a href="docs/guide/install.md#supported-services">All supported services</a></sub>
 
 </div>
 
