@@ -63,6 +63,17 @@ export interface DiskView {
   reason: 'lowSpace' | 'forecast' | null;
 }
 
+/** A disk as the catalog needs it: where its root folders are, and whether it is known to fill. */
+export interface DiskInfo {
+  key: string;
+  label: string;
+  roots: string[];
+  status: Forecast['status'];
+  bytesPerDay: number | null;
+  daysLeft: number | null;
+  freeBytes: number;
+}
+
 export interface DiskHistoryPoint {
   day: string;
   usedBytes: number;
@@ -373,14 +384,20 @@ export class StorageService {
   }
 
   /**
-   * The media disk that is filling soonest and how fast, so a report can say
-   * how many days of room a clean-up buys. Null while no disk is known to fill.
+   * What each disk is and how it grows, for a report that says how many days of room a clean-up buys on
+   * the disk its files are on. `bytesPerDay` is null until the forecast has enough history, and is never
+   * a guess.
    */
-  growth(): { label: string; bytesPerDay: number; daysLeft: number | null } | null {
-    const v = this.computed.views
-      .filter((x) => x.media && x.forecast.status === 'filling' && (x.forecast.bytesPerDay ?? 0) > 0)
-      .sort((a, b) => (a.forecast.daysLeft ?? Infinity) - (b.forecast.daysLeft ?? Infinity))[0];
-    return v ? { label: v.label, bytesPerDay: v.forecast.bytesPerDay!, daysLeft: v.forecast.daysLeft } : null;
+  diskInfos(): DiskInfo[] {
+    return this.computed.views.map((v) => ({
+      key: v.key,
+      label: v.label,
+      roots: v.members.flatMap((m) => m.rootFolders),
+      status: v.forecast.status,
+      bytesPerDay: v.forecast.status === 'filling' ? v.forecast.bytesPerDay : null,
+      daysLeft: v.forecast.daysLeft,
+      freeBytes: v.freeBytes,
+    }));
   }
 
   prune(): void {

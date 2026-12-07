@@ -154,7 +154,13 @@ const libraryRoute = createRoute({
   component: LibraryPage,
 });
 const CATALOG_PLAYED = new Set(['never', 'recent', 'stale', 'unfinished', 'duplicate']);
-const CATALOG_SORTS = new Set(['title', 'size', 'added', 'played', 'year']);
+const CATALOG_SORTS = new Set(['title', 'size', 'added', 'played', 'year', 'quit']);
+const CATALOG_ADDED = new Set(['30', '90', '365', 'older']);
+/** A whole number in a range, or nothing: a hand-edited address cannot send a stray value to the list. */
+const whole = (v: unknown, min: number, max: number): number | undefined => {
+  const n = Number(v);
+  return v !== undefined && v !== '' && Number.isInteger(n) && n >= min && n <= max ? n : undefined;
+};
 const catalogRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/catalog',
@@ -163,21 +169,37 @@ const catalogRoute = createRoute({
     s: Record<string, unknown>,
   ): {
     days?: 90 | 180 | 365;
+    view?: 'space' | 'list';
+    layout?: 'poster';
     q?: string;
     server?: string;
     kind?: 'movie' | 'show';
     library?: string;
     resolution?: string;
+    codec?: string;
+    genre?: string;
+    added?: '30' | '90' | '365' | 'older';
+    yearFrom?: number;
+    yearTo?: number;
+    minGb?: number;
     played?: 'never' | 'recent' | 'stale' | 'unfinished' | 'duplicate';
-    sort?: 'title' | 'size' | 'added' | 'played' | 'year';
+    sort?: 'title' | 'size' | 'added' | 'played' | 'year' | 'quit';
     dir?: 'asc' | 'desc';
   } => ({
-    days: [90, 365].includes(Number(s.days)) ? (Number(s.days) as 90 | 365) : undefined,
+    days: [90, 180, 365].includes(Number(s.days)) ? (Number(s.days) as 90 | 180 | 365) : undefined,
+    view: s.view === 'space' || s.view === 'list' ? s.view : undefined,
+    layout: s.layout === 'poster' ? 'poster' : undefined,
     q: str(s.q)?.slice(0, 200),
     server: str(s.server),
     kind: s.kind === 'movie' || s.kind === 'show' ? s.kind : undefined,
     library: str(s.library),
     resolution: str(s.resolution),
+    codec: str(s.codec),
+    genre: str(s.genre)?.slice(0, 60),
+    added: CATALOG_ADDED.has(String(s.added)) ? (s.added as '30') : undefined,
+    yearFrom: whole(s.yearFrom, 1800, 2200),
+    yearTo: whole(s.yearTo, 1800, 2200),
+    minGb: whole(s.minGb, 1, 100000),
     played: CATALOG_PLAYED.has(String(s.played)) ? (s.played as 'never') : undefined,
     sort: CATALOG_SORTS.has(String(s.sort)) && s.sort !== 'title' ? (s.sort as 'size') : undefined,
     dir: s.dir === 'desc' || s.dir === 'asc' ? s.dir : undefined,

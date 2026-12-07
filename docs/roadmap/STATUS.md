@@ -16,7 +16,7 @@ point. The move of Calendar and Tdarr is [decision 0013](../decisions/0013-calen
 | 8   | Devices and client health                    | merged    | #94          | 7.5 / 7 / 7         |
 | 9   | Media server transcodes (Converted streams)  | merged    | #90          | 7 / 7.5 / 7         |
 | 10  | Live TV and music                            | in review | (this PR)    | 7 / 8 / 7.5         |
-| 11  | Catalog and content reports                  | in review | #92          | 6 / 7 / 7 (blocked) |
+| 11  | Catalog and content reports                  | merged    | #92          | 6 / 7 / 7 (blocked) |
 | 12  | Sharing and misuse signals                   | open      | –            | –                   |
 | 13  | Standing per person                          | open      | –            | –                   |
 | 14  | Signals and evidence log                     | open      | –            | –                   |
@@ -32,7 +32,7 @@ change merges once all three are 7 or above.
 - Session capture (0015): per-minute samples are folded into hourly rows before they are deleted;
   the play row is written on change or once a minute. Instant updates (0016): a webhook is a
   doorbell, never a messenger.
-- Numbers: decision records up to 0019 are taken (0017 geolocation, 0018 live sessions, 0019 converted streams), 0020 is Identities, 0021 the origin map, 0022 Devices (no migration) and 0023 Delivery (migration 0019), 0024 Live TV and music (migration 0022), 0025 Catalog (migration 0021), 0031 Read API (migration 0023); migrations: 0016 stream control, 0017 tone mapping not guessed, 0018 Identities.
+- Numbers: decision records up to 0019 are taken (0017 geolocation, 0018 live sessions, 0019 converted streams), 0020 is Identities, 0021 the origin map, 0022 Devices (no migration) and 0023 Delivery (migration 0019), 0024 Live TV and music (migration 0022), 0025 Catalog (migration 0021; the follow-up in review on `catalog-fixes`: filters, posters, composition, days of room, migration 0024 genres), 0031 Read API (migration 0023); migrations: 0016 stream control, 0017 tone mapping not guessed, 0018 Identities.
 
 - Places: decisions 0013 (the move) and 0014 (where Watching and People go).
 - Live sessions and stream control: [decision 0018](../decisions/0018-live-sessions.md).
@@ -43,4 +43,4 @@ change merges once all three are 7 or above.
 - Identities ([0020](../decisions/0020-identities.md), guide [People](../guide/people.md)): People is a place of its own, admin only. One person has one account per server; strong needs two independent kinds of evidence; address evidence needs addresses kept in full; forgetting a person is for good.
 - Read API ([0031](../decisions/0031-read-api.md), guide [API](../guide/api.md)): `/api/v1`, read only, behind keys made in Settings → API keys (admin only), with the whole API shown in Settings → API reference (no try-it, no key in the browser); the answer of each endpoint is an allowlist, the OpenAPI document is generated from it, the personal scopes (`sessions:read`, `people:read`, `addresses:read`) are ticked on purpose and a key never reaches further than its maker; a call costs 1, 5 or 10 of a key's per-minute limit and the reports also share a budget across keys; a right key is never held back by wrong keys from its address. Version 1 only grows, a deprecated route lives twelve months. Migration 0023.
 - Origin map ([0021](../decisions/0021-origin-map.md), guide [Origins](../guide/origins.md)): Watching → Origins, admin only. A self-hosted public-domain world outline; places are drawn as wide as the location database says (rings, hatched countries), networks that are no place are classes, and a person seen in two far-apart places at once is "to look at", never scored.
-- Catalog ([0025](../decisions/0025-catalog.md), guide [Catalog](../guide/catalog.md)): Library → Catalog, admin only; what the media servers hold, duplicates, and titles nobody has played as far as Wardarr saw. Wardarr only suggests, it never deletes. Migration 0021.
+- Catalog ([0025](../decisions/0025-catalog.md), guide [Catalog](../guide/catalog.md)): Library → Catalog, admin only; what the media servers hold, duplicates, and titles nobody has played as far as Wardarr saw. Wardarr only suggests, it never deletes. Migrations 0021 and 0024 (genres). Follow-up in review on the branch `catalog-fixes`: filters (codec, genre, year, size, added), poster view, composition cuts, days of room per disk, and the review fixes.

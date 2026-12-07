@@ -2,6 +2,7 @@
 import {
   AdapterError,
   ControlStepError,
+  cleanGenres,
   cleanMessage,
   convertReasonsOf,
   isLocalAddress,
@@ -337,6 +338,7 @@ interface LibraryItem {
   ProductionYear?: number;
   DateCreated?: string;
   ProviderIds?: Record<string, string>;
+  Genres?: string[];
   /** Episodes: the series and the season they belong to. */
   SeriesId?: string;
   ParentIndexNumber?: number;
@@ -362,6 +364,7 @@ function catalogBase(item: LibraryItem, library: string) {
     tvdb: externalId(ids.tvdb),
     library,
     addedAt: isoDate(item.DateCreated),
+    genres: cleanGenres(item.Genres),
   };
 }
 
@@ -499,12 +502,13 @@ export function createEmbyLike(
       return tunersOf(conf.TunerHosts.map((h) => h?.TunerCount));
     },
     async artwork(ref) {
+      // `<id>/<tag>` for what plays now; a bare `<id>` for a title of the catalog (no tag to follow, so the poster is kept by the caller).
       const [id, tag, ...rest] = ref.split('/');
-      if (!id || !tag || rest.length || !ART_PART.test(id) || !ART_PART.test(tag))
+      if (!id || rest.length || !ART_PART.test(id) || (tag !== undefined && !ART_PART.test(tag)))
         throw new AdapterError('notFound', 'unknown artwork');
       const res = await ctx.http.request({
         path: `${opts.prefix}/Items/${id}/Images/Primary`,
-        query: { tag, maxHeight: ARTWORK_HEIGHT, quality: 90 },
+        query: { ...(tag ? { tag } : {}), maxHeight: ARTWORK_HEIGHT, quality: 90 },
         headers: { ...opts.headers, accept: 'image/jpeg,image/png,image/webp' },
       });
       return imageOf(res);
@@ -555,7 +559,7 @@ export function createEmbyLike(
             for await (const items of pages(
               f.ItemId,
               'Series',
-              'ProviderIds,ProductionYear,DateCreated',
+              'ProviderIds,ProductionYear,DateCreated,Genres',
               lib,
             ))
               for (const it of items)
@@ -565,7 +569,7 @@ export function createEmbyLike(
             f.ItemId,
             fileType,
             onTitles && lib.kind === 'movie'
-              ? 'MediaSources,ProviderIds,ProductionYear,DateCreated'
+              ? 'MediaSources,ProviderIds,ProductionYear,DateCreated,Genres'
               : 'MediaSources',
             lib,
           )) {

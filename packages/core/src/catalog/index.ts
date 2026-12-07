@@ -31,7 +31,36 @@ export interface CatalogEntry {
   videoCodec?: string;
   /** When the server added it (ISO), if it says. */
   addedAt?: string;
+  /** Genres the server lists for it, cleaned by `cleanGenres`; absent when it lists none. */
+  genres?: string[];
 }
+
+/** How many genres of one title are kept: a list of twenty says nothing more than the first few. */
+export const MAX_GENRES = 8;
+
+/** A server's genre names as short plain labels: trimmed, no duplicates, no separator character, a few of them. */
+export function cleanGenres(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const seen = new Map<string, string>();
+  for (const g of raw) {
+    const name =
+      typeof g === 'string'
+        ? g
+            .replace(/[|\p{Cc}]/gu, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 40)
+        : '';
+    if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name);
+    if (seen.size >= MAX_GENRES) break;
+  }
+  return seen.size ? [...seen.values()] : undefined;
+}
+
+/** Genres as one searchable text, `|Drama|Horror|`: a genre is found whole and never as part of another. */
+export const packGenres = (g: string[] | undefined): string | null => (g?.length ? `|${g.join('|')}|` : null);
+export const unpackGenres = (s: string | null): string[] =>
+  s ? s.split('|').filter((x) => x.length > 0) : [];
 
 /** A play counts as finished from this share of the runtime (percent). */
 export const FINISHED_PERCENT = 90;
@@ -191,9 +220,11 @@ export interface CopyFacts {
   episodes: number | null;
   /** Some of its files had no size, so `sizeBytes` is a floor. */
   sizePartial?: boolean | number;
+  /** When this copy was last played (ISO), if ever: the tie-break between copies that are otherwise alike. */
+  lastPlayedAt?: string | null;
 }
 
-/** The copy to keep: for a series the most complete one, then the better picture, then the larger file. */
+/** The copy to keep: for a series the most complete one, then the better picture, then the larger file, then the one that was played (the later play first). */
 export function pickKeeper<T extends CopyFacts>(copies: T[]): T {
   const rank = (c: T) => RESOLUTION_RANK[c.resolution ?? ''] ?? 0;
   const best = (c: T) => (c.sizeBytes ?? 0) - (c.extraBytes ?? 0);
@@ -202,6 +233,7 @@ export function pickKeeper<T extends CopyFacts>(copies: T[]): T {
       (a.kind === 'show' ? (b.episodes ?? 0) - (a.episodes ?? 0) : 0) ||
       rank(b) - rank(a) ||
       best(b) - best(a) ||
+      (b.lastPlayedAt ?? '').localeCompare(a.lastPlayedAt ?? '') ||
       a.id - b.id,
   )[0]!;
 }
@@ -365,4 +397,45 @@ export function classifyPlay(p: {
   if (!p.ended) return 'open';
   if (p.progress >= FINISHED_PERCENT) return 'finished';
   return p.playedMs >= GLANCE_MS ? 'abandoned' : 'glance';
+}
+
+// ------------------------------------------------------------------ runway
+
+/** A folder as text that can be compared: forward slashes, no repeated or trailing slash. */
+function folderText(p: string): string {
+  return p.trim().replace(/\\/g, '/').replace(/\/+/g, '/').replace(/\/$/, '');
+}
+
+/** Whether two folders are the same one or one lies inside the other, on whole path segments. */
+function related(a: string, b: string): boolean {
+  return a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
+}
+
+/**
+ * The one disk a library lives on, when Wardarr can say so: every folder of the library is the same
+ * folder as, inside, or around a root folder that an *arr app reports for exactly one disk. Folders are
+ * compared as text, so this only holds where the media server and the *arr app call the folder the same
+ * thing; otherwise (other mounts, a folder on no known disk, folders on two disks) the answer is null,
+ * never a guess.
+ */
+export function diskOfLibrary(
+  folders: string[],
+  disks: Array<{ key: string; roots: string[] }>,
+): string | null {
+  const mine = folders.map(folderText).filter((f) => f.length > 1);
+  if (!mine.length) return null;
+  const keys = new Set<string>();
+  for (const f of mine) {
+    const hit = disks.filter((d) => d.roots.map(folderText).some((r) => r.length > 1 && related(f, r)));
+    if (hit.length !== 1) return null;
+    keys.add(hit[0]!.key);
+  }
+  return keys.size === 1 ? [...keys][0]! : null;
+}
+
+/** What clearing `bytes` buys on a disk that fills at `bytesPerDay`, in whole days; null when the disk is not known to fill. */
+export function daysBought(bytes: number, bytesPerDay: number | null): number | null {
+  return bytesPerDay !== null && bytesPerDay > 0 && bytes > 0
+    ? Math.max(1, Math.round(bytes / bytesPerDay))
+    : null;
 }

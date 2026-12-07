@@ -5,6 +5,8 @@ Status: accepted
 ## What it is for
 
 Library → **Catalog** answers "what do I have, and what is worth keeping?". It is for admins only.
+(The follow-up at the end of this record added the filters, the poster view, the cuts of the space and the runway line that the first
+version left out.)
 It lists what the media servers hold (movies, series with their season and episode counts) with
 the sizes and picture quality Wardarr already knows, and it puts three reports in front of the
 list. Each report starts with the decision (how much space, how sure Wardarr is), then shows the
@@ -16,10 +18,10 @@ evidence:
    first, but only for servers whose play history is long enough to say so.
 3. **Started, not finished**: titles that people began and gave up on, counted per title.
 
-The page is short on purpose: one figure and the history strip first, then the extra copies, the
-two lists of titles as two views of one card, and the list of everything. What most visits do not
-need (where the space goes by picture quality, how sure the figures are, what each server tells
-Wardarr) sits one step down in two disclosures.
+The page is short on purpose: three tabs (What to free, Where the space goes, All titles). The
+first has one figure and the history strip, then the extra copies and the two lists of titles as
+two views of one card. What most visits do not need (how sure the figures are, what each server
+tells Wardarr) sits one step down in a disclosure.
 
 Wardarr only suggests. There is no delete button, no API that deletes, and no adapter call that
 removes media. The reports are a reading list for a person.
@@ -171,9 +173,8 @@ added to it. The three reports overlap (a title can be a duplicate and idle at t
 their figures are not added up either. The figure the page opens with is the sure "not played"
 part for the chosen period (a title once), with how many titles it is, and the extra copies have
 their own card with their own wording: they are a different kind of statement (files that are
-surely there twice) from "nobody played it". The page makes no claim about how long the room lasts:
-a first version set the unplayed bytes against the fastest-filling disk, which is not where those
-titles are. The page opens on 365 days: children's and seasonal titles may be played once a year.
+surely there twice) from "nobody played it". How long the room lasts is only said where it is known, see "Runway" below: a first version set
+the unplayed bytes against the fastest-filling disk, which is not where those titles are. The page opens on 365 days: children's and seasonal titles may be played once a year.
 
 "Started, not finished" is likewise a statement about a title: given up on one server and finished
 on another is finished, and a title held twice counts once in the totals and the list.
@@ -194,10 +195,17 @@ and the position where plays stopped.
   so "stale in N days" is one indexed comparison, `idle_since <= now - N`. The hourly rollup (and
   one after every count, and one when a server is removed, switched off or on) folds plays into
   the titles, finds the groups, picks keepers and writes the summary.
-- **The rollup is bounded in memory and works in slices.** Titles are read 5 000 at a time and
-  written 2 000 at a time, each slice its own transaction, with a turn for the event loop
-  (`setImmediate`) between slices. The summary is written last, in one transaction, so the page
-  never shows a half-finished rollup as numbers. The plays are read **one viewer at a time**
+- **The rollup is linear in the number of titles in memory, and works in slices.** It reads the
+  titles 5 000 at a time but keeps what it needs of every title (ids, names, the per-title fold of
+  plays and the group keys) until the groups are written, so its memory grows with the number of
+  titles, not with the number of plays: about 80 MB of heap are too little for 50 000 titles (the
+  test run dies there) and 120 MB are enough, so plan on a heap of the order of 100 MB for 50 000 titles
+  (the whole test process, not the rollup alone), and in proportion for other sizes. Titles are written 2 000 at a time, each slice its own transaction, with a
+  turn for the event loop (`setImmediate`) between slices. The last transaction holds everything
+  that has to agree: the titles that the latest whole counts did not meet are deleted, the group of
+  each title is set, the groups are written and dropped, the per-server figures and the summary are
+  stored. Either all of it is there or none, so the page never shows a half-finished rollup as
+  numbers, and a title is never both gone from the list and still in a group. The plays are read **one viewer at a time**
   (the existing `(user, started_at)` index bounds each query to that viewer's rows), a viewer with
   more than 25 000 plays in several windows of time, per kind of title, with a turn for the loop
   after every query. A viewer's plays are folded into the figures of each title as soon as they are
@@ -226,8 +234,13 @@ and the position where plays stopped.
 
 So nothing here grows without bound: the titles are as many as the servers hold, the groups and
 the summary are derived and replaced. The plays themselves keep the retention they already have
-(Settings → history); the catalog adds no copy of them. The migration (`0021_catalog`) adds the four
-tables and their indexes and touches nothing else (no index on `stream_history`).
+(Settings → history); the catalog adds no copy of them. The migration `0021_catalog` adds the four
+tables and their indexes and touches nothing else (no index on `stream_history`). `0024_catalog_genres`
+adds one nullable column, `catalog_titles.genres` (the genres as one text, `|Drama|Horror|`, so a
+genre is found whole and never as part of another), and nothing else: a database that stopped at
+any release since 0021 (0021, 0022 Live TV and music, 0023 Read API) gets it with its rows kept, a new one has it from the start (a test builds
+both). Migration number 0020 is reserved and skipped on purpose; the dates in the journal keep
+rising, which is what the migrator goes by.
 
 ## Interface
 
@@ -260,5 +273,48 @@ bytes sit with the copies to check.
 
 - It never deletes, moves or tags media, and it does not ask the *arr apps to.
 - It does not sum the three reports: a title can be both duplicate and idle, so savings overlap.
-- Music is not in the catalog; there is no poster view.
+- Music is not in the catalog.
 - It does not guess viewer identity or show who stopped watching.
+- It does not give days of room for a library whose disk it cannot tell, and does not make up a
+  growth for a disk Storage has not watched.
+
+## Follow-up: filters, posters, composition and runway
+
+The first version shipped without four things the brief asked for; the follow-up adds them.
+
+**Filters.** The list takes codec, genre, year range, smallest size and "added within" next to the
+filters it had (server, type, library, picture quality, play status), in the address and with
+labels in both languages. Genre is collected cheaply: the adapters already page through every
+title, so Jellyfin and Emby add `Genres` to the fields asked for, and Plex reads the `Genre`
+tags it already returns. A new nullable column holds them (migration `0024_catalog_genres`), up to
+eight per title, cleaned (trimmed, distinct without regard to case, no separator characters). A
+server that lists no genre leaves the column empty; the page counts those titles and never invents
+a genre. The filter matches a whole genre (`LIKE` with the wildcards escaped).
+
+**Posters.** The list can be shown as a grid. The image comes from `GET /api/images/catalog/:id`,
+which resolves the title the catalog holds, asks that title's media server for its poster through
+the adapter's `artwork()` (with the server's own token, as the existing now-playing posters do),
+caches it in memory and answers with the image. It serves only titles the catalog holds, for
+admins only, and a title that is gone, a server that is off or an adapter without artwork is a 404,
+which the page turns into a tile with the name. Images are lazy, pages are bounded, nothing
+animates except under the usual reduced-motion rule.
+
+**Composition.** The rollup cuts the bytes five ways (picture quality, codec, decade, type, genre)
+for all servers and for each one, and stores them in the summary row. A title with several genres
+counts in each, and the caption says so. Each cut has a caption that states its finding.
+
+**Runway.** "Delete these N files" is worth most as days of room. The titles Wardarr is _sure_ are
+unplayed are grouped by the library they sit in. The media server's folders for the library come
+from the topology service's read of its libraries; a library maps to a disk only when each of its
+folders is the same folder as, inside, or around a root folder an *arr app reports for exactly one
+of Storage's disks (compared as text on whole path segments; two disks that both fit, a folder on
+no disk or on two disks mean "unknown"). The days are the bytes over the disk's growth per day from
+Storage's forecast and exist only for a disk whose forecast is "filling". A stable disk, one still
+collecting its first days and a full one each get their own sentence and no days. Unknown disks get
+"about X GB on a disk Wardarr cannot tell", with a link to Storage. The risk accepted is that a
+media server and an *arr app that mount the same folder under different paths are never matched;
+the page then says unknown instead of guessing.
+
+**What did not change.** Nothing deletes. The summaries still count a title once, and the bar now
+adds up on that basis (the bytes of mirror copies are named apart, not in the bar). When none of the
+idle titles is "sure" the lead says that and gives the figure of the less sure ones.

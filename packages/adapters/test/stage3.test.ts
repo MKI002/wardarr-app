@@ -385,6 +385,68 @@ describe('media server libraries', () => {
   });
 });
 
+describe('the genres of the titles', () => {
+  it('reads them from Jellyfin, cleaned, and leaves a title without any as it is', async () => {
+    const { adapter } = make(jellyfin, { apiKey: KEY }, [
+      {
+        path: '/Library/VirtualFolders',
+        json: [{ Name: 'Movies', CollectionType: 'movies', ItemId: 'lib1' }],
+      },
+      { path: '/Items', query: { ParentId: 'lib1', Limit: '0' }, json: { TotalRecordCount: 2 } },
+      {
+        path: '/Items',
+        query: { ParentId: 'lib1', IncludeItemTypes: 'Movie' },
+        json: {
+          TotalRecordCount: 2,
+          Items: [
+            { Id: 'a', Name: 'A', Genres: ['Drama', ' drama ', 'Sci|Fi'], MediaSources: [{ Size: 1 }] },
+            { Id: 'b', Name: 'B', MediaSources: [{ Size: 1 }] },
+          ],
+        },
+      },
+    ]);
+    const seen: Array<{ title: string; genres?: string[] }> = [];
+    await adapter.libraries!((titles: Array<{ title: string; genres?: string[] }>) => seen.push(...titles));
+    expect(seen).toMatchObject([{ title: 'A', genres: ['Drama', 'Sci Fi'] }, { title: 'B' }]);
+    expect(seen[1]!.genres).toBeUndefined();
+  });
+
+  it('reads them from the tags Plex lists', async () => {
+    const { adapter } = make(plex, { token: KEY }, [
+      {
+        path: '/library/sections',
+        json: { MediaContainer: { Directory: [{ key: '1', title: 'Films', type: 'movie' }] } },
+      },
+      {
+        path: '/library/sections/1/all',
+        query: { type: '1' },
+        headers: { 'X-Plex-Container-Size': '0' },
+        json: { MediaContainer: { totalSize: 1 } },
+      },
+      {
+        path: '/library/sections/1/all',
+        query: { type: '1' },
+        json: {
+          MediaContainer: {
+            totalSize: 1,
+            Metadata: [
+              {
+                ratingKey: '7',
+                title: 'Seven',
+                Genre: [{ tag: 'Horror' }, { tag: 'Mystery' }, {}],
+                Media: [{ Part: [{ size: 5 }] }],
+              },
+            ],
+          },
+        },
+      },
+    ]);
+    const seen: Array<{ title: string; genres?: string[] }> = [];
+    await adapter.libraries!((titles: Array<{ title: string; genres?: string[] }>) => seen.push(...titles));
+    expect(seen).toMatchObject([{ title: 'Seven', genres: ['Horror', 'Mystery'] }]);
+  });
+});
+
 describe('a library list that is cut short', () => {
   const items = Array.from({ length: 500 }, (_, i) => ({
     Id: `i${i}`,

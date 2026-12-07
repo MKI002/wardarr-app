@@ -162,6 +162,13 @@
       "when": 1796634766848,
       "tag": "0023_read_api",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1796634866848,
+      "tag": "0024_catalog_genres",
+      "breakpoints": true
     }
   ]
 }

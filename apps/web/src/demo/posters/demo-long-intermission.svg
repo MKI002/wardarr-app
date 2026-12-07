@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" role="img" aria-label="THE LONG INTERMISSION">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(286 45% 34%)"/><stop offset="1" stop-color="hsl(246 38% 16%)"/></linearGradient></defs>
+<rect width="400" height="600" fill="url(#g)"/><path d="M200 110 L320 340 L80 340Z" fill="hsl(266 70% 82%)"/><text x="200" y="450" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="36" letter-spacing="4" fill="#fffaf0">THE LONG</text><text x="200" y="492" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="36" letter-spacing="4" fill="#fffaf0">INTERMISSION</text>
+<text x="200" y="548" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="15" letter-spacing="5" fill="#fffaf0">1993</text>
+</svg>

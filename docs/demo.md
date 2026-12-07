@@ -58,7 +58,7 @@ Films that were considered and left out: _Night of the Living Dead_ (1968) is in
 domain in the US because it was published without a copyright notice, but that rule does not
 apply in the EU. _Metropolis_ (1927) stays protected in the EU until 2047.
 
-The posters in `apps/web/src/demo/posters/` were drawn for this project. Original posters are
+The posters in `apps/web/src/demo/posters/` were drawn for this project (those of the invented films by `scripts/demo/posters.mjs`, which leaves every fifth film without one so the catalog's poster view also shows its plain tile). Original posters are
 not used, because many of them are still protected even where the film is not. The short
 descriptions are written for this project as well.
 

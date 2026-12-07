@@ -5,7 +5,7 @@
 import { AdapterError, defineAdapter, type CatalogEntry } from '@wardarr/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { CatalogService, MAX_PAGE } from '../src/catalog/service.js';
+import { CatalogService, MAX_PAGE, type RunwayDisk } from '../src/catalog/service.js';
 import { openDatabase } from '../src/db/index.js';
 import { StreamHistoryService } from '../src/streams/history.js';
 import { authHeaders, createTestApp, setupAdmin } from './helpers.js';
@@ -765,7 +765,7 @@ describe('sizes that are only partly known', () => {
         .sort(),
     ).toEqual([false, true]);
     const o = catalog.overview();
-    expect(o.byKind.show).toMatchObject({ titles: 2, unsized: 1 });
+    expect(o.composition.all!.kind.find((k) => k.key === 'show')).toMatchObject({ titles: 2, unsized: 1 });
     expect(catalog.duplicates({ offset: 0, limit: 5 }).groups[0]!.exact).toBe(false);
   });
 });
@@ -1005,6 +1005,10 @@ const fakeMedia = defineAdapter({
   create: () => ({
     testConnection: async () => ({ version: '1.0.0' }),
     sessions: async () => [],
+    artwork: async (ref: string) => {
+      state.art.push(ref);
+      return { type: 'image/jpeg', body: new Uint8Array([1, 2, 3]) };
+    },
     libraries: async (onTitles) => {
       if (state.fail) throw new AdapterError('unreachable', 'down');
       onTitles?.([film('1', 'Example Film', 2001, { tmdb: '5' }), series('2', 'Example Show', 2010)]);
@@ -1023,7 +1027,7 @@ const fakeMedia = defineAdapter({
     },
   }),
 });
-const state = { fail: false };
+const state = { fail: false, art: [] as string[] };
 
 describe('over the API', () => {
   let t: Awaited<ReturnType<typeof createTestApp>>;
@@ -1076,6 +1080,7 @@ describe('over the API', () => {
       '/api/catalog/duplicates',
       '/api/catalog/stale',
       '/api/catalog/unfinished',
+      '/api/catalog/runway',
     ]) {
       expect((await t.app.inject({ url, headers: user })).statusCode, url).toBe(403);
       expect((await t.app.inject({ url })).statusCode, url).toBe(401);
@@ -1086,6 +1091,27 @@ describe('over the API', () => {
       t.app.inject({ url: '/api/capabilities', headers }).then((r) => r.json().tabs as string[]);
     expect(await tabs(admin)).toContain('catalog');
     expect(await tabs(user)).not.toContain('catalog');
+  });
+
+  it('serves the poster of a title it holds through the server it came from, to admins only', async () => {
+    await t.library.refresh(id);
+    const first = list(t.catalog).titles[0]!;
+    state.art.length = 0;
+    const res = await t.app.inject({ url: `/api/images/catalog/${first.id}`, headers: admin });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toBe('image/jpeg');
+    expect(res.headers['cache-control']).toContain('private');
+    expect(first.title).toBe('Example Film');
+    expect(state.art).toEqual(['1']);
+    // The same poster again comes from the cache; an id the catalog does not hold is not found.
+    await t.app.inject({ url: `/api/images/catalog/${first.id}`, headers: admin });
+    expect(state.art).toHaveLength(1);
+    for (const bad of ['0', '-1', '999999', 'abc', '1.5'])
+      expect(
+        (await t.app.inject({ url: `/api/images/catalog/${bad}`, headers: admin })).statusCode,
+        bad,
+      ).toBe(404);
+    expect((await t.app.inject({ url: `/api/images/catalog/${first.id}` })).statusCode).toBe(401);
   });
 
   it('refuses a page size or period it does not offer', async () => {
@@ -1167,5 +1193,139 @@ describe('one server asked for, and what the figures are measured over', () => {
     expect(u.titles.map((x) => x.title)).toEqual(['Left Twice']);
     expect(u.total).toBe(1);
     expect(t.catalog.overview().unfinished).toMatchObject({ titles: 1, quitPlays: 2 });
+  });
+});
+
+describe('genres and the other filters', () => {
+  const fill = async () => {
+    const t = setup();
+    await t.count('a', [
+      film('1', 'Old Drama', 1985, {
+        genres: ['Drama', 'History'],
+        videoCodec: 'h264',
+        library: 'Films',
+        addedAt: ago(10),
+      }),
+      film('2', 'New Comedy', 2020, { genres: ['Comedy'], videoCodec: 'hevc', library: 'Films 4K' }),
+      film('3', 'Plain', 2010, { videoCodec: 'av1', addedAt: ago(200) }),
+    ]);
+    await t.catalog.rollup();
+    return t;
+  };
+  it('keeps the genres of a title, filters by one, and offers the ones that exist', async () => {
+    const { catalog } = await fill();
+    expect(list(catalog, { genre: 'Drama' }).titles.map((x) => x.title)).toEqual(['Old Drama']);
+    expect(list(catalog, { genre: 'Drama' }).titles[0]!.genres).toEqual(['Drama', 'History']);
+    expect(list(catalog, { genre: 'Dram' }).total).toBe(0);
+    expect(list(catalog, { genre: '%' }).total).toBe(0);
+    expect(catalog.facets().genres).toEqual(['Comedy', 'Drama', 'History']);
+  });
+  it('filters by codec, library and how long ago a title was added', async () => {
+    const { catalog } = await fill();
+    expect(list(catalog, { codec: 'hevc' }).titles.map((x) => x.title)).toEqual(['New Comedy']);
+    expect(list(catalog, { library: 'Films 4K' }).total).toBe(1);
+    expect(list(catalog, { added: '30' }).titles.map((x) => x.title)).toEqual(['Old Drama']);
+    expect(list(catalog, { added: '365' }).total).toBe(2);
+    // Longer ago than a year: only the one that carries the default date of 700 days.
+    expect(list(catalog, { added: 'older' }).titles.map((x) => x.title)).toEqual(['New Comedy']);
+  });
+  it('cuts what the servers hold five ways, per server, and counts a title once in each genre it has', async () => {
+    const t = setup([
+      { id: 'a', name: 'Alpha', createdAt: ago(400) },
+      { id: 'b', name: 'Beta', createdAt: ago(400) },
+    ]);
+    await t.count('a', [
+      film('1', 'One', 1985, { genres: ['Drama', 'History'], resolution: '4K', sizeBytes: 30 * GB }),
+      film('2', 'Two', 2020, { genres: ['Drama'], sizeBytes: 10 * GB }),
+    ]);
+    await t.count('b', [film('7', 'Seven', 1999, { resolution: '720p', sizeBytes: 5 * GB })]);
+    await t.catalog.rollup();
+    const comp = t.catalog.overview().composition;
+    const cut = (scope: string, by: 'resolution' | 'genre' | 'decade' | 'codec' | 'kind') =>
+      Object.fromEntries(comp[scope]![by].map((s) => [s.key, s.titles]));
+    expect(cut('all', 'resolution')).toEqual({ '4K': 1, '1080p': 1, '720p': 1 });
+    expect(cut('b', 'resolution')).toEqual({ '720p': 1 });
+    expect(cut('all', 'genre')).toMatchObject({ Drama: 2, History: 1, unknown: 1 });
+    expect(cut('all', 'decade')).toEqual({ '1980': 1, '1990': 1, '2020': 1 });
+    expect(cut('all', 'kind')).toEqual({ movie: 3 });
+    expect(comp.all!.resolution.reduce((n, s) => n + s.bytes, 0)).toBe(45 * GB);
+  });
+  it('removes the titles a count did not meet when the rollup writes the groups', async () => {
+    const t = setup();
+    await t.count('a', [film('1', 'Stays', 2001), film('2', 'Goes', 2002)]);
+    await t.count('a', [film('1', 'Stays', 2001)]);
+    const rows = () =>
+      (t.sqlite.prepare('select count(*) as n from catalog_titles').get() as { n: number }).n;
+    expect(list(t.catalog).total).toBe(1);
+    await t.catalog.rollup();
+    expect(rows()).toBe(1);
+  });
+});
+
+describe('how long clearing the unplayed titles lasts', () => {
+  const disk = (over: Partial<RunwayDisk> = {}): RunwayDisk => ({
+    key: 'd1',
+    label: '/data',
+    roots: ['/data/media/movies'],
+    status: 'filling',
+    bytesPerDay: 10 * GB,
+    daysLeft: 40,
+    freeBytes: 400 * GB,
+    ...over,
+  });
+  const fill = async (disks: RunwayDisk[], folders: Record<string, string[]>) => {
+    const t = setup();
+    await t.count('a', [
+      film('1', 'Idle On Data', 2001, { sizeBytes: 50 * GB, library: 'Films' }),
+      film('2', 'Idle Elsewhere', 2002, { sizeBytes: 20 * GB, library: 'Mystery' }),
+      film('3', 'Played', 2003, { library: 'Films' }),
+    ]);
+    for (let i = 0; i < 20; i++) t.play({ key: '3', title: 'Played', daysAgo: 5 });
+    await t.catalog.rollup();
+    t.catalog.runwaySource = {
+      libraryFolders: async () => new Map([['a', new Map(Object.entries(folders))]]),
+      disks: () => disks,
+    };
+    return t.catalog;
+  };
+  it('gives days only for a library whose disk is known and fills, and says the rest is unknown', async () => {
+    const c = await fill([disk()], { Films: ['/data/media/movies'], Mystery: ['/mnt/mystery'] });
+    const r = await c.runway({ days: 365 });
+    expect(r.total).toMatchObject({ titles: 2, bytes: 70 * GB });
+    expect(r.disks).toHaveLength(1);
+    expect(r.disks[0]).toMatchObject({
+      label: '/data',
+      titles: 1,
+      bytes: 50 * GB,
+      days: 5,
+      status: 'filling',
+    });
+    expect(r.unknown).toMatchObject({ titles: 1, bytes: 20 * GB });
+  });
+  it('never makes up days for a disk that is stable, still collecting or full', async () => {
+    for (const status of ['stable', 'collecting', 'full'] as const) {
+      const c = await fill([disk({ status, bytesPerDay: null, daysLeft: null })], {
+        Films: ['/data/media/movies'],
+        Mystery: ['/data/media/movies'],
+      });
+      const r = await c.runway({ days: 365 });
+      expect(r.disks[0], status).toMatchObject({ status, days: null });
+    }
+  });
+  it('leaves a library unknown when two disks could be its home, or nothing says where it is', async () => {
+    const two = [disk(), disk({ key: 'd2', label: '/other', roots: ['/data/media'], bytesPerDay: 5 * GB })];
+    const c = await fill(two, { Films: ['/data/media/movies', '/elsewhere'], Mystery: [] });
+    const r = await c.runway({ days: 365 });
+    expect(r.disks).toEqual([]);
+    expect(r.unknown.titles).toBe(2);
+  });
+  it('is all unknown without a source for the disks, and empty for a server that is not there', async () => {
+    const t = setup();
+    await t.count('a', [film('1', 'Idle', 2001), film('2', 'Played', 2002)]);
+    for (let i = 0; i < 20; i++) t.play({ key: '2', title: 'Played', daysAgo: 5 });
+    await t.catalog.rollup();
+    t.catalog.runwaySource = null;
+    expect((await t.catalog.runway({ days: 365 })).unknown.titles).toBe(1);
+    expect((await t.catalog.runway({ days: 365, server: 'nobody' })).total.titles).toBe(0);
   });
 });

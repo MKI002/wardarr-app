@@ -2,6 +2,7 @@
 // how far it can be trusted; the evidence sits one step down (a list, a disclosure), and
 // none of it can delete anything.
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
@@ -17,21 +18,25 @@ import {
   EmptyState,
   InlineError,
   SectionTitle,
+  Select,
   Skeleton,
   Tabs,
   tabId,
   useLoadError,
 } from '../ui';
 import {
+  COMPOSITION_BY,
   jumpToList,
   STALE_PERIODS,
   useFormat,
   useList,
   useShowMore,
+  type CompositionBy,
   type DuplicateGroup,
+  type Filters,
   type Overview,
   type Period,
-  type Played,
+  type Runway,
   type ServerOverview,
   type StalePage,
   type UnfinishedTitle,
@@ -51,7 +56,7 @@ function PartialNote({ overview }: { overview: Overview }) {
   return <p className="text-sm text-muted">{t('catalog.partial', { list: list(names) })}</p>;
 }
 
-/** "Showing: Jellyfin", with a way to show every server again: the lists below it are narrowed to one server. */
+/** "Showing: Jellyfin", with a way to show every server again: what is below it is narrowed to one server. */
 export function ServerChip({ name, onClear }: { name: string; onClear: () => void }) {
   const { t } = useTranslation();
   return (
@@ -81,7 +86,8 @@ export function ServerChip({ name, onClear }: { name: string; onClear: () => voi
 
 /**
  * Where the space stands for a period, as segments of one bar: neutral steps for what is not a verdict, the
- * accent for the verdict itself (no colour says "good" or "bad").
+ * accent for the verdict itself (no colour says "good" or "bad"). Every title counts once, so the bar adds up
+ * to the total the page opens with.
  */
 export function useStaleSegments(overview: Overview, days: Period): Segment[] {
   const { t } = useTranslation();
@@ -124,16 +130,24 @@ export function useStaleSegments(overview: Overview, days: Period): Segment[] {
 
 const DUP_PAGE = 6;
 
-export function DuplicatesCard({ overview }: { overview: Overview }) {
+export function DuplicatesCard({
+  overview,
+  server,
+  onServer,
+}: {
+  overview: Overview;
+  server: string | undefined;
+  onServer: (id: string | undefined) => void;
+}) {
   const { t, i18n } = useTranslation();
   const { num } = useFormat();
   const list = useList();
   const d = overview.duplicates;
   const pages = useInfiniteQuery({
-    queryKey: ['catalog', 'duplicates'],
+    queryKey: ['catalog', 'duplicates', server ?? 'all'],
     queryFn: ({ pageParam }) =>
       api<{ total: number; groups: DuplicateGroup[] }>(
-        `/api/catalog/duplicates?limit=${DUP_PAGE}&offset=${pageParam}`,
+        `/api/catalog/duplicates?limit=${DUP_PAGE}&offset=${pageParam}${server ? `&server=${encodeURIComponent(server)}` : ''}`,
       ),
     initialPageParam: 0,
     getNextPageParam: (last, all) => {
@@ -145,6 +159,7 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
   const groups = pages.data?.pages.flatMap((p) => p.groups) ?? [];
   const total = pages.data?.pages[0]?.total ?? 0;
   const [listRef, loadMore] = useShowMore(groups.length, () => pages.fetchNextPage());
+  const chosen = overview.servers.find((s) => s.instanceId === server);
   // The headline is what the extra copies free where they surely are files of their own: the same
   // id, in the same library of one server. The rest is named and kept out of it.
   const freed = d?.byId.bytes ?? 0;
@@ -158,6 +173,14 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
     elsewhere > 0 ? t('catalog.dup.nc.elsewhere', { size: formatBytes(elsewhere) }) : '',
     toCheck > 0 ? t('catalog.dup.nc.check', { size: formatBytes(toCheck) }) : '',
   ].filter(Boolean);
+  /** What a copy is next to the one to keep: say where it is, not that it is "best" somewhere. */
+  const roleOf = (g: DuplicateGroup, c: DuplicateGroup['copies'][number]) => {
+    if (c.role !== 'elsewhere') return t(`catalog.dup.role.${c.role}`);
+    const keep = g.copies.find((x) => x.keep);
+    if (!keep || c.instanceId !== keep.instanceId) return t('catalog.dup.role.otherServer');
+    return c.library === keep.library ? t('catalog.dup.role.episodes') : t('catalog.dup.role.otherLibrary');
+  };
+  const basisTag = (g: DuplicateGroup) => (g.basis === 'id' ? null : t(`catalog.dup.tag.${g.basis}`));
   return (
     <Card className="flex min-w-0 flex-col gap-3">
       <SectionTitle id="catalog-duplicates" tight>
@@ -165,7 +188,7 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
       </SectionTitle>
       {!d ? (
         <Skeleton className="h-14" />
-      ) : total === 0 ? (
+      ) : d.byId.groups + d.byName.groups + d.versions.groups === 0 ? (
         <p className={LEAD}>
           {t('catalog.dup.none', {
             count: Math.max(0, comparable),
@@ -182,10 +205,19 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
           {notCounted.length ? (
             <p className="text-sm text-muted">{t('catalog.dup.notCounted', { list: list(notCounted) })}</p>
           ) : null}
-          {freed > 0 ? <p className="text-sm text-muted">{t('catalog.dup.overlap')}</p> : null}
           <PartialNote overview={overview} />
         </>
       )}
+      {chosen ? (
+        <>
+          <ServerChip name={chosen.name} onClear={() => onServer(undefined)} />
+          <p className="text-sm text-muted">
+            {pages.isPending || total > 0
+              ? t('catalog.dup.server', { name: chosen.name })
+              : t('catalog.dup.serverNone')}
+          </p>
+        </>
+      ) : null}
       {failed.error ? (
         <InlineError
           {...loadError(t, 'catalog.err.dup', failed.error)}
@@ -206,6 +238,7 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
                         <span>
                           {g.title}
                           {g.year ? <span className="text-muted"> ({g.year})</span> : null}
+                          {basisTag(g) ? <span className="text-muted"> · {basisTag(g)}</span> : null}
                         </span>
                       }
                       value={shown(g)}
@@ -250,16 +283,10 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
                               ? '–'
                               : `${c.sizePartial ? t('catalog.atLeast') + ' ' : ''}${formatBytes(c.sizeBytes)}`}
                           </span>
-                          <Badge tone="neutral">{t(`catalog.dup.role.${c.role}`)}</Badge>
+                          <Badge tone="neutral">{roleOf(g, c)}</Badge>
                         </span>
                       </li>
                     ))}
-                    <li className="px-3 py-2 text-xs text-muted">
-                      {t(`catalog.dup.basis.${g.basis}`)}
-                      {g.copies.some((c) => c.role === 'elsewhere')
-                        ? ` ${t('catalog.dup.elsewhereNote')}`
-                        : ''}
-                    </li>
                   </ul>
                 </Disclosure>
               </li>
@@ -273,6 +300,15 @@ export function DuplicatesCard({ overview }: { overview: Overview }) {
               </Button>
             ) : null}
           </div>
+          {/* The caveats of matching, said once for the whole list and not under every group. */}
+          <Disclosure title={t('catalog.dup.how')}>
+            <ul className="flex max-w-prose flex-col gap-2 text-sm text-muted">
+              <li>{t('catalog.dup.basis.id')}</li>
+              <li>{t('catalog.dup.basis.name')}</li>
+              <li>{t('catalog.dup.basis.versions')}</li>
+              <li>{t('catalog.dup.elsewhereNote')}</li>
+            </ul>
+          </Disclosure>
         </Disclosure>
       ) : pages.isPending ? (
         <Skeleton className="h-8" />
@@ -315,11 +351,13 @@ export function LookCard({
   days: Period;
   server: string | undefined;
   onDays: (d: Period) => void;
-  onShow: (played: Played) => void;
+  /** Shows these titles in the list of everything, in the order of the report. */
+  onShow: (patch: Partial<Filters>) => void;
   onServer: (id: string | undefined) => void;
 }) {
   const { t } = useTranslation();
   const [view, setView] = useState<View>('stale');
+  const chosen = overview.servers.find((s) => s.instanceId === server);
   return (
     <Card className="flex min-w-0 flex-col gap-4">
       <SectionTitle tight>{t('catalog.look.title')}</SectionTitle>
@@ -334,21 +372,71 @@ export function LookCard({
           ['quit', t('catalog.look.quit')],
         ]}
       />
+      {chosen ? <ServerChip name={chosen.name} onClear={() => onServer(undefined)} /> : null}
       <div role="tabpanel" id="catalog-look" aria-labelledby={tabId('catalog-look', view)}>
         {view === 'stale' ? (
-          <StaleView
-            overview={overview}
-            days={days}
-            server={server}
-            onDays={onDays}
-            onShow={onShow}
-            onServer={onServer}
-          />
+          <StaleView overview={overview} days={days} server={server} onDays={onDays} onShow={onShow} />
         ) : (
-          <UnfinishedView overview={overview} onShow={onShow} />
+          <UnfinishedView overview={overview} server={server} onShow={onShow} />
         )}
       </div>
     </Card>
+  );
+}
+
+/**
+ * What clearing the sure titles buys, per disk. A number of days is only said for a disk Wardarr knows
+ * the titles are on and knows to be filling; everything else says plainly what is not known.
+ */
+function RunwayNote({ days, server, sure }: { days: Period; server: string | undefined; sure: number }) {
+  const { t } = useTranslation();
+  const { num } = useFormat();
+  const runway = useQuery({
+    queryKey: ['catalog', 'runway', days, server ?? 'all'],
+    queryFn: () =>
+      api<Runway>(`/api/catalog/runway?days=${days}${server ? `&server=${encodeURIComponent(server)}` : ''}`),
+    enabled: sure > 0,
+    placeholderData: (prev) => prev,
+  });
+  const r = runway.data;
+  if (sure === 0 || !r || r.total.titles === 0) return null;
+  const size = (b: { bytes: number; unsized: number }) =>
+    `${b.unsized > 0 ? t('catalog.atLeast') + ' ' : ''}${formatBytes(b.bytes)}`;
+  const lines = r.disks.slice(0, 3).map((d) => {
+    const base = { disk: d.label, size: size(d), formatted: num(d.titles) };
+    if (d.days !== null)
+      return t('catalog.stale.runway.days', {
+        ...base,
+        count: d.days,
+        rate: t('catalog.stale.runway.perDay', { size: formatBytes(d.bytesPerDay ?? 0) }),
+      });
+    if (d.status === 'full') return t('catalog.stale.runway.full', base);
+    if (d.status === 'stable') return t('catalog.stale.runway.stable', base);
+    return t('catalog.stale.runway.collecting', base);
+  });
+  if (r.disks.length > 3) lines.push(t('catalog.stale.runway.more', { count: r.disks.length - 3 }));
+  if (r.unknown.titles > 0)
+    lines.push(
+      r.disks.length
+        ? t('catalog.stale.runway.unknown', { size: size(r.unknown) })
+        : t('catalog.stale.runway.none', { size: size(r.unknown) }),
+    );
+  return (
+    <div className="flex flex-col gap-1">
+      <ul className="flex flex-col gap-1 text-sm text-muted">
+        {lines.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ul>
+      <div>
+        <Link
+          to="/storage"
+          className="rounded-sm text-sm underline underline-offset-2 hover:text-text focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+        >
+          {t('catalog.stale.runway.storage')}
+        </Link>
+      </div>
+    </div>
   );
 }
 
@@ -358,14 +446,12 @@ function StaleView({
   server,
   onDays,
   onShow,
-  onServer,
 }: {
   overview: Overview;
   days: Period;
   server: string | undefined;
   onDays: (d: Period) => void;
-  onShow: (played: Played) => void;
-  onServer: (id: string | undefined) => void;
+  onShow: (patch: Partial<Filters>) => void;
 }) {
   const { t, i18n } = useTranslation();
   const { num } = useFormat();
@@ -380,48 +466,55 @@ function StaleView({
     placeholderData: (prev) => prev,
   });
   const failed = useLoadError(page);
-  const b = overview.stale[String(days)];
-  // The headline is the sure part; the less sure part is named apart and never added to it.
-  const sure = b?.sure.titles ?? 0;
-  const likely = b?.likely.titles ?? 0;
+  // The figures are those of the servers the list speaks for, as the list itself counts them.
+  const sure = page.data?.sure ?? { titles: 0, bytes: 0, unsized: 0 };
+  const likely = page.data?.likely ?? { titles: 0, bytes: 0, unsized: 0 };
   const notes = page.data?.notes ?? [];
-  const judged = overview.servers.filter(
-    (s) => (!server || s.instanceId === server) && !notes.some((n) => n.instanceId === s.instanceId),
-  );
   const inScope = overview.servers.filter((s) => !server || s.instanceId === server);
-  // How long Wardarr watched the servers the list speaks for: said once here, not on every row.
-  const watched = judged.length ? Math.min(...judged.map((s) => s.observedDays ?? days)) : days;
-  const chosen = overview.servers.find((s) => s.instanceId === server);
+  const judged = inScope.filter((s) => !notes.some((n) => n.instanceId === s.instanceId));
   const max = page.data?.titles[0]?.sizeBytes ?? 0;
   const none = inScope.length > 0 && judged.length === 0;
+  const size = (b: { bytes: number; unsized: number }) =>
+    `${b.unsized > 0 ? t('catalog.atLeast') + ' ' : ''}${formatBytes(b.bytes)}`;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1.5 sm:flex-1">
-          {!b || (!page.data && !failed.error) ? (
+          {!page.data && !failed.error ? (
             <Skeleton className="h-14" />
           ) : none ? (
             <p className={LEAD}>{t('catalog.stale.notYet', { count: days })}</p>
-          ) : sure + likely === 0 ? (
+          ) : sure.titles + likely.titles === 0 ? (
             <p className={LEAD}>
               {t('catalog.stale.nothing', { count: days, servers: list(judged.map((s) => s.name)) })}
             </p>
+          ) : sure.titles > 0 ? (
+            <>
+              <p className={LEAD}>
+                {t('catalog.stale.leadSure', {
+                  count: sure.titles,
+                  formatted: num(sure.titles),
+                  size: size(sure),
+                  days,
+                })}
+              </p>
+              {likely.titles > 0 ? (
+                <p className="text-sm text-muted">
+                  {t('catalog.stale.plus', { formatted: num(likely.titles), size: size(likely) })}
+                </p>
+              ) : null}
+            </>
           ) : (
             <>
-              <p className={LEAD}>{t('catalog.stale.lead', { count: watched })}</p>
-              {likely > 0 ? (
-                <p className="text-sm text-muted">
-                  {t('catalog.stale.plus', {
-                    formatted: num(likely),
-                    size: `${b.likely.unsized > 0 ? t('catalog.atLeast') + ' ' : ''}${formatBytes(b.likely.bytes)}`,
-                  })}
-                </p>
-              ) : null}
-              {(b.sure.also ?? 0) > 0 ? (
-                <p className="text-sm text-muted">
-                  {t('catalog.stale.also', { size: formatBytes(b.sure.also) })}
-                </p>
-              ) : null}
+              <p className={LEAD}>
+                {t('catalog.stale.leadNone', {
+                  count: likely.titles,
+                  formatted: num(likely.titles),
+                  size: size(likely),
+                  days,
+                })}
+              </p>
+              <p className="text-sm text-muted">{t('catalog.stale.whyLess')}</p>
             </>
           )}
         </div>
@@ -436,7 +529,12 @@ function StaleView({
           ])}
         />
       </div>
-      {chosen ? <ServerChip name={chosen.name} onClear={() => onServer(undefined)} /> : null}
+      {notes.length && !none ? (
+        <p className="text-sm text-muted">
+          {t('catalog.stale.leftOut', { days, list: list(notes.map((n) => n.name)) })}
+        </p>
+      ) : null}
+      <RunwayNote days={days} server={server} sure={sure.titles} />
       <PartialNote overview={overview} />
       {failed.error ? (
         <InlineError
@@ -497,13 +595,8 @@ function StaleView({
           </ul>
           {page.data.total > page.data.titles.length ? (
             <div className="flex justify-end">
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  onShow('stale');
-                  jumpToList(calm);
-                }}
-              >
+              {/* The list keeps the order of this report: biggest first. */}
+              <Button variant="ghost" onClick={() => onShow({ played: 'stale', sort: 'size', dir: 'desc' })}>
                 {t('catalog.showAll')}
               </Button>
             </div>
@@ -516,26 +609,38 @@ function StaleView({
 
 // ----------------------------------------------------------------- unfinished
 
-function UnfinishedView({ overview, onShow }: { overview: Overview; onShow: (p: Played) => void }) {
+function UnfinishedView({
+  overview,
+  server,
+  onShow,
+}: {
+  overview: Overview;
+  server: string | undefined;
+  onShow: (patch: Partial<Filters>) => void;
+}) {
   const { t } = useTranslation();
   const { num } = useFormat();
-  const calm = useCalm();
-  const u = overview.unfinished;
-  const plays = overview.servers.reduce((n, s) => n + s.plays, 0);
   const page = useQuery({
-    queryKey: ['catalog', 'unfinished'],
-    queryFn: () => api<{ total: number; titles: UnfinishedTitle[] }>('/api/catalog/unfinished?limit=6'),
+    queryKey: ['catalog', 'unfinished', server ?? 'all'],
+    queryFn: () =>
+      api<{ total: number; several: number; plays: number; titles: UnfinishedTitle[] }>(
+        `/api/catalog/unfinished?limit=6${server ? `&server=${encodeURIComponent(server)}` : ''}`,
+      ),
     placeholderData: (prev) => prev,
   });
   const failed = useLoadError(page);
+  const plays = overview.servers
+    .filter((s) => !server || s.instanceId === server)
+    .reduce((n, s) => n + s.plays, 0);
+  const u = page.data;
   // One abandoned play is one person's taste, not a verdict: the headline is the titles two or more gave up on.
-  const several = u?.severalViewers ?? 0;
-  const single = (u?.titles ?? 0) - several;
+  const several = u?.several ?? 0;
+  const single = (u?.total ?? 0) - several;
   return (
     <div className="flex flex-col gap-4">
       {!u ? (
         <Skeleton className="h-14" />
-      ) : u.titles > 0 ? (
+      ) : u.total > 0 ? (
         <div className="flex flex-col gap-1.5">
           <p className={LEAD}>
             {several > 0
@@ -560,10 +665,10 @@ function UnfinishedView({ overview, onShow }: { overview: Overview; onShow: (p: 
           onRetry={() => void page.refetch()}
           busy={failed.retrying}
         />
-      ) : page.data && page.data.titles.length ? (
+      ) : u && u.titles.length ? (
         <div className="flex flex-col gap-3">
           <ul className="flex flex-col divide-y divide-border">
-            {page.data.titles.map((x) => (
+            {u.titles.map((x) => (
               <li
                 key={x.id}
                 className="flex flex-col gap-0.5 py-2 text-sm sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
@@ -581,14 +686,12 @@ function UnfinishedView({ overview, onShow }: { overview: Overview; onShow: (p: 
               </li>
             ))}
           </ul>
-          {page.data.total > page.data.titles.length ? (
+          {u.total > u.titles.length ? (
             <div className="flex justify-end">
+              {/* The list keeps the order of this report: most people first. */}
               <Button
                 variant="ghost"
-                onClick={() => {
-                  onShow('unfinished');
-                  jumpToList(calm);
-                }}
+                onClick={() => onShow({ played: 'unfinished', sort: 'quit', dir: 'desc' })}
               >
                 {t('catalog.showAll')}
               </Button>
@@ -631,72 +734,160 @@ function fieldsText(t: T, s: ServerOverview): string {
   return out.filter(Boolean).join(' ');
 }
 
+const CODEC_NAMES: Record<string, string> = {
+  h264: 'H.264',
+  hevc: 'HEVC',
+  av1: 'AV1',
+  vp9: 'VP9',
+  mpeg2: 'MPEG-2',
+  mpeg4: 'MPEG-4',
+  vc1: 'VC-1',
+};
+
 /**
- * Two things most visits do not need, kept one step down: where the room goes by picture quality,
- * and how far the figures above can be trusted (what they rest on, and what every server tells Wardarr).
+ * Where the room goes, cut the way one asks: by picture quality, codec, decade, type or genre. A part is a
+ * choice (a tile or its legend entry) that narrows the list of everything; a server chosen on the first
+ * page narrows this one too.
  */
-export function InsightCard({
+export function SpaceCard({
   overview,
-  resolution,
-  onResolution,
+  filters,
+  onServer,
+  onPick,
 }: {
   overview: Overview;
-  /** The picture quality the list below is filtered by, if any. */
-  resolution: string | undefined;
-  onResolution: (r: string) => void;
+  filters: Filters;
+  onServer: (id: string | undefined) => void;
+  /** Lists the titles of a part, in the list of everything. */
+  onPick: (patch: Partial<Filters>) => void;
 }) {
   const { t } = useTranslation();
   const { num, pct } = useFormat();
-  const calm = useCalm();
-  const total = overview.byResolution.reduce((n, r) => n + r.bytes, 0);
-  const unsized = overview.byResolution.reduce((n, r) => n + r.unsized, 0);
-  const name = (key: string) => (key === 'unknown' ? t('catalog.picture.unknown') : key);
-  const items = overview.byResolution
-    .filter((r) => r.bytes > 0)
-    .map((r) => ({ key: r.key, label: name(r.key), value: r.bytes, count: r.titles }));
+  const [by, setBy] = useState<CompositionBy>('resolution');
+  const comp = overview.composition[filters.server ?? 'all'] ?? overview.composition.all;
+  const chosen = overview.servers.find((s) => s.instanceId === filters.server);
+  const hasGenres = !!comp && comp.genre.some((g) => g.key !== 'unknown' && g.bytes > 0);
+  const bys = COMPOSITION_BY.filter((b) => b !== 'genre' || hasGenres);
+  const cut: CompositionBy = bys.includes(by) ? by : 'resolution';
+  const slices = comp?.[cut] ?? [];
+  // A decade or a genre that a server did not say is not a part of the picture: it is counted in a note.
+  const left = cut === 'decade' || cut === 'genre' ? slices.find((s) => s.key === 'unknown') : undefined;
+  const total = (comp?.kind ?? []).reduce((n, s) => n + s.bytes, 0);
+  const unsized = (comp?.kind ?? []).reduce((n, s) => n + s.unsized, 0);
+  const label = (key: string) =>
+    key === 'unknown'
+      ? t('catalog.picture.unknown')
+      : cut === 'codec'
+        ? (CODEC_NAMES[key] ?? key.toUpperCase())
+        : cut === 'decade'
+          ? t('catalog.space.decade', { year: key })
+          : cut === 'kind'
+            ? t(`catalog.kind.${key}Plural`)
+            : key;
+  const items = slices
+    .filter((s) => s.bytes > 0 && s.key !== left?.key)
+    .map((s) => ({ key: s.key, label: label(s.key), value: s.bytes, count: s.titles }));
   const top = [...items].sort((a, b) => b.value - a.value)[0];
   const short = (value: number) => `${formatBytes(value)} · ${pct(total > 0 ? value / total : 0)}`;
+  const pressed =
+    cut === 'resolution'
+      ? filters.resolution
+      : cut === 'codec'
+        ? filters.codec
+        : cut === 'kind'
+          ? filters.kind
+          : cut === 'genre'
+            ? filters.genre
+            : filters.yearFrom !== undefined && filters.yearTo === filters.yearFrom + 9
+              ? String(filters.yearFrom)
+              : undefined;
+  const pick = (key: string) => {
+    const off = key === pressed;
+    if (cut === 'resolution') onPick({ resolution: off ? undefined : key });
+    else if (cut === 'codec') onPick({ codec: off ? undefined : key });
+    else if (cut === 'kind') onPick({ kind: off ? undefined : (key as 'movie' | 'show') });
+    else if (cut === 'genre') onPick({ genre: off ? undefined : key });
+    else
+      onPick(
+        off ? { yearFrom: undefined, yearTo: undefined } : { yearFrom: Number(key), yearTo: Number(key) + 9 },
+      );
+  };
   return (
-    <Card className="flex min-w-0 flex-col divide-y divide-border !py-2">
-      <div className="py-3">
-        <Disclosure title={t('catalog.space.title')}>
-          {top ? (
-            <>
-              <p className="text-sm">
-                {t('catalog.space.head', { name: top.label, share: pct(top.value / total) })}
-              </p>
-              <Treemap
-                items={items}
-                label={t('catalog.space.label')}
-                otherLabel={t('catalog.space.other')}
-                pressed={resolution}
-                height={200}
-                short={short}
-                legend={(count) => t('catalog.space.titles', { count, formatted: num(count) })}
-                describe={(i) =>
-                  `${i.label}: ${t('catalog.space.tile', {
-                    size: formatBytes(i.value),
-                    share: pct(total > 0 ? i.value / total : 0),
-                    count: i.count,
-                  })}`
-                }
-                onSelect={(key) => {
-                  onResolution(key);
-                  jumpToList(calm);
-                }}
-              />
-              <p className="text-xs text-muted">
-                {t('catalog.space.hint')}
-                {unsized > 0
-                  ? ` ${t('catalog.space.unsized', { count: unsized, formatted: num(unsized) })}`
-                  : ''}
-              </p>
-            </>
-          ) : (
-            <EmptyState title={t('catalog.space.empty')} body={t('catalog.space.emptyBody')} />
-          )}
-        </Disclosure>
+    <Card className="flex min-w-0 flex-col gap-4">
+      <SectionTitle tight>{t('catalog.space.title')}</SectionTitle>
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        <Choice
+          label={t('catalog.space.cut')}
+          hideLabel
+          value={cut}
+          onChange={setBy}
+          options={bys.map((b): [CompositionBy, string] => [b, t(`catalog.space.by.${b}`)])}
+        />
+        {overview.servers.length > 1 ? (
+          <div className="min-w-40">
+            <Select
+              label={t('catalog.browse.server')}
+              value={filters.server ?? ''}
+              onChange={(v) => onServer(v || undefined)}
+              options={[
+                ['', t('catalog.browse.all')],
+                ...overview.servers.map((s): [string, string] => [s.instanceId, s.name]),
+              ]}
+            />
+          </div>
+        ) : null}
       </div>
+      {chosen ? <ServerChip name={chosen.name} onClear={() => onServer(undefined)} /> : null}
+      {top ? (
+        <>
+          <p className={LEAD}>
+            {t(`catalog.space.head.${cut}`, { name: top.label, share: pct(top.value / total) })}
+          </p>
+          <Treemap
+            items={items}
+            label={t(`catalog.space.label.${cut}`)}
+            otherLabel={t('catalog.space.other')}
+            pressed={pressed}
+            height={220}
+            short={short}
+            legend={(count) => t('catalog.space.titles', { count, formatted: num(count) })}
+            describe={(i) =>
+              `${i.label}: ${t('catalog.space.tile', {
+                size: formatBytes(i.value),
+                share: pct(total > 0 ? i.value / total : 0),
+                count: i.count,
+              })}`
+            }
+            onSelect={pick}
+          />
+          <ul className="flex flex-col gap-1 text-xs text-muted">
+            <li>{t('catalog.space.hint')}</li>
+            {cut === 'genre' ? <li>{t('catalog.space.genreMany')}</li> : null}
+            {left && left.titles > 0 ? (
+              <li>
+                {t(cut === 'decade' ? 'catalog.space.noYear' : 'catalog.space.noGenre', {
+                  count: left.titles,
+                  formatted: num(left.titles),
+                })}
+              </li>
+            ) : null}
+            {unsized > 0 ? (
+              <li>{t('catalog.space.unsized', { count: unsized, formatted: num(unsized) })}</li>
+            ) : null}
+          </ul>
+        </>
+      ) : (
+        <EmptyState title={t('catalog.space.empty')} body={t('catalog.space.emptyBody')} />
+      )}
+    </Card>
+  );
+}
+
+/** How far the figures can be trusted: what they rest on, and what every server tells Wardarr. */
+export function SureCard({ overview }: { overview: Overview }) {
+  const { t } = useTranslation();
+  return (
+    <Card className="flex min-w-0 flex-col !py-2">
       <div className="py-3">
         <Disclosure title={t('catalog.sure.title')}>
           <div className="flex max-w-prose flex-col gap-3 text-sm text-muted">

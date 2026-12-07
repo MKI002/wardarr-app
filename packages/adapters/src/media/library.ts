@@ -185,7 +185,10 @@ export function isoDate(v: unknown): string | undefined {
     : undefined;
 }
 
-type Base = Pick<CatalogEntry, 'key' | 'title' | 'year' | 'imdb' | 'tmdb' | 'tvdb' | 'library' | 'addedAt'>;
+type Base = Pick<
+  CatalogEntry,
+  'key' | 'title' | 'year' | 'imdb' | 'tmdb' | 'tvdb' | 'library' | 'addedAt' | 'genres'
+>;
 
 /** A movie with all its versions: the best one counts as the film, the rest as what a second copy costs. */
 export function movieEntry(base: Base, versions: FileFacts[]): CatalogEntry {

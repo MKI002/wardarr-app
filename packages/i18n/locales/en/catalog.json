@@ -25,10 +25,17 @@
   },
   "hero": {
     "notPlayed": "Nobody has played these {{formatted}} titles in {{days}} days, as far as Wardarr saw.",
-    "floor": "Titles without a known size are not in this number.",
+    "floor": "Titles without a known size are not in this figure.",
     "none": "Wardarr found no title that nobody played in {{days}} days.",
-    "total_one": "{{size}} held in {{formatted}} title across your media servers.",
-    "total_other": "{{size}} held in {{formatted}} titles across your media servers."
+    "total_one": "{{size}} held in {{formatted}} title across your media servers, each counted once.",
+    "total_other": "{{size}} held in {{formatted}} titles across your media servers, each counted once.",
+    "notPlayed_one": "Nobody has played this {{formatted}} title in {{days}} days, as far as Wardarr saw.",
+    "notPlayed_other": "Nobody has played these {{formatted}} titles in {{days}} days, as far as Wardarr saw.",
+    "noneSure_one": "None of it is certain. {{formatted}} title looks unplayed in {{days}} days, but Wardarr is less sure of it.",
+    "noneSure_other": "None of it is certain. {{formatted}} titles look unplayed in {{days}} days, but Wardarr is less sure of them.",
+    "ofTotal_one": "Of {{size}} in {{formatted}} title, each counted once.",
+    "ofTotal_other": "Of {{size}} in {{formatted}} titles, each counted once.",
+    "mirrors": "Another {{size}} sits in copies of these titles on other servers. It is not in the bar."
   },
   "coverage": {
     "label": "Play history per media server, against the 90, 180 and 365 day periods",
@@ -42,7 +49,7 @@
     "partial_one": "Only {{list}} has history for all {{days}} days.",
     "partial_other": "Only {{list}} have history for all {{days}} days.",
     "notAll": "No server has history for all {{days}} days yet.",
-    "pick": "Select a server to show only it in the lists below.",
+    "pick": "Select a server to show only it in what follows.",
     "unmatched": "Only {{percent}}% of its plays match a title, too few to judge",
     "unmatchedLow": "Under 1% of its plays match a title, too few to judge"
   },
@@ -90,7 +97,9 @@
     "role": {
       "keep": "Keep",
       "extra": "Extra copy",
-      "elsewhere": "Best copy elsewhere"
+      "otherServer": "Other server",
+      "otherLibrary": "Other library",
+      "episodes": "Other episodes"
     },
     "basis": {
       "id": "Matched by id: the same title, but possibly another edition or language.",
@@ -98,8 +107,14 @@
       "versions": "One film held in several versions on one server, often on purpose."
     },
     "elsewhereNote": "A copy on another server or in another library may be the same files seen twice, and a series with other episodes may hold some the best copy lacks.",
-    "overlap": "Some of these may also be among the unplayed titles, so the two figures are not added up.",
-    "lastPlayed": "last played {{when}}"
+    "lastPlayed": "last played {{when}}",
+    "server": "Only groups with a copy on {{name}}. The figure above counts all servers.",
+    "serverNone": "No group has a copy on this server.",
+    "how": "How copies are matched",
+    "tag": {
+      "name": "name and year only",
+      "versions": "versions of one film"
+    }
   },
   "look": {
     "title": "Titles to check",
@@ -113,7 +128,6 @@
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
     "plus": "{{formatted}} more ({{size}}) look unplayed too, but Wardarr is less sure of them.",
-    "also": "Another {{size}} sits in other copies of these titles. That frees space only if they are separate files.",
     "notYet": "No media server has {{count}} days of play history yet, so there is nothing to judge.",
     "nothing": "Everything on {{servers}} was played in the last {{count}} days.",
     "seg": {
@@ -128,7 +142,25 @@
     "playedOn": "played on {{server}} {{when}}",
     "alsoOn": "also on {{servers}}",
     "alsoBytes": "{{size}} in the other copy",
-    "lead": "Biggest first. Wardarr saw no play of these in the {{count}} days it has watched."
+    "leadSure_one": "Wardarr saw no play of {{formatted}} title ({{size}}) in the last {{days}} days.",
+    "leadSure_other": "Wardarr saw no play of {{formatted}} titles ({{size}}) in the last {{days}} days.",
+    "leadNone_one": "None of these is certain. {{formatted}} title ({{size}}) looks unplayed in the last {{days}} days.",
+    "leadNone_other": "None of these is certain. {{formatted}} titles ({{size}}) look unplayed in the last {{days}} days.",
+    "whyLess": "Wardarr saw no play of them, but it cannot rule out a play it could not match to a title, or the date they were added is unknown.",
+    "leftOut": "Not judged for {{days}} days: {{list}}. The history strip above says why.",
+    "runway": {
+      "days_one": "Clearing the titles Wardarr is sure of frees about {{size}} on {{disk}}: about {{count}} day at the {{rate}} it is filling.",
+      "days_other": "Clearing the titles Wardarr is sure of frees about {{size}} on {{disk}}: about {{count}} days at the {{rate}} it is filling.",
+      "perDay": "{{size}} a day",
+      "stable": "{{disk}} is not filling, so its {{size}} of these titles is room, not days.",
+      "collecting": "Storage has not watched {{disk}} long enough to say how fast it fills, so no days are given for its {{size}}.",
+      "full": "{{disk}} is full: its {{size}} of these titles would be room at once.",
+      "more_one": "And one more disk.",
+      "more_other": "And {{count}} more disks.",
+      "unknown": "{{size}} sit in libraries whose disk Wardarr cannot tell, so no days are given for them.",
+      "none": "Wardarr cannot tell which disk these libraries are on, so it gives no days for their {{size}}.",
+      "storage": "Open Storage"
+    }
   },
   "quit": {
     "title": "Started, not finished",
@@ -149,8 +181,6 @@
   },
   "space": {
     "title": "Where the space goes",
-    "head": "{{name}} takes {{share}} of the space.",
-    "label": "Space by picture quality",
     "other": "Other",
     "tile": "{{size}}, {{share}} of the space, {{count}} titles",
     "hint": "Select a part to list those titles below.",
@@ -160,7 +190,35 @@
     "emptyBody": "None of your media servers reports file sizes for its titles.",
     "under": "under 1%",
     "titles_one": "{{count}} title",
-    "titles_other": "{{count}} titles"
+    "titles_other": "{{count}} titles",
+    "cut": "Cut the space by",
+    "by": {
+      "resolution": "Picture quality",
+      "codec": "Codec",
+      "decade": "Decade",
+      "kind": "Type",
+      "genre": "Genre"
+    },
+    "label": {
+      "resolution": "Space by picture quality",
+      "codec": "Space by codec",
+      "decade": "Space by decade of release",
+      "kind": "Space by type",
+      "genre": "Space by genre"
+    },
+    "head": {
+      "resolution": "{{name}} takes {{share}} of the space.",
+      "codec": "{{name}} video takes {{share}} of the space.",
+      "decade": "Titles from the {{name}} take the most space: {{share}}.",
+      "kind": "{{name}} take {{share}} of the space.",
+      "genre": "{{name}} takes the most space of any genre: {{share}}."
+    },
+    "decade": "{{year}}s",
+    "genreMany": "A title with several genres counts in each of them.",
+    "noYear_one": "{{formatted}} title has no year from its server and is not in this cut.",
+    "noYear_other": "{{formatted}} titles have no year from their server and are not in this cut.",
+    "noGenre_one": "{{formatted}} title has no genre from its server and is not in this cut.",
+    "noGenre_other": "{{formatted}} titles have no genre from their server and are not in this cut."
   },
   "played": {
     "never": "No play recorded",
@@ -174,7 +232,8 @@
     "size": "Size",
     "added": "Date added",
     "played": "Last played",
-    "year": "Year"
+    "year": "Year",
+    "quit": "Most given up on"
   },
   "browse": {
     "title": "All titles",
@@ -205,7 +264,19 @@
     "episodes_other": "{{count}} episodes",
     "heldTwice": "Held twice",
     "ambiguous": "Two titles share this name, so their plays cannot be told apart.",
-    "score": "Score {{percent}}"
+    "score": "Score {{percent}}",
+    "codec": "Codec",
+    "genre": "Genre",
+    "added": "Added",
+    "yearFrom": "Year from",
+    "yearTo": "Year to",
+    "minSize": "Smallest size",
+    "sizeAtLeast": "{{gb}} GB or more",
+    "layout": "Show titles as",
+    "asList": "List",
+    "asPosters": "Posters",
+    "noName": "No title named “{{q}}”",
+    "noNameBody": "Check the spelling, or try a shorter part of the name."
   },
   "err": {
     "overview": "Could not load the catalog.",
@@ -222,5 +293,17 @@
     "partial": "read only in part, as of {{when}}",
     "short": "far fewer titles than before, as of {{when}}",
     "failed": "check failed, as of {{when}}"
+  },
+  "view": {
+    "label": "Parts of the catalog",
+    "free": "What to free",
+    "space": "Where the space goes",
+    "list": "All titles"
+  },
+  "added": {
+    "30": "In the last 30 days",
+    "90": "In the last 90 days",
+    "365": "In the last year",
+    "older": "More than a year ago"
   }
 }

@@ -1,0 +1,1 @@
+ALTER TABLE `catalog_titles` ADD `genres` text;

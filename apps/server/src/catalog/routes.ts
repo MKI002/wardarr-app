@@ -32,13 +32,15 @@ export function registerCatalogRoutes(app: FastifyInstance, deps: { catalog: Cat
         library: opt,
         resolution: opt,
         codec: opt,
+        genre: opt,
+        added: z.enum(['30', '90', '365', 'older']).optional(),
         q: opt,
         yearFrom: z.coerce.number().int().min(1800).max(2200).optional(),
         yearTo: z.coerce.number().int().min(1800).max(2200).optional(),
         minBytes: z.coerce.number().int().min(0).optional(),
         played: z.enum(['never', 'recent', 'stale', 'unfinished', 'duplicate']).optional(),
         days,
-        sort: z.enum(['title', 'size', 'added', 'played', 'year']).default('title'),
+        sort: z.enum(['title', 'size', 'added', 'played', 'year', 'quit']).default('title'),
         dir: z.enum(['asc', 'desc']).default('asc'),
       }),
       req.query,
@@ -46,11 +48,20 @@ export function registerCatalogRoutes(app: FastifyInstance, deps: { catalog: Cat
     return catalog.titles(q);
   });
 
-  app.get('/api/catalog/duplicates', async (req) => catalog.duplicates(parse(z.object(page), req.query)));
+  app.get('/api/catalog/duplicates', async (req) =>
+    catalog.duplicates(parse(z.object({ ...page, server: opt }), req.query)),
+  );
 
   app.get('/api/catalog/stale', async (req) =>
     catalog.stale(parse(z.object({ ...page, days, server: opt }), req.query)),
   );
 
-  app.get('/api/catalog/unfinished', async (req) => catalog.unfinished(parse(z.object(page), req.query)));
+  app.get('/api/catalog/unfinished', async (req) =>
+    catalog.unfinished(parse(z.object({ ...page, server: opt }), req.query)),
+  );
+
+  // What clearing the sure unplayed titles buys on the disks they are on (admin only, like all of it).
+  app.get('/api/catalog/runway', async (req) =>
+    catalog.runway(parse(z.object({ days, server: opt }), req.query)),
+  );
 }

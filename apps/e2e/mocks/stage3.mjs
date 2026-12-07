@@ -214,22 +214,35 @@ export function createStage3({ apiKey, base, record }) {
   });
   // Invented titles with ids and years: the catalog lists them, and one film is
   // held twice (same imdb id, two qualities) to show the duplicate report.
-  const film = (id, name, year, imdb) => ({
+  const film = (id, name, year, imdb, Genres) => ({
     Id: id,
     Name: name,
     ProductionYear: year,
     ProviderIds: { Imdb: imdb },
+    Genres,
     DateCreated: '2020-01-01T00:00:00.0000000Z',
   });
   const ITEMS = {
     'lib-films:Movie': [
-      stream(8e9, 2160, 'hevc', film('m1', 'Example Harbor', 2019, 'tt0000001')),
-      stream(4e9, 1080, 'h264', film('m2', 'Example Harbor', 2019, 'tt0000001')),
-      stream(3e9, 1080, 'h264', film('m3', 'Example Meadow', 2016, 'tt0000002')),
+      stream(8e9, 2160, 'hevc', film('m1', 'Example Harbor', 2019, 'tt0000001', ['Drama', 'History'])),
+      stream(4e9, 1080, 'h264', film('m2', 'Example Harbor', 2019, 'tt0000001', ['Drama', 'History'])),
+      stream(3e9, 1080, 'h264', film('m3', 'Example Meadow', 2016, 'tt0000002', ['Comedy'])),
     ],
     'lib-series:Series': [
-      { Id: 's1', Name: 'Example Valley', ProductionYear: 2018, ProviderIds: { Tvdb: '1001' } },
-      { Id: 's2', Name: 'Example Coast', ProductionYear: 2021, ProviderIds: { Tvdb: '1002' } },
+      {
+        Id: 's1',
+        Name: 'Example Valley',
+        ProductionYear: 2018,
+        ProviderIds: { Tvdb: '1001' },
+        Genres: ['Drama'],
+      },
+      {
+        Id: 's2',
+        Name: 'Example Coast',
+        ProductionYear: 2021,
+        ProviderIds: { Tvdb: '1002' },
+        Genres: ['Comedy'],
+      },
     ],
     'lib-series:Episode': [
       stream(1e9, 1080, 'h264', { SeriesId: 's1', ParentIndexNumber: 1 }),

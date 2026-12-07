@@ -264,6 +264,10 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   const catalog = new CatalogService(opts.db, runtime, history, bus);
   catalog.scoreLookup = () => quality.scoreLookup();
   library.catalog = catalog;
+  catalog.runwaySource = {
+    libraryFolders: () => topology.libraryFolders(),
+    disks: () => storage.diskInfos(),
+  };
   const trash = new TrashService(opts.db, runtime, bus, app.log, {
     source: opts.trashSource,
     localDir: opts.trashDir,
@@ -372,7 +376,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   registerQualityRoutes(app, { quality });
   registerTranscodingRoutes(app, { transcoding });
   registerImageRoutes(app, { fetch: opts.imageFetch });
-  registerStreamArtworkRoutes(app, { runtime });
+  registerStreamArtworkRoutes(app, { runtime, catalog });
   registerApi(app, {
     keys: apiKeys,
     db: opts.db,
