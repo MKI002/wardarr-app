@@ -2,7 +2,7 @@
 
 The demo at <https://mki002.github.io/wardarr-app/> is the real Wardarr web UI. Only the server
 is missing: every answer the UI asks for was recorded from a real Wardarr server beforehand.
-So the demo looks and behaves like a real install, in both themes and both languages.
+So the demo looks and behaves like a real install, in both themes.
 
 ## How it is built
 
@@ -64,3 +64,22 @@ descriptions are written for this project as well.
 
 Everything else is invented: the series (_Lanternfall_, _The Salt Archive_, _Kestrel
 Station_), the users, the indexers, the albums, the host names, the API keys and all numbers.
+
+## The pictures in the README
+
+The banner and the collages in the README (`docs/assets/`) are built from the demo, so they only
+ever show this invented setup. One command makes all of them again after the UI changed:
+
+```sh
+pnpm screenshots
+```
+
+It builds the demo, takes one screenshot of every page in both themes with
+`scripts/screenshots/capture.mjs` (into `.screenshots/`, which is not committed) and lays them
+out with `scripts/screenshots/compose.mjs`: `hero`, `calm`, `watching`, `people` and `library`
+in a dark and a light version, plus the banner and the social preview. The README swaps dark and
+light with `<picture>`. To change what a picture shows, edit its scene in `compose.mjs`; run
+`node scripts/screenshots/compose.mjs` alone to lay the pictures out again without a new capture.
+Both scripts need only Playwright (from `apps/e2e`), so they run on Windows without ffmpeg.
+Check every picture for names, hosts or paths that look real, then strip metadata
+(`compose.mjs` does it when `exiftool` is installed).
