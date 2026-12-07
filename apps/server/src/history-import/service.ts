@@ -350,6 +350,7 @@ export class HistoryImportService {
     if (!entry || !entry.def.capabilities.includes('sessions')) throw new HttpError(404, 'notFound');
     const job = this.create('file', instanceId, cleanText(label, 80) ?? 'import', actor);
     const me = this.claim(job.id);
+    let out: ReturnType<typeof createWriteStream> | null = null;
     try {
       mkdirSync(this.dir, { recursive: true });
       let size = 0;
@@ -361,9 +362,13 @@ export class HistoryImportService {
           else done(null, chunk);
         },
       });
-      await pipeline(body, cap, createWriteStream(this.fileOf(job), { flags: 'wx', mode: 0o600 }));
+      out = createWriteStream(this.fileOf(job), { flags: 'wx', mode: 0o600 });
+      await pipeline(body, cap, out);
       if (size === 0) throw new HttpError(400, 'empty');
     } catch (error) {
+      // A stream that broke before its file was opened still opens it: wait for it to close, or the file is made
+      // after it was removed (where a file in use can be removed, such as on Linux, it would stay behind).
+      if (out && !out.closed) await new Promise<void>((done) => out!.once('close', () => done()));
       this.removeStaged(job.id);
       this.db.delete(historyImports).where(eq(historyImports.id, job.id)).run();
       if (this.active?.id === job.id) this.active = null;
@@ -1099,7 +1104,7 @@ export class HistoryImportService {
 
   /**
    * Which plays of one pass were seen before, by account, title, subtitle and start. Kept in a private temporary
-   * database on disk (it goes when it is closed), a short hash a play, so a file of millions of rows costs disk and
+   * database on disk (it goes when it is closed), a short sha-256 prefix a play, so a file of millions of rows costs disk and
    * no memory.
    */
   private seenPlays(): SeenPlays {
@@ -1111,10 +1116,10 @@ export class HistoryImportService {
     return {
       add: (account, p) =>
         insert.run(
-          createHash('sha1')
+          createHash('sha256')
             .update(`${account}\0${p.title}\0${p.subtitle ?? ''}\0${p.startedAt}`)
             .digest()
-            .subarray(0, 12),
+            .subarray(0, 16),
         ).changes === 1,
       close: () => db.close(),
     };

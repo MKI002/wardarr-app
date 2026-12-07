@@ -446,12 +446,22 @@ describe('a file that cannot be read', () => {
 
   it('never uses what the upload says as a path', async () => {
     const dir = path.join(t.dataDir, 'imports');
-    const res = await upload(HEAD + rows(1, 100), ids.home, '../../../../etc/passwd\u0000.csv');
+    // A name nothing else on a machine has, so "it was not made" can be told from "it was already there" (a real
+    // /etc exists on Linux, where the data folder of a test sits two levels under /tmp).
+    const marker = `wardarr-escape-${process.pid}-${Date.now()}`;
+    const res = await upload(HEAD + rows(1, 100), ids.home, `../../../../${marker}\u0000.csv`);
     const job = res.json();
     expect(job.label).not.toContain('\u0000');
     await settle(job.id, 'ready');
     expect(readdirSync(dir)).toEqual([`import-${job.id}.upload`]);
-    expect(existsSync(path.join(t.dataDir, '..', '..', 'etc'))).toBe(false);
+    for (const where of [
+      dir,
+      t.dataDir,
+      path.join(t.dataDir, '..'),
+      path.join(t.dataDir, '..', '..'),
+      path.resolve(dir, '../../../..'),
+    ])
+      expect(existsSync(path.join(where, marker)), where).toBe(false);
     await call(admin, 'DELETE', `/api/history-import/${job.id}`);
   });
 });
