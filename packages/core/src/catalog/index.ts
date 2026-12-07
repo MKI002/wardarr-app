@@ -51,7 +51,9 @@ export function cleanGenres(raw: unknown): string[] | undefined {
             .trim()
             .slice(0, 40)
         : '';
-    if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name);
+    // "Unknown" is what the catalog calls a title that has no genre, so a genre of that name would be mistaken for it.
+    if (name && name.toLowerCase() !== 'unknown' && !seen.has(name.toLowerCase()))
+      seen.set(name.toLowerCase(), name);
     if (seen.size >= MAX_GENRES) break;
   }
   return seen.size ? [...seen.values()] : undefined;
@@ -432,6 +434,9 @@ export function diskOfLibrary(
   }
   return keys.size === 1 ? [...keys][0]! : null;
 }
+
+/** The disk's growth is only believed from this many days of history: three daily points are a guess, not a rate. */
+export const RUNWAY_MIN_BASIS_DAYS = 7;
 
 /** What clearing `bytes` buys on a disk that fills at `bytesPerDay`, in whole days; null when the disk is not known to fill. */
 export function daysBought(bytes: number, bytesPerDay: number | null): number | null {

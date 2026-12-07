@@ -189,7 +189,11 @@ and the position where plays stopped.
 ## Cost and scale: libraries of 50 000 items
 
 - **Nothing on the request path scans a library or the play history.** The page reads one summary
-  row (`catalog_summary`) plus pages of at most 100 rows from indexed columns.
+  row (`catalog_summary`), which holds the numbers, the five cuts of the space and what the filters
+  offer (libraries, picture qualities, codecs and the hundred most common genres: the rollup works
+  them out, no request does), plus a per-server count from an index and pages of at most 100 rows from
+  indexed columns. The one request that groups titles is the runway (one `group by` over the sure
+  idle titles, timed in the 50 000 title test).
 - **Derived columns are rebuilt, not computed per request.** `idle_since` is the later of last
   play (of the title, on any server of its group), date added and the day Wardarr began watching,
   so "stale in N days" is one indexed comparison, `idle_since <= now - N`. The hourly rollup (and
@@ -311,9 +315,18 @@ of Storage's disks (compared as text on whole path segments; two disks that both
 no disk or on two disks mean "unknown"). The days are the bytes over the disk's growth per day from
 Storage's forecast and exist only for a disk whose forecast is "filling". A stable disk, one still
 collecting its first days and a full one each get their own sentence and no days. Unknown disks get
-"about X GB on a disk Wardarr cannot tell", with a link to Storage. The risk accepted is that a
-media server and an *arr app that mount the same folder under different paths are never matched;
-the page then says unknown instead of guessing.
+"about X GB on a disk Wardarr cannot tell", with a link to Storage. Days need a week of history
+on the disk (Storage forecasts from three days on; a rate from three daily points is a guess, so
+before the seventh day the sentence is the "collecting" one), and say "at least" when some titles
+have no size, because the days are then a floor.
+
+Two risks are accepted and named. A media server and an *arr app that mount the same folder under
+different paths are never matched; the page then says unknown instead of guessing. And the reverse:
+folders are compared as text, so two hosts that use the same path (a media server on one machine
+and an *arr app on another, both with `/media/movies`) would be matched although they are different
+disks. Wardarr cannot tell, since container names are not machine names, so the line says "folders
+are matched by name: check that it is the disk you mean" whenever it gives days. The numbers that
+name a disk are Storage's own; the match is the guess, and it is worded as one.
 
 **What did not change.** Nothing deletes. The summaries still count a title once, and the bar now
 adds up on that basis (the bytes of mirror copies are named apart, not in the bar). When none of the

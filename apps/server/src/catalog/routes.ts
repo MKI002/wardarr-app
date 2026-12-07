@@ -21,7 +21,7 @@ export function registerCatalogRoutes(app: FastifyInstance, deps: { catalog: Cat
   const { catalog } = deps;
 
   // Coverage per server and the three reports in numbers: one row of the summary, no scan.
-  app.get('/api/catalog', async () => ({ ...catalog.overview(), facets: catalog.facets() }));
+  app.get('/api/catalog', async () => catalog.overview());
 
   app.get('/api/catalog/titles', async (req) => {
     const q = parse(

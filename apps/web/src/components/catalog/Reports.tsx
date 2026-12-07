@@ -350,6 +350,7 @@ export function LookCard({
   overview: Overview;
   days: Period;
   server: string | undefined;
+  /** Another period, offered when a server cannot be judged for this one. */
   onDays: (d: Period) => void;
   /** Shows these titles in the list of everything, in the order of the report. */
   onShow: (patch: Partial<Filters>) => void;
@@ -375,7 +376,14 @@ export function LookCard({
       {chosen ? <ServerChip name={chosen.name} onClear={() => onServer(undefined)} /> : null}
       <div role="tabpanel" id="catalog-look" aria-labelledby={tabId('catalog-look', view)}>
         {view === 'stale' ? (
-          <StaleView overview={overview} days={days} server={server} onDays={onDays} onShow={onShow} />
+          <StaleView
+            overview={overview}
+            days={days}
+            server={server}
+            onDays={onDays}
+            onServer={onServer}
+            onShow={onShow}
+          />
         ) : (
           <UnfinishedView overview={overview} server={server} onShow={onShow} />
         )}
@@ -405,7 +413,7 @@ function RunwayNote({ days, server, sure }: { days: Period; server: string | und
   const lines = r.disks.slice(0, 3).map((d) => {
     const base = { disk: d.label, size: size(d), formatted: num(d.titles) };
     if (d.days !== null)
-      return t('catalog.stale.runway.days', {
+      return t(d.unsized > 0 ? 'catalog.stale.runway.daysFloor' : 'catalog.stale.runway.days', {
         ...base,
         count: d.days,
         rate: t('catalog.stale.runway.perDay', { size: formatBytes(d.bytesPerDay ?? 0) }),
@@ -428,6 +436,9 @@ function RunwayNote({ days, server, sure }: { days: Period; server: string | und
           <li key={l}>{l}</li>
         ))}
       </ul>
+      {r.disks.some((d) => d.days !== null) ? (
+        <p className="text-sm text-muted">{t('catalog.stale.runway.check')}</p>
+      ) : null}
       <div>
         <Link
           to="/storage"
@@ -445,12 +456,14 @@ function StaleView({
   days,
   server,
   onDays,
+  onServer,
   onShow,
 }: {
   overview: Overview;
   days: Period;
   server: string | undefined;
   onDays: (d: Period) => void;
+  onServer: (id: string | undefined) => void;
   onShow: (patch: Partial<Filters>) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -476,20 +489,52 @@ function StaleView({
   const none = inScope.length > 0 && judged.length === 0;
   const size = (b: { bytes: number; unsized: number }) =>
     `${b.unsized > 0 ? t('catalog.atLeast') + ' ' : ''}${formatBytes(b.bytes)}`;
+  // One server asked for: the page above speaks for all of them, so this list says what it is about.
+  const scoped = inScope.length === 1 && !!server;
+  const one = scoped ? inScope[0]! : null;
+  const why = one ? notes.find((n) => n.instanceId === one.instanceId) : undefined;
+  const shorter = STALE_PERIODS.filter(
+    (p) => p < days && why?.reason === 'coverage' && (why.observedDays ?? 0) >= p,
+  );
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1.5 sm:flex-1">
-          {!page.data && !failed.error ? (
-            <Skeleton className="h-14" />
-          ) : none ? (
-            <p className={LEAD}>{t('catalog.stale.notYet', { count: days })}</p>
-          ) : sure.titles + likely.titles === 0 ? (
-            <p className={LEAD}>
-              {t('catalog.stale.nothing', { count: days, servers: list(judged.map((s) => s.name)) })}
-            </p>
-          ) : sure.titles > 0 ? (
+      <div className="flex min-w-0 flex-col gap-1.5">
+        {!page.data && !failed.error ? (
+          <Skeleton className="h-14" />
+        ) : none ? (
+          one ? (
             <>
+              <p className={LEAD}>
+                {why?.reason === 'coverage'
+                  ? t('catalog.stale.notYetServer', {
+                      server: one.name,
+                      count: why.observedDays ?? 0,
+                      needed: days,
+                    })
+                  : t('catalog.stale.notYetServerWhy', { server: one.name })}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {shorter.map((p) => (
+                  <Button key={p} variant="secondary" onClick={() => onDays(p)}>
+                    {t('catalog.stale.tryDays', { count: p })}
+                  </Button>
+                ))}
+                <Button variant="ghost" onClick={() => onServer(undefined)}>
+                  {t('catalog.stale.allServers')}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <p className={LEAD}>{t('catalog.stale.notYet', { count: days })}</p>
+          )
+        ) : sure.titles + likely.titles === 0 ? (
+          <p className={LEAD}>
+            {t('catalog.stale.nothing', { count: days, servers: list(judged.map((s) => s.name)) })}
+          </p>
+        ) : sure.titles > 0 ? (
+          <>
+            {/* For all servers the figure above already says this; for one server it is this list's own. */}
+            {scoped ? (
               <p className={LEAD}>
                 {t('catalog.stale.leadSure', {
                   count: sure.titles,
@@ -498,14 +543,16 @@ function StaleView({
                   days,
                 })}
               </p>
-              {likely.titles > 0 ? (
-                <p className="text-sm text-muted">
-                  {t('catalog.stale.plus', { formatted: num(likely.titles), size: size(likely) })}
-                </p>
-              ) : null}
-            </>
-          ) : (
-            <>
+            ) : null}
+            {likely.titles > 0 ? (
+              <p className={scoped ? 'text-sm text-muted' : LEAD}>
+                {t('catalog.stale.plus', { formatted: num(likely.titles), size: size(likely) })}
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <>
+            {scoped ? (
               <p className={LEAD}>
                 {t('catalog.stale.leadNone', {
                   count: likely.titles,
@@ -514,20 +561,10 @@ function StaleView({
                   days,
                 })}
               </p>
-              <p className="text-sm text-muted">{t('catalog.stale.whyLess')}</p>
-            </>
-          )}
-        </div>
-        <Choice
-          label={t('catalog.stale.period')}
-          hideLabel
-          value={String(days) as `${Period}`}
-          onChange={(v) => onDays(Number(v) as Period)}
-          options={STALE_PERIODS.map((d) => [
-            String(d) as `${Period}`,
-            t('catalog.stale.days', { count: d }),
-          ])}
-        />
+            ) : null}
+            <p className="text-sm text-muted">{t('catalog.stale.whyLess')}</p>
+          </>
+        )}
       </div>
       {notes.length && !none ? (
         <p className="text-sm text-muted">
@@ -862,7 +899,6 @@ export function SpaceCard({
           />
           <ul className="flex flex-col gap-1 text-xs text-muted">
             <li>{t('catalog.space.hint')}</li>
-            {cut === 'genre' ? <li>{t('catalog.space.genreMany')}</li> : null}
             {left && left.titles > 0 ? (
               <li>
                 {t(cut === 'decade' ? 'catalog.space.noYear' : 'catalog.space.noGenre', {

@@ -163,6 +163,8 @@ export interface Summary {
   bytes: number;
   /** What the servers hold, cut five ways, for all servers (`all`) and for each one. A copy counts where it is held. */
   composition: Record<string, Composition>;
+  /** What the browse filters offer, worked out by the rollup so no request scans the titles for them. */
+  facets?: Facets;
   servers: ServerSummary[];
   /**
    * `bytes` of each class is what deleting its surplus copies in one library of one server frees; `elsewhere`
@@ -179,6 +181,16 @@ export interface Summary {
   stale: Record<string, Record<'recent' | 'tooNew' | 'sure' | 'likely' | 'unknown', StaleBucket>>;
   unfinished: { titles: number; severalViewers: number; quitPlays: number };
 }
+
+/** The libraries, picture qualities, codecs and genres the filters offer (the genres: the most common ones). */
+export interface Facets {
+  libraries: string[];
+  resolutions: string[];
+  codecs: string[];
+  genres: string[];
+}
+/** Genres offered in the filter: a longer list is not a menu. Any genre can still be asked for by name. */
+const MAX_GENRE_FACETS = 100;
 
 /** One part of a cut: a picture quality, a codec, a decade, a kind or a genre. */
 export type Slice = { key: string } & Bucket;
@@ -1102,7 +1114,12 @@ export class CatalogService {
           .all(...ids) as Raw3[];
       const scopes = ['all', ...ids];
       const parts = new Map<string, Map<string, Bucket>>();
-      const put = (scope: string, by: CompositionBy, key: string, r: Bucket) => {
+      // A genre is one genre whatever its case (one server says "Drama", another "drama"), as the filter takes it.
+      const shown = new Map<string, string>();
+      const put = (scope: string, by: CompositionBy, name: string, r: Bucket) => {
+        let key = name;
+        if (by === 'genre')
+          key = shown.get(name.toLowerCase()) ?? (shown.set(name.toLowerCase(), name), name);
         const m = parts.get(`${scope}|${by}`) ?? new Map<string, Bucket>();
         const o = m.get(key) ?? emptyBucket();
         m.set(key, { titles: o.titles + r.titles, bytes: o.bytes + r.bytes, unsized: o.unsized + r.unsized });
@@ -1134,6 +1151,7 @@ export class CatalogService {
         summary.titles += k.titles;
         summary.bytes += k.bytes;
       }
+      summary.facets = this.facetsOf(ids, summary.composition.all?.genre ?? []);
 
       for (const days of STALE_DAYS) {
         const cutoff = new Date(nowMs - days * 86_400_000).toISOString();
@@ -1314,6 +1332,7 @@ export class CatalogService {
       titles: summary?.titles ?? 0,
       bytes: summary?.bytes ?? 0,
       composition: summary?.composition ?? {},
+      facets: summary?.facets ?? { libraries: [], resolutions: [], codecs: [], genres: [] },
       stale: summary?.stale ?? {},
       staleDays: [...STALE_DAYS],
       duplicates: summary?.duplicates ?? null,
@@ -1321,10 +1340,11 @@ export class CatalogService {
     };
   }
 
-  /** Libraries, resolutions and codecs the browse filters offer. */
-  facets() {
-    const ids = this.servers().map((s) => s.id);
-    if (!ids.length) return { libraries: [], resolutions: [], codecs: [], genres: [] };
+  /**
+   * What the filters offer. Worked out by the rollup (never on a request): the libraries, picture qualities and
+   * codecs that exist, and the most common genres, taken from the genre cut that is already counted.
+   */
+  private facetsOf(ids: string[], genres: Slice[]): Facets {
     const marks = ids.map(() => '?').join(',');
     const col = (c: string) =>
       (
@@ -1334,16 +1354,17 @@ export class CatalogService {
           )
           .all(...ids) as Array<{ v: string }>
       ).map((r) => r.v);
-    // Genres are stored as one text per title; the distinct combinations are few, and split here.
-    const names = new Map<string, string>();
-    for (const r of this.sqlite
-      .prepare(
-        `select distinct genres as v from catalog_titles where instance_id in (${marks}) and genres is not null limit 5000`,
-      )
-      .all(...ids) as Array<{ v: string }>)
-      for (const g of unpackGenres(r.v)) if (!names.has(g.toLowerCase())) names.set(g.toLowerCase(), g);
-    const genres = [...names.values()].sort((a, b) => a.localeCompare(b)).slice(0, 200);
-    return { libraries: col('library'), resolutions: col('resolution'), codecs: col('video_codec'), genres };
+    return {
+      libraries: col('library'),
+      resolutions: col('resolution'),
+      codecs: col('video_codec'),
+      genres: genres
+        .filter((g) => g.key !== 'unknown')
+        .sort((a, b) => b.titles - a.titles || a.key.localeCompare(b.key))
+        .slice(0, MAX_GENRE_FACETS)
+        .map((g) => g.key)
+        .sort((a, b) => a.localeCompare(b)),
+    };
   }
 
   private enrich(rows: Raw[]): Array<

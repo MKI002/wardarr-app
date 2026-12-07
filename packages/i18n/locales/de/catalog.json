@@ -35,7 +35,8 @@
     "noneSure_other": "Nichts davon ist sicher. {{formatted}} Titel wirken in {{days}} Tagen ungespielt, aber Wardarr ist sich nicht sicher.",
     "ofTotal_one": "Von {{size}} in {{formatted}} Titel, jeder nur einmal gezählt.",
     "ofTotal_other": "Von {{size}} in {{formatted}} Titeln, jeder nur einmal gezählt.",
-    "mirrors": "Weitere {{size}} liegen in Kopien dieser Titel auf anderen Servern. Sie sind nicht im Balken."
+    "mirrors": "Weitere {{size}} liegen in Kopien dieser Titel auf anderen Servern. Sie sind nicht im Balken.",
+    "allServers": "Diese Zahlen gelten für alle Server. Die Listen darunter zeigen nur {{server}}."
   },
   "coverage": {
     "label": "Wiedergabeverlauf je Medienserver im Vergleich zu den Zeiträumen von 90, 180 und 365 Tagen",
@@ -44,8 +45,8 @@
     "none": "Noch kein Server hat {{count}} Tage Verlauf gesehen, daher lässt sich nichts als ungespielt bezeichnen.",
     "noPlaysYet": "Noch nicht gesehen",
     "noPlays": "Keine Wiedergabe in {{count}} Tagen",
-    "reach_one": "1 Tag Wiedergaben gesehen",
-    "reach_other": "{{count}} Tage Wiedergaben gesehen",
+    "reach_one": "Wiedergabeverlauf über 1 Tag",
+    "reach_other": "Wiedergabeverlauf über {{count}} Tage",
     "partial_one": "Nur {{list}} hat Verlauf für alle {{days}} Tage.",
     "partial_other": "Nur {{list}} haben Verlauf für alle {{days}} Tage.",
     "notAll": "Noch kein Server hat Verlauf für alle {{days}} Tage.",
@@ -149,18 +150,27 @@
     "whyLess": "Wardarr sah keine Wiedergabe davon, kann aber nicht ausschließen, dass eine nicht zugeordnet werden konnte, oder das Datum des Hinzufügens ist unbekannt.",
     "leftOut": "Für {{days}} Tage nicht beurteilt: {{list}}. Der Verlauf oben sagt, warum.",
     "runway": {
-      "days_one": "Löschst du die Titel, bei denen Wardarr sicher ist, werden etwa {{size}} auf {{disk}} frei: etwa {{count}} Tag bei {{rate}}, mit denen sie sich füllt.",
-      "days_other": "Löschst du die Titel, bei denen Wardarr sicher ist, werden etwa {{size}} auf {{disk}} frei: etwa {{count}} Tage bei {{rate}}, mit denen sie sich füllt.",
+      "days_one": "Die Titel, bei denen Wardarr sicher ist, geben etwa {{size}} auf {{disk}} frei. Bei {{rate}} Zuwachs sind das etwa {{count}} Tag.",
+      "days_other": "Die Titel, bei denen Wardarr sicher ist, geben etwa {{size}} auf {{disk}} frei. Bei {{rate}} Zuwachs sind das etwa {{count}} Tage.",
       "perDay": "{{size}} am Tag",
       "stable": "{{disk}} füllt sich nicht, die {{size}} dieser Titel dort sind also Platz, keine Tage.",
       "collecting": "Speicher beobachtet {{disk}} noch nicht lange genug, um zu sagen, wie schnell sie sich füllt. Für die {{size}} gibt es daher keine Tage.",
       "full": "{{disk}} ist voll: die {{size}} dieser Titel dort wären sofort Platz.",
       "more_one": "Dazu eine weitere Festplatte.",
       "more_other": "Dazu {{count}} weitere Festplatten.",
-      "unknown": "{{size}} liegen in Bibliotheken, deren Festplatte Wardarr nicht kennt. Dafür gibt es keine Tage.",
-      "none": "Wardarr kann nicht sagen, auf welcher Festplatte diese Bibliotheken liegen, und nennt für ihre {{size}} keine Tage.",
-      "storage": "Speicher öffnen"
-    }
+      "unknown": "{{size}} liegen auf einer Festplatte, die Wardarr nicht kennt, daher gibt es dafür keine Tage.",
+      "none": "Wardarr kann nicht sagen, auf welcher Festplatte diese liegen, und nennt für ihre {{size}} keine Tage.",
+      "storage": "Speicher öffnen",
+      "daysFloor_one": "Die Titel, bei denen Wardarr sicher ist, geben mindestens {{size}} auf {{disk}} frei. Bei {{rate}} Zuwachs sind das mindestens {{count}} Tag.",
+      "daysFloor_other": "Die Titel, bei denen Wardarr sicher ist, geben mindestens {{size}} auf {{disk}} frei. Bei {{rate}} Zuwachs sind das mindestens {{count}} Tage.",
+      "check": "Ordner werden nach Namen zugeordnet: prüfe, ob es die gemeinte Festplatte ist."
+    },
+    "notYetServer_one": "{{server}} hat bisher {{count}} Tag Wiedergaben gesehen, für ein Urteil sind {{needed}} nötig.",
+    "notYetServer_other": "{{server}} hat bisher {{count}} Tage Wiedergaben gesehen, für ein Urteil sind {{needed}} nötig.",
+    "notYetServerWhy": "{{server}} lässt sich noch nicht beurteilen: der Verlauf oben sagt, warum.",
+    "tryDays_one": "{{count}} Tag zeigen",
+    "tryDays_other": "{{count}} Tage zeigen",
+    "allServers": "Alle Server zeigen"
   },
   "quit": {
     "title": "Angefangen, nicht zu Ende geschaut",
@@ -211,10 +221,9 @@
       "codec": "{{name}}-Video belegt {{share}} des Platzes.",
       "decade": "Titel aus den {{name}} belegen am meisten Platz: {{share}}.",
       "kind": "{{name}} belegen {{share}} des Platzes.",
-      "genre": "{{name}} belegt von allen Genres am meisten Platz: {{share}}."
+      "genre": "{{name}} belegt von allen Genres am meisten Platz: {{share}}. Ein Titel zählt in jedem seiner Genres."
     },
     "decade": "{{year}}er",
-    "genreMany": "Ein Titel mit mehreren Genres zählt in jedem davon.",
     "noYear_one": "{{formatted}} Titel hat vom Server kein Jahr und ist in dieser Aufteilung nicht enthalten.",
     "noYear_other": "{{formatted}} Titel haben vom Server kein Jahr und sind in dieser Aufteilung nicht enthalten.",
     "noGenre_one": "{{formatted}} Titel hat vom Server kein Genre und ist in dieser Aufteilung nicht enthalten.",
@@ -276,7 +285,8 @@
     "asList": "Liste",
     "asPosters": "Poster",
     "noName": "Kein Titel namens „{{q}}“",
-    "noNameBody": "Prüfe die Schreibweise oder suche nach einem kürzeren Teil des Namens."
+    "noNameBody": "Prüfe die Schreibweise oder suche nach einem kürzeren Teil des Namens.",
+    "clearAll": "Alle Filter löschen"
   },
   "err": {
     "overview": "Der Katalog konnte nicht geladen werden.",

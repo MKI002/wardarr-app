@@ -1058,7 +1058,7 @@ export function Disclosure({
   row?: boolean;
 }) {
   return (
-    <details className="group" open={defaultOpen || undefined}>
+    <details className="group/d" open={defaultOpen || undefined}>
       <summary
         className={`cursor-pointer list-none rounded-md focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden ${
           row
@@ -1069,7 +1069,7 @@ export function Disclosure({
         {row ? <span className="min-w-0 flex-1">{title}</span> : title}
         <svg
           viewBox="0 0 24 24"
-          className={`size-4 shrink-0 transition-transform group-open:rotate-180 ${row ? 'text-muted' : ''}`}
+          className={`size-4 shrink-0 transition-transform group-open/d:rotate-180 ${row ? 'text-muted' : ''}`}
           fill="none"
           stroke="currentColor"
           strokeWidth="2"

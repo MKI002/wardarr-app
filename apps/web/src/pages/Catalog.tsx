@@ -33,6 +33,7 @@ import { useToast } from '../components/Toast';
 import {
   Button,
   Card,
+  Choice,
   EmptyState,
   InlineError,
   Skeleton,
@@ -213,6 +214,7 @@ export function CatalogPage() {
                 <Hero
                   data={data}
                   days={days}
+                  onDays={(d) => set({ days: d })}
                   server={filters.server}
                   onServer={(server) => set({ server })}
                 />
@@ -277,11 +279,13 @@ function focusList(calm: boolean): void {
 function Hero({
   data,
   days,
+  onDays,
   server,
   onServer,
 }: {
   data: Overview;
   days: Period;
+  onDays: (d: Period) => void;
   server: string | undefined;
   onServer: (id: string | undefined) => void;
 }) {
@@ -342,6 +346,16 @@ function Hero({
                 })}
           </span>
         </div>
+        <Choice
+          label={t('catalog.stale.period')}
+          hideLabel
+          value={String(days) as `${Period}`}
+          onChange={(v) => onDays(Number(v) as Period)}
+          options={STALE_PERIODS.map((d) => [
+            String(d) as `${Period}`,
+            t('catalog.stale.days', { count: d }),
+          ])}
+        />
         {/* What the figure is part of, once: the same total the bar below adds up to. */}
         {lead ? (
           <p className="text-sm text-muted">
@@ -371,7 +385,12 @@ function Hero({
           markLabel={(d) => t('catalog.coverage.mark', { count: d })}
           onSelect={(id) => onServer(server === id ? undefined : id)}
         />
-        {chosen ? <ServerChip name={chosen.name} onClear={() => onServer(undefined)} /> : null}
+        {chosen ? (
+          <>
+            <ServerChip name={chosen.name} onClear={() => onServer(undefined)} />
+            <p className="text-sm text-muted">{t('catalog.hero.allServers', { server: chosen.name })}</p>
+          </>
+        ) : null}
       </div>
       {segments.some((s) => s.value > 0) ? (
         <div className="flex flex-col gap-2 lg:col-span-2">

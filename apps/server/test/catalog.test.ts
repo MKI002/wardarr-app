@@ -915,6 +915,18 @@ describe('a library of 50 000 titles', () => {
       { id: 'b', name: 'Beta', createdAt: ago(500) },
     ]);
     const gens = { a: open('a'), b: open('b') };
+    const GENRES = [
+      'Drama',
+      'Comedy',
+      'Horror',
+      'Western',
+      'Crime',
+      'Family',
+      'War',
+      'History',
+      'Music',
+      'Mystery',
+    ];
     const make = (server: string, from: number, to: number) => {
       for (let start = from; start < to; start += 500) {
         const batch: CatalogEntry[] = [];
@@ -928,6 +940,8 @@ describe('a library of 50 000 titles', () => {
                   tmdb: shared ? `${i}` : `${server}${i}`,
                   addedAt: ago(i % 800),
                   resolution: ['4K', '1080p', '720p', 'SD'][i % 4],
+                  library: i % 2 ? 'Films' : 'Films 4K',
+                  genres: i % 5 === 4 ? undefined : [GENRES[i % 10]!, GENRES[(i * 7) % 10]!],
                 }),
           );
         }
@@ -977,6 +991,34 @@ describe('a library of 50 000 titles', () => {
       1000,
     );
     time('unfinished', () => catalog.unfinished({ offset: 0, limit: 50 }));
+    expect(time('genre filter', () => list(catalog, { genre: 'Drama' })).total).toBeGreaterThan(1000);
+    expect(time('genre filter, none', () => list(catalog, { genre: 'unknown' })).total).toBeGreaterThan(1000);
+    time('genre filter + codec + year', () =>
+      list(catalog, { genre: 'Crime', codec: 'hevc', yearFrom: 1980, yearTo: 2000, minBytes: GB }),
+    );
+    // The genre cut and the filters' choices are read from the summary the rollup wrote.
+    const cuts = time('composition and facets', () => catalog.overview());
+    expect(cuts.composition.all!.genre.length).toBeGreaterThan(5);
+    expect(cuts.facets.genres).toContain('Drama');
+    expect(cuts.facets.libraries).toEqual(['Films', 'Films 4K']);
+    catalog.runwaySource = {
+      libraryFolders: async () => new Map([['a', new Map([['Films', ['/data/media/movies']]])]]),
+      disks: () => [
+        {
+          key: 'd',
+          label: '/data',
+          roots: ['/data/media/movies'],
+          status: 'filling',
+          bytesPerDay: 10 * GB,
+          daysLeft: 30,
+          freeBytes: 300 * GB,
+        },
+      ],
+    };
+    const r0 = Date.now();
+    const runway = await catalog.runway({ days: 365 });
+    timings.runway = Date.now() - r0;
+    expect(runway.total.titles).toBeGreaterThanOrEqual(0);
     // A second rollup with nothing new changes nothing and is quicker still.
     const t2 = Date.now();
     await catalog.rollup();
@@ -1112,6 +1154,23 @@ describe('over the API', () => {
         bad,
       ).toBe(404);
     expect((await t.app.inject({ url: `/api/images/catalog/${first.id}` })).statusCode).toBe(401);
+    // A viewer (not an admin) is refused, like every other endpoint of the catalog.
+    await t.app.inject({
+      method: 'POST',
+      url: '/api/users',
+      headers: admin,
+      payload: { username: 'viewer', password: 'viewer-password-1', role: 'user' },
+    });
+    const login = await t.app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      headers: { 'x-wardarr-request': '1' },
+      payload: { username: 'viewer', password: 'viewer-password-1' },
+    });
+    const viewer = authHeaders(login);
+    expect((await t.app.inject({ url: `/api/images/catalog/${first.id}`, headers: viewer })).statusCode).toBe(
+      403,
+    );
   });
 
   it('refuses a page size or period it does not offer', async () => {
@@ -1218,7 +1277,7 @@ describe('genres and the other filters', () => {
     expect(list(catalog, { genre: 'Drama' }).titles[0]!.genres).toEqual(['Drama', 'History']);
     expect(list(catalog, { genre: 'Dram' }).total).toBe(0);
     expect(list(catalog, { genre: '%' }).total).toBe(0);
-    expect(catalog.facets().genres).toEqual(['Comedy', 'Drama', 'History']);
+    expect(catalog.overview().facets.genres).toEqual(['Comedy', 'Drama', 'History']);
   });
   it('filters by codec, library and how long ago a title was added', async () => {
     const { catalog } = await fill();
@@ -1249,6 +1308,26 @@ describe('genres and the other filters', () => {
     expect(cut('all', 'decade')).toEqual({ '1980': 1, '1990': 1, '2020': 1 });
     expect(cut('all', 'kind')).toEqual({ movie: 3 });
     expect(comp.all!.resolution.reduce((n, s) => n + s.bytes, 0)).toBe(45 * GB);
+  });
+  it('takes the same genre in another case as one, and never lets a genre called Unknown pass for none', async () => {
+    const t = setup([
+      { id: 'a', name: 'Alpha', createdAt: ago(400) },
+      { id: 'b', name: 'Beta', createdAt: ago(400) },
+    ]);
+    await t.count('a', [
+      film('1', 'One', 2001, { genres: ['Drama'] }),
+      film('2', 'Two', 2002, { genres: ['Unknown', 'Comedy'] }),
+      film('3', 'Three', 2003),
+    ]);
+    await t.count('b', [film('9', 'Nine', 2004, { genres: ['drama'] })]);
+    await t.catalog.rollup();
+    const genre = Object.fromEntries(
+      t.catalog.overview().composition.all!.genre.map((s) => [s.key, s.titles]),
+    );
+    expect(genre).toEqual({ Drama: 2, Comedy: 1, unknown: 1 });
+    expect(list(t.catalog, { genre: 'drama' }).total).toBe(2);
+    expect(list(t.catalog, { genre: 'unknown' }).titles.map((x) => x.title)).toEqual(['Three']);
+    expect(t.catalog.overview().facets.genres).toEqual(['Comedy', 'Drama']);
   });
   it('removes the titles a count did not meet when the rollup writes the groups', async () => {
     const t = setup();

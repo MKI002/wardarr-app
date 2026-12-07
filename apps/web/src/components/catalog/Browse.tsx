@@ -185,6 +185,20 @@ export function BrowseCard({
     filters.minGb,
     filters.played,
   ].filter(Boolean).length;
+  // Every filter at once; the search text stays, it is not a filter.
+  const clearFilters: Partial<Filters> = {
+    server: undefined,
+    kind: undefined,
+    library: undefined,
+    resolution: undefined,
+    codec: undefined,
+    genre: undefined,
+    added: undefined,
+    yearFrom: undefined,
+    yearTo: undefined,
+    minGb: undefined,
+    played: undefined,
+  };
   // Open on arrival when a link or a report set a filter; after that it stays as the person left it.
   const [openAtStart] = useState(chosen > 0);
   return (
@@ -215,140 +229,159 @@ export function BrowseCard({
       {chosenServer ? (
         <ServerChip name={chosenServer.name} onClear={() => onChange({ server: undefined })} />
       ) : null}
-      <Disclosure
-        defaultOpen={openAtStart}
-        title={
-          chosen > 0 ? t('catalog.browse.filtersActive', { count: chosen }) : t('catalog.browse.filters')
-        }
-      >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {overview.servers.length > 1 ? (
+      <div className="relative">
+        <Disclosure
+          defaultOpen={openAtStart}
+          title={
+            chosen > 0 ? t('catalog.browse.filtersActive', { count: chosen }) : t('catalog.browse.filters')
+          }
+        >
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+            {overview.servers.length > 1 ? (
+              <Select
+                label={t('catalog.browse.server')}
+                value={filters.server ?? ''}
+                onChange={(v) => onChange({ server: v || undefined })}
+                options={[
+                  ['', all],
+                  ...overview.servers.map((s): [string, string] => [s.instanceId, s.name]),
+                ]}
+              />
+            ) : null}
             <Select
-              label={t('catalog.browse.server')}
-              value={filters.server ?? ''}
-              onChange={(v) => onChange({ server: v || undefined })}
-              options={[['', all], ...overview.servers.map((s): [string, string] => [s.instanceId, s.name])]}
-            />
-          ) : null}
-          <Select
-            label={t('catalog.browse.kind')}
-            value={filters.kind ?? ''}
-            onChange={(v) => onChange({ kind: (v || undefined) as Filters['kind'] })}
-            options={[
-              ['', all],
-              ['movie', t('catalog.kind.movie')],
-              ['show', t('catalog.kind.show')],
-            ]}
-          />
-          <Select
-            label={t('catalog.browse.picture')}
-            value={filters.resolution ?? ''}
-            onChange={(v) => onChange({ resolution: v || undefined })}
-            options={[
-              ['', all],
-              ...overview.facets.resolutions.map((r): [string, string] => [r, r]),
-              ['unknown', t('catalog.picture.unknown')],
-            ]}
-          />
-          <Select
-            label={t('catalog.browse.codec')}
-            value={filters.codec ?? ''}
-            onChange={(v) => onChange({ codec: v || undefined })}
-            options={[
-              ['', all],
-              ...overview.facets.codecs.map((c): [string, string] => [c, c.toUpperCase()]),
-              ['unknown', t('catalog.picture.unknown')],
-            ]}
-          />
-          {overview.facets.genres.length > 0 ? (
-            <Select
-              label={t('catalog.browse.genre')}
-              value={filters.genre ?? ''}
-              onChange={(v) => onChange({ genre: v || undefined })}
+              label={t('catalog.browse.kind')}
+              value={filters.kind ?? ''}
+              onChange={(v) => onChange({ kind: (v || undefined) as Filters['kind'] })}
               options={[
                 ['', all],
-                ...overview.facets.genres.map((g): [string, string] => [g, g]),
+                ['movie', t('catalog.kind.movie')],
+                ['show', t('catalog.kind.show')],
+              ]}
+            />
+            <Select
+              label={t('catalog.browse.picture')}
+              value={filters.resolution ?? ''}
+              onChange={(v) => onChange({ resolution: v || undefined })}
+              options={[
+                ['', all],
+                ...overview.facets.resolutions.map((r): [string, string] => [r, r]),
                 ['unknown', t('catalog.picture.unknown')],
               ]}
             />
-          ) : null}
-          {overview.facets.libraries.length > 1 ? (
             <Select
-              label={t('catalog.browse.library')}
-              value={filters.library ?? ''}
-              onChange={(v) => onChange({ library: v || undefined })}
-              options={[['', all], ...overview.facets.libraries.map((l): [string, string] => [l, l])]}
+              label={t('catalog.browse.codec')}
+              value={filters.codec ?? ''}
+              onChange={(v) => onChange({ codec: v || undefined })}
+              options={[
+                ['', all],
+                ...overview.facets.codecs.map((c): [string, string] => [c, c.toUpperCase()]),
+                ['unknown', t('catalog.picture.unknown')],
+              ]}
             />
-          ) : null}
-          <Select
-            label={t('catalog.browse.played')}
-            value={filters.played ?? ''}
-            onChange={(v) => onChange({ played: (v || undefined) as Filters['played'] })}
-            options={PLAYED.map((p): [string, string] => [
-              p,
-              p ? t(`catalog.played.${p}`, { count: days }) : all,
-            ])}
-          />
-          <Select
-            label={t('catalog.browse.added')}
-            value={filters.added ?? ''}
-            onChange={(v) => onChange({ added: (v || undefined) as Added | undefined })}
-            options={[['', all], ...ADDED.map((a): [string, string] => [a, t(`catalog.added.${a}`)])]}
-          />
-          <div className="grid grid-cols-2 gap-3">
-            <YearField
-              label={t('catalog.browse.yearFrom')}
-              value={filters.yearFrom}
-              onCommit={(yearFrom) => onChange({ yearFrom })}
-            />
-            <YearField
-              label={t('catalog.browse.yearTo')}
-              value={filters.yearTo}
-              onCommit={(yearTo) => onChange({ yearTo })}
-            />
-          </div>
-          <Select
-            label={t('catalog.browse.minSize')}
-            value={filters.minGb ? String(filters.minGb) : ''}
-            onChange={(v) => onChange({ minGb: v ? Number(v) : undefined })}
-            options={[
-              ['', all],
-              ...sizes.map((g): [string, string] => [String(g), t('catalog.browse.sizeAtLeast', { gb: g })]),
-            ]}
-          />
-          <div className="flex items-end gap-2">
-            <div className="min-w-0 flex-1">
+            {overview.facets.genres.length > 0 ? (
               <Select
-                label={t('catalog.browse.sort')}
-                value={sort}
-                onChange={(v) => onChange({ sort: v as Filters['sort'] })}
-                options={SORTS.filter((s) => s !== 'quit' || sort === 'quit').map((s): [string, string] => [
-                  s,
-                  t(`catalog.sort.${s}`),
-                ])}
+                label={t('catalog.browse.genre')}
+                value={filters.genre ?? ''}
+                onChange={(v) => onChange({ genre: v || undefined })}
+                options={[
+                  ['', all],
+                  ...overview.facets.genres.map((g): [string, string] => [g, g]),
+                  ['unknown', t('catalog.picture.unknown')],
+                ]}
+              />
+            ) : null}
+            {overview.facets.libraries.length > 1 ? (
+              <Select
+                label={t('catalog.browse.library')}
+                value={filters.library ?? ''}
+                onChange={(v) => onChange({ library: v || undefined })}
+                options={[['', all], ...overview.facets.libraries.map((l): [string, string] => [l, l])]}
+              />
+            ) : null}
+            <Select
+              label={t('catalog.browse.played')}
+              value={filters.played ?? ''}
+              onChange={(v) => onChange({ played: (v || undefined) as Filters['played'] })}
+              options={PLAYED.map((p): [string, string] => [
+                p,
+                p ? t(`catalog.played.${p}`, { count: days }) : all,
+              ])}
+            />
+            <Select
+              label={t('catalog.browse.added')}
+              value={filters.added ?? ''}
+              onChange={(v) => onChange({ added: (v || undefined) as Added | undefined })}
+              options={[['', all], ...ADDED.map((a): [string, string] => [a, t(`catalog.added.${a}`)])]}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <YearField
+                label={t('catalog.browse.yearFrom')}
+                value={filters.yearFrom}
+                onCommit={(yearFrom) => onChange({ yearFrom })}
+              />
+              <YearField
+                label={t('catalog.browse.yearTo')}
+                value={filters.yearTo}
+                onCommit={(yearTo) => onChange({ yearTo })}
               />
             </div>
-            <Button
-              variant="secondary"
-              aria-label={t(dir === 'asc' ? 'catalog.browse.ascending' : 'catalog.browse.descending')}
-              onClick={() => onChange({ dir: dir === 'asc' ? 'desc' : 'asc' })}
-              className="min-h-10 w-10 px-0 pointer-coarse:min-h-11 pointer-coarse:w-11"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                className="size-4"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                aria-hidden
+            <Select
+              label={t('catalog.browse.minSize')}
+              value={filters.minGb ? String(filters.minGb) : ''}
+              onChange={(v) => onChange({ minGb: v ? Number(v) : undefined })}
+              options={[
+                ['', all],
+                ...sizes.map((g): [string, string] => [
+                  String(g),
+                  t('catalog.browse.sizeAtLeast', { gb: g }),
+                ]),
+              ]}
+            />
+            <div className="flex items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <Select
+                  label={t('catalog.browse.sort')}
+                  value={sort}
+                  onChange={(v) => onChange({ sort: v as Filters['sort'] })}
+                  options={SORTS.filter((s) => s !== 'quit' || sort === 'quit').map((s): [string, string] => [
+                    s,
+                    t(`catalog.sort.${s}`),
+                  ])}
+                />
+              </div>
+              <Button
+                variant="secondary"
+                aria-label={t(dir === 'asc' ? 'catalog.browse.ascending' : 'catalog.browse.descending')}
+                onClick={() => onChange({ dir: dir === 'asc' ? 'desc' : 'asc' })}
+                className="min-h-10 w-10 px-0 pointer-coarse:min-h-11 pointer-coarse:w-11"
               >
-                <path d={dir === 'asc' ? 'M12 19V5M6 11l6-6 6 6' : 'M12 5v14M6 13l6 6 6-6'} />
-              </svg>
+                <svg
+                  viewBox="0 0 24 24"
+                  className="size-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden
+                >
+                  <path d={dir === 'asc' ? 'M12 19V5M6 11l6-6 6 6' : 'M12 5v14M6 13l6 6 6-6'} />
+                </svg>
+              </Button>
+            </div>
+          </div>
+        </Disclosure>
+        {chosen > 0 ? (
+          <div className="absolute top-0 right-0">
+            <Button
+              variant="ghost"
+              onClick={() => onChange(clearFilters)}
+              className="min-h-8 px-2 text-sm pointer-coarse:min-h-11"
+            >
+              {t('catalog.browse.clearAll')}
             </Button>
           </div>
-        </div>
-      </Disclosure>
+        ) : null}
+      </div>
 
       {hidden.length ? (
         <ul className="flex flex-wrap gap-2" aria-label={t('catalog.browse.active')}>
@@ -409,24 +442,7 @@ export function BrowseCard({
           }
           action={
             active ? (
-              <Button
-                onClick={() =>
-                  onChange({
-                    q: undefined,
-                    server: undefined,
-                    kind: undefined,
-                    library: undefined,
-                    resolution: undefined,
-                    codec: undefined,
-                    genre: undefined,
-                    added: undefined,
-                    yearFrom: undefined,
-                    yearTo: undefined,
-                    minGb: undefined,
-                    played: undefined,
-                  })
-                }
-              >
+              <Button onClick={() => onChange({ ...clearFilters, q: undefined })}>
                 {t('catalog.browse.clear')}
               </Button>
             ) : undefined
@@ -453,7 +469,7 @@ export function BrowseCard({
                   className="grid gap-x-4 gap-y-1 px-5 py-3 outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset sm:grid-cols-[minmax(0,1fr)_auto]"
                 >
                   <div className="flex min-w-0 flex-col gap-1">
-                    <span className="truncate font-medium">
+                    <span className="truncate font-medium" title={r.title}>
                       {r.title}
                       {r.year ? <span className="font-normal text-muted"> ({r.year})</span> : null}
                     </span>
@@ -566,7 +582,7 @@ function PosterTile({ row: r, many }: { row: TitleRow; many: boolean }) {
       </div>
       <div className="flex min-w-0 flex-col">
         {missing ? null : (
-          <span className="truncate text-sm font-medium">
+          <span className="truncate text-sm font-medium" title={r.title}>
             {r.title}
             {r.year ? <span className="font-normal text-muted"> ({r.year})</span> : null}
           </span>

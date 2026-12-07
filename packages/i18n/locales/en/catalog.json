@@ -35,7 +35,8 @@
     "noneSure_other": "None of it is certain. {{formatted}} titles look unplayed in {{days}} days, but Wardarr is less sure of them.",
     "ofTotal_one": "Of {{size}} in {{formatted}} title, each counted once.",
     "ofTotal_other": "Of {{size}} in {{formatted}} titles, each counted once.",
-    "mirrors": "Another {{size}} sits in copies of these titles on other servers. It is not in the bar."
+    "mirrors": "Another {{size}} sits in copies of these titles on other servers. It is not in the bar.",
+    "allServers": "These figures are for all servers. The lists below show only {{server}}."
   },
   "coverage": {
     "label": "Play history per media server, against the 90, 180 and 365 day periods",
@@ -147,7 +148,7 @@
     "leadNone_one": "None of these is certain. {{formatted}} title ({{size}}) looks unplayed in the last {{days}} days.",
     "leadNone_other": "None of these is certain. {{formatted}} titles ({{size}}) look unplayed in the last {{days}} days.",
     "whyLess": "Wardarr saw no play of them, but it cannot rule out a play it could not match to a title, or the date they were added is unknown.",
-    "leftOut": "Not judged for {{days}} days: {{list}}. The history strip above says why.",
+    "leftOut": "Not judged for {{days}} days: {{list}}. The strip above says why.",
     "runway": {
       "days_one": "Clearing the titles Wardarr is sure of frees about {{size}} on {{disk}}: about {{count}} day at the {{rate}} it is filling.",
       "days_other": "Clearing the titles Wardarr is sure of frees about {{size}} on {{disk}}: about {{count}} days at the {{rate}} it is filling.",
@@ -157,10 +158,19 @@
       "full": "{{disk}} is full: its {{size}} of these titles would be room at once.",
       "more_one": "And one more disk.",
       "more_other": "And {{count}} more disks.",
-      "unknown": "{{size}} sit in libraries whose disk Wardarr cannot tell, so no days are given for them.",
-      "none": "Wardarr cannot tell which disk these libraries are on, so it gives no days for their {{size}}.",
-      "storage": "Open Storage"
-    }
+      "unknown": "{{size}} are on a disk Wardarr cannot tell, so no days are given for them.",
+      "none": "Wardarr cannot tell which disk these are on, so it gives no days for their {{size}}.",
+      "storage": "Open Storage",
+      "daysFloor_one": "Clearing the titles Wardarr is sure of frees at least {{size}} on {{disk}}: at least {{count}} day at the {{rate}} it is filling.",
+      "daysFloor_other": "Clearing the titles Wardarr is sure of frees at least {{size}} on {{disk}}: at least {{count}} days at the {{rate}} it is filling.",
+      "check": "Folders are matched by name: check that it is the disk you mean."
+    },
+    "notYetServer_one": "{{server}} has seen {{count}} day of plays so far, and {{needed}} are needed to judge anything.",
+    "notYetServer_other": "{{server}} has seen {{count}} days of plays so far, and {{needed}} are needed to judge anything.",
+    "notYetServerWhy": "{{server}} cannot be judged yet: the history strip above says why.",
+    "tryDays_one": "Show {{count}} day",
+    "tryDays_other": "Show {{count}} days",
+    "allServers": "Show all servers"
   },
   "quit": {
     "title": "Started, not finished",
@@ -211,10 +221,9 @@
       "codec": "{{name}} video takes {{share}} of the space.",
       "decade": "Titles from the {{name}} take the most space: {{share}}.",
       "kind": "{{name}} take {{share}} of the space.",
-      "genre": "{{name}} takes the most space of any genre: {{share}}."
+      "genre": "{{name}} takes the most space of any genre: {{share}}. A title counts in each of its genres."
     },
     "decade": "{{year}}s",
-    "genreMany": "A title with several genres counts in each of them.",
     "noYear_one": "{{formatted}} title has no year from its server and is not in this cut.",
     "noYear_other": "{{formatted}} titles have no year from their server and are not in this cut.",
     "noGenre_one": "{{formatted}} title has no genre from its server and is not in this cut.",
@@ -276,7 +285,8 @@
     "asList": "List",
     "asPosters": "Posters",
     "noName": "No title named “{{q}}”",
-    "noNameBody": "Check the spelling, or try a shorter part of the name."
+    "noNameBody": "Check the spelling, or try a shorter part of the name.",
+    "clearAll": "Clear all filters"
   },
   "err": {
     "overview": "Could not load the catalog.",

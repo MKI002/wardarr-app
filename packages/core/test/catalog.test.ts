@@ -383,6 +383,9 @@ describe('genres', () => {
     ]);
     expect(cleanGenres(Array.from({ length: 30 }, (_, i) => `G${i}`))).toHaveLength(8);
     expect(cleanGenres(['x'.repeat(100)])![0]).toHaveLength(40);
+    // A genre called Unknown would pass for a title with none.
+    expect(cleanGenres(['Unknown', ' UNKNOWN ', 'Drama'])).toEqual(['Drama']);
+    expect(cleanGenres(['unknown'])).toBeUndefined();
     expect(cleanGenres([])).toBeUndefined();
     expect(cleanGenres('Drama')).toBeUndefined();
   });

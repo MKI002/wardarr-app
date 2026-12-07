@@ -210,6 +210,11 @@ test('the catalog narrows the list by genre, codec, year, size and age, and keep
   await expect(admin.getByText('Example Valley')).toHaveCount(0);
   await expect(admin.getByText('Filters (2 in use)')).toBeVisible();
   await expect(admin.getByLabel('Genre')).toHaveValue('Drama');
+  // One link clears every filter at once.
+  await admin.getByRole('button', { name: 'Clear all filters' }).click();
+  await expect(admin).not.toHaveURL(/genre=/);
+  await expect(admin).not.toHaveURL(/minGb=/);
+  await expect(admin.getByText('Example Valley')).toBeVisible();
 });
 
 // The poster view: the same filters, sorting and paging, with a plain tile where a title has no poster.

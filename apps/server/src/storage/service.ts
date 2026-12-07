@@ -7,6 +7,7 @@ import {
   diskLevel,
   forecastDisk,
   groupDisks,
+  RUNWAY_MIN_BASIS_DAYS,
   sourceKey,
   type Disk,
   type DiskLevel,
@@ -389,15 +390,19 @@ export class StorageService {
    * a guess.
    */
   diskInfos(): DiskInfo[] {
-    return this.computed.views.map((v) => ({
-      key: v.key,
-      label: v.label,
-      roots: v.members.flatMap((m) => m.rootFolders),
-      status: v.forecast.status,
-      bytesPerDay: v.forecast.status === 'filling' ? v.forecast.bytesPerDay : null,
-      daysLeft: v.forecast.daysLeft,
-      freeBytes: v.freeBytes,
-    }));
+    return this.computed.views.map((v) => {
+      // Storage forecasts from three days on; days of room are said only from a week of history.
+      const rate = v.forecast.status === 'filling' && v.forecast.basisDays >= RUNWAY_MIN_BASIS_DAYS;
+      return {
+        key: v.key,
+        label: v.label,
+        roots: v.members.flatMap((m) => m.rootFolders),
+        status: v.forecast.status === 'filling' && !rate ? 'collecting' : v.forecast.status,
+        bytesPerDay: rate ? v.forecast.bytesPerDay : null,
+        daysLeft: v.forecast.daysLeft,
+        freeBytes: v.freeBytes,
+      };
+    });
   }
 
   prune(): void {

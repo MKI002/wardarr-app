@@ -18,9 +18,14 @@ lead says so plainly and gives the number of titles (and their size) that look u
 less certainty, instead of a zero.
 
 **A server picked in the strip applies to everything below it**: the not played and not finished
-lists, the extra copies, the cut of where the space goes and the list of all titles. A removable
-chip ("Showing: Jellyfin") says so wherever it applies. Select the server again, or the chip, to go
-back to all of them.
+lists, the extra copies, the cut of where the space goes and the list of all titles. The figure at
+the top, its period and the bar stay for all servers, and say so while a server is picked. A
+removable chip ("Showing: Jellyfin") marks every part that follows the pick. Select the server
+again, or the chip, to go back to all of them. If the picked server has too little history for the
+period, the list says how much it has and offers a shorter period or all servers.
+
+The **time range** (90, 180 or 365 days) sits with the figure it changes; it starts on 365 days and
+is in the address (`days`).
 
 "Not played" is a statement about plays, not a promise that a title is safe to delete. Children's
 and seasonal titles, and other apps that use the server (a second household, a kiosk), can matter.
@@ -84,7 +89,10 @@ server) must be the same folder as, inside, or around a root folder one of your 
 Lidarr apps reports for exactly one disk. Then it sets their size against how fast Storage sees
 that disk fill: "frees about 100 GB on /data: about 3 days at the 31 GB a day it is filling". For a
 disk that is not filling, or that Storage has not watched long enough, or that is full, it says
-that instead and gives no days. For a library whose disk it cannot tell (the media server and the
+that instead and gives no days. Days need at least a week of history on the disk, and say "at
+least" when some titles have no size. The folders are matched by name, so two hosts that use the
+same path (a media server on one machine, an *arr app on another, both with `/media/movies`) look
+like one disk: the line says to check that it is the disk you mean. For a library whose disk it cannot tell (the media server and the
 *arr app call the folder differently, or it spans two disks) it says the size sits on an unknown
 disk and links to Storage; it never shows a confident number it does not have.
 
@@ -115,11 +123,11 @@ people gave up on; a title one person gave up on is one viewer's taste, not a ve
 **Where the space goes.** A treemap of the space, which you can cut five ways: by **picture
 quality**, **codec**, **decade**, **type** (film or series) and **genre**. Each cut has a caption
 that states what it shows ("1080p takes 58% of the space"), and a legend that names every part
-with its size, share and number of titles. Select a tile or a legend entry to list those titles in
+with its number of titles (a tile carries its size and share). Select a tile or a legend entry to list those titles in
 All titles; select it again to clear. Small parts fold into "Other". Titles without a size from
 their server are not in it, and the page says how many; so for the cut by decade or genre, how
 many have no year or no genre. In the cut by genre a title with several genres counts in each of
-them (the page says so), so those shares add up to more than the whole. The cut follows the server
+them (the caption says so), so those shares add up to more than the whole. The cut follows the server
 you picked.
 
 **How sure is this?** What the figures rest on:
