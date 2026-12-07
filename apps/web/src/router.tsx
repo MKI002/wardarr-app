@@ -3,6 +3,7 @@ import { createRootRouteWithContext, createRoute, createRouter, redirect } from 
 import { Root } from './components/Root';
 import { CalendarPage } from './pages/Calendar';
 import { IssuesPage } from './pages/Issues';
+import { NowPage } from './pages/Now';
 import { OverviewPage } from './pages/Overview';
 import { CleanerPage } from './pages/Cleaner';
 import { HuntingPage } from './pages/Hunting';
@@ -102,6 +103,7 @@ const requestsRoute = createRoute({
   }),
   component: RequestsPage,
 });
+const nowRoute = createRoute({ getParentRoute: () => rootRoute, path: '/now', component: NowPage });
 const libraryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/library',
@@ -316,6 +318,7 @@ const routeTree = rootRoute.addChildren([
   indexerPrioritiesRoute,
   discoverRoute,
   requestsRoute,
+  nowRoute,
   libraryRoute,
   calendarRoute,
   indexersRoute,

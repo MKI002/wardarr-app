@@ -14,6 +14,8 @@ const TABS: Array<{ id: string; needs: Capability | Capability[] | null; role: '
   { id: 'discover', needs: 'discover', role: 'user' },
   { id: 'requests', needs: 'requests', role: 'user' },
   { id: 'calendar', needs: 'calendar', role: 'user' },
+  // Watching: who plays what right now. Admin only until viewers are tied to logins.
+  { id: 'now', needs: 'sessions', role: 'admin' },
   { id: 'cleaner', needs: 'queueActions', role: 'admin' },
   { id: 'hunting', needs: 'search', role: 'admin' },
   { id: 'library', needs: 'library', role: 'user' },

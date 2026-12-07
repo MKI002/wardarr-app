@@ -357,3 +357,29 @@ test('on a phone the bottom bar opens a menu with the other places and their pag
   await expect(bar.getByRole('button', { name: 'Menu' })).toHaveAttribute('data-active', 'true');
   await page.setViewportSize({ width: 1280, height: 720 });
 });
+
+// A media server's running stream appears under Watching → Now with its controls; a confirm
+// dialog previews what the viewer sees, and nothing is sent until it is confirmed.
+test('the now page lists the running stream and previews a message before anything is sent', async () => {
+  await page.goto('/');
+  const nav = page.getByRole('navigation', { name: 'Main navigation' }).first();
+  await nav.getByRole('link', { name: 'Now', exact: true }).click();
+  await expect(page).toHaveURL(/\/now/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Now' })).toBeVisible();
+  const main = page.locator('main#main');
+  await expect(main.getByText('Example Harbor', { exact: true })).toBeVisible();
+  await expect(main.getByText('Example Viewer', { exact: false }).first()).toBeVisible();
+
+  await main.getByRole('button', { name: 'Send message' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Send a message to Example Viewer' });
+  await expect(dialog).toBeVisible();
+  // Nothing to preview until something is typed, and sending needs text.
+  await expect(dialog.getByText('Nothing to show yet.')).toBeVisible();
+  await dialog.getByLabel('Message').fill('Dinner is ready');
+  await expect(dialog.getByText('Dinner is ready', { exact: false }).last()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  // Cancelled: nothing was done, so there is no log of actions either.
+  await expect(main.getByText('Recent actions')).toHaveCount(0);
+  await settled(page);
+});

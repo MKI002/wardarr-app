@@ -32,6 +32,7 @@ export const CAPABILITIES = [
   'qualityScore',
   'extensionBlock',
   'playbackPause',
+  'sessionControl',
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -395,7 +396,35 @@ export interface StreamSession {
   library?: string;
   /** What plays, as the server knows it, to tell plays of the same title apart and match it across servers. */
   item?: SessionItem;
+  /**
+   * Why the server converts this stream, as far as it says: absent when it does
+   * not say (or nothing is converted), never an empty list.
+   */
+  reasons?: ConvertReason[];
+  /** The conversion runs on a graphics card (true) or the processor (false); absent when not said. */
+  hardware?: boolean;
+  /** How fast the conversion runs, in times real time; below 1 the player starves. Only where the server reports it. */
+  speed?: number;
+  /**
+   * The player takes commands (messages, stop) from the server, as far as the server says.
+   * Absent when it does not say; false means a command would be accepted and show nothing.
+   */
+  controllable?: boolean;
 }
+
+/** Why a stream is converted, in the few kinds a person can act on. */
+export type ConvertReason =
+  | 'container'
+  | 'videoCodec'
+  | 'audioCodec'
+  | 'subtitle'
+  | 'videoFormat'
+  | 'dynamicRange'
+  | 'resolution'
+  | 'audioFormat'
+  | 'bitrate'
+  | 'playbackError'
+  | 'other';
 
 export type PlayMethod = 'directPlay' | 'directStream' | 'videoTranscode' | 'audioTranscode';
 export type SubtitleMode = 'none' | 'embedded' | 'external' | 'burned';
@@ -429,6 +458,22 @@ export interface DownloadThrottle {
   pauseMinutesLeft: number | null;
   /** The speed limit in bytes per second; null without one. */
   speedLimit: number | null;
+}
+
+/**
+ * Actions on a running stream (capability `sessionControl`). An action the
+ * server cannot do is left out, and the page says so instead of failing.
+ * Ids are the `StreamSession.id` the adapter itself reported; text is already
+ * cleaned (see `cleanMessage`), and the adapter checks both again.
+ */
+export interface SessionControl {
+  /** Shows a message on the player and keeps playing. */
+  message?(id: string, text: string): Promise<void>;
+  /**
+   * Stops the stream; with a reason the viewer sees it as playback stops. If the reason
+   * was shown but the stop failed, the error is a `ControlStepError` (`step: 'stop'`).
+   */
+  end?(id: string, reason?: string): Promise<void>;
 }
 
 /** An image read from a service. */
@@ -776,6 +821,8 @@ export interface AdapterInstance {
   queue?(): Promise<QueueItem[]>;
   downloads?(): Promise<DownloadJob[]>;
   sessions?(): Promise<StreamSession[]>;
+  /** What can be done to a running stream (capability `sessionControl`). */
+  control?: SessionControl;
   /** Reads the cover a session's `artwork` names, small enough for a list. */
   artwork?(ref: string): Promise<ArtworkImage>;
   indexers?(): Promise<IndexerInfo[]>;
@@ -929,5 +976,14 @@ export class AdapterError extends Error {
     this.name = 'AdapterError';
     this.kind = kind;
     this.status = status;
+  }
+}
+
+/** A command that did part of its work: the viewer already saw the message, the stop failed. */
+export class ControlStepError extends AdapterError {
+  readonly step = 'stop' as const;
+  constructor(cause: AdapterError) {
+    super(cause.kind, cause.message, cause.status);
+    this.name = 'ControlStepError';
   }
 }

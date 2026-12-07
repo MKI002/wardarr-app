@@ -583,10 +583,19 @@ function StreamsCard({
           ) : null
         }
         link={
-          <Link to="/library" className={CARD_LINK}>
-            {t('ui.overview.openPlays')}
-            <Chevron />
-          </Link>
+          <span className="flex items-center gap-1">
+            {/* The full live view; Home stays the summary. */}
+            {streams.length ? (
+              <Link to="/now" className={CARD_LINK}>
+                {t('live.home.link')}
+                <Chevron />
+              </Link>
+            ) : null}
+            <Link to="/library" className={CARD_LINK}>
+              {t('ui.overview.openPlays')}
+              <Chevron />
+            </Link>
+          </span>
         }
       />
       {streams.length === 0 ? (
