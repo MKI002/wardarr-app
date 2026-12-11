@@ -29,10 +29,15 @@ test('People shows a standing only for who has something counting, and the perso
   await expect(section.getByText(/^Standing fell from 100 to 75 on /)).toBeVisible();
   await expect(chart).toHaveAttribute('tabindex', '0');
   await chart.focus();
+  // The demo moves its recorded dates up to today, so the day itself is not fixed.
   await page.keyboard.press('End');
-  await expect(section.getByText(/^Nov 28: Adjusted by hand\. Standing 100 to 75\.$/)).toBeVisible();
+  await expect(
+    section.getByText(/^[A-Z][a-z]{2} \d{1,2}: Adjusted by hand\. Standing 100 to 75\.$/),
+  ).toBeVisible();
   await page.keyboard.press('Home');
-  await expect(section.getByText(/^Sep 23: Adjusted by hand\. Standing 100 to 92\.$/)).toBeVisible();
+  await expect(
+    section.getByText(/^[A-Z][a-z]{2} \d{1,2}: Adjusted by hand\. Standing 100 to 92\.$/),
+  ).toBeVisible();
 
   // The history: each movement with who decided and what is left of it, newest first.
   await expect(section.getByText('Adjusted by hand').first()).toBeVisible();
