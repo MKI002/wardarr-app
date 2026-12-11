@@ -296,6 +296,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   // Both databases are read before the first poll, off the event loop.
   await geo.load();
   const privacy = new PrivacyService(opts.db, opts.addressKey);
+  geo.downloadSetting = () => privacy.downloadDatabases();
   const historyImport = new HistoryImportService(
     opts.db,
     runtime,

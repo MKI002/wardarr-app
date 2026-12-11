@@ -18,6 +18,8 @@ const child = spawn(process.execPath, [path.resolve(here, '../server/dist/main.j
     WARDARR_LOG_LEVEL: 'warn',
     // Invented guide data, so the suite never downloads the real TRaSH Guides.
     WARDARR_TRASH_DIR: path.resolve(here, '../../testbed/trash-guides'),
+    // Nor the real location database.
+    WARDARR_GEOIP_DOWNLOAD: 'false',
   },
 });
 const stop = () => child.kill('SIGTERM');

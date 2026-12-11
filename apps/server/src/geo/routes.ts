@@ -44,7 +44,21 @@ export function registerGeoRoutes(
   });
 
   app.delete<{ Params: { kind: string } }>('/api/geo/databases/:kind', async (req) => {
-    geo.remove(parse(z.enum(['city', 'asn']), req.params.kind));
+    await geo.remove(parse(z.enum(['city', 'asn']), req.params.kind));
+    return view();
+  });
+
+  /** Turns the automatic download on or off; turned on, it starts at once in the background. */
+  app.put('/api/geo/download', async (req) => {
+    const { enabled } = parse(z.object({ enabled: z.boolean() }).strict(), req.body);
+    privacy.setDownloadDatabases(enabled);
+    if (enabled) void geo.refresh(true);
+    return view();
+  });
+
+  /** Tries the download again now, in the background; the view says it is running. */
+  app.post('/api/geo/download/run', async () => {
+    void geo.refresh(true);
     return view();
   });
 

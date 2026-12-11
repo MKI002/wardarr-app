@@ -88,7 +88,7 @@ export interface OriginsReport {
   /** What the settings keep: the town and coordinates go after this many days, the country stays. */
   cityDays: number;
   /** The location databases Wardarr has now: without one, new plays get no place. */
-  geo: { city: boolean; asn: boolean };
+  geo: { city: boolean; asn: boolean; dbip: boolean };
 }
 
 interface Group {

@@ -9,6 +9,7 @@ import { api, apiBinary, ApiError } from '../lib/api';
 import { loadError } from '../lib/errors';
 import { formatBytes } from '../lib/format';
 import { useCalm } from './charts';
+import { DbipCredit } from './origins/DbipCredit';
 import { PageBar } from './dash';
 import { ConfirmDialog } from './Dialog';
 import { SaveBar, useSettle } from './SaveBar';
@@ -23,6 +24,7 @@ import {
   RadioCards,
   Skeleton,
   TextField,
+  Toggle,
   spring,
   useLoadError,
 } from './ui';
@@ -31,7 +33,7 @@ import {
 
 interface DatabaseStatus {
   kind: 'city' | 'asn';
-  source: 'env' | 'upload' | null;
+  source: 'env' | 'upload' | 'download' | null;
   type: string | null;
   builtAt: string | null;
   ageDays: number | null;
@@ -40,9 +42,18 @@ interface DatabaseStatus {
   error: 'unreadable' | 'wrongKind' | null;
 }
 
+interface DownloadStatus {
+  enabled: boolean;
+  setting: boolean;
+  forcedOff: boolean;
+  running: boolean;
+  checkedAt: string | null;
+  error: 'network' | 'notFound' | 'notADatabase' | 'tooLarge' | null;
+}
+
 interface PrivacyView {
   settings: PrivacySettings;
-  geo: { databases: DatabaseStatus[]; staleDays: number };
+  geo: { databases: DatabaseStatus[]; staleDays: number; download: DownloadStatus };
   /** How long plays are kept; 0 keeps them for good. */
   historyDays: number;
 }
@@ -55,6 +66,8 @@ interface GeoResult {
   countryCode: string | null;
   region: string | null;
   city: string | null;
+  lat: number | null;
+  lon: number | null;
   accuracyKm: number | null;
   asn: number | null;
   org: string | null;
@@ -81,7 +94,12 @@ const same = (a: PrivacySettings, b: PrivacySettings) =>
 
 export function PrivacySection() {
   const { t } = useTranslation();
-  const q = useQuery({ queryKey: QUERY, queryFn: () => api<PrivacyView>('/api/privacy') });
+  const q = useQuery({
+    queryKey: QUERY,
+    queryFn: () => api<PrivacyView>('/api/privacy'),
+    // While the database downloads, the card follows it.
+    refetchInterval: (query) => (query.state.data?.geo.download.running ? 2000 : false),
+  });
   const failed = useLoadError(q);
   if (failed.error)
     return (
@@ -342,12 +360,37 @@ function KeepBars({ settings: s, historyDays }: { settings: PrivacySettings; his
 
 // --------------------------------------------------------------- databases
 
+/** Which file a database is, in words: the DB-IP files by name and month, any other by its own name. */
+function databaseName(db: DatabaseStatus, language: string): string | null {
+  if (!db.type) return null;
+  const month = db.builtAt
+    ? new Intl.DateTimeFormat(language, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+        new Date(db.builtAt),
+      )
+    : null;
+  if (db.source === 'download' || /dbip/i.test(db.type)) {
+    const name = db.kind === 'city' ? 'DB-IP City Lite' : 'DB-IP ASN Lite';
+    return month ? `${name}, ${month}` : name;
+  }
+  return db.type;
+}
+
+/**
+ * The location database: Wardarr downloads the free DB-IP files by itself
+ * and keeps them current, so this card mostly says that it works. A file of
+ * one's own, and the switch for the download, sit behind a disclosure.
+ */
 function Databases({ data }: { data: PrivacyView }) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const toast = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
   const [removing, setRemoving] = useState<DatabaseStatus | null>(null);
+  const dl = data.geo.download;
+  const dbs = data.geo.databases;
+  const city = dbs.find((d) => d.kind === 'city')!;
+  const ready = city.type !== null;
+  const ownFile = dbs.some((d) => d.source === 'upload' || d.source === 'env');
 
   const upload = useMutation({
     mutationFn: async (file: File) =>
@@ -367,6 +410,16 @@ function Databases({ data }: { data: PrivacyView }) {
       toast({ text: t('privacy.db.removed', { name: t(`privacy.db.${kind}.title`) }) });
     },
   });
+  const toggle = useMutation({
+    mutationFn: (enabled: boolean) =>
+      api<PrivacyView>('/api/geo/download', { method: 'PUT', body: { enabled } }),
+    onMutate: () => toast(null),
+    onSuccess: (next) => client.setQueryData(QUERY, next),
+  });
+  const retry = useMutation({
+    mutationFn: () => api<PrivacyView>('/api/geo/download/run', { method: 'POST' }),
+    onSuccess: (next) => client.setQueryData(QUERY, next),
+  });
 
   const uploadError = upload.error
     ? upload.error instanceof ApiError && upload.error.status === 413
@@ -376,47 +429,97 @@ function Databases({ data }: { data: PrivacyView }) {
         ? { message: t('privacy.err.upload'), next: t(`privacy.errors.${upload.error.code}`) }
         : loadError(t, 'privacy.err.upload', upload.error)
     : null;
-  const missing = data.geo.databases.every((d) => d.source === null);
+
+  // One sentence that answers "do places work?", and what happens next when they don't.
+  const answer = ready
+    ? dl.enabled && city.source === 'download'
+      ? t('privacy.db.auto')
+      : t('privacy.db.ready')
+    : dl.running
+      ? t('privacy.db.downloading')
+      : dl.enabled && dl.error
+        ? t('privacy.db.failed', { reason: t(`privacy.db.downloadError.${dl.error}`) })
+        : dl.enabled
+          ? t('privacy.db.soon')
+          : t('privacy.db.none');
 
   return (
     <Card className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="text-base font-semibold">{t('privacy.db.title')}</h2>
-          <p className="max-w-prose text-sm text-pretty text-muted">
-            {missing ? t('privacy.db.none') : t('privacy.db.offline')}
-          </p>
-        </div>
-        <Button variant="secondary" busy={upload.isPending} onClick={() => fileInput.current?.click()}>
-          {t('privacy.db.upload')}
-        </Button>
+      <div className="flex flex-col gap-1">
+        <h2 className="text-base font-semibold">{t('privacy.db.title')}</h2>
+        <p className="max-w-prose text-sm text-pretty" role="status">
+          {answer}
+        </p>
+        {!ready && dl.enabled && dl.error && !dl.running ? (
+          <div className="pt-1">
+            <Button variant="secondary" busy={retry.isPending} onClick={() => retry.mutate()}>
+              {t('privacy.db.retry')}
+            </Button>
+          </div>
+        ) : null}
       </div>
-      <input
-        ref={fileInput}
-        type="file"
-        accept=".mmdb"
-        className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) upload.mutate(file);
-          e.target.value = '';
-        }}
-      />
-      {uploadError ? <InlineError {...uploadError} /> : null}
 
-      <ul className="flex flex-col divide-y divide-border border-t border-border">
-        {data.geo.databases.map((d) => (
-          <DatabaseRow key={d.kind} db={d} staleDays={data.geo.staleDays} onRemove={() => setRemoving(d)} />
-        ))}
-      </ul>
+      {dbs.some((d) => d.type !== null || d.error) ? (
+        <ul className="flex flex-col divide-y divide-border border-t border-border">
+          {dbs.map((d) => (
+            <DatabaseRow
+              key={d.kind}
+              db={d}
+              staleDays={data.geo.staleDays}
+              downloads={dl.enabled}
+              onRemove={() => setRemoving(d)}
+            />
+          ))}
+        </ul>
+      ) : null}
+      {ready && dl.enabled && dl.error && !ownFile ? (
+        <p className="text-xs text-muted">
+          {t('privacy.db.updateFailed', { reason: t(`privacy.db.downloadError.${dl.error}`) })}
+        </p>
+      ) : null}
 
-      <Disclosure title={t('privacy.db.whereTitle')}>
-        <p className="max-w-prose text-sm text-pretty text-muted">{t('privacy.db.where')}</p>
+      <Disclosure title={t('privacy.db.ownTitle')}>
+        <div className="flex flex-col gap-4">
+          <Toggle
+            label={t('privacy.db.toggle')}
+            help={
+              dl.forcedOff
+                ? t('privacy.db.toggleEnv', { env: 'WARDARR_GEOIP_DOWNLOAD' })
+                : t('privacy.db.toggleHelp')
+            }
+            checked={dl.enabled}
+            disabled={dl.forcedOff || toggle.isPending}
+            onChange={(v) => toggle.mutate(v)}
+          />
+          {toggle.isError ? <InlineError {...loadError(t, 'privacy.err.save', toggle.error)} /> : null}
+          <div className="flex flex-col gap-2 border-t border-border pt-4">
+            <p className="max-w-prose text-sm text-pretty text-muted">{t('privacy.db.where')}</p>
+            <div>
+              <Button variant="secondary" busy={upload.isPending} onClick={() => fileInput.current?.click()}>
+                {t('privacy.db.upload')}
+              </Button>
+            </div>
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".mmdb"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) upload.mutate(file);
+                e.target.value = '';
+              }}
+            />
+            {uploadError ? <InlineError {...uploadError} /> : null}
+          </div>
+        </div>
       </Disclosure>
 
       <Disclosure title={t('privacy.lookup.title')}>
-        <Lookup databases={data.geo.databases} />
+        <Lookup databases={dbs} />
       </Disclosure>
+
+      {dbs.some((d) => d.source === 'download' || /dbip/i.test(d.type ?? '')) ? <DbipCredit /> : null}
 
       <ConfirmDialog
         open={removing !== null}
@@ -427,7 +530,13 @@ function Databases({ data }: { data: PrivacyView }) {
           }
         }}
         title={removing ? t('privacy.db.removeTitle', { name: t(`privacy.db.${removing.kind}.title`) }) : ''}
-        body={removing ? t(`privacy.db.${removing.kind}.removeBody`) : ''}
+        body={
+          removing
+            ? removing.source === 'upload' && dl.enabled
+              ? t('privacy.db.removeBack')
+              : t(`privacy.db.${removing.kind}.removeBody`)
+            : ''
+        }
         confirmLabel={t('privacy.db.remove')}
         onConfirm={() => removing && remove.mutate(removing.kind)}
         busy={remove.isPending}
@@ -438,114 +547,68 @@ function Databases({ data }: { data: PrivacyView }) {
   );
 }
 
-/** One database: what it is, how old against the age where it goes stale, and where it comes from. */
+/** One database: which file, where it comes from, and a word when it is old or broken. */
 function DatabaseRow({
   db,
   staleDays,
+  downloads,
   onRemove,
 }: {
   db: DatabaseStatus;
   staleDays: number;
+  downloads: boolean;
   onRemove: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const calm = useCalm();
   const title = t(`privacy.db.${db.kind}.title`);
-  const built = db.builtAt
-    ? new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(new Date(db.builtAt))
-    : null;
-  // The meter runs to 1.5 times the stale age, so the mark for "stale" sits two thirds along.
-  const scale = staleDays * 1.5;
-  const age = db.ageDays ?? 0;
+  const name = databaseName(db, i18n.language);
+  // A downloaded file is replaced by the next download, so it can only be removed while downloads are off.
+  const removable = db.source === 'upload' || (db.source === 'download' && !downloads);
+  const from =
+    db.source === 'env'
+      ? t('privacy.db.fromEnv', { env: ENV[db.kind] })
+      : db.source === 'upload'
+        ? t('privacy.db.fromUpload')
+        : db.source === 'download'
+          ? t(downloads ? 'privacy.db.fromDownload' : 'privacy.db.fromDownloadOff')
+          : null;
 
   return (
-    <li className="flex flex-col gap-2 pt-4 pb-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <div className="flex min-w-0 flex-col">
-          <span className="text-sm font-medium">{title}</span>
-          {/* Which files fit, while none does. */}
-          {db.type === null ? (
-            <span className="text-xs text-muted">{t(`privacy.db.${db.kind}.what`)}</span>
-          ) : null}
-        </div>
-        {db.source === 'upload' ? (
-          <Button
-            variant="ghost"
-            onClick={onRemove}
-            aria-label={t('privacy.db.removeNamed', { name: title })}
-          >
-            {t('privacy.db.remove')}
-          </Button>
-        ) : null}
-      </div>
-
-      {db.error ? (
-        <p className="text-sm text-warning">{t(`privacy.db.error.${db.error}`, { env: ENV[db.kind] })}</p>
-      ) : db.type === null ? (
-        <p className="text-sm text-muted">{t(`privacy.db.${db.kind}.missing`)}</p>
-      ) : (
-        <>
-          <div className="flex flex-col">
-            <p className="text-sm">
-              {[
-                db.type,
-                built ? t('privacy.db.built', { date: built }) : null,
-                db.sizeBytes ? formatBytes(db.sizeBytes) : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-            {db.source === 'env' ? (
-              <p className="text-xs text-muted">{t('privacy.db.fromEnv', { env: ENV[db.kind] })}</p>
+    <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pt-3 pb-1">
+      <div className="flex min-w-0 flex-col">
+        <span className="text-sm font-medium">{title}</span>
+        {db.error ? (
+          <span className="text-sm text-warning">
+            {t(`privacy.db.error.${db.error}`, { env: ENV[db.kind] })}
+          </span>
+        ) : name ? (
+          <>
+            <span className="text-sm">
+              {[name, db.sizeBytes ? formatBytes(db.sizeBytes) : null].filter(Boolean).join(' · ')}
+            </span>
+            {from ? <span className="text-xs text-muted">{from}</span> : null}
+            {db.stale ? (
+              <span className="text-xs text-warning">
+                {t(
+                  db.source === 'env'
+                    ? 'privacy.db.staleEnv'
+                    : db.source === 'download' && downloads
+                      ? 'privacy.db.staleDownload'
+                      : 'privacy.db.stale',
+                  { days: staleDays, env: ENV[db.kind], count: db.ageDays ?? 0 },
+                )}
+              </span>
             ) : null}
-          </div>
-          {db.ageDays === null ? null : (
-            <>
-              <div className="flex items-center gap-3 pb-4">
-                <div
-                  className="relative h-2 min-w-0 flex-1 rounded-full bg-surface-2"
-                  role="meter"
-                  aria-label={t('privacy.db.ageLabel', { name: title })}
-                  aria-valuemin={0}
-                  aria-valuemax={scale}
-                  aria-valuenow={Math.min(age, scale)}
-                  aria-valuetext={t('privacy.db.age', { count: age })}
-                >
-                  <motion.div
-                    className={`absolute inset-y-0 left-0 rounded-full ${db.stale ? 'bg-[var(--warning-mark)]' : 'bg-accent'}`}
-                    initial={calm ? false : { width: 0 }}
-                    animate={{ width: `${(Math.min(age, scale) / scale) * 100}%` }}
-                    transition={calm ? { duration: 0 } : spring}
-                  />
-                  {/* The age at which a database counts as out of date. */}
-                  <span
-                    className="absolute -top-1 -bottom-1 w-0.5 -translate-x-1/2 bg-muted"
-                    style={{ left: `${(staleDays / scale) * 100}%` }}
-                    aria-hidden
-                  >
-                    <span className="absolute top-full mt-0.5 left-1/2 -translate-x-1/2 text-xs whitespace-nowrap text-muted">
-                      {t('privacy.db.mark', { days: staleDays })}
-                    </span>
-                  </span>
-                </div>
-                <span
-                  className={`w-28 shrink-0 text-right text-sm tabular-nums ${db.stale ? 'text-warning' : ''}`}
-                >
-                  {t('privacy.db.age', { count: age })}
-                </span>
-              </div>
-              <p className={`text-xs ${db.stale ? 'text-warning' : 'text-muted'}`}>
-                {db.stale
-                  ? t(db.source === 'env' ? 'privacy.db.staleEnv' : 'privacy.db.stale', {
-                      days: staleDays,
-                      env: ENV[db.kind],
-                    })
-                  : t('privacy.db.fresh', { days: staleDays })}
-              </p>
-            </>
-          )}
-        </>
-      )}
+          </>
+        ) : (
+          <span className="text-sm text-muted">{t(`privacy.db.${db.kind}.missing`)}</span>
+        )}
+      </div>
+      {removable ? (
+        <Button variant="ghost" onClick={onRemove} aria-label={t('privacy.db.removeNamed', { name: title })}>
+          {t('privacy.db.remove')}
+        </Button>
+      ) : null}
     </li>
   );
 }
@@ -595,7 +658,7 @@ function LookupResult({ r, hasCity }: { r: GeoResult; hasCity: boolean }) {
     ? (new Intl.DisplayNames([i18n.language], { type: 'region' }).of(r.countryCode) ?? r.countryCode)
     : null;
   const kind = t(`privacy.lookup.kind.${r.hosting && r.kind === 'public' ? 'hosting' : r.reason}`);
-  // The place names only what the database is sure of.
+  // The place names only what the database does not call unsure.
   const place =
     r.precision === 'city'
       ? [r.city, r.region, country].filter(Boolean).join(', ')
@@ -612,12 +675,18 @@ function LookupResult({ r, hasCity }: { r: GeoResult; hasCity: boolean }) {
             : !place
               ? t('privacy.lookup.noPlace')
               : r.precision !== 'country'
-                ? t('privacy.lookup.placeWithin', { place, km: r.accuracyKm })
-                : r.accuracyKm === null
-                  ? t('privacy.lookup.placeNoAccuracy', { place })
-                  : r.accuracyKm > CITY_TRUST_KM
-                    ? t('privacy.lookup.placeCoarse', { place, km: r.accuracyKm })
-                    : t('privacy.lookup.placeCountry', { place }),
+                ? r.accuracyKm === null
+                  ? t('privacy.lookup.placeApprox', { place })
+                  : t('privacy.lookup.placeWithin', { place, km: r.accuracyKm })
+                : r.accuracyKm !== null && r.accuracyKm > CITY_TRUST_KM
+                  ? t('privacy.lookup.placeCoarse', { place, km: r.accuracyKm })
+                  : t('privacy.lookup.placeCountry', { place }),
+          r.lat !== null && r.lon !== null
+            ? t('privacy.lookup.point', {
+                lat: r.lat.toFixed(2),
+                lon: r.lon.toFixed(2),
+              })
+            : null,
           r.hosting
             ? t(r.hostingBy === 'list' ? 'privacy.lookup.hostingList' : 'privacy.lookup.hostingName', {
                 org: r.org ?? `AS${r.asn}`,

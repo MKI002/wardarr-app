@@ -1,14 +1,16 @@
 // Locations from local databases, and what Wardarr keeps of addresses.
 // Every database here is written by the test, with invented data in the
 // documentation ranges only.
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import { gzipSync } from 'node:zlib';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { deriveAddressKey, geoFields, protectAddress } from '../src/geo/privacy.js';
-import { GeoService } from '../src/geo/service.js';
+import { deriveAddressKey, geoFields, PrivacyService, protectAddress } from '../src/geo/privacy.js';
+import { dbipUrl, GeoService, type GeoDownloadOptions } from '../src/geo/service.js';
 import { authHeaders, createTestApp, setupAdmin } from './helpers.js';
 import { writeMmdb } from './mmdb.js';
 
@@ -147,7 +149,7 @@ describe('GeoService lookup', () => {
     expect(geo.lookup('2001:db8:2::1')).toMatchObject({ precision: 'none', countryCode: null });
   });
 
-  it('never names a town the database does not know or is not sure of', async () => {
+  it('never names a town the database does not know or says it is not sure of', async () => {
     const geo = await service();
     expect(geo.lookup('203.0.113.70')).toMatchObject({
       precision: 'country',
@@ -165,14 +167,17 @@ describe('GeoService lookup', () => {
       lat: null,
       accuracyKm: 500,
     });
-    // No radius at all counts as not sure.
-    expect(geo.lookup('2001:db8:4::1')).toMatchObject({
-      precision: 'country',
+  });
+
+  it('names the town of a database that gives no radius, as approximate', async () => {
+    // As in the DB-IP Lite files: the town and point, with no accuracy of their own.
+    expect((await service()).lookup('2001:db8:4::1')).toMatchObject({
+      precision: 'city',
       countryCode: 'AT',
-      region: null,
-      city: null,
-      lat: null,
-      lon: null,
+      region: 'Example Valley',
+      city: 'Example Village',
+      lat: 47.25,
+      lon: 11.5,
       accuracyKm: null,
     });
   });
@@ -276,6 +281,169 @@ describe('GeoService databases', () => {
   });
 });
 
+describe('the automatic download', () => {
+  // The DB-IP files as the download serves them: gzip, one per month.
+  const dbipCity = (month: string) =>
+    writeMmdb({
+      type: 'DBIP-City-Lite',
+      buildEpoch: Math.floor(Date.parse(`${month}-01T00:00:00Z`) / 1000),
+      records: [
+        [
+          '203.0.113.0/24',
+          {
+            city: { names: { en: `Town ${month}` } },
+            subdivisions: [{ names: { en: 'Example State' } }],
+            country: { iso_code: 'DE' },
+            location: { latitude: 50.5, longitude: 8.25 },
+          },
+        ],
+      ],
+    });
+  const dbipAsn = (month: string) =>
+    writeMmdb({
+      type: 'DBIP-ASN-Lite (compat=GeoLite2-ASN)',
+      buildEpoch: Math.floor(Date.parse(`${month}-01T00:00:00Z`) / 1000),
+      records: [
+        [
+          '203.0.113.0/24',
+          { autonomous_system_number: 64501, autonomous_system_organization: 'Example Telecom' },
+        ],
+      ],
+    });
+
+  /** A download server with the given months; records what was asked. */
+  const server = (months: string[], over: Partial<Record<string, () => Response>> = {}) => {
+    const asked: string[] = [];
+    const fetch = (async (input: string | URL | Request) => {
+      const url = String(input);
+      asked.push(url);
+      if (over[url]) return over[url]();
+      for (const m of months) {
+        if (url === dbipUrl('city', m)) return new Response(gzipSync(dbipCity(m)));
+        if (url === dbipUrl('asn', m)) return new Response(gzipSync(dbipAsn(m)));
+      }
+      return new Response('not here', { status: 404 });
+    }) as typeof globalThis.fetch;
+    return { fetch, asked };
+  };
+
+  const downloader = async (
+    d: string,
+    download: GeoDownloadOptions,
+    now: () => Date,
+    extra: { cityPath?: string } = {},
+  ) => {
+    const geo = new GeoService({ dir: d, download, ...extra }, now);
+    await geo.load();
+    return geo;
+  };
+
+  it('fetches both files on the first start and finds towns with them', async () => {
+    const d = path.join(dir, 'dl-first');
+    const { fetch, asked } = server(['2026-06']);
+    const geo = await downloader(d, { fetch }, () => NOW);
+    expect(geo.status().databases.map((x) => x.source)).toEqual([null, null]);
+    await geo.refresh();
+    expect(asked).toEqual([dbipUrl('asn', '2026-06'), dbipUrl('city', '2026-06')]);
+    expect(geo.lookup('203.0.113.9')).toMatchObject({
+      precision: 'city',
+      city: 'Town 2026-06',
+      lat: 50.5,
+      accuracyKm: null,
+      asn: 64501,
+    });
+    const status = geo.status();
+    expect(status.databases).toEqual([
+      expect.objectContaining({ kind: 'city', source: 'download', type: 'DBIP-City-Lite', error: null }),
+      expect.objectContaining({ kind: 'asn', source: 'download', error: null }),
+    ]);
+    expect(status.download).toMatchObject({ enabled: true, running: false, error: null });
+    // Kept on disk: a restart reads it and asks nothing.
+    const again = await downloader(d, { fetch }, () => NOW);
+    await again.refresh();
+    expect(asked).toHaveLength(2);
+    expect(again.lookup('203.0.113.9').city).toBe('Town 2026-06');
+  });
+
+  it("takes last month's file while the new month is not out, then the new one once it is", async () => {
+    const d = path.join(dir, 'dl-month');
+    const early = server(['2026-05']);
+    let now = new Date('2026-06-01T08:00:00Z');
+    const geo = await downloader(d, { fetch: early.fetch }, () => now);
+    await geo.refresh();
+    expect(geo.lookup('203.0.113.9').city).toBe('Town 2026-05');
+    expect(geo.status().download.error).toBeNull();
+    // Asked again only after a day.
+    now = new Date('2026-06-01T20:00:00Z');
+    await geo.refresh();
+    expect(early.asked.filter((u) => u.endsWith('2026-06.mmdb.gz'))).toHaveLength(2);
+    const later = server(['2026-05', '2026-06']);
+    const geo2 = await downloader(d, { fetch: later.fetch }, () => new Date('2026-06-02T09:00:00Z'));
+    await geo2.refresh();
+    expect(later.asked).toEqual([dbipUrl('asn', '2026-06'), dbipUrl('city', '2026-06')]);
+    expect(geo2.lookup('203.0.113.9').city).toBe('Town 2026-06');
+  });
+
+  it('keeps the file in place when a download fails, and says why', async () => {
+    const d = path.join(dir, 'dl-fail');
+    const ok = server(['2026-05']);
+    const geo = await downloader(d, { fetch: ok.fetch }, () => new Date('2026-05-20T00:00:00Z'));
+    await geo.refresh();
+    const broken = server([], {
+      [dbipUrl('asn', '2026-06')]: () => new Response(gzipSync(Buffer.from('not a database'))),
+      [dbipUrl('city', '2026-06')]: () => new Response(Buffer.from('not gzip at all')),
+    });
+    const geo2 = await downloader(d, { fetch: broken.fetch }, () => NOW);
+    await geo2.refresh();
+    expect(geo2.lookup('203.0.113.9')).toMatchObject({ city: 'Town 2026-05', asn: 64501 });
+    expect(geo2.status().download.error).toBe('notADatabase');
+    expect(readFileSync(path.join(d, 'download.json'), 'utf8')).toContain('2026-05');
+
+    const offline = (async () => {
+      throw new TypeError('fetch failed');
+    }) as typeof globalThis.fetch;
+    const empty = await downloader(path.join(dir, 'dl-offline'), { fetch: offline }, () => NOW);
+    await empty.refresh();
+    expect(empty.status().download).toMatchObject({ error: 'network', running: false });
+    expect(empty.lookup('203.0.113.9').precision).toBe('none');
+  });
+
+  it('never downloads when turned off, by the setting or the environment, or for a slot the admin filled', async () => {
+    const { fetch, asked } = server(['2026-06']);
+    const off = await downloader(path.join(dir, 'dl-off'), { fetch }, () => NOW);
+    off.downloadSetting = () => false;
+    await off.refresh(true);
+    const env = await downloader(path.join(dir, 'dl-env'), { fetch, forcedOff: true }, () => NOW);
+    await env.refresh(true);
+    expect(asked).toEqual([]);
+    expect(env.status().download).toMatchObject({ enabled: false, forcedOff: true });
+    // The environment's town file stays; only the network file is fetched.
+    const mixed = await downloader(path.join(dir, 'dl-mixed'), { fetch }, () => NOW, {
+      cityPath: path.join(dir, 'city.mmdb'),
+    });
+    await mixed.refresh(true);
+    expect(asked).toEqual([dbipUrl('asn', '2026-06')]);
+    expect(mixed.status().databases.map((x) => x.source)).toEqual(['env', 'download']);
+  });
+
+  it('lets an upload win over the download, and the download come back when it is removed', async () => {
+    const d = path.join(dir, 'dl-upload');
+    const { fetch } = server(['2026-06']);
+    const geo = await downloader(d, { fetch }, () => NOW);
+    await geo.refresh();
+    await geo.upload(Readable.from([cityDb()]));
+    expect(geo.status().databases[0]).toMatchObject({ source: 'upload', type: 'GeoLite2-City' });
+    expect(geo.lookup('203.0.113.7').city).toBe('Example City');
+    await geo.remove('city');
+    expect(geo.status().databases[0]).toMatchObject({ source: 'download', type: 'DBIP-City-Lite' });
+    // A downloaded file is removed only while downloads are off.
+    await expect(geo.remove('city')).rejects.toMatchObject({ status: 409 });
+    geo.downloadSetting = () => false;
+    await geo.remove('city');
+    expect(geo.status().databases[0]).toMatchObject({ source: null });
+  });
+});
+
 describe('protectAddress', () => {
   const key = deriveAddressKey(Buffer.alloc(32, 1));
 
@@ -371,6 +539,8 @@ describe('privacy routes', () => {
       },
       { method: 'POST', url: '/api/geo/lookup', payload: { address: '203.0.113.7' } },
       { method: 'DELETE', url: '/api/geo/databases/city' },
+      { method: 'PUT', url: '/api/geo/download', payload: { enabled: false } },
+      { method: 'POST', url: '/api/geo/download/run' },
     ] as const;
     for (const c of calls) {
       const res = await t.app.inject({ ...c, headers: user });
@@ -400,6 +570,37 @@ describe('privacy routes', () => {
     expect(saved.statusCode).toBe(200);
     expect(saved.json().settings).toEqual({ addressMode: 'truncated', addressDays: 14, cityDays: 30 });
     expect(t.privacy.protect('203.0.113.7')).toBe('203.0.113.0/24');
+  });
+
+  it('turns the automatic download off and on, and keeps that apart from the other settings', async () => {
+    const off = await t.app.inject({
+      method: 'PUT',
+      url: '/api/geo/download',
+      headers: admin,
+      payload: { enabled: false },
+    });
+    expect(off.statusCode).toBe(200);
+    expect(off.json().geo.download).toMatchObject({ setting: false, enabled: false });
+    expect(t.privacy.downloadDatabases()).toBe(false);
+    // Saving the other settings leaves it as it is.
+    await t.app.inject({
+      method: 'PUT',
+      url: '/api/privacy/settings',
+      headers: admin,
+      payload: { addressMode: 'truncated', addressDays: 14, cityDays: 30 },
+    });
+    const fresh = new PrivacyService(t.db, randomBytes(32));
+    expect(fresh.downloadDatabases()).toBe(false);
+    expect(fresh.settings()).toMatchObject({ addressMode: 'truncated' });
+    const on = await t.app.inject({
+      method: 'PUT',
+      url: '/api/geo/download',
+      headers: admin,
+      payload: { enabled: true },
+    });
+    expect(on.json().geo.download).toMatchObject({ setting: true });
+    const bad = await t.app.inject({ method: 'PUT', url: '/api/geo/download', headers: admin, payload: {} });
+    expect(bad.statusCode).toBe(400);
   });
 
   it('refuses settings out of range', async () => {

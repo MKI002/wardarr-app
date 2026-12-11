@@ -1,6 +1,7 @@
 # 0017: Locations from local files, and what is kept of player addresses
 
-Status: accepted
+Status: accepted; the database download and places without a radius are changed by
+[0034](0034-location-database-download.md).
 
 ## Only local databases, never a lookup service
 

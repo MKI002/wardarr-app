@@ -5818,26 +5818,34 @@
      "databases": [
       {
        "kind": "city",
-       "source": "upload",
-       "type": "GeoLite2-City",
-       "builtAt": "2026-11-14T16:19:23.076Z",
-       "ageDays": 23,
+       "source": "download",
+       "type": "DBIP-City-Lite",
+       "builtAt": "2026-12-01T06:00:00.000Z",
+       "ageDays": 6,
        "stale": false,
-       "sizeBytes": 61340212,
+       "sizeBytes": 131872340,
        "error": null
       },
       {
        "kind": "asn",
-       "source": "upload",
-       "type": "GeoLite2-ASN",
-       "builtAt": "2026-09-24T16:19:23.076Z",
-       "ageDays": 74,
-       "stale": true,
-       "sizeBytes": 8402771,
+       "source": "download",
+       "type": "DBIP-ASN-Lite (compat=GeoLite2-ASN)",
+       "builtAt": "2026-12-01T06:00:00.000Z",
+       "ageDays": 6,
+       "stale": false,
+       "sizeBytes": 8317552,
        "error": null
       }
      ],
-     "staleDays": 60
+     "staleDays": 60,
+     "download": {
+      "enabled": true,
+      "setting": true,
+      "forcedOff": false,
+      "running": false,
+      "checkedAt": "2026-12-07T13:19:23.473Z",
+      "error": null
+     }
     },
     "historyDays": 365
    }
@@ -94618,7 +94626,8 @@
     "cityDays": 90,
     "geo": {
      "city": true,
-     "asn": true
+     "asn": true,
+     "dbip": true
     }
    }
   },
@@ -96076,7 +96085,8 @@
     "cityDays": 90,
     "geo": {
      "city": true,
-     "asn": true
+     "asn": true,
+     "dbip": true
     }
    }
   },
@@ -97932,7 +97942,8 @@
     "cityDays": 90,
     "geo": {
      "city": true,
-     "asn": true
+     "asn": true,
+     "dbip": true
     }
    }
   },
@@ -99934,7 +99945,8 @@
     "cityDays": 90,
     "geo": {
      "city": true,
-     "asn": true
+     "asn": true,
+     "dbip": true
     }
    }
   },

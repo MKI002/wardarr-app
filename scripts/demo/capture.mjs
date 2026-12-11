@@ -2666,7 +2666,7 @@ try {
     const origins = await get(`/api/streams/origins?days=${days}`);
     // The places were written straight into the history, as a location database would have left them; the demo server
     // has no database file, so the recording says it has one (it is the recording of an invented one).
-    if (origins) origins.geo = { city: true, asn: true };
+    if (origins) origins.geo = { city: true, asn: true, dbip: true };
     for (const place of (origins?.places ?? []).slice(0, 12))
       await get(`/api/streams/origins/plays?days=${days}&place=${encodeURIComponent(place.key)}&limit=12`);
   }
@@ -2808,32 +2808,33 @@ try {
     inventSearches(inst, n, Date.now());
   }
 
-  // The demo server has no location database (Wardarr never downloads one).
-  // Show a current city database and an ASN database that has gone stale.
+  // The demo server downloads no location database. Show the free DB-IP files
+  // as Wardarr keeps them: downloaded by itself at the start of this month.
   const privacy = fixtures['/api/privacy'].body;
-  const builtDaysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const now = new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 6));
+  const age = Math.floor((now.getTime() - monthStart.getTime()) / 86_400_000);
   privacy.geo.databases = [
-    {
-      kind: 'city',
-      source: 'upload',
-      type: 'GeoLite2-City',
-      builtAt: builtDaysAgo(23),
-      ageDays: 23,
-      stale: false,
-      sizeBytes: 61_340_212,
-      error: null,
-    },
-    {
-      kind: 'asn',
-      source: 'upload',
-      type: 'GeoLite2-ASN',
-      builtAt: builtDaysAgo(74),
-      ageDays: 74,
-      stale: true,
-      sizeBytes: 8_402_771,
-      error: null,
-    },
-  ];
+    { kind: 'city', size: 131_872_340, type: 'DBIP-City-Lite' },
+    { kind: 'asn', size: 8_317_552, type: 'DBIP-ASN-Lite (compat=GeoLite2-ASN)' },
+  ].map(({ kind, size, type }) => ({
+    kind,
+    source: 'download',
+    type,
+    builtAt: monthStart.toISOString(),
+    ageDays: age,
+    stale: false,
+    sizeBytes: size,
+    error: null,
+  }));
+  privacy.geo.download = {
+    enabled: true,
+    setting: true,
+    forcedOff: false,
+    running: false,
+    checkedAt: new Date(now.getTime() - 3 * 3_600_000).toISOString(),
+    error: null,
+  };
 
   // The keys were all made a moment ago; the demo shows keys with some history, and ids that do not change.
   const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString();

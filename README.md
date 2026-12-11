@@ -87,7 +87,7 @@
 <h2>Why it feels different</h2>
 
 <p><b>Calm.</b> Nothing acts behind your back: previews first, budgets on every automatic step.</p>
-<p><b>Private.</b> One container, one SQLite file, no cloud, no telemetry. The map and the location lookup run on your own server, and addresses are kept as fingerprints by default.</p>
+<p><b>Private.</b> One container, one SQLite file, no cloud, no telemetry. The map and the location lookup run on your own server (the free location database downloads itself), and addresses are kept as fingerprints by default.</p>
 <p><b>Yours.</b> Connect as many Sonarrs, Radarrs and media servers as you like.</p>
 
 <br />

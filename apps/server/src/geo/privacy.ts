@@ -85,23 +85,43 @@ export class PrivacyService {
     private readonly addressKey: Buffer,
   ) {}
 
+  private downloadCached: boolean | null = null;
+
+  private raw(): Record<string, unknown> {
+    return this.db.select().from(privacySettings).where(eq(privacySettings.id, ROW)).get()?.config ?? {};
+  }
+
+  private write(config: Record<string, unknown>): void {
+    const updatedAt = new Date().toISOString();
+    this.db
+      .insert(privacySettings)
+      .values({ id: ROW, config, updatedAt })
+      .onConflictDoUpdate({ target: privacySettings.id, set: { config, updatedAt } })
+      .run();
+  }
+
   settings(): PrivacySettings {
-    this.cached ??= normalizePrivacy(
-      this.db.select().from(privacySettings).where(eq(privacySettings.id, ROW)).get()?.config,
-    );
+    this.cached ??= normalizePrivacy(this.raw());
     return this.cached;
   }
 
   save(input: PrivacySettings): PrivacySettings {
     const config = normalizePrivacy(input);
-    const updatedAt = new Date().toISOString();
-    this.db
-      .insert(privacySettings)
-      .values({ id: ROW, config: { ...config }, updatedAt })
-      .onConflictDoUpdate({ target: privacySettings.id, set: { config: { ...config }, updatedAt } })
-      .run();
+    // Other keys in the row (the download setting) stay.
+    this.write({ ...this.raw(), ...config });
     this.cached = config;
     return config;
+  }
+
+  /** Wardarr downloads the free location databases by itself and keeps them current; on unless turned off. */
+  downloadDatabases(): boolean {
+    this.downloadCached ??= this.raw().geoDownload !== false;
+    return this.downloadCached;
+  }
+
+  setDownloadDatabases(on: boolean): void {
+    this.write({ ...this.raw(), geoDownload: on });
+    this.downloadCached = on;
   }
 
   /** The address as the current settings allow it to be stored. */

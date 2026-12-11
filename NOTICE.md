@@ -60,3 +60,10 @@ a neutral square.
 Only add a logo whose license allows redistribution, take it from the project's own
 repository or brand kit, strip editor metadata (`exiftool -all=` for PNG, no
 `sodipodi`/`inkscape` attributes or `<metadata>` in SVG) and add a row to the table above.
+
+## Location data
+
+Wardarr downloads the free [DB-IP](https://db-ip.com) Lite databases (IP to City Lite and IP
+to ASN Lite) at run time; they are not part of the repository or the image. They are licensed
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and Wardarr credits DB-IP
+next to the places it shows: "IP geolocation by DB-IP".
