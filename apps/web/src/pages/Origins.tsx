@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { RankedBars, type RankedBar } from '../components/charts';
 import { BIG_NUMBER, Odometer, PageHeader } from '../components/dash';
+import { DbipCredit } from '../components/origins/DbipCredit';
 import { OriginMap, type MapArc, type MapMark } from '../components/origins/OriginMap';
 import {
   Button,
@@ -311,7 +312,7 @@ function Body({
       {chosenPlace ? (
         <Here report={report} filter={filter} place={chosenPlace} names={names} personName={personName} />
       ) : null}
-      <Caveats />
+      <Caveats dbip={!!report.geo.dbip} />
     </div>
   );
 }
@@ -988,21 +989,24 @@ function Here({
 
 // ----------------------------------------------------------------- caveats
 
-function Caveats() {
+function Caveats({ dbip }: { dbip: boolean }) {
   const { t } = useTranslation();
   return (
-    <Disclosure title={t('origins.caveats.title')}>
-      <ul className="flex max-w-3xl list-disc flex-col gap-2 pl-5 text-sm text-pretty">
-        <li>{t('origins.caveats.where')}</li>
-        <li>{t('origins.caveats.classes')}</li>
-        <li>
-          {t('origins.caveats.pairs', {
-            km: PAIR_LIMITS.minApartKm,
-            minutes: PAIR_LIMITS.minOverlapMs / 60_000,
-          })}
-        </li>
-        <li>{t('origins.caveats.map')}</li>
-      </ul>
-    </Disclosure>
+    <>
+      <Disclosure title={t('origins.caveats.title')}>
+        <ul className="flex max-w-3xl list-disc flex-col gap-2 pl-5 text-sm text-pretty">
+          <li>{t('origins.caveats.where')}</li>
+          <li>{t('origins.caveats.classes')}</li>
+          <li>
+            {t('origins.caveats.pairs', {
+              km: PAIR_LIMITS.minApartKm,
+              minutes: PAIR_LIMITS.minOverlapMs / 60_000,
+            })}
+          </li>
+          <li>{t('origins.caveats.map')}</li>
+        </ul>
+      </Disclosure>
+      {dbip ? <DbipCredit /> : null}
+    </>
   );
 }

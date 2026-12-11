@@ -1008,6 +1008,18 @@ function privacyMutation(path: string, input: Record<string, Json>): Answer {
     answers.set('/api/privacy', ok(next));
     return ok(next);
   }
+  // The download switch changes in memory; nothing is downloaded.
+  if (path === '/api/geo/download' || path === '/api/geo/download/run') {
+    const view = obj(body('/api/privacy'));
+    const geo = obj(view.geo);
+    const setting = typeof input.enabled === 'boolean' ? input.enabled : obj(geo.download).setting;
+    const next = {
+      ...view,
+      geo: { ...geo, download: { ...obj(geo.download), setting, enabled: setting } },
+    };
+    answers.set('/api/privacy', ok(next));
+    return ok(next);
+  }
   // The demo stores no player addresses, so a shorter time removes nothing.
   if (path === '/api/privacy/impact') return ok({ addresses: 0, places: 0 });
   // Honest about the kind of address; the demo has no database, so no place.

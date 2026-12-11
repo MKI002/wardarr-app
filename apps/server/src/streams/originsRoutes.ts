@@ -32,12 +32,14 @@ export function originsAnswerer(deps: {
     const geo = {
       city: dbs.some((d) => d.kind === 'city' && d.type !== null),
       asn: dbs.some((d) => d.kind === 'asn' && d.type !== null),
+      // The DB-IP Lite files ask for a credit wherever their places are shown (CC BY 4.0).
+      dbip: dbs.some((d) => d.source === 'download' || /dbip/i.test(d.type ?? '')),
     };
     const seen = deps.db.get(
       sql`select count(*) as n, max(id) as last, max(last_seen_at) as seenAt, coalesce(sum(played_ms), 0) as played,
         count(lat) as points, count(country) as countries from stream_history`,
     );
-    const key = `${JSON.stringify(seen)}|${settings.cityDays}|${geo.city}|${geo.asn}`;
+    const key = `${JSON.stringify(seen)}|${settings.cityDays}|${geo.city}|${geo.asn}|${geo.dbip}`;
     const kept = memo.get(String(days));
     if (kept && kept.key === key && Date.now() - kept.at < 60_000) return kept.answer;
     const answer = originsReport(deps.db, {

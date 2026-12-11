@@ -19,8 +19,8 @@ test('an admin decides what is kept of player addresses', async ({ page }) => {
   await page.goto('/settings?section=privacy');
   await expect(page.getByRole('heading', { name: 'What Wardarr keeps' })).toBeVisible();
   await expect(page.getByText('Player addresses are kept as a fingerprint for 90 days')).toBeVisible();
-  // No database: Wardarr says so instead of guessing.
-  await expect(page.getByText('No database yet')).toBeVisible();
+  // No database (the suite turns the download off): Wardarr says so instead of guessing.
+  await expect(page.getByText(/^Off\. Plays get no country/)).toBeVisible();
 
   // The picture follows the change before it is saved.
   await page.getByText('Network only', { exact: true }).click();

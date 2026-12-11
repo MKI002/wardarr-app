@@ -52,8 +52,8 @@
   },
   "notes": {
     "label": "Notes about the data",
-    "noDatabase": "No location database is set up, so new plays from outside get no place. Home network and outside are still told apart.",
-    "setUp": "Set one up in Settings → Privacy",
+    "noDatabase": "The location database is not there yet, so new plays from outside get no place. Home network and outside are still told apart.",
+    "setUp": "See Settings → Privacy",
     "cut": "There are more places than Wardarr reads at once. The smallest are left out of the map and the lists.",
     "oldPlaces": "Towns are kept for {{count}} days, so older plays in this range show only their country.",
     "oldPlacesLink": "Change this in Settings → Privacy",

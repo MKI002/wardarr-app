@@ -56,41 +56,53 @@
   },
   "db": {
     "title": "Location database",
-    "offline": "Wardarr finds places in database files on this server. It never asks a service on the internet and never downloads a file by itself.",
-    "none": "No database yet, so plays get no country, town or provider. Wardarr never asks a service on the internet; it needs a file from you.",
+    "auto": "Working. Wardarr finds the country, town and provider of each player with the free DB-IP Lite database, which it downloads by itself and updates every month. Player addresses never leave this server: only the database file is downloaded.",
+    "ready": "Working. Wardarr finds the country, town and provider of each player with the database below. Player addresses never leave this server.",
+    "downloading": "Downloading the location database (about 120 MB, takes a minute or two). Places show up as soon as it is in.",
+    "soon": "Wardarr downloads the free location database by itself in a moment. Places show up as soon as it is in.",
+    "failed": "The location database could not be downloaded: {{reason}} Wardarr tries again every few hours.",
+    "updateFailed": "The last monthly update failed: {{reason}} The file above is still used, and Wardarr tries again in a few hours.",
+    "retry": "Try again now",
+    "none": "Off. Plays get no country, town or provider. Turn on the automatic download below, or use a file of your own.",
+    "downloadError": {
+      "network": "the download server (download.db-ip.com) could not be reached. Check that Wardarr may reach the internet.",
+      "notFound": "the download server has no file for this month yet.",
+      "notADatabase": "the downloaded file was broken.",
+      "tooLarge": "the downloaded file was far larger than expected."
+    },
+    "ownTitle": "Download settings and your own database",
+    "toggle": "Download and update the database automatically",
+    "toggleHelp": "Fetches the free DB-IP Lite city and network files once a month from download.db-ip.com. Only the file is downloaded; no address or other data is sent.",
+    "toggleEnv": "Turned off by {{env}}=false in the container's settings.",
+    "where": "Any MaxMind-format file (.mmdb, up to 256 MB) can be used instead, for example GeoLite2 City and ASN from MaxMind (free account) or a paid GeoIP2 file. It wins over the download, and Wardarr tells by itself which kind it is. Paths in WARDARR_GEOIP_CITY and WARDARR_GEOIP_ASN win over both.",
     "upload": "Upload a database",
     "uploaded": "Database uploaded.",
     "removed": "{{name}} removed.",
     "remove": "Remove",
     "removeTitle": "Remove the database “{{name}}”?",
-    "where": "Wardarr reads files in MMDB format (.mmdb), up to 256 MB each. Free ones: GeoLite2 City and GeoLite2 ASN from MaxMind (needs a free account), or the DB-IP Lite city and ASN files (no account). Wardarr tells by itself which kind a file is. They are not downloaded automatically, because their licences need your own account. Update them about once a month.",
-    "built": "built {{date}}",
+    "removeBack": "Wardarr goes back to the free database it downloads. What is already stored stays.",
     "fromEnv": "set by {{env}}",
-    "ageLabel": "Age of {{name}}",
-    "age_one": "{{count}} day old",
-    "age_other": "{{count}} days old",
-    "fresh": "Counts as out of date after {{days}} days (the mark).",
-    "stale": "Out of date: older than {{days}} days. Addresses change hands, so places get less reliable. Upload a newer file.",
+    "fromUpload": "your own file",
+    "fromDownload": "downloaded by Wardarr, updated every month",
+    "fromDownloadOff": "downloaded by Wardarr; automatic updates are off",
+    "stale": "Out of date: {{count}} days old. Addresses change hands, so places get less reliable. Upload a newer file.",
+    "staleDownload": "Out of date: {{count}} days old. Wardarr keeps trying to download a newer one.",
+    "staleEnv": "Out of date: {{count}} days old. Replace the file behind {{env}} and restart Wardarr.",
     "city": {
       "title": "Towns and countries",
-      "what": "GeoLite2 City or Country, or DB-IP Lite City",
-      "missing": "Not set up. Plays get no country or town.",
-      "removeBody": "Plays from now on get no country or town until you upload a new file. What is already stored stays."
+      "missing": "None yet. Plays get no country or town.",
+      "removeBody": "Plays from now on get no country or town until there is a new file. What is already stored stays."
     },
     "asn": {
       "title": "Networks and providers",
-      "what": "GeoLite2 ASN or DB-IP Lite ASN",
-      "missing": "Not set up. Plays get no provider, and Wardarr cannot spot hosting networks such as VPNs.",
-      "removeBody": "Plays from now on get no provider, and hosting networks go unnoticed, until you upload a new file. What is already stored stays."
+      "missing": "None yet. Plays get no provider, and Wardarr cannot spot hosting networks such as VPNs.",
+      "removeBody": "Plays from now on get no provider, and hosting networks go unnoticed, until there is a new file. What is already stored stays."
     },
     "error": {
       "unreadable": "The file set in {{env}} cannot be read as a database. Check the path and the file.",
       "wrongKind": "The file set in {{env}} is a different kind of database."
     },
-    "removeNamed": "Remove {{name}}",
-    "whereTitle": "Where to get a database",
-    "mark": "{{days}} d",
-    "staleEnv": "Out of date: older than {{days}} days. Addresses change hands, so places get less reliable. Replace the file behind {{env}} and restart Wardarr."
+    "removeNamed": "Remove {{name}}"
   },
   "lookup": {
     "title": "Try an address",
@@ -115,16 +127,18 @@
     "hostingList": "Hosting provider: {{org}}. Known to rent out servers.",
     "hostingName": "Hosting provider: {{org}}. Its name says it rents out servers.",
     "network": "Network AS{{asn}} {{org}}",
-    "noDatabase": "No location database set up, so there is no place.",
+    "noDatabase": "No location database yet, so there is no place.",
     "placeCountry": "{{place}} (the database only knows the country)",
-    "placeNoAccuracy": "{{place}}. This database gives no accuracy, so only the country is named.",
-    "placeCoarse": "{{place}}. The database is only sure within about {{km}} km, so only the country is named."
+    "placeCoarse": "{{place}}. The database is only sure within about {{km}} km, so only the country is named.",
+    "placeApprox": "{{place}} (approximate: this database gives no accuracy)",
+    "point": "Point {{lat}}, {{lon}}"
   },
   "errors": {
     "tooLarge": "The file is larger than 256 MB.",
     "notADatabase": "This is not an MMDB database file.",
     "unknownDatabase": "Wardarr cannot use this database: it holds neither places nor networks.",
-    "setByEnvironment": "This kind of database is set by an environment variable, which wins over an upload."
+    "setByEnvironment": "This kind of database is set by an environment variable, which wins over an upload.",
+    "downloadsOn": "Turn off the automatic download first, or it comes straight back."
   },
   "err": {
     "load": "Could not load the privacy settings.",
@@ -143,5 +157,9 @@
     "city_other": "Town and coordinates are removed from plays older than {{days}}: {{count}} plays now.",
     "final": "This happens at the next daily clean-up and cannot be undone. The plays themselves stay.",
     "go": "Save and remove"
+  },
+  "credit": {
+    "by": "IP geolocation by",
+    "name": "DB-IP"
   }
 }

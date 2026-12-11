@@ -36,6 +36,8 @@ const schema = z.object({
   WARDARR_GEOIP_CITY: z.string().optional(),
   /** Network database (.mmdb) for providers, instead of one uploaded in Settings. */
   WARDARR_GEOIP_ASN: z.string().optional(),
+  /** false: never download the free location databases, whatever Settings says. */
+  WARDARR_GEOIP_DOWNLOAD: bool,
 });
 
 export interface Config {
@@ -53,6 +55,7 @@ export interface Config {
   trashDir: string | undefined;
   geoipCity: string | undefined;
   geoipAsn: string | undefined;
+  geoipDownload: boolean;
 }
 
 /**
@@ -80,5 +83,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trashDir: parsed.WARDARR_TRASH_DIR ? path.resolve(parsed.WARDARR_TRASH_DIR) : undefined,
     geoipCity: parsed.WARDARR_GEOIP_CITY ? path.resolve(parsed.WARDARR_GEOIP_CITY) : undefined,
     geoipAsn: parsed.WARDARR_GEOIP_ASN ? path.resolve(parsed.WARDARR_GEOIP_ASN) : undefined,
+    geoipDownload: parsed.WARDARR_GEOIP_DOWNLOAD !== false,
   };
 }

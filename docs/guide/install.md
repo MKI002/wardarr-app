@@ -78,8 +78,9 @@ Everything else is set in the web interface. These environment variables are opt
 | `WARDARR_HTTP_TIMEOUT_MS` | `10000`   | Timeout for calls to your services.                                                                                              |
 | `WARDARR_LOG_LEVEL`       | `info`    | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`.                                                                  |
 | `WARDARR_TRASH_DIR`       | none      | Local checkout of the TRaSH Guides, used instead of downloading them from GitHub.                                                |
-| `WARDARR_GEOIP_CITY`      | none      | Location database (`.mmdb`, e.g. GeoLite2 City) instead of one uploaded in Settings. Wardarr never downloads one itself.         |
-| `WARDARR_GEOIP_ASN`       | none      | Network database (`.mmdb`, e.g. GeoLite2 ASN) instead of one uploaded in Settings.                                               |
+| `WARDARR_GEOIP_DOWNLOAD`  | `true`    | `false`: never download the free DB-IP Lite location database, whatever Settings → Privacy says.                                 |
+| `WARDARR_GEOIP_CITY`      | none      | Location database (`.mmdb`, e.g. GeoLite2 City) instead of the downloaded one or an upload.                                      |
+| `WARDARR_GEOIP_ASN`       | none      | Network database (`.mmdb`, e.g. GeoLite2 ASN) instead of the downloaded one or an upload.                                        |
 
 ### Behind a reverse proxy
 
@@ -98,8 +99,9 @@ server-sent events, so turn off response buffering for `/api/events` if your pro
 - No telemetry, no analytics, no calls home. Posters are loaded through Wardarr, so the poster
   host never sees who is looking.
 - Places come from a database file on your own server, and the map is a file that ships with
-  Wardarr. No address, title or name goes to a lookup or map service; Wardarr never downloads a
-  database itself.
+  Wardarr. No address, title or name goes to a lookup or map service. Wardarr downloads the free
+  DB-IP Lite database once a month from `download.db-ip.com`; that request asks for the file and
+  sends nothing else (`WARDARR_GEOIP_DOWNLOAD=false` turns it off).
 - Only admins see player addresses, places and devices. By default Wardarr keeps an address
   only as a fingerprint made with your server's secret key; you can choose the network only, the
   full address or nothing, and how long (90 days by default), under Settings → Privacy. See

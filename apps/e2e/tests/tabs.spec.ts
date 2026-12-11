@@ -558,8 +558,8 @@ test('Origins is a tab of Watching and degrades honestly without a location data
   await expect(
     main.getByText(/No plays in this time|plays? with a known address|no address for/).first(),
   ).toBeVisible();
-  await expect(main.getByText('No location database is set up', { exact: false })).toBeVisible();
-  await main.getByRole('link', { name: 'Set one up in Settings → Privacy' }).click();
+  await expect(main.getByText('The location database is not there yet', { exact: false })).toBeVisible();
+  await main.getByRole('link', { name: 'See Settings → Privacy' }).click();
   await expect(page).toHaveURL(/section=privacy/);
   await page.goBack();
   // No place in any play: no map, no empty frame.

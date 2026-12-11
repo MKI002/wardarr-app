@@ -1,44 +1,62 @@
 # Locations and player addresses
 
-Media servers report the address of each player. Wardarr can turn it into a country, a town
-and a network, using a database file on your own server. **Settings → Privacy** decides what
+Media servers report the address of each player. Wardarr turns it into a country, a town, a
+point on the map and a network, using a database file on your own server. There is nothing to
+set up: Wardarr downloads the free database by itself. **Settings → Privacy** decides what
 Wardarr keeps of addresses and places, and for how long. Only admins see this section, and
 only admins ever see addresses or places.
 
-## No calls to the internet
+## The location database
 
-Wardarr never sends an address to a lookup service and never downloads a database by itself.
-You give it a file in the MaxMind database format (`.mmdb`):
+Soon after the first start, Wardarr downloads the free **DB-IP Lite** files from
+`download.db-ip.com` into `geoip/` in the data folder:
+
+- **IP to City Lite** (about 120 MB to download, 130 MB on disk): country, region, town and a
+  point for each address.
+- **IP to ASN Lite** (about 8 MB): who runs the network, and whether it is a hosting network
+  (a VPN, a proxy or a rented server).
+
+DB-IP publishes new files at the start of each month, and Wardarr fetches them by itself. While
+a month's file is not out yet, last month's stays in use. When a download fails, the file in
+place stays and Wardarr tries again a few hours later; **Settings → Privacy** shows what went
+wrong and has a _Try again now_ button.
+
+**Your addresses stay home.** The download asks for the month's file and nothing else: no
+player address, no title and no name is sent anywhere. Every lookup happens on your server.
+
+The files are free under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so Wardarr
+names DB-IP wherever it shows their places ("IP geolocation by DB-IP"). They are not part of a
+backup; a restored server downloads them again.
+
+### Turning the download off
+
+Under **Settings → Privacy → Download settings and your own database**, switch off _Download
+and update the database automatically_. The file in place keeps working (and can then be
+removed); it is just no longer updated. To make sure Wardarr never downloads anything, set
+`WARDARR_GEOIP_DOWNLOAD=false` in the container's settings.
+
+### A database of your own
+
+Any file in the MaxMind database format (`.mmdb`) can be used instead, for example when you
+already keep one up to date:
 
 | Database               | Where to get it                                 | Account          |
 | ---------------------- | ----------------------------------------------- | ---------------- |
 | GeoLite2 City, Country | MaxMind, GeoLite2 download page                 | free MaxMind one |
 | GeoLite2 ASN           | MaxMind, GeoLite2 download page                 | free MaxMind one |
-| DB-IP City Lite (mmdb) | DB-IP, "IP to City Lite", MMDB format           | none             |
-| DB-IP ASN Lite (mmdb)  | DB-IP, "IP to ASN Lite", MMDB format            | none             |
 | GeoIP2 City, ISP       | MaxMind, paid; works the same as the free files | paid             |
 
-Two kinds of file are useful, and either works alone:
-
-- **Towns and countries** (City or Country): where a player is.
-- **Networks and providers** (ASN or ISP): who runs the network, and whether it is a hosting
-  network (a VPN, a proxy or a rented server).
-
-### Upload or path
-
-- **Upload**: _Upload a database_ in Settings → Privacy. Wardarr reads the file's own
-  description and puts it in the right slot. The file is kept in `geoip/` in the data folder
-  and is part of no backup. Up to 256 MB.
+- **Upload**: _Upload a database_ in the same place. Wardarr reads the file's own description
+  and puts it in the right slot, up to 256 MB. An upload wins over the downloaded file; remove
+  it and Wardarr goes back to the download.
 - **Path**: set `WARDARR_GEOIP_CITY` and/or `WARDARR_GEOIP_ASN` to a file, for example one
-  that a separate updater keeps fresh. A path wins over an upload, and the page says so.
+  that a separate updater keeps fresh. A path wins over both, and the page says so.
 
-### Keep it fresh
+A file of your own is not updated by Wardarr. The page shows how old it is; after 60 days it is
+marked out of date.
 
-Address blocks change hands all the time. The page shows when each file was built and how
-old it is; after 60 days it is marked out of date. Replace it about once a month, with a new
-upload or by replacing the file behind the path and restarting Wardarr.
-
-Without a file nothing breaks: plays get no country, town or provider, and the page says so.
+Without any database nothing breaks: plays get no country, town or provider, and the page says
+so.
 
 ## What Wardarr says about an address
 
@@ -58,11 +76,12 @@ server then reports that address instead of the player's. Carrier-grade NAT is s
 customers of one provider and used by VPN meshes, so it says nothing about where someone is. IPv4 addresses written as IPv6 (`::ffff:…`) count as the
 IPv4 address.
 
-For a public address, Wardarr shows only what the database is sure of:
+For a public address, Wardarr shows what the database knows:
 
-- A town, region or point is named only when the database gives an accuracy radius of 250 km
-  or less ("within about 20 km"). With a wider radius, or none at all (the DB-IP Lite files give
-  none), Wardarr names only the country and says why.
+- The town, region and point on the map. DB-IP's free files give no accuracy, so Wardarr calls
+  such a place approximate; the maps draw it with a 250 km circle of doubt, and the checks for
+  streams far apart allow for it. A database that does state its accuracy (the MaxMind files)
+  is trusted up to 250 km: with a wider radius, Wardarr names only the country and says why.
 - The country is where the database says the address is used. Where a block is merely
   registered is not taken as a place: that is often far from the people using it.
 - A **hosting provider** is named as such, with the reason: its network number is on Wardarr's

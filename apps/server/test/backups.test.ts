@@ -359,6 +359,7 @@ describe('backup routes', () => {
       trashDir: undefined,
       geoipCity: undefined,
       geoipAsn: undefined,
+      geoipDownload: false,
     };
     const server = await startServer(config, path.join(dataDir, 'no-web'));
     const base = server.address();

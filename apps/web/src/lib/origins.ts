@@ -54,7 +54,8 @@ export interface Report {
   pairsPartial: boolean;
   hostingNetworks: Array<{ name: string | null; plays: number }>;
   cityDays: number;
-  geo: { city: boolean; asn: boolean };
+  /** dbip: places come from the DB-IP Lite files, which ask for a credit. */
+  geo: { city: boolean; asn: boolean; dbip?: boolean };
 }
 
 /** What the page is narrowed to: one place or kind of network, one person, both or neither. */
