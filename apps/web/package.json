@@ -19,7 +19,7 @@
     "@wardarr/core": "workspace:*",
     "@wardarr/i18n": "workspace:*",
     "i18next": "^27.2.11",
-    "motion": "^14.14.0",
+    "motion": "^15.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.3"
