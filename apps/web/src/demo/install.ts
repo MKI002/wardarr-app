@@ -1012,7 +1012,7 @@ function privacyMutation(path: string, input: Record<string, Json>): Answer {
   if (path === '/api/geo/download' || path === '/api/geo/download/run') {
     const view = obj(body('/api/privacy'));
     const geo = obj(view.geo);
-    const setting = typeof input.enabled === 'boolean' ? input.enabled : obj(geo.download).setting;
+    const setting = typeof input.enabled === 'boolean' ? input.enabled : obj(geo.download).setting === true;
     const next = {
       ...view,
       geo: { ...geo, download: { ...obj(geo.download), setting, enabled: setting } },
