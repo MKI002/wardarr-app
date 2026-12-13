@@ -3147,6 +3147,8 @@ export interface RankedBar {
   caption: string;
   /** A CSS background for the bar (a pattern), where the bar stands for something drawn elsewhere in that look. */
   fill?: string;
+  /** A small picture before the label (a person's face). */
+  lead?: ReactNode;
 }
 
 /**
@@ -3160,11 +3162,17 @@ export function RankedBars({
   selected,
   onSelect,
   max: scale,
+  lit,
+  onLight,
 }: {
   bars: RankedBar[];
   label: string;
   selected?: string | null;
   onSelect?: (key: string | null) => void;
+  /** A bar lit from elsewhere (its mark under the pointer on a map). */
+  lit?: string | null;
+  /** The pointer is on a bar, or left it: so a map can light its mark. */
+  onLight?: (key: string | null) => void;
   /** The value a full bar stands for, so two lists of one thing share a scale. */
   max?: number;
 }) {
@@ -3183,6 +3191,7 @@ export function RankedBars({
                     <path d="M2 6.5 5 9.5 10 3" fill="none" stroke="currentColor" strokeWidth={2} />
                   </svg>
                 ) : null}
+                {b.lead ? <span className="self-center">{b.lead}</span> : null}
                 {b.label}
               </span>
               <span className="text-xs text-muted tabular-nums">{b.display}</span>
@@ -3210,7 +3219,11 @@ export function RankedBars({
                 type="button"
                 aria-pressed={on}
                 onClick={() => onSelect(on ? null : b.key)}
-                className={`flex w-full flex-col gap-1 rounded-lg border-l-4 px-2 py-2 text-left transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none pointer-coarse:min-h-11 ${on ? 'border-text bg-surface-2' : 'border-transparent'}`}
+                onPointerEnter={onLight ? () => onLight(b.key) : undefined}
+                onPointerLeave={onLight ? () => onLight(null) : undefined}
+                onFocus={onLight ? () => onLight(b.key) : undefined}
+                onBlur={onLight ? () => onLight(null) : undefined}
+                className={`flex w-full flex-col gap-1 rounded-lg border-l-4 px-2 py-2 text-left transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none pointer-coarse:min-h-11 ${on ? 'border-text bg-surface-2' : lit === b.key ? 'border-accent bg-surface-2' : 'border-transparent'}`}
               >
                 {body}
               </button>

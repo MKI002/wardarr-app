@@ -67,3 +67,13 @@ Wardarr downloads the free [DB-IP](https://db-ip.com) Lite databases (IP to City
 to ASN Lite) at run time; they are not part of the repository or the image. They are licensed
 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and Wardarr credits DB-IP
 next to the places it shows: "IP geolocation by DB-IP".
+
+## Map
+
+The map on Watching > Origins is drawn in the browser with
+[MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js), which is bundled into the web UI
+under the [BSD 3-Clause license](licenses/BSD-3-Clause-MapLibre.txt) (its file also lists the
+licenses of the code MapLibre itself contains). The countries, coastlines, lakes, borders and
+towns come from [Natural Earth](https://www.naturalearthdata.com) (1:50m data), which is in the
+public domain; `scripts/maps/build-globe.mjs` turns them into `apps/web/src/assets/globe.json`.
+The map loads no tiles and calls no map service.

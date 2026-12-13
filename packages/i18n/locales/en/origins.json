@@ -65,16 +65,29 @@
     "label": "Places plays came from, in order of plays. Arrow keys move between places, Enter chooses one, Escape lets go.",
     "loading": "Loading the map…",
     "failed": "The map could not be loaded. The list shows the same places.",
+    "canvas": "Map. Drag to move, scroll or pinch to zoom; the arrow keys move it and + and − zoom.",
+    "hint": "Drag to move, scroll to zoom",
+    "hintTouch": "Two fingers move and zoom the map",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "group": "{{places}} close together: {{names}}. {{plays}}. Choose to zoom in.",
+    "zoomToSee": "Click to zoom in",
+    "nobody": "Plays without a person",
+    "morePeople_one": "and {{count}} more person",
+    "morePeople_other": "and {{count}} more people",
     "fit": {
-      "label": "Map view",
-      "places": "Fit to places",
+      "places": "Show all places",
       "world": "Whole world"
     },
     "legend": {
       "dot": "Dot: a town or region, bigger for more plays",
       "ring": "Dashed ring: how far off the database says it may be",
       "hatch": "Hatched country: only the country is known",
-      "arc": "Dashed line: a pair to look at"
+      "arc": "Dashed line: a pair to look at",
+      "face": "Face: who watched there, initials when they have no picture",
+      "glow": "Glow and number: plays",
+      "area": "Shaded circle: how far off it may be (when chosen)",
+      "frame": "Dashed frame: only the country is known"
     },
     "noPosition_one": "{{count}} place is only in the list: this map has no position for its country.",
     "noPosition_other": "{{count}} places are only in the list: this map has no position for their countries.",

@@ -24,6 +24,7 @@ import { HuntingService } from './hunting/service.js';
 import { registerHuntingRoutes } from './hunting/routes.js';
 import { registerImageRoutes, type ImageFetch } from './images/tmdb.js';
 import { registerStreamArtworkRoutes } from './images/streams.js';
+import { registerPeopleImageRoutes } from './images/people.js';
 import { registerIndexerRoutes } from './indexers/routes.js';
 import { IndexerService } from './indexers/service.js';
 import { registerIndexerInsightRoutes } from './indexers/insightsRoutes.js';
@@ -437,6 +438,7 @@ export async function buildApp(opts: AppOptions): Promise<App> {
   registerTranscodingRoutes(app, { transcoding });
   registerImageRoutes(app, { fetch: opts.imageFetch });
   registerStreamArtworkRoutes(app, { runtime, catalog });
+  registerPeopleImageRoutes(app, { db: opts.db, runtime });
   registerApi(app, {
     keys: apiKeys,
     db: opts.db,

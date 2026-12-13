@@ -155,3 +155,35 @@ describe('Jellyfin and Emby covers', () => {
     expect(http.calls[0]!.path).toMatch(/\/Items\/m1\/Images\/Primary$/);
   });
 });
+
+describe('Profile pictures (Jellyfin and Emby)', () => {
+  it('finds the account by the name plays record and reads its picture with the API token', async () => {
+    const { adapter, http } = make(jellyfin, { apiKey: KEY }, [
+      {
+        path: '/Users',
+        json: [
+          { Id: 'u-1', Name: 'Example Viewer', PrimaryImageTag: 'tag1' },
+          { Id: 'u-2', Name: 'No Picture' },
+          { Id: '../x', Name: 'Odd Id', PrimaryImageTag: 'tag3' },
+        ],
+      },
+      {
+        // Any other path: the picture. Which one was asked for is checked below.
+        path: '*',
+        query: { tag: 'tag1', maxHeight: '128' },
+        headers: { authorization: `MediaBrowser Token="${KEY}"` },
+        text: 'jpeg-bytes',
+        responseHeaders: JPEG,
+      },
+    ]);
+    const a = adapter as unknown as { avatar(account: string): Promise<ArtworkImage> };
+    const image = await a.avatar('Example Viewer');
+    expect(image.type).toBe('image/jpeg');
+    expect(http.calls[1]!.path).toMatch(/\bu-1\/Images\/Primary$/);
+    for (const name of ['No Picture', 'Odd Id', 'Nobody']) {
+      await expect(a.avatar(name), name).rejects.toMatchObject({ kind: 'notFound' });
+    }
+    // The list of accounts is read once, not for every picture.
+    expect(http.calls.filter((c) => c.path === '/Users')).toHaveLength(1);
+  });
+});
