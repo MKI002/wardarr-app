@@ -137,6 +137,23 @@ export function catalogPosterUrl(id: number, title: string): string | null {
   return Number.isSafeInteger(id) && id > 0 ? `/api/images/catalog/${id}` : null;
 }
 
+let demoAvatars: Record<number, string> | null = null;
+
+/** The public demo draws its own invented profile pictures, by person id. */
+export function setDemoAvatars(avatars: Record<number, string>): void {
+  demoAvatars = avatars;
+}
+
+/**
+ * A person's profile picture, served by Wardarr from the media server of one of their accounts (so the
+ * server's address and token never reach the browser). Null when there is surely none: in the demo, a
+ * person it has no picture for.
+ */
+export function avatarUrl(personId: number): string | null {
+  if (demoAvatars) return demoAvatars[personId] ?? null;
+  return Number.isSafeInteger(personId) && personId > 0 ? `/api/images/people/${personId}` : null;
+}
+
 export const AVAILABILITY_TONE: Record<Availability, Tone> = {
   unknown: 'neutral',
   // Requested waits for someone, like "Waiting for approval" on Requests.

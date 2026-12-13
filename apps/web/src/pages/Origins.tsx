@@ -7,12 +7,14 @@
 import { PAIR_LIMITS } from '@wardarr/core';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { RankedBars, type RankedBar } from '../components/charts';
+import { RankedBars, tint, type RankedBar } from '../components/charts';
 import { BIG_NUMBER, Odometer, PageHeader } from '../components/dash';
 import { DbipCredit } from '../components/origins/DbipCredit';
+import { Avatar } from '../components/origins/Avatar';
+import type { GlobePlace } from '../components/origins/GlobeMap';
 import { OriginMap, type MapArc, type MapMark } from '../components/origins/OriginMap';
 import {
   Button,
@@ -28,6 +30,7 @@ import {
 import { api } from '../lib/api';
 import { loadError } from '../lib/errors';
 import { formatDuration } from '../lib/format';
+import { canDrawGlobe } from '../lib/globe';
 import {
   isClass,
   outsideShare,
@@ -48,6 +51,9 @@ const FIRST_PAIRS = 3;
 const PLAYS_HERE = 8;
 
 const nb = (s: string) => s.replace(/ /g, ' ');
+
+// The interactive map and its library load only when a map first shows.
+const GlobeMap = lazy(() => import('../components/origins/GlobeMap'));
 
 interface PlayHere {
   id: number;
@@ -199,7 +205,6 @@ function Body({
     person: personParam !== null && report.people.some((p) => p.id === personParam) ? personParam : null,
   };
   const root = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState<'places' | 'world'>('places');
   // Something chosen in the address (a link, or another range) that has no plays in this time.
   const gone =
     (placeParam !== null && filter.place === null) || (personParam !== null && filter.person === null);
@@ -292,8 +297,6 @@ function Body({
           report={report}
           filter={filter}
           by={by}
-          fit={fit}
-          setFit={setFit}
           names={names}
           showing={showing}
           onClear={clear}
@@ -468,8 +471,6 @@ function MapCard({
   report,
   filter,
   by,
-  fit,
-  setFit,
   names,
   showing,
   onClear,
@@ -479,8 +480,6 @@ function MapCard({
   report: Report;
   filter: Filter;
   by: 'places' | 'people';
-  fit: 'places' | 'world';
-  setFit: (f: 'places' | 'world') => void;
   names: Names;
   showing: string | null;
   onClear: () => void;
@@ -525,7 +524,39 @@ function MapCard({
       })),
     [report, filter],
   );
+  // The interactive globe where the browser can draw it (WebGL), the flat map where it cannot.
+  const [globe] = useState(canDrawGlobe);
+  // A place under the pointer, in the list or on the map: lit in both.
+  const [lit, setLit] = useState<string | null>(null);
+  const globePlaces: GlobePlace[] = useMemo(() => {
+    const byKey = new Map(report.places.map((p) => [p.key, p]));
+    const nameOf = new Map(report.people.map((p) => [p.id, p.name]));
+    const who = new Map<string, Map<number | null, number>>();
+    for (const c of report.cells) {
+      if (filter.person !== null && c.person !== filter.person) continue;
+      const m = who.get(c.place) ?? who.set(c.place, new Map()).get(c.place)!;
+      m.set(c.person, (m.get(c.person) ?? 0) + c.plays);
+    }
+    return marks.map((m) => {
+      const p = byKey.get(m.key)!;
+      return {
+        key: m.key,
+        level: m.level,
+        country: m.country,
+        point: m.level === 'country' ? null : ([m.spot.lon, m.spot.lat] as [number, number]),
+        accuracyKm: p.accuracyKm,
+        plays: m.plays,
+        name: p.city ?? p.region ?? names.country(m.country),
+        label: m.label,
+        people: [...(who.get(m.key) ?? new Map<number | null, number>())]
+          .map(([id, plays]) => ({ id, name: id === null ? '' : (nameOf.get(id) ?? ''), plays }))
+          .sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name)),
+      };
+    });
+  }, [marks, report, filter.person, names]);
   const hasDoubt = marks.some((m) => m.level !== 'country');
+  // The shaded circle only shows where the doubt is wider than a face on the map.
+  const wideDoubt = globePlaces.some((p) => p.point && (p.accuracyKm ?? 0) >= 100);
   const hasCountry = marks.some((m) => m.level === 'country');
   const [rings, setRings] = useState(false);
 
@@ -568,6 +599,7 @@ function MapCard({
     label: p.name,
     value: p.plays,
     display: t('origins.plays', { count: p.plays }),
+    lead: <Avatar id={p.id} name={p.name} size={22} />,
     caption:
       p.places > 0
         ? t('origins.list.peopleCaption', {
@@ -588,17 +620,11 @@ function MapCard({
     <Card className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 [&>div:first-child]:mb-0">
         <SectionTitle>{t('origins.map.title')}</SectionTitle>
-        {marks.length > 0 ? (
-          <Choice
-            hideLabel
-            label={t('origins.map.fit.label')}
-            value={fit}
-            onChange={(v) => setFit(v)}
-            options={[
-              ['places', t('origins.map.fit.places')],
-              ['world', t('origins.map.fit.world')],
-            ]}
-          />
+        {marks.length > 0 && globe ? (
+          <p className="text-xs text-muted">
+            <span className="pointer-coarse:hidden">{t('origins.map.hint')}</span>
+            <span className="hidden pointer-coarse:inline">{t('origins.map.hintTouch')}</span>
+          </p>
         ) : null}
       </div>
       {/* The live region is always there, so a change of its text is read out. */}
@@ -622,22 +648,50 @@ function MapCard({
       >
         {marks.length > 0 ? (
           <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-6">
-            <OriginMap
-              marks={marks}
-              arcs={arcs}
-              selected={mapSelected}
-              onSelect={toggle}
-              mode={fit}
-              label={t('origins.map.label')}
-              summary={summary}
-              loadingText={t('origins.map.loading')}
-              failedText={t('origins.map.failed')}
-              onRings={setRings}
-            />
+            {globe ? (
+              <Suspense fallback={<Skeleton className="h-[clamp(340px,46vw,560px)] rounded-xl" />}>
+                <GlobeMap
+                  places={globePlaces}
+                  arcs={arcs}
+                  selected={mapSelected}
+                  onSelect={toggle}
+                  hovered={lit}
+                  onHover={setLit}
+                  person={filter.person}
+                  label={t('origins.map.label')}
+                  summary={summary}
+                  failedText={t('origins.map.failed')}
+                />
+              </Suspense>
+            ) : (
+              <OriginMap
+                marks={marks}
+                arcs={arcs}
+                selected={mapSelected}
+                onSelect={toggle}
+                mode="places"
+                label={t('origins.map.label')}
+                summary={summary}
+                loadingText={t('origins.map.loading')}
+                failedText={t('origins.map.failed')}
+                onRings={setRings}
+              />
+            )}
             <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-              {hasDoubt ? <Legend kind="dot" text={t('origins.map.legend.dot')} /> : null}
-              {rings ? <Legend kind="ring" text={t('origins.map.legend.ring')} /> : null}
-              {hasCountry ? <Legend kind="hatch" text={t('origins.map.legend.hatch')} /> : null}
+              {globe ? (
+                <>
+                  <Legend kind="face" text={t('origins.map.legend.face')} />
+                  <Legend kind="glow" text={t('origins.map.legend.glow')} />
+                  {wideDoubt ? <Legend kind="area" text={t('origins.map.legend.area')} /> : null}
+                  {hasCountry ? <Legend kind="frame" text={t('origins.map.legend.frame')} /> : null}
+                </>
+              ) : (
+                <>
+                  {hasDoubt ? <Legend kind="dot" text={t('origins.map.legend.dot')} /> : null}
+                  {rings ? <Legend kind="ring" text={t('origins.map.legend.ring')} /> : null}
+                  {hasCountry ? <Legend kind="hatch" text={t('origins.map.legend.hatch')} /> : null}
+                </>
+              )}
               {arcs.length > 0 ? <Legend kind="arc" text={t('origins.map.legend.arc')} /> : null}
             </ul>
             {noPosition > 0 ? (
@@ -665,6 +719,8 @@ function MapCard({
                   selected={filter.place}
                   onSelect={pick}
                   max={max}
+                  lit={lit}
+                  onLight={globe ? setLit : undefined}
                 />
               ) : null}
               {classes.length > 0 ? (
@@ -752,11 +808,45 @@ function readout(t: TFunction, names: Names, r: { plays: number; people: number 
   return parts.join(' · ');
 }
 
-function Legend({ kind, text }: { kind: 'dot' | 'ring' | 'hatch' | 'arc'; text: string }) {
+function Legend({
+  kind,
+  text,
+}: {
+  kind: 'dot' | 'ring' | 'hatch' | 'arc' | 'face' | 'glow' | 'area' | 'frame';
+  text: string;
+}) {
   return (
     <li className="flex items-center gap-1.5">
       <svg viewBox="0 0 20 14" className="h-3.5 w-5 shrink-0" aria-hidden>
         {kind === 'dot' ? <circle cx="10" cy="7" r="5" fill="var(--accent)" /> : null}
+        {kind === 'face' ? (
+          <>
+            <circle cx="10" cy="7" r="6" fill="var(--surface-2)" stroke="var(--accent)" strokeWidth="1.5" />
+            <circle cx="10" cy="5.6" r="1.8" fill="var(--muted)" />
+            <path d="M6.6 10.6c.6-1.6 1.9-2.4 3.4-2.4s2.8.8 3.4 2.4" fill="var(--muted)" />
+          </>
+        ) : null}
+        {kind === 'glow' ? (
+          <>
+            <circle cx="10" cy="7" r="6.5" fill={tint('accent', 25)} />
+            <circle cx="10" cy="7" r="4" fill={tint('accent', 55)} />
+            <circle cx="10" cy="7" r="1.8" fill="var(--accent)" />
+          </>
+        ) : null}
+        {kind === 'area' ? (
+          <circle cx="10" cy="7" r="6" fill={tint('accent', 22)} stroke="var(--accent)" strokeWidth="1" />
+        ) : null}
+        {kind === 'frame' ? (
+          <circle
+            cx="10"
+            cy="7"
+            r="5.5"
+            fill="var(--surface)"
+            stroke="var(--accent)"
+            strokeWidth="1.5"
+            strokeDasharray="2.5 2"
+          />
+        ) : null}
         {kind === 'ring' ? (
           <circle
             cx="10"

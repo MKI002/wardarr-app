@@ -28,7 +28,7 @@ import {
   type RuleId,
   type StandingLine,
 } from '@wardarr/core';
-import { setDemoPosters } from '../lib/media';
+import { setDemoAvatars, setDemoPosters } from '../lib/media';
 import recording from './fixtures.json';
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -42,6 +42,13 @@ const data = recording as unknown as {
   fixtures: Record<string, Answer>;
   mutations: Record<string, Answer>;
 };
+
+// Invented faces for some of the demo's people; the others show their initials, as a person without a picture does.
+const avatarFiles = import.meta.glob<string>('./avatars/person-*.svg', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
 
 const posterFiles = import.meta.glob<string>('./posters/*.webp', {
   eager: true,
@@ -2823,6 +2830,14 @@ export function installDemo(): void {
     posters[file.replace(/^.*\//, '').replace(/\.webp$/, '')] = url;
   }
   setDemoPosters(posters);
+  setDemoAvatars(
+    Object.fromEntries(
+      Object.entries(avatarFiles).map(([path, url]) => [
+        Number(/person-(\d+)\.svg$/.exec(path)?.[1] ?? 0),
+        url,
+      ]),
+    ),
+  );
 
   const realFetch = window.fetch.bind(window);
   window.fetch = async (input, init) => {

@@ -125,6 +125,8 @@ export function resolutionLabel(height: number | undefined): string | undefined 
 }
 
 const ART_PART = /^[A-Za-z0-9-]{1,64}$/;
+/** Profile pictures are drawn at most 64 px wide, twice that for sharp screens. */
+const AVATAR_HEIGHT = 128;
 
 /** `<item id>/<image tag>`; the tag changes with the image, so caches follow. */
 function artworkRef(id: string | undefined, tag: string | undefined): string | undefined {
@@ -415,10 +417,18 @@ export function createEmbyLike(
   const users = new Map<string, string>();
   let usersAt = 0;
   const usersKnown = async () => users.size > 0 && Date.now() - usersAt < 300_000;
+  // Profile pictures by account name: the id and image tag of each account that has one.
+  const pictures = new Map<string, { id: string; tag: string }>();
   const readUsers = async () => {
-    const list = await get<Array<{ Id?: string; Name?: string }>>('/Users');
+    const list = await get<Array<{ Id?: string; Name?: string; PrimaryImageTag?: string }>>('/Users');
     users.clear();
-    for (const u of list) if (u.Id && u.Name) users.set(userKey(u.Id), u.Name);
+    pictures.clear();
+    for (const u of list) {
+      if (!u.Id || !u.Name) continue;
+      users.set(userKey(u.Id), u.Name);
+      if (u.PrimaryImageTag && ART_PART.test(u.Id) && ART_PART.test(u.PrimaryImageTag))
+        pictures.set(u.Name, { id: u.Id, tag: u.PrimaryImageTag });
+    }
     usersAt = Date.now();
   };
 
@@ -557,6 +567,17 @@ export function createEmbyLike(
       const res = await ctx.http.request({
         path: `${opts.prefix}/Items/${id}/Images/Primary`,
         query: { ...(tag ? { tag } : {}), maxHeight: ARTWORK_HEIGHT, quality: 90 },
+        headers: { ...opts.headers, accept: 'image/jpeg,image/png,image/webp' },
+      });
+      return imageOf(res);
+    },
+    async avatar(account) {
+      if (!(await usersKnown())) await readUsers();
+      const picture = pictures.get(account);
+      if (!picture) throw new AdapterError('notFound', 'no picture');
+      const res = await ctx.http.request({
+        path: `${opts.prefix}/Users/${picture.id}/Images/Primary`,
+        query: { tag: picture.tag, maxHeight: AVATAR_HEIGHT, quality: 90 },
         headers: { ...opts.headers, accept: 'image/jpeg,image/png,image/webp' },
       });
       return imageOf(res);

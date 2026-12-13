@@ -2,13 +2,16 @@
 // evidence, merge and undo, and the join from plays to people. Plays are
 // written straight into the history; servers and Seerr are fakes. All names
 // are invented.
-import { defineAdapter } from '@wardarr/core';
+import { AdapterError, defineAdapter } from '@wardarr/core';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { streamDevices, streamHistory } from '../src/db/schema.js';
 import { authHeaders, createTestApp, FAKE_KEY, setupAdmin } from './helpers.js';
 
+/** Accounts whose profile picture the fake servers have, and the accounts asked for one. */
+const pictures = new Set(['marlene_j']);
+const asked: string[] = [];
 const fakeMedia = defineAdapter({
   id: 'fakemedia',
   name: 'Fake Media',
@@ -21,6 +24,11 @@ const fakeMedia = defineAdapter({
   create: () => ({
     testConnection: async () => ({ version: '10.11.0' }),
     sessions: async () => [],
+    avatar: async (account: string) => {
+      asked.push(account);
+      if (!pictures.has(account)) throw new AdapterError('notFound', 'no picture');
+      return { type: 'image/png' as const, body: new TextEncoder().encode('png-bytes') };
+    },
   }),
 });
 
@@ -157,6 +165,7 @@ describe('who may see people', () => {
       ['PUT', '/api/people/1/name'],
       ['DELETE', '/api/people/1'],
       ['POST', '/api/people/changes/1/undo'],
+      ['GET', '/api/images/people/1'],
     ] as const) {
       const res = await call(viewer, method, url, method === 'GET' ? undefined : {});
       expect(res.statusCode, `${method} ${url}`).toBe(403);
@@ -846,5 +855,26 @@ describe('what the routes refuse', () => {
     expect(del.statusCode).toBeLessThan(300);
     expect((await people()).some((p) => p.name === 'cellar_dweller')).toBe(false);
     expect(t.db.all(sql`select 1 from viewer_accounts where instance_id = ${extra}`)).toEqual([]);
+  });
+});
+
+describe('profile pictures', () => {
+  it('serves the picture of a person from the server of one of their accounts, and remembers who has none', async () => {
+    const people = (await get('/api/people')).people as Person[];
+    const marlene = byName(people, 'marlene_j');
+    const ole = byName(people, 'Ole');
+    const res = await call(admin, 'GET', `/api/images/people/${marlene.id}`);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toBe('image/png');
+    expect(res.body).toBe('png-bytes');
+    expect((await call(admin, 'GET', `/api/images/people/${ole.id}`)).statusCode).toBe(404);
+    asked.length = 0;
+    // Both answers are kept: neither server is asked again right away.
+    await call(admin, 'GET', `/api/images/people/${marlene.id}`);
+    expect((await call(admin, 'GET', `/api/images/people/${ole.id}`)).statusCode).toBe(404);
+    expect(asked).toEqual([]);
+    for (const bad of ['0', '-1', 'abc', '999999']) {
+      expect((await call(admin, 'GET', `/api/images/people/${bad}`)).statusCode, bad).toBe(404);
+    }
   });
 });

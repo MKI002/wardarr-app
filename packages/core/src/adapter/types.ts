@@ -944,6 +944,11 @@ export interface AdapterInstance {
   control?: SessionControl;
   /** Reads the cover a session's `artwork` names, small enough for a list. */
   artwork?(ref: string): Promise<ArtworkImage>;
+  /**
+   * Reads the profile picture of an account, by the account name plays record (`StreamSession.user`).
+   * Throws `notFound` when the account has none.
+   */
+  avatar?(account: string): Promise<ArtworkImage>;
   indexers?(): Promise<IndexerInfo[]>;
   testIndexer?(indexerId: number): Promise<{ ok: boolean; message?: string }>;
   // Queue actions (capability `queueActions`).
