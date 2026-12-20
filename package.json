@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Self-hosted control center for the *arr stack, download clients, media servers and Seerr.",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "engines": {
