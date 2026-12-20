@@ -13,7 +13,7 @@
 
 [![Release](https://img.shields.io/github/v/release/MKI002/wardarr-app?color=5b45e0&label=release)](https://github.com/MKI002/wardarr-app/releases)
 [![Container image](https://img.shields.io/badge/image-ghcr.io-5b45e0)](https://github.com/MKI002/wardarr-app/pkgs/container/wardarr-app)
-[![License: MIT](https://img.shields.io/badge/license-MIT-5b45e0.svg)](LICENSE)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-5b45e0.svg)](LICENSE)
 
 <br />
 
@@ -154,7 +154,7 @@ Unraid, `docker run`, every setting and a reverse proxy: [Install and configure]
 
 <div align="center">
 
-[MIT License](LICENSE) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+[AGPL-3.0 License](LICENSE) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 <sub>Wardarr is not affiliated with Sonarr, Radarr, Prowlarr, Seerr, Tdarr, Jellyfin, Plex, Emby or any
 other project it connects to. Their logos belong to those projects and are used under their own

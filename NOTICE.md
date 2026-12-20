@@ -1,7 +1,11 @@
 # Third-party notices
 
-Wardarr itself is released under the [MIT license](LICENSE). The files listed here are not
-part of that grant: they keep the license of the project they come from.
+Copyright (C) 2026 The Wardarr Authors.
+
+Wardarr itself is released under the [GNU Affero General Public License v3.0](LICENSE)
+(`AGPL-3.0-only`). Releases up to and including v1.1.2 were published under the MIT license and
+stay available under it. The files listed here are not part of that grant: they keep the license
+of the project they come from.
 
 ## Product logos
 

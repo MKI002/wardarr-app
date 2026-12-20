@@ -17,6 +17,10 @@ are all welcome.
   [testbed](testbed/README.md) with its invented services.
 - **Commits** use the noreply address of your GitHub account. Source files
   carry no author names; copyright belongs to "The Wardarr Authors".
+- **License.** Wardarr is licensed under the
+  [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). By
+  opening a pull request you agree that your contribution is released under
+  that license.
 
 ## Getting started
 

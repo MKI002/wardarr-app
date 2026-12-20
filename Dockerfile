@@ -46,4 +46,4 @@ CMD ["node", "dist/main.js"]
 
 LABEL org.opencontainers.image.title="Wardarr" \
       org.opencontainers.image.description="Self-hosted control center for the *arr stack" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="AGPL-3.0-only"
